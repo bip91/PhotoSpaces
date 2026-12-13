@@ -180,6 +180,14 @@ class Slot(QWidget):
         buttons.addStretch()
         layout.addLayout(buttons)
 
+    def set_compact(self, compact: bool) -> None:
+        """Four photos at once: smaller buttons, so the photos keep the room."""
+        self.setProperty("compact", compact)
+        for widget in (self.check, self.star, self.open_button, self.trash, self.caption):
+            widget.style().unpolish(widget)
+            widget.style().polish(widget)
+        self.check.setMinimumWidth(100 if compact else 140)
+
     def set_element(self, element: Element | None) -> None:
         self.element = element
         self.setVisible(element is not None)
@@ -317,6 +325,7 @@ class BigView(QDialog):
         hint = QLabel("Clavier, en option : ← → changer de photos · Espace cocher · "
                       "Suppr corbeille · Ctrl-Z annuler")
         hint.setObjectName("muted")
+        hint.setWordWrap(True)
         bottom.addWidget(hint, 1)
         self.summary = QLabel()
         bottom.addWidget(self.summary)
@@ -419,11 +428,16 @@ class BigView(QDialog):
             self.slots_layout.removeWidget(slot)
             slot.hide()
         columns = 1 if self.per_page == 1 else 2
+        rows = (self.per_page + columns - 1) // columns
         for i in range(self.per_page):
             self.slots_layout.addWidget(self.slots[i], i // columns, i % columns)
+        # An empty row or column must take no room: the photos get all of it.
         for i in range(2):
-            self.slots_layout.setRowStretch(i, 1 if i < (self.per_page + 1) // columns else 0)
+            self.slots_layout.setRowStretch(i, 1 if i < rows else 0)
             self.slots_layout.setColumnStretch(i, 1 if i < columns else 0)
+        compact = self.per_page == 4
+        for slot in self.slots:
+            slot.set_compact(compact)
 
     def set_per_page(self, n: int) -> None:
         self.per_page = n
