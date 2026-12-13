@@ -22,6 +22,7 @@ Python 3.12 + PySide6 (Qt Widgets), Linux (GNOME, KDE) et Windows 11.
 - `src/photospaces/core/` : **aucune dépendance à Qt** (ne jamais importer PySide6 ici). Modèle objet : `Element` (fichier typé : photo, vidéo, autre), `View` (source + filtre), `Selection` (éléments cochés, persistante d'une vue à l'autre), `Trash` (dossier caché à la racine de chaque dossier ouvert + manifeste JSON). Scan des dossiers, dates EXIF (Pillow ; date de modification en repli), recherche par étiquettes (nom, date, dossier, type).
 - `src/photospaces/ui/` : PySide6. Fenêtre unique : colonne des vues à gauche (Photos cochées, Derniers ajouts, Dossiers, Corbeille), barre de recherche à étiquettes en haut, grille de vignettes regroupée par jour au centre, barre d'actions en bas.
 - Grille en modèle-vue virtualisée ; miniatures en arrière-plan (`QThreadPool`), Pillow + pillow-heif, cache disque clé = chemin + taille + mtime.
+- Le ramasse-miettes de Python ne tourne que sur le thread principal (`ui/gcguard.py`, installé au démarrage) : déclenché dans un thread de travail, il détruisait des objets Qt de la fenêtre et faisait planter l'application. Ne jamais réactiver `gc` ; les fixtures Qt des tests l'installent aussi.
 - Le modèle objet ne présuppose pas la photo : l'objet de base est un élément typé.
 
 ## État de `core/`

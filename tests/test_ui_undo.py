@@ -15,7 +15,12 @@ from conftest import make_photo, snapshot_tree  # noqa: E402
 
 @pytest.fixture(scope="module")
 def app():
-    return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    from photospaces.ui.gcguard import MainThreadGarbageCollector
+
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    collector = MainThreadGarbageCollector(app)
+    yield app
+    collector.stop()
 
 
 def test_undo_trash_and_selection(app, tmp_path):

@@ -25,7 +25,12 @@ LEFT = Qt.MouseButton.LeftButton
 
 @pytest.fixture(scope="module")
 def app():
-    return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    from photospaces.ui.gcguard import MainThreadGarbageCollector
+
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    collector = MainThreadGarbageCollector(app)
+    yield app
+    collector.stop()
 
 
 @pytest.fixture
