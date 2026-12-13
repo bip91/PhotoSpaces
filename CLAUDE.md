@@ -51,6 +51,7 @@ Python 3.12 + PySide6 (Qt Widgets), Linux (GNOME, KDE) et Windows 11.
 - Barre du bas : « n photos cochées, dont m hors de cette vue », Tout cocher, Inverser, Tout décocher, puis les actions ; la corbeille toujours à droite.
 - Vue en grand : 1, 2 ou 4 photos, flèches, Cocher, ★, Corbeille, bouton « Fermer ».
 - La croix veut toujours dire « retirer d'ici sans rien détruire ». Une fenêtre se ferme par « Fermer », jamais par une croix.
+- Collections : section « Collections » à gauche (albums et règles, même traitement ; Renommer… et Supprimer sous la liste, la suppression ne touche aucune photo). Barre du bas : menu « Album » (nouvel album avec les photos cochées, ou ajouter à un album) ; dans un album, « Retirer de l'album ». Barre de recherche : « Enregistrer » fait de la recherche en cours une règle (la vue devient sa base ou un critère). Tout passe par la pile d'annulation.
 - Une seule `QUndoStack` pour les actions ET les changements de sélection ; bouton Annuler visible.
 - Rien n'est masqué : un fichier non image apparaît avec une icône ; un filtre par type réduit la vue.
 - L'essentiel toujours visible, sans survol ni clic droit nécessaire ; le complémentaire derrière « … ».

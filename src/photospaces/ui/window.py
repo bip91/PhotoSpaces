@@ -8,13 +8,14 @@ from pathlib import Path
 from PySide6.QtCore import QSettings, QTimer, QUrl, Qt
 from PySide6.QtGui import QDesktopServices, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QApplication, QFileDialog, QHBoxLayout, QLabel, QMainWindow, QMenu, QMessageBox,
+    QApplication, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMainWindow, QMenu,
+    QMessageBox,
     QPushButton, QStackedWidget, QVBoxLayout, QWidget,
 )
 
 from photospaces.core import (
-    AllSource,
-    CheckedSource, FolderSource, Library, Query, RecentSource, ThumbnailCache, TrashSource, View,
+    AllSource, CheckedSource, CollectionSource, FolderCriterion, FolderSource, Library, Query,
+    RecentSource, ThumbnailCache, TrashSource, View,
 )
 
 from photospaces.core.suggest import Suggester
@@ -40,6 +41,8 @@ def view_key(view: View) -> str:
         return "trash"
     if isinstance(source, FolderSource):
         return f"folder:{source.folder}"
+    if isinstance(source, CollectionSource):
+        return f"collection:{source.collection_id}"
     return "all"
 
 
@@ -51,6 +54,10 @@ def view_tag(view: View) -> str | None:
     if isinstance(source, FolderSource):
         return f"Dossier : {source.folder.name}"
     return view.label
+
+
+def collection_tag(collection) -> str:
+    return f"{'Album' if collection.is_album else 'Règle'} : {collection.name}"
 
 
 class MainWindow(QMainWindow):
@@ -165,6 +172,10 @@ class MainWindow(QMainWindow):
         c.selection_changed.connect(self._selection_changed)
         c.content_changed.connect(self._content_changed)
         c.marks_changed.connect(self._marks_changed)
+        c.collections_changed.connect(self._collections_changed)
+        self.panel.rename_collection.connect(self.rename_collection)
+        self.panel.delete_collection.connect(self.delete_collection)
+        self.search.save_search.connect(self.save_search)
         c.progress.connect(self.progress.set_progress)
         stack = c.undo_stack
         stack.canUndoChanged.connect(self._update_undo)
@@ -197,6 +208,8 @@ class MainWindow(QMainWindow):
         a.trash.connect(lambda: self.trash(list(self.library.selection)))
         a.restore.connect(lambda: self.restore(None))
         a.empty_trash.connect(self.empty_trash)
+        a.add_to_album.connect(self.add_to_album)
+        a.remove_from_album.connect(self.remove_checked_from_album)
 
     # -- views --------------------------------------------------------------
 
@@ -207,7 +220,11 @@ class MainWindow(QMainWindow):
     def set_view(self, view: View) -> None:
         self.view = view
         self.loader.cancel_pending()
-        self.search.set_view_label(view_tag(view))
+        source = view.source
+        self.search.can_save = not isinstance(source, TrashSource) and not (
+            isinstance(source, CollectionSource) and self._collection_of(view).is_album)
+        collection = self._collection_of(view)
+        self.search.set_view_label(collection_tag(collection) if collection else view_tag(view))
         self.grid.trash_mode = self.trash_mode
         self.refresh(keep_position=False)
         self.panel.rebuild(self.library, view_key(view))
@@ -283,6 +300,9 @@ class MainWindow(QMainWindow):
         all_favorite = bool(checked) and all(self.library.is_favorite(p) for p in checked)
         self.actions.update_state(len(checked), selection.count_outside(shown), all_favorite,
                                   self.trash_mode, self.library.trash_count())
+        current = self._collection_of(self.view)
+        self.actions.set_albums(self.library.collections.albums(),
+                                current.id if current is not None and current.is_album else None)
 
     def _update_undo(self, *_args) -> None:
         stack = self.controller.undo_stack
@@ -431,6 +451,11 @@ class MainWindow(QMainWindow):
         if element is None:
             return
         menu = QMenu(self)
+        album = self._collection_of(self.view)
+        if album is not None and album.is_album:
+            menu.addAction(f"Retirer de l'album « {album.name} »",
+                           lambda: self.controller.remove_from_album(album.id, [path]))
+            menu.addSeparator()
         menu.addAction("Ouvrir avec l'application habituelle",
                        lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))))
         menu.addAction("Montrer le dossier",
@@ -459,6 +484,110 @@ class MainWindow(QMainWindow):
             f"Dossier : {element.folder}")
         box.addButton("Fermer", QMessageBox.ButtonRole.AcceptRole)
         box.exec()
+
+    # -- collections ----------------------------------------------------------
+
+    def _collection_of(self, view: View):
+        source = view.source
+        if isinstance(source, CollectionSource):
+            return self.library.collections.get(source.collection_id)
+        return None
+
+    def _ask_name(self, title: str, label: str, text: str, ok: str) -> str | None:
+        dialog = QInputDialog(self)
+        dialog.setWindowTitle(title)
+        dialog.setLabelText(label)
+        dialog.setTextValue(text)
+        dialog.setOkButtonText(ok)
+        dialog.setCancelButtonText("Ne rien faire")
+        dialog.setTextEchoMode(QLineEdit.EchoMode.Normal)
+        if dialog.exec() and dialog.textValue().strip():
+            return dialog.textValue().strip()
+        return None
+
+    def _checked_paths(self) -> list[Path]:
+        return [e.path for e in View(CheckedSource()).elements(self.library)]
+
+    def add_to_album(self, album_id: str | None) -> None:
+        paths = self._checked_paths()
+        if not paths:
+            return
+        if album_id is None:
+            name = self._ask_name("Nouvel album", f"Nom de l'album ({plural(len(paths), 'photo')}) :",
+                                  "", "Créer l'album")
+            if name:
+                self.controller.create_album(name, paths)
+        else:
+            self.controller.add_to_album(album_id, paths)
+
+    def remove_checked_from_album(self) -> None:
+        album = self._collection_of(self.view)
+        if album is not None and album.is_album:
+            self.controller.remove_from_album(album.id, self._checked_paths())
+
+    def save_search(self) -> None:
+        """The tags become a rule: its base is the view, folders become criteria."""
+        source, query = self.view.source, self.query
+        base = "all"
+        if isinstance(source, RecentSource):
+            base = "recent"
+        elif isinstance(source, CheckedSource):
+            base = "checked"
+        elif isinstance(source, FolderSource):
+            query = query.add(FolderCriterion(source.folder))
+        elif isinstance(source, CollectionSource):
+            rule = self._collection_of(self.view)
+            base = rule.base
+            for criterion in rule.query.criteria:
+                query = query.add(criterion)
+        default = ", ".join(c.label.split(" : ", 1)[-1] for c in query.criteria) or "Ma recherche"
+        name = self._ask_name("Enregistrer la recherche",
+                              "Nom de la règle (elle se remplira toute seule) :", default,
+                              "Enregistrer")
+        if not name:
+            return
+        rule = self.controller.create_rule(name, query, base)
+        self.search.set_query(Query())
+        self.set_view(View(CollectionSource(rule.id, rule.name)))
+
+    def rename_collection(self, collection_id: str) -> None:
+        collection = self.library.collections.get(collection_id)
+        if collection is None:
+            return
+        kind = "l'album" if collection.is_album else "la règle"
+        name = self._ask_name("Renommer", f"Nouveau nom de {kind} :", collection.name, "Renommer")
+        if name and name != collection.name:
+            self.controller.rename_collection(collection_id, name)
+
+    def delete_collection(self, collection_id: str) -> None:
+        collection = self.library.collections.get(collection_id)
+        if collection is None:
+            return
+        kind = "l'album" if collection.is_album else "la règle"
+        box = QMessageBox(self)
+        box.setWindowTitle("Supprimer")
+        box.setText(f"Supprimer {kind} « {collection.name} » ?")
+        box.setInformativeText("Ses photos restent en place, intactes. "
+                               "« Annuler » en haut le remet si besoin.")
+        delete = box.addButton("Supprimer", QMessageBox.ButtonRole.DestructiveRole)
+        keep = box.addButton("Garder", QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(keep)
+        box.exec()
+        if box.clickedButton() is delete:
+            self.controller.delete_collection(collection_id)
+
+    def _collections_changed(self) -> None:
+        source = self.view.source
+        if isinstance(source, CollectionSource):
+            collection = self._collection_of(self.view)
+            if collection is None:  # Deleted.
+                self.set_view(View(AllSource()))
+                return
+            self.view = View(CollectionSource(collection.id, collection.name), self.view.query)
+            self.search.set_view_label(collection_tag(collection))
+            self.refresh()
+        self.panel.rebuild(self.library, view_key(self.view))
+        self._update_actions()
 
     # -- text size ----------------------------------------------------------
 
