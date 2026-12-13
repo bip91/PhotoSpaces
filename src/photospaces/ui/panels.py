@@ -1,0 +1,356 @@
+"""Side column (list of views), search bar with tags, and the action bar."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QFont
+from PySide6.QtWidgets import (
+    QFrame, QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QSizePolicy, QTreeWidget,
+    QTreeWidgetItem, QVBoxLayout, QWidget,
+)
+
+from photospaces.core import (
+    CheckedSource, FolderSource, Kind, KindCriterion, Library, Query, RecentSource,
+    TrashSource, View, parse_term,
+)
+from photospaces.core.search import KIND_LABELS_FR
+
+from . import style
+from .text import number, plural
+
+VIEW_ROLE = Qt.ItemDataRole.UserRole + 1
+KEY_ROLE = Qt.ItemDataRole.UserRole + 2
+
+
+class ViewsPanel(QWidget):
+    """The left column: a list of views, each a source of photos."""
+
+    view_chosen = Signal(object)  # View
+    open_folder = Signal()
+    close_folder = Signal(object)  # Path of an opened folder
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self.setObjectName("sidebar")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+        self.setFixedWidth(280)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 16, 12, 12)
+        layout.setSpacing(8)
+
+        self.tree = QTreeWidget()
+        self.tree.setObjectName("views")
+        self.tree.setHeaderHidden(True)
+        self.tree.setColumnCount(2)
+        self.tree.setIndentation(16)
+        self.tree.setRootIsDecorated(True)
+        self.tree.header().setStretchLastSection(False)
+        self.tree.header().setSectionResizeMode(0, self.tree.header().ResizeMode.Stretch)
+        self.tree.header().setSectionResizeMode(1, self.tree.header().ResizeMode.ResizeToContents)
+        self.tree.itemClicked.connect(self._clicked)
+        self.tree.currentItemChanged.connect(lambda item, _: self._clicked(item))
+        layout.addWidget(self.tree, 1)
+
+        self.status = QLabel()
+        self.status.setObjectName("status")
+        self.status.setWordWrap(True)
+        layout.addWidget(self.status)
+
+        self.close_button = QPushButton("Retirer ce dossier de la liste")
+        self.close_button.setObjectName("small")
+        self.close_button.setToolTip("Le dossier et ses photos restent sur le disque, intacts.")
+        self.close_button.clicked.connect(self._close_current)
+        self.close_button.hide()
+        layout.addWidget(self.close_button)
+
+        button = QPushButton("Ouvrir un dossier…")
+        button.clicked.connect(self.open_folder)
+        layout.addWidget(button)
+        self._expanded: set[str] = set()
+        self._roots: set[Path] = set()
+
+    def _clicked(self, item: QTreeWidgetItem | None) -> None:
+        self._update_close_button()
+        if item is not None and item.data(0, VIEW_ROLE) is not None:
+            self.view_chosen.emit(item.data(0, VIEW_ROLE))
+
+    def _current_root(self) -> Path | None:
+        item = self.tree.currentItem()
+        key = item.data(0, KEY_ROLE) if item is not None else None
+        if key and key.startswith("folder:") and Path(key[7:]) in self._roots:
+            return Path(key[7:])
+        return None
+
+    def _update_close_button(self) -> None:
+        self.close_button.setVisible(self._current_root() is not None)
+
+    def _close_current(self) -> None:
+        root = self._current_root()
+        if root is not None:
+            self.close_folder.emit(root)
+
+    def _item(self, parent, text: str, view: View | None, key: str, count: int | None = None):
+        item = QTreeWidgetItem(parent, [text, number(count) if count is not None else ""])
+        item.setData(0, VIEW_ROLE, view)
+        item.setData(0, KEY_ROLE, key)
+        item.setTextAlignment(1, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        if view is None:
+            item.setFlags(Qt.ItemFlag.ItemIsEnabled)
+            font = QFont(self.font())
+            font.setBold(True)
+            item.setFont(0, font)
+        return item
+
+    def rebuild(self, library: Library, current_key: str | None) -> None:
+        """Rebuild the list, keeping what was open and what was chosen."""
+        for i in range(self.tree.topLevelItemCount()):
+            self._remember(self.tree.topLevelItem(i))
+        self.tree.blockSignals(True)
+        self.tree.clear()
+
+        checked = self._item(self.tree, "Photos cochées", View(CheckedSource()), "checked",
+                             len(library.checked()))
+        checked.setForeground(0, Qt.GlobalColor.darkBlue)
+        recent = View(RecentSource())
+        self._item(self.tree, "Derniers ajouts", recent, "recent", len(recent.elements(library)))
+
+        folders = self._item(self.tree, "Dossiers", None, "folders")
+        folders.setExpanded(True)
+        all_folders = {e.folder for e in library.elements()}
+        for root in library.roots:
+            self._folder_items(folders, root, all_folders, library, top=True)
+
+        self._item(self.tree, "Corbeille", View(TrashSource()), "trash", library.trash_count())
+
+        self._roots = set(library.roots)
+        target = self._find(current_key) if current_key else None
+        if target is not None:
+            self.tree.setCurrentItem(target)
+        self.tree.blockSignals(False)
+        self._update_close_button()
+
+    def _folder_items(self, parent, folder: Path, all_folders: set[Path], library, top=False):
+        count = sum(1 for e in library.elements() if e.path.is_relative_to(folder)) if top else None
+        item = self._item(parent, folder.name or str(folder), View(FolderSource(folder)),
+                          f"folder:{folder}", count)
+        item.setToolTip(0, str(folder))
+        children = sorted({f.relative_to(folder).parts[0] for f in all_folders
+                           if f != folder and f.is_relative_to(folder)})
+        for name in children:
+            self._folder_items(item, folder / name, all_folders, library)
+        item.setExpanded(top or f"folder:{folder}" in self._expanded)
+
+    def _remember(self, item: QTreeWidgetItem) -> None:
+        key = item.data(0, KEY_ROLE)
+        if item.isExpanded():
+            self._expanded.add(key)
+        else:
+            self._expanded.discard(key)
+        for i in range(item.childCount()):
+            self._remember(item.child(i))
+
+    def _find(self, key: str) -> QTreeWidgetItem | None:
+        stack = [self.tree.topLevelItem(i) for i in range(self.tree.topLevelItemCount())]
+        while stack:
+            item = stack.pop()
+            if item.data(0, KEY_ROLE) == key:
+                return item
+            stack.extend(item.child(i) for i in range(item.childCount()))
+        return None
+
+    def select(self, key: str) -> None:
+        item = self._find(key)
+        if item is not None:
+            self.tree.setCurrentItem(item)
+
+
+class SearchBar(QFrame):
+    """Search and filters in one bar: every criterion is a tag with a cross."""
+
+    query_changed = Signal(object)  # Query
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self.setObjectName("searchBox")
+        self.query = Query()
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(10, 2, 6, 2)
+        layout.setSpacing(6)
+        self.tags = QHBoxLayout()
+        self.tags.setSpacing(6)
+        layout.addLayout(self.tags)
+
+        self.input = QLineEdit()
+        self.input.setObjectName("searchInput")
+        self.input.setPlaceholderText("Chercher : nom, 2024, juillet 2024, vidéos…")
+        self.input.setAccessibleName("Rechercher ou filtrer")
+        self.input.returnPressed.connect(self._add_typed)
+        self.input.textChanged.connect(self._preview)
+        layout.addWidget(self.input, 1)
+
+        self.hint = QLabel()
+        self.hint.setObjectName("muted")
+        layout.addWidget(self.hint)
+
+        self.kind_button = QPushButton("Type")
+        self.kind_button.setObjectName("small")
+        menu = QMenu(self.kind_button)
+        for kind in Kind:
+            menu.addAction(KIND_LABELS_FR[kind], lambda k=kind: self.add(KindCriterion(k)))
+        self.kind_button.setMenu(menu)
+        layout.addWidget(self.kind_button)
+
+        self.count = QLabel()
+        self.count.setObjectName("muted")
+        layout.addWidget(self.count)
+
+        self.clear_button = QPushButton("Tout effacer")
+        self.clear_button.setObjectName("small")
+        self.clear_button.clicked.connect(self.clear)
+        layout.addWidget(self.clear_button)
+
+    def _preview(self, text: str) -> None:
+        criterion = parse_term(text)
+        self.hint.setText(f"Entrée : {criterion.label}" if criterion else "")
+
+    def _add_typed(self) -> None:
+        criterion = parse_term(self.input.text())
+        if criterion is not None:
+            self.input.clear()
+            self.add(criterion)
+
+    def add(self, criterion) -> None:
+        self.set_query(self.query.add(criterion))
+
+    def clear(self) -> None:
+        self.input.clear()
+        self.set_query(Query())
+
+    def set_query(self, query: Query) -> None:
+        self.query = query
+        while self.tags.count():
+            widget = self.tags.takeAt(0).widget()
+            if widget is not None:
+                widget.deleteLater()
+        for criterion in query.criteria:
+            background, colour = style.FAMILY_COLOURS[criterion.family.value]
+            tag = QPushButton(f"{criterion.label}  ×")
+            tag.setToolTip("Retirer ce critère")
+            tag.setAccessibleName(f"Retirer le critère {criterion.label}")
+            tag.setStyleSheet(
+                f"QPushButton {{ background: {background}; color: {colour}; border: 0;"
+                f" border-radius: 14px; min-height: 28px; padding: 0 12px; font-weight: 500; }}")
+            tag.clicked.connect(lambda _=False, c=criterion: self.set_query(self.query.remove(c)))
+            self.tags.addWidget(tag)
+        self.clear_button.setEnabled(bool(query) or bool(self.input.text()))
+        self.query_changed.emit(query)
+
+    def set_count(self, shown: int, total: int) -> None:
+        self.count.setText(f"{number(shown)} sur {number(total)}" if self.query else "")
+
+
+class ActionBar(QWidget):
+    """Bottom bar: the selection, its tools, then its verbs; trash always on the right."""
+
+    check_all = Signal()
+    invert = Signal()
+    clear = Signal()
+    show_checked = Signal()
+    large = Signal()
+    favorite = Signal()
+    trash = Signal()
+    restore = Signal()
+    empty_trash = Signal()
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self.setObjectName("actionBar")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(20, 12, 20, 12)
+        layout.setSpacing(20)
+
+        summary = QVBoxLayout()
+        summary.setSpacing(4)
+        self.count = QLabel()
+        self.count.setObjectName("bigCount")
+        summary.addWidget(self.count)
+        outside = QHBoxLayout()
+        self.outside = QLabel()
+        self.outside.setObjectName("warning")
+        outside.addWidget(self.outside)
+        self.see_checked = QPushButton("les voir")
+        self.see_checked.setObjectName("link")
+        self.see_checked.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.see_checked.clicked.connect(self.show_checked)
+        outside.addWidget(self.see_checked)
+        outside.addStretch()
+        summary.addLayout(outside)
+        tools = QHBoxLayout()
+        tools.setSpacing(6)
+        for text, signal in (("Tout cocher", self.check_all), ("Inverser", self.invert),
+                             ("Tout décocher", self.clear)):
+            button = QPushButton(text)
+            button.setObjectName("small")
+            button.clicked.connect(signal)
+            tools.addWidget(button)
+            setattr(self, {"Tout cocher": "check_all_button", "Inverser": "invert_button",
+                           "Tout décocher": "clear_button"}[text], button)
+        tools.addStretch()
+        summary.addLayout(tools)
+        summary_widget = QWidget()
+        summary_widget.setLayout(summary)
+        summary_widget.setFixedWidth(360)
+        layout.addWidget(summary_widget)
+
+        line = QFrame()
+        line.setFrameShape(QFrame.Shape.VLine)
+        line.setStyleSheet(f"color: {style.BORDER};")
+        layout.addWidget(line)
+
+        self.actions_label = QLabel("Avec les photos cochées :")
+        self.actions_label.setObjectName("muted")
+        layout.addWidget(self.actions_label)
+        self.large_button = QPushButton("Voir en grand")
+        self.large_button.clicked.connect(self.large)
+        layout.addWidget(self.large_button)
+        self.favorite_button = QPushButton("★ Préférées")
+        self.favorite_button.clicked.connect(self.favorite)
+        layout.addWidget(self.favorite_button)
+        self.restore_button = QPushButton("Tout remettre en place")
+        self.restore_button.clicked.connect(self.restore)
+        layout.addWidget(self.restore_button)
+        layout.addStretch()
+        self.trash_button = QPushButton("Corbeille")
+        self.trash_button.setObjectName("trash")
+        self.trash_button.clicked.connect(self.trash)
+        layout.addWidget(self.trash_button)
+        self.empty_button = QPushButton("Vider la corbeille…")
+        self.empty_button.setObjectName("trash")
+        self.empty_button.clicked.connect(self.empty_trash)
+        layout.addWidget(self.empty_button)
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+
+    def update_state(self, checked: int, outside: int, all_favorite: bool, trash_mode: bool,
+                     trash_count: int) -> None:
+        if trash_mode:
+            self.count.setText(plural(trash_count, "élément") + " dans la corbeille")
+            self.outside.setText("Récupérables : rien n'est détruit avant « Vider la corbeille ».")
+            self.see_checked.hide()
+        else:
+            self.count.setText(f"{plural(checked, 'photo')} {'cochées' if checked > 1 else 'cochée'}")
+            self.outside.setText(f"dont {number(outside)} hors de cette vue" if outside else "")
+            self.see_checked.setVisible(outside > 0)
+        for button in (self.check_all_button, self.invert_button, self.clear_button,
+                       self.large_button, self.favorite_button, self.trash_button):
+            button.setVisible(not trash_mode)
+        self.actions_label.setText("Dans la corbeille :" if trash_mode else "Avec les photos cochées :")
+        self.restore_button.setVisible(trash_mode)
+        self.empty_button.setVisible(trash_mode)
+        self.empty_button.setEnabled(trash_count > 0)
+        self.clear_button.setEnabled(checked > 0)
+        for button in (self.large_button, self.favorite_button, self.trash_button):
+            button.setEnabled(checked > 0)
+        self.favorite_button.setText("Retirer des ★" if checked and all_favorite else "★ Préférées")
