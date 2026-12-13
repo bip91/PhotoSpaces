@@ -5,10 +5,11 @@ from __future__ import annotations
 from collections import Counter
 from pathlib import Path
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
-    QFrame, QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QSizePolicy, QTreeWidget,
+    QFrame, QHBoxLayout, QLabel, QLineEdit, QMenu, QProgressBar, QPushButton, QSizePolicy,
+    QTreeWidget,
     QTreeWidgetItem, QVBoxLayout, QWidget,
 )
 
@@ -75,11 +76,6 @@ class ViewsPanel(QWidget):
         self.tree.itemClicked.connect(self._clicked)
         self.tree.currentItemChanged.connect(lambda item, _: self._clicked(item))
         layout.addWidget(self.tree, 1)
-
-        self.status = QLabel()
-        self.status.setObjectName("status")
-        self.status.setWordWrap(True)
-        layout.addWidget(self.status)
 
         self.close_button = QPushButton("Retirer ce dossier de la liste")
         self.close_button.setObjectName("small")
@@ -276,6 +272,52 @@ class SearchBar(QFrame):
 
     def set_count(self, shown: int, total: int) -> None:
         self.count.setText(f"{number(shown)} sur {number(total)}" if self.query else "")
+
+
+class ProgressStrip(QWidget):
+    """A thin bar for every wait, with what is going on in plain words.
+    Shown only when the wait lasts, so that short ones don't flicker."""
+
+    DELAY_MS = 300
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self.setObjectName("progressStrip")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(20, 6, 20, 6)
+        layout.setSpacing(14)
+        self.label = QLabel()
+        self.label.setObjectName("muted")
+        layout.addWidget(self.label)
+        self.bar = QProgressBar()
+        self.bar.setTextVisible(False)
+        self.bar.setFixedHeight(8)
+        layout.addWidget(self.bar, 1)
+        self.percent = QLabel()
+        self.percent.setObjectName("muted")
+        self.percent.setMinimumWidth(48)
+        self.percent.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        layout.addWidget(self.percent)
+        self._delay = QTimer(self, singleShot=True, interval=self.DELAY_MS)
+        self._delay.timeout.connect(self.show)
+        self.hide()
+
+    def set_progress(self, text: str, done: int, total: int) -> None:
+        if not text:
+            self._delay.stop()
+            self.hide()
+            return
+        self.label.setText(text)
+        if total > 0:
+            self.bar.setRange(0, total)
+            self.bar.setValue(min(done, total))
+            self.percent.setText(f"{done * 100 // total} %")
+        else:
+            self.bar.setRange(0, 0)  # Unknown length: the bar moves to and fro.
+            self.percent.setText("")
+        if self.isHidden() and not self._delay.isActive():
+            self._delay.start()
 
 
 class ActionBar(QWidget):
