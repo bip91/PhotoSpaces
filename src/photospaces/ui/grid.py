@@ -6,8 +6,11 @@ each day starts on a new line.
 
 - The round mark (top right) checks or unchecks, with one click.
 - For the advanced user, also: Ctrl-click checks or unchecks a photo,
-  Shift-click checks every photo from the last one touched, Shift with the
-  arrows checks the photos passed over, Space checks the current one.
+  Space the current one. Shift-click gives the whole range from the last
+  photo touched the state of that photo: check one then Shift-click to check
+  a range, uncheck one then Shift-click to uncheck it. Shift with the arrows
+  unchecks the photos passed over when it starts from a checked photo towards
+  a checked one, and checks them otherwise.
 - The current photo shows a translucent bar with ITS own verbs:
   ★, trash, see large, « … ». They act on this photo only.
 """
@@ -346,7 +349,7 @@ class GridView(QListView):
     restore_one = Signal(object)
     more = Signal(object, QPoint)
     toggle_one = Signal(object)
-    check_range = Signal(object, object)  # paths, gesture (steps undone together)
+    set_range = Signal(object, bool, object)  # paths, checked, gesture (undone together)
     day_clicked = Signal(object)  # Row of the header.
 
     def __init__(self, loader, selection_getter, favorites_getter, parent=None) -> None:
@@ -361,6 +364,7 @@ class GridView(QListView):
         self._swallow_release = False
         self._gesture = 0
         self._sweeping = False
+        self._sweep_checks = True
 
         self.setViewMode(QListView.ViewMode.IconMode)
         self.setFlow(QListView.Flow.LeftToRight)
@@ -467,7 +471,8 @@ class GridView(QListView):
             self.setCurrentIndex(index)
             anchor = self.model().index_of(self._anchor) if self._anchor else QModelIndex()
             if modifiers & Mod.ShiftModifier and anchor.isValid():
-                self.check_range.emit(self._rows_between(anchor.row(), index.row()), None)
+                checked = self._anchor in self.selection()  # Copy the state of the start.
+                self.set_range.emit(self._rows_between(anchor.row(), index.row()), checked, None)
             else:
                 self.toggle_one.emit(element.path)
             self._anchor = element.path
@@ -508,14 +513,21 @@ class GridView(QListView):
             new = self.moveCursor(self.SWEEP_KEYS[key], event.modifiers())
             if not new.isValid():
                 return
+            start = old.row() if old.isValid() else new.row()
             if not self._sweeping:
+                # The gesture's direction is chosen once, at its start: from a
+                # checked photo onto a checked one it unchecks, otherwise it checks.
                 self._sweeping = True
                 self._gesture += 1
-            start = old.row() if old.isValid() else new.row()
+                selection = self.selection()
+                start_path = self.element_at(self.model().index(start)).path
+                self._sweep_checks = not (start_path in selection
+                                          and self.element_at(new).path in selection)
             self.setCurrentIndex(new)
             self.scrollTo(new)
             self._anchor = self.element_at(new).path
-            self.check_range.emit(self._rows_between(start, new.row()), ("sweep", self._gesture))
+            self.set_range.emit(self._rows_between(start, new.row()), self._sweep_checks,
+                                ("sweep", self._gesture))
             return
         if element is not None and not self.trash_mode:
             if key == Qt.Key.Key_Space:

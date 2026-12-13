@@ -43,7 +43,7 @@ def grid(app, tmp_path):
     view.setModel(model)
     model.set_elements(View(AllSource()).elements(library))
     view.toggle_one.connect(controller.toggle)
-    view.check_range.connect(controller.check_range)
+    view.set_range.connect(controller.set_range)
     view.resize(900, 700)
     view.show()
     QTest.qWaitForWindowExposed(view)
@@ -96,6 +96,17 @@ def test_shift_click_checks_a_range(grid):
     assert names(library) == ["p1.jpg", "p2.jpg", "p3.jpg", "p4.jpg"]
 
 
+def test_shift_click_unchecks_a_range_after_an_uncheck(grid):
+    view, model, _, library = grid
+    rows = photo_rows(model)
+    QTest.mouseClick(view.viewport(), LEFT, CTRL, centre(view, rows[0]))
+    QTest.mouseClick(view.viewport(), LEFT, SHIFT, centre(view, rows[5]))
+    assert len(library.selection) == 6
+    QTest.mouseClick(view.viewport(), LEFT, CTRL, centre(view, rows[1]))  # Uncheck one...
+    QTest.mouseClick(view.viewport(), LEFT, SHIFT, centre(view, rows[4]))  # ...then the range.
+    assert names(library) == ["p0.jpg", "p5.jpg"]
+
+
 def _press(view, key, modifiers=SHIFT):
     QtWidgets.QApplication.sendEvent(view, QKeyEvent(QEvent.Type.KeyPress, key, modifiers))
 
@@ -119,6 +130,30 @@ def test_shift_arrows_check_and_undo_in_one_step(grid):
     assert names(library) == ["p2.jpg", "p3.jpg", "p4.jpg", "p5.jpg"]
     controller.undo_stack.undo()
     assert names(library) == []
+
+
+def test_shift_arrows_uncheck_inside_a_checked_run(grid):
+    view, model, controller, library = grid
+    rows = photo_rows(model)
+    controller.check_all(e.path for e in model.elements())
+    view.setCurrentIndex(model.index(rows[1]))
+    for _ in range(2):
+        _press(view, Qt.Key.Key_Right)
+    _release_shift(view)
+    assert names(library) == ["p0.jpg", "p1.jpg", "p5.jpg"]
+    controller.undo_stack.undo()
+    assert len(library.selection) == 6
+
+
+def test_shift_arrows_extend_a_checked_run(grid):
+    view, model, controller, library = grid
+    rows = photo_rows(model)
+    controller.check_all([model.rows[rows[0]].element.path, model.rows[rows[1]].element.path])
+    view.setCurrentIndex(model.index(rows[1]))  # End of the run; the next one is unchecked.
+    _press(view, Qt.Key.Key_Right)
+    _press(view, Qt.Key.Key_Right)
+    _release_shift(view)
+    assert names(library) == ["p2.jpg", "p3.jpg", "p4.jpg", "p5.jpg"]
 
 
 def test_space_checks_the_current_photo(grid):

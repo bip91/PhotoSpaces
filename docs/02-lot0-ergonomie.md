@@ -120,7 +120,7 @@ Deux garde-fous : toute fonction avancée s'atteint à partir d'un élément de 
 
 | Notion | Définition | Ce que voit l'utilisateur |
 | --- | --- | --- |
-| Sélection | Les photos cochées : ce sur quoi portera l'action de la barre du bas. Un clic sur la pastille coche ou décoche, sans touche à tenir ; en plus, pour l'utilisateur avancé, Ctrl-clic, Maj-clic (plage) et Maj + flèches. Elle survit à la navigation, et Ctrl-Z annule aussi une modification de la sélection | Une case sur chaque vignette ; en bas, « 6 photos cochées, dont 2 hors de cette vue » et un lien pour les voir |
+| Sélection | Les photos cochées : ce sur quoi portera l'action de la barre du bas. Un clic sur la pastille coche ou décoche, sans touche à tenir ; en plus, pour l'utilisateur avancé, Ctrl-clic, Maj-clic (la plage prend l'état de la dernière photo touchée, pour cocher comme pour décocher) et Maj + flèches (décochent dans une série cochée, cochent sinon). Elle survit à la navigation, et Ctrl-Z annule aussi une modification de la sélection | Une case sur chaque vignette ; en bas, « 6 photos cochées, dont 2 hors de cette vue » et un lien pour les voir |
 | Marques portées par la photo | Corbeille (récupérable 30 jours) et Préférée (★, facultative). Plus de « garder » : c'est l'état par défaut. Plus d'état « à traiter » : « Derniers imports » suffit | ★ sur la vignette ; la corbeille dans l'arbre, avec son nombre |
 | Actions | Ce que je fais aux photos cochées : créer un album, ajouter à, retoucher, marquer préférées, corbeille, traitement par lot… | Barre du bas : outils de sélection (Tout cocher, Inverser, Tout décocher), puis les actions, la corbeille toujours à droite |
 
