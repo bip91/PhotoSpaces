@@ -1,0 +1,98 @@
+"""Small icons drawn with QPainter: no dependency on fonts or emoji."""
+
+from __future__ import annotations
+
+import math
+
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QPolygonF
+
+
+def _pen(colour: QColor, width: float, round_join: bool = False) -> QPen:
+    pen = QPen(colour, width)
+    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+    if round_join:
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+    return pen
+
+
+def star(painter: QPainter, rect: QRectF, colour: QColor, filled: bool = True) -> None:
+    centre = rect.center()
+    outer = min(rect.width(), rect.height()) / 2
+    inner = outer * 0.45
+    points = []
+    for i in range(10):
+        radius = outer if i % 2 == 0 else inner
+        angle = -math.pi / 2 + i * math.pi / 5
+        points.append(QPointF(centre.x() + radius * math.cos(angle), centre.y() + radius * math.sin(angle)))
+    painter.save()
+    painter.setPen(QPen(colour, 1.6))
+    painter.setBrush(colour if filled else Qt.BrushStyle.NoBrush)
+    painter.drawPolygon(QPolygonF(points))
+    painter.restore()
+
+
+def trash(painter: QPainter, rect: QRectF, colour: QColor) -> None:
+    s = min(rect.width(), rect.height())
+    x, y = rect.center().x() - s / 2, rect.center().y() - s / 2
+    painter.save()
+    painter.setPen(_pen(colour, max(1.5, s / 11)))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.drawLine(QPointF(x + s * 0.12, y + s * 0.22), QPointF(x + s * 0.88, y + s * 0.22))
+    painter.drawLine(QPointF(x + s * 0.38, y + s * 0.1), QPointF(x + s * 0.62, y + s * 0.1))
+    body = QPainterPath()
+    body.moveTo(x + s * 0.22, y + s * 0.3)
+    body.lineTo(x + s * 0.28, y + s * 0.92)
+    body.lineTo(x + s * 0.72, y + s * 0.92)
+    body.lineTo(x + s * 0.78, y + s * 0.3)
+    painter.drawPath(body)
+    painter.drawLine(QPointF(x + s * 0.43, y + s * 0.42), QPointF(x + s * 0.45, y + s * 0.8))
+    painter.drawLine(QPointF(x + s * 0.57, y + s * 0.42), QPointF(x + s * 0.55, y + s * 0.8))
+    painter.restore()
+
+
+def expand(painter: QPainter, rect: QRectF, colour: QColor) -> None:
+    s = min(rect.width(), rect.height())
+    x, y = rect.center().x() - s / 2, rect.center().y() - s / 2
+    painter.save()
+    painter.setPen(_pen(colour, max(1.5, s / 11)))
+    a, b = 0.15, 0.42
+    for (cx, cy, dx, dy) in ((a, a, 1, 1), (1 - a, a, -1, 1), (a, 1 - a, 1, -1), (1 - a, 1 - a, -1, -1)):
+        px, py = x + s * cx, y + s * cy
+        painter.drawLine(QPointF(px, py), QPointF(px + dx * s * (b - a), py))
+        painter.drawLine(QPointF(px, py), QPointF(px, py + dy * s * (b - a)))
+    painter.restore()
+
+
+def dots(painter: QPainter, rect: QRectF, colour: QColor) -> None:
+    s = min(rect.width(), rect.height())
+    painter.save()
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(colour)
+    r = s * 0.09
+    for i in (-1, 0, 1):
+        painter.drawEllipse(QPointF(rect.center().x() + i * s * 0.3, rect.center().y()), r, r)
+    painter.restore()
+
+
+def check(painter: QPainter, rect: QRectF, colour: QColor) -> None:
+    s = min(rect.width(), rect.height())
+    x, y = rect.center().x() - s / 2, rect.center().y() - s / 2
+    painter.save()
+    painter.setPen(_pen(colour, max(2.0, s / 7), round_join=True))
+    painter.drawPolyline(QPolygonF([QPointF(x + s * 0.22, y + s * 0.52),
+                                    QPointF(x + s * 0.42, y + s * 0.72),
+                                    QPointF(x + s * 0.78, y + s * 0.3)]))
+    painter.restore()
+
+
+def restore_arrow(painter: QPainter, rect: QRectF, colour: QColor) -> None:
+    s = min(rect.width(), rect.height())
+    x, y = rect.center().x() - s / 2, rect.center().y() - s / 2
+    painter.save()
+    painter.setPen(_pen(colour, max(1.5, s / 10)))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.drawArc(QRectF(x + s * 0.2, y + s * 0.2, s * 0.6, s * 0.6), 90 * 16, 270 * 16)
+    painter.drawLine(QPointF(x + s * 0.5, y + s * 0.2), QPointF(x + s * 0.36, y + s * 0.08))
+    painter.drawLine(QPointF(x + s * 0.5, y + s * 0.2), QPointF(x + s * 0.36, y + s * 0.32))
+    painter.restore()
