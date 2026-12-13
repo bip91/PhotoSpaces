@@ -1,0 +1,122 @@
+"""Background work: thumbnails, folder scans, capture dates.
+
+Workers only read files and return results through signals; the library
+is changed on the main thread only.
+"""
+
+from __future__ import annotations
+
+from collections import OrderedDict
+from pathlib import Path
+
+from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal
+from PySide6.QtGui import QImage, QPixmap
+
+from photospaces.core import ThumbnailCache
+from photospaces.core import exif
+from photospaces.core.scan import iter_files
+
+DATE_BATCH = 200
+
+
+class _ThumbSignals(QObject):
+    done = Signal(str, QImage)
+
+
+class _ThumbJob(QRunnable):
+    def __init__(self, cache: ThumbnailCache, path: Path, signals: _ThumbSignals) -> None:
+        super().__init__()
+        self.cache, self.path, self.signals = cache, path, signals
+
+    def run(self) -> None:
+        thumb = self.cache.get(self.path)
+        image = QImage(str(thumb)) if thumb else QImage()
+        self.signals.done.emit(str(self.path), image)
+
+
+class ThumbnailLoader(QObject):
+    """Thumbnails on demand: the most recently asked is made first."""
+
+    ready = Signal(object)  # Path
+
+    def __init__(self, cache: ThumbnailCache, capacity: int = 3000, parent=None) -> None:
+        super().__init__(parent)
+        self.cache = cache
+        self.capacity = capacity
+        self.pool = QThreadPool(self)
+        self.pool.setMaxThreadCount(max(2, QThreadPool.globalInstance().maxThreadCount() - 1))
+        self._pixmaps: OrderedDict[Path, QPixmap | None] = OrderedDict()
+        self._pending: set[Path] = set()
+        self._priority = 0
+        self._signals = _ThumbSignals()
+        self._signals.done.connect(self._on_done)
+
+    def pixmap(self, path: Path) -> QPixmap | None:
+        """The thumbnail if ready; otherwise None, and it is requested."""
+        if path in self._pixmaps:
+            self._pixmaps.move_to_end(path)
+            return self._pixmaps[path]
+        if path not in self._pending:
+            self._pending.add(path)
+            self._priority = min(self._priority + 1, 2**30)
+            self.pool.start(_ThumbJob(self.cache, path, self._signals), self._priority)
+        return None
+
+    def is_failed(self, path: Path) -> bool:
+        return path in self._pixmaps and self._pixmaps[path] is None
+
+    def cancel_pending(self) -> None:
+        """Forget queued requests (e.g. when the view changes)."""
+        self.pool.clear()
+        self._pending.clear()
+
+    def wait(self, msecs: int = -1) -> bool:
+        return self.pool.waitForDone(msecs)
+
+    def _on_done(self, path_text: str, image: QImage) -> None:
+        path = Path(path_text)
+        self._pending.discard(path)
+        self._pixmaps[path] = None if image.isNull() else QPixmap.fromImage(image)
+        while len(self._pixmaps) > self.capacity:
+            self._pixmaps.popitem(last=False)
+        self.ready.emit(path)
+
+
+class _ScanSignals(QObject):
+    scanned = Signal(object, object)  # root, list of (path, stat)
+
+
+class ScanJob(QRunnable):
+    def __init__(self, root: Path) -> None:
+        super().__init__()
+        self.root = root
+        self.signals = _ScanSignals()
+
+    def run(self) -> None:
+        self.signals.scanned.emit(self.root, list(iter_files(self.root)))
+
+
+class _DateSignals(QObject):
+    batch = Signal(object)  # list of (path, datetime | None)
+    finished = Signal()
+
+
+class DatesJob(QRunnable):
+    def __init__(self, paths: list[Path]) -> None:
+        super().__init__()
+        self.paths = paths
+        self.cancelled = False
+        self.signals = _DateSignals()
+
+    def run(self) -> None:
+        batch = []
+        for path in self.paths:
+            if self.cancelled:
+                break
+            batch.append((path, exif.read_capture_date(path)))
+            if len(batch) >= DATE_BATCH:
+                self.signals.batch.emit(batch)
+                batch = []
+        if batch:
+            self.signals.batch.emit(batch)
+        self.signals.finished.emit()
