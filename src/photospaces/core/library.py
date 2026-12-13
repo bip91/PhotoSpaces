@@ -39,6 +39,7 @@ class Library:
         self._elements: dict[Path, Element] = {}
         self._trashes: dict[Path, Trash] = {}
         self._pending_dates: set[Path] = set()
+        self.favorites: set[Path] = set()
 
     # -- folders ------------------------------------------------------------
 
@@ -69,6 +70,7 @@ class Library:
                 self._elements[element.path] = element
                 if not date_read:
                     self._pending_dates.add(element.path)
+            self.favorites |= self.index.load_favorites(root)
         return root
 
     def refresh(
@@ -128,6 +130,7 @@ class Library:
             del self._elements[path]
         self._pending_dates.difference_update(gone)
         self.selection.uncheck(gone)
+        self.favorites = {p for p in self.favorites if not p.is_relative_to(root)}
 
     def root_of(self, path: Path) -> Path | None:
         for root in self.roots:
@@ -169,6 +172,27 @@ class Library:
         if self.index is not None and recorded:
             self.index.set_dates(recorded)
         return updated
+
+    # -- marks --------------------------------------------------------------
+
+    def is_favorite(self, path: Path) -> bool:
+        return path in self.favorites
+
+    def set_favorite(self, paths: Iterable[Path], favorite: bool) -> None:
+        """The ★ mark. Kept through trash and restore."""
+        by_root: dict[Path, list[Path]] = {}
+        for path in paths:
+            root = self.root_of(path)
+            if root is None:
+                continue
+            by_root.setdefault(root, []).append(path)
+            if favorite:
+                self.favorites.add(path)
+            else:
+                self.favorites.discard(path)
+        if self.index is not None:
+            for root, items in by_root.items():
+                self.index.set_favorites(root, items, favorite)
 
     # -- trash --------------------------------------------------------------
 
