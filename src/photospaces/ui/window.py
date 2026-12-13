@@ -3,6 +3,7 @@ middle, the selection and its verbs at the bottom."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from PySide6.QtCore import QSettings, QTimer, QUrl, Qt
@@ -19,6 +20,7 @@ from photospaces.core import (
     RecentSource, ThumbnailCache, TrashSource, View,
 )
 
+from photospaces.core.actions import ActionContext, ActionSuggester, Invocation, remember
 from photospaces.core.suggest import Suggester
 from photospaces.core.views import collection_members
 
@@ -189,6 +191,9 @@ class MainWindow(QMainWindow):
         redo = QShortcut(QKeySequence.StandardKey.Redo, self)
         redo.setContext(Qt.ShortcutContext.ApplicationShortcut)
         redo.activated.connect(stack.redo)
+        to_actions = QShortcut(QKeySequence("Ctrl+K"), self)
+        to_actions.setContext(Qt.ShortcutContext.ApplicationShortcut)
+        to_actions.activated.connect(lambda: self.actions.action_line.input.setFocus())
 
         g = self.grid
         g.toggle_one.connect(c.toggle)
@@ -212,6 +217,9 @@ class MainWindow(QMainWindow):
         a.empty_trash.connect(self.empty_trash)
         a.add_to_album.connect(self.add_to_album)
         a.remove_from_album.connect(self.remove_checked_from_album)
+        a.action_line.suggester_provider = self.action_suggester
+        a.action_line.run.connect(self.run_action)
+        self.action_history = self._load_action_history()
 
     # -- views --------------------------------------------------------------
 
@@ -310,6 +318,8 @@ class MainWindow(QMainWindow):
         current = self._collection_of(self.view)
         self.actions.set_albums(self.library.collections.albums(),
                                 current.id if current is not None and current.is_album else None)
+        if hasattr(self, "action_history"):
+            self.actions.action_line.refresh()
 
     def _update_undo(self, *_args) -> None:
         stack = self.controller.undo_stack
@@ -491,6 +501,79 @@ class MainWindow(QMainWindow):
             f"Dossier : {element.folder}")
         box.addButton("Fermer", QMessageBox.ButtonRole.AcceptRole)
         box.exec()
+
+    # -- the action line --------------------------------------------------------
+
+    def _load_action_history(self) -> list[Invocation]:
+        try:
+            items = json.loads(self.settings.value("actions/history", "[]") or "[]")
+            return [Invocation.from_dict(item) for item in items]
+        except (ValueError, KeyError, TypeError):
+            return []
+
+    def action_suggester(self) -> ActionSuggester:
+        current = self._collection_of(self.view)
+        context = ActionContext(
+            checked=sum(1 for p in self.library.selection if self.library.get(p) is not None),
+            trash_mode=self.trash_mode,
+            albums=tuple((a.id, a.name) for a in self.library.collections.albums()),
+            current_album=(current.id, current.name) if current is not None and current.is_album
+            else None,
+            can_save_search=self.search.save_button.isVisibleTo(self.search),
+            can_undo=self.controller.undo_stack.canUndo(),
+        )
+        return ActionSuggester(context, self.action_history)
+
+    def run_action(self, invocation: Invocation) -> None:
+        """Run what the action line, its menu or a quick button chose."""
+        c, paths = self.controller, self._checked_paths()
+        action, argument = invocation.action, invocation.argument
+        remembered: Invocation | None = invocation
+        if action == "large":
+            self.open_checked_large()
+        elif action == "show_checked":
+            self.panel.select("checked")
+        elif action in ("favorite", "unfavorite"):
+            c.set_favorite(paths, action == "favorite")
+        elif action == "album_add":
+            c.add_to_album(argument, paths)
+        elif action == "album_new":
+            name = argument or self._ask_name(
+                "Nouvel album", f"Nom de l'album ({plural(len(paths), 'photo')}) :", "",
+                "Créer l'album")
+            remembered = None
+            if name:
+                album = c.create_album(name, paths)
+                # Again later means « add to this album », not a second album.
+                remembered = Invocation("album_add", album.id, f"Ajouter à « {album.name} »")
+        elif action == "album_remove":
+            c.remove_from_album(argument, paths)
+        elif action == "save_search":
+            self.save_search()
+        elif action == "check_all":
+            c.check_all(e.path for e in self.model.elements())
+        elif action == "invert":
+            c.invert(e.path for e in self.model.elements())
+        elif action == "clear":
+            c.clear_selection()
+        elif action == "trash":
+            self.trash(list(self.library.selection))
+        elif action == "restore":
+            self.restore(None)
+        elif action == "empty_trash":
+            self.empty_trash()
+        elif action == "open_folder":
+            self.ask_folder()
+        elif action in ("bigger", "smaller"):
+            self.change_font_size(1 if action == "bigger" else -1)
+        elif action == "undo":
+            c.undo_stack.undo()
+            remembered = None
+        if remembered is not None:
+            self.action_history = remember(self.action_history, remembered)
+            self.settings.setValue("actions/history",
+                                   json.dumps([i.to_dict() for i in self.action_history]))
+        self.actions.action_line.refresh()
 
     # -- collections ----------------------------------------------------------
 
