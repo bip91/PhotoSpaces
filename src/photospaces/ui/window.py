@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
 )
 
 from photospaces.core import (
+    AllSource,
     CheckedSource, FolderSource, Library, Query, RecentSource, ThumbnailCache, TrashSource, View,
 )
 
@@ -40,6 +41,16 @@ def view_key(view: View) -> str:
     return "all"
 
 
+def view_tag(view: View) -> str | None:
+    """The tag that stands for the view in the search bar; None for all photos."""
+    source = view.source
+    if isinstance(source, AllSource):
+        return None
+    if isinstance(source, FolderSource):
+        return f"Dossier : {source.folder.name}"
+    return view.label
+
+
 class MainWindow(QMainWindow):
     def __init__(self, library: Library, thumbnails: ThumbnailCache) -> None:
         super().__init__()
@@ -48,7 +59,7 @@ class MainWindow(QMainWindow):
         self.library = library
         self.controller = Controller(library, self)
         self.loader = ThumbnailLoader(thumbnails, parent=self)
-        self.view = View(RecentSource())
+        self.view = View(AllSource())
         self.query = Query()
         self._big_view: BigView | None = None
 
@@ -76,12 +87,14 @@ class MainWindow(QMainWindow):
         top_layout = QHBoxLayout(top)
         top_layout.setContentsMargins(20, 10, 20, 10)
         top_layout.setSpacing(12)
-        self.title = QLabel()
-        self.title.setObjectName("appTitle")
-        self.title.setMinimumWidth(160)
-        top_layout.addWidget(self.title)
+        title = QLabel("Photothèque")
+        title.setObjectName("appTitle")
+        top_layout.addWidget(title)
         self.search = SearchBar()
         self.search.query_changed.connect(self.set_query)
+        # The view chosen on the left is the first tag; its cross searches everywhere.
+        self.search.view_removed.connect(lambda: self.set_view(View(AllSource())))
+        self.search.cleared.connect(lambda: self.set_view(View(AllSource())))
         top_layout.addWidget(self.search, 1)
         self.undo_button = QPushButton("Annuler")
         self.undo_button.setAccessibleName("Annuler la dernière action")
@@ -190,7 +203,7 @@ class MainWindow(QMainWindow):
     def set_view(self, view: View) -> None:
         self.view = view
         self.loader.cancel_pending()
-        self.title.setText(view.label)
+        self.search.set_view_label(view_tag(view))
         self.grid.trash_mode = self.trash_mode
         self.refresh(keep_position=False)
         self.panel.rebuild(self.library, view_key(view))
@@ -318,7 +331,7 @@ class MainWindow(QMainWindow):
             return
         self.controller.close_folder(root)
         self._save_folders()
-        self.set_view(View(RecentSource()))
+        self.set_view(View(AllSource()))
 
     def _save_folders(self) -> None:
         self.settings.setValue("folders", [str(r) for r in self.library.roots])
