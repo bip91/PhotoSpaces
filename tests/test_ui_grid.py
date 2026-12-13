@@ -1,4 +1,4 @@
-"""Fast checking in the grid: Ctrl-click, Shift-click, Shift + arrows."""
+"""Fast checking in the grid, as in a file manager, without ever clearing other checks."""
 
 import os
 from datetime import datetime, timedelta
@@ -43,7 +43,7 @@ def grid(app, tmp_path):
     view.setModel(model)
     model.set_elements(View(AllSource()).elements(library))
     view.toggle_one.connect(controller.toggle)
-    view.set_range.connect(controller.set_range)
+    view.apply_selection.connect(controller.set_selection)
     view.resize(900, 700)
     view.show()
     QTest.qWaitForWindowExposed(view)
@@ -88,25 +88,6 @@ def test_ctrl_click_toggles_once(grid):
     assert names(library) == []
 
 
-def test_shift_click_checks_a_range(grid):
-    view, model, _, library = grid
-    rows = photo_rows(model)
-    QTest.mouseClick(view.viewport(), LEFT, CTRL, centre(view, rows[1]))
-    QTest.mouseClick(view.viewport(), LEFT, SHIFT, centre(view, rows[4]))
-    assert names(library) == ["p1.jpg", "p2.jpg", "p3.jpg", "p4.jpg"]
-
-
-def test_shift_click_unchecks_a_range_after_an_uncheck(grid):
-    view, model, _, library = grid
-    rows = photo_rows(model)
-    QTest.mouseClick(view.viewport(), LEFT, CTRL, centre(view, rows[0]))
-    QTest.mouseClick(view.viewport(), LEFT, SHIFT, centre(view, rows[5]))
-    assert len(library.selection) == 6
-    QTest.mouseClick(view.viewport(), LEFT, CTRL, centre(view, rows[1]))  # Uncheck one...
-    QTest.mouseClick(view.viewport(), LEFT, SHIFT, centre(view, rows[4]))  # ...then the range.
-    assert names(library) == ["p0.jpg", "p5.jpg"]
-
-
 def _press(view, key, modifiers=SHIFT):
     QtWidgets.QApplication.sendEvent(view, QKeyEvent(QEvent.Type.KeyPress, key, modifiers))
 
@@ -116,44 +97,70 @@ def _release_shift(view):
         view, QKeyEvent(QEvent.Type.KeyRelease, Qt.Key.Key_Shift, Qt.KeyboardModifier.NoModifier))
 
 
-def test_shift_arrows_check_and_undo_in_one_step(grid):
+def click(view, row, modifiers=Qt.KeyboardModifier.NoModifier):
+    QTest.mouseClick(view.viewport(), LEFT, modifiers, centre(view, row))
+
+
+def test_plain_click_and_arrows_never_change_checks(grid):
     view, model, controller, library = grid
-    view.setCurrentIndex(model.index(photo_rows(model)[0]))
+    rows = photo_rows(model)
+    controller.toggle(model.rows[rows[5]].element.path)
+    click(view, rows[1])
+    _press(view, Qt.Key.Key_Right, Qt.KeyboardModifier.NoModifier)
+    assert view.currentIndex().row() == rows[2]
+    assert names(library) == ["p0.jpg"]
+
+
+def test_shift_click_checks_from_the_clicked_photo_and_keeps_others(grid):
+    view, model, controller, library = grid
+    rows = photo_rows(model)
+    controller.toggle(model.rows[rows[5]].element.path)  # Checked elsewhere.
+    click(view, rows[0])  # Anchor, nothing checked.
+    click(view, rows[2], SHIFT)
+    assert names(library) == ["p0.jpg", "p3.jpg", "p4.jpg", "p5.jpg"]
+    click(view, rows[1], SHIFT)  # Same anchor, shorter range: p3 is given back.
+    assert names(library) == ["p0.jpg", "p4.jpg", "p5.jpg"]
+
+
+def test_ctrl_shift_unchecks_a_range_from_an_unchecked_anchor(grid):
+    view, model, controller, library = grid
+    rows = photo_rows(model)
+    controller.check_all(e.path for e in model.elements())
+    click(view, rows[1], CTRL)  # Uncheck: the anchor now unchecks.
+    click(view, rows[4], SHIFT)
+    assert names(library) == ["p0.jpg", "p5.jpg"]
+
+
+def test_shift_arrows_grow_and_shrink_in_one_undo_step(grid):
+    view, model, controller, library = grid
+    rows = photo_rows(model)
+    click(view, rows[0])
     for _ in range(3):  # Shift held down for the whole gesture, as a hand does it.
         _press(view, Qt.Key.Key_Right)
-    _release_shift(view)
     assert names(library) == ["p2.jpg", "p3.jpg", "p4.jpg", "p5.jpg"]
-    _press(view, Qt.Key.Key_Right)  # Shift pressed again: a second gesture.
+    _press(view, Qt.Key.Key_Left)  # Going back gives back the last one.
     _release_shift(view)
-    assert names(library) == ["p1.jpg", "p2.jpg", "p3.jpg", "p4.jpg", "p5.jpg"]
-    controller.undo_stack.undo()
-    assert names(library) == ["p2.jpg", "p3.jpg", "p4.jpg", "p5.jpg"]
+    assert names(library) == ["p3.jpg", "p4.jpg", "p5.jpg"]
     controller.undo_stack.undo()
     assert names(library) == []
 
 
-def test_shift_arrows_uncheck_inside_a_checked_run(grid):
+def test_ctrl_arrows_move_without_moving_the_anchor(grid):
     view, model, controller, library = grid
     rows = photo_rows(model)
-    controller.check_all(e.path for e in model.elements())
-    view.setCurrentIndex(model.index(rows[1]))
-    for _ in range(2):
-        _press(view, Qt.Key.Key_Right)
-    _release_shift(view)
-    assert names(library) == ["p0.jpg", "p1.jpg", "p5.jpg"]
-    controller.undo_stack.undo()
+    click(view, rows[0], CTRL)  # p5 checked, anchor.
+    _press(view, Qt.Key.Key_Right, CTRL)
+    _press(view, Qt.Key.Key_Right, CTRL)
+    _press(view, Qt.Key.Key_Space, CTRL)  # p3 checked, new anchor.
+    assert names(library) == ["p3.jpg", "p5.jpg"]
+
+
+def test_ctrl_a_checks_the_view(grid):
+    view, model, controller, library = grid
+    _press(view, Qt.Key.Key_A, CTRL)
     assert len(library.selection) == 6
-
-
-def test_shift_arrows_extend_a_checked_run(grid):
-    view, model, controller, library = grid
-    rows = photo_rows(model)
-    controller.check_all([model.rows[rows[0]].element.path, model.rows[rows[1]].element.path])
-    view.setCurrentIndex(model.index(rows[1]))  # End of the run; the next one is unchecked.
-    _press(view, Qt.Key.Key_Right)
-    _press(view, Qt.Key.Key_Right)
-    _release_shift(view)
-    assert names(library) == ["p2.jpg", "p3.jpg", "p4.jpg", "p5.jpg"]
+    controller.undo_stack.undo()
+    assert names(library) == []
 
 
 def test_space_checks_the_current_photo(grid):
