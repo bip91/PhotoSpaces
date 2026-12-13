@@ -242,7 +242,8 @@ class Slot(QWidget):
 
 class BigView(QDialog):
     def __init__(self, controller, paths: list[Path], start: Path | None, title: str,
-                 parent=None) -> None:
+                 parent=None, per_page: int | None = None) -> None:
+        """``per_page``: imposed (1 from a thumbnail), else the last one chosen."""
         super().__init__(parent)
         self.setObjectName("bigView")
         self.setWindowTitle("Photothèque — vue en grand")
@@ -252,7 +253,7 @@ class BigView(QDialog):
         self.loader = ImageLoader(self)
         self.loader.ready.connect(self._image_ready)
         self.settings = QSettings()
-        self.per_page = int(self.settings.value("viewer/per_page", 2))
+        self.per_page = per_page or int(self.settings.value("viewer/per_page", 2))
         if self.per_page not in (1, 2, 4):
             self.per_page = 2
         self.first = start if start is not None else (self.order[0] if self.order else None)
