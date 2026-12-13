@@ -22,6 +22,8 @@ def window(app, tmp_path, monkeypatch):
     make_photo(root / "Noël" / "c.jpg", datetime(2019, 12, 24))
     library = Library()
     library.open_folder(root)
+    from PySide6.QtCore import QSettings
+    QSettings().remove("actions/history")  # Each test starts with no history.
     w = MainWindow(library, ThumbnailCache(tmp_path / "cache"))
     answers = []
     monkeypatch.setattr(w, "_ask_name", lambda *args: answers.pop(0) if answers else None)

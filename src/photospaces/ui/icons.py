@@ -127,6 +127,91 @@ def rule(painter: QPainter, rect: QRectF, colour: QColor) -> None:
     painter.restore()
 
 
+def _box(painter: QPainter, rect: QRectF, colour: QColor) -> tuple[float, float, float]:
+    s = min(rect.width(), rect.height())
+    x, y = rect.center().x() - s / 2, rect.center().y() - s / 2
+    painter.setPen(_pen(colour, max(1.5, s / 11)))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.drawRoundedRect(QRectF(x + s * 0.14, y + s * 0.14, s * 0.72, s * 0.72), s * 0.14, s * 0.14)
+    return x, y, s
+
+
+def check_all(painter: QPainter, rect: QRectF, colour: QColor) -> None:
+    """A ticked box."""
+    painter.save()
+    x, y, s = _box(painter, rect, colour)
+    painter.setPen(_pen(colour, max(1.8, s / 9), round_join=True))
+    painter.drawPolyline(QPolygonF([QPointF(x + s * 0.32, y + s * 0.5), QPointF(x + s * 0.45, y + s * 0.63),
+                                    QPointF(x + s * 0.7, y + s * 0.36)]))
+    painter.restore()
+
+
+def invert(painter: QPainter, rect: QRectF, colour: QColor) -> None:
+    """A box, half filled."""
+    painter.save()
+    x, y, s = _box(painter, rect, colour)
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(colour)
+    painter.drawPolygon(QPolygonF([QPointF(x + s * 0.84, y + s * 0.16), QPointF(x + s * 0.84, y + s * 0.84),
+                                   QPointF(x + s * 0.16, y + s * 0.84)]))
+    painter.restore()
+
+
+def uncheck_all(painter: QPainter, rect: QRectF, colour: QColor) -> None:
+    """An empty box."""
+    painter.save()
+    _box(painter, rect, colour)
+    painter.restore()
+
+
+def album_remove(painter: QPainter, rect: QRectF, colour: QColor) -> None:
+    """The album, with a minus."""
+    album(painter, rect, colour)
+    s = min(rect.width(), rect.height())
+    x, y = rect.center().x() - s / 2, rect.center().y() - s / 2
+    painter.save()
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor("white"))
+    painter.drawEllipse(QRectF(x + s * 0.56, y + s * 0.56, s * 0.42, s * 0.42))
+    painter.setPen(_pen(colour, max(1.6, s / 10)))
+    painter.drawLine(QPointF(x + s * 0.66, y + s * 0.77), QPointF(x + s * 0.88, y + s * 0.77))
+    painter.restore()
+
+
+def repeat(painter: QPainter, rect: QRectF, colour: QColor) -> None:
+    """A loop of two arrows: do it again (not « Tout remettre »'s arrow)."""
+    s = min(rect.width(), rect.height())
+    x, y = rect.center().x() - s / 2, rect.center().y() - s / 2
+    painter.save()
+    painter.setPen(_pen(colour, max(1.5, s / 10), round_join=True))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    top, bottom = y + s * 0.3, y + s * 0.7
+    path = QPainterPath(QPointF(x + s * 0.18, y + s * 0.55))
+    path.lineTo(x + s * 0.18, top + s * 0.1)
+    path.quadTo(x + s * 0.18, top, x + s * 0.3, top)
+    path.lineTo(x + s * 0.8, top)
+    painter.drawPath(path)
+    painter.drawPolyline(QPolygonF([QPointF(x + s * 0.68, top - s * 0.12), QPointF(x + s * 0.8, top),
+                                    QPointF(x + s * 0.68, top + s * 0.12)]))
+    path = QPainterPath(QPointF(x + s * 0.82, y + s * 0.45))
+    path.lineTo(x + s * 0.82, bottom - s * 0.1)
+    path.quadTo(x + s * 0.82, bottom, x + s * 0.7, bottom)
+    path.lineTo(x + s * 0.2, bottom)
+    painter.drawPath(path)
+    painter.drawPolyline(QPolygonF([QPointF(x + s * 0.32, bottom - s * 0.12), QPointF(x + s * 0.2, bottom),
+                                    QPointF(x + s * 0.32, bottom + s * 0.12)]))
+    painter.restore()
+
+
+def large(painter: QPainter, rect: QRectF, colour: QColor) -> None:
+    expand(painter, rect, colour)
+
+
+def favorite(painter: QPainter, rect: QRectF, colour: QColor) -> None:
+    from . import style
+    star(painter, rect, QColor(style.STAR))
+
+
 def make_icon(draw, colour: str, size: int = 20):
     """A QIcon from one of the drawing functions above."""
     from PySide6.QtGui import QIcon, QPixmap

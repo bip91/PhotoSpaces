@@ -175,6 +175,7 @@ Le décodage HEVC (HEIC) reste couvert par des brevets même avec du code libre 
 - [ ] Identité d'une photo : empreinte du fichier entier, ou des seuls pixels si l'intégration du XMP dans les originaux est activée ?
 - [ ] Langage du moteur : Python ou Rust, à trancher après la preuve de concept.
 - [ ] Mise à jour du logiciel chez un utilisateur peu technique : automatique, ou pilotée à distance par le proche qui l'a installé ?
+- [ ] **Modèle objet des espaces, à reprendre dans la partie Architecture** (noté le 13/12/2026, hors POC ergonomie). La colonne de gauche devient une hiérarchie d'objets typés qui tient compte des univers. Tout nœud est un espace : il sait ce qu'il contient (éléments, sous-espaces), porte ses propres verbes et sert de cible. Les dossiers en sont une spécialisation, les collections (albums, règles) un type d'espace, comme la corbeille et la sélection ; personnes et lieux suivront, avec les traits. À trancher : ce qu'est un univers (familles d'objets : Photos, Personnes, Lieux ; univers créés par l'utilisateur : Famille, Travail ; ou les deux). Dans le POC, la colonne, les étiquettes de vue et les actions sont encore des cas particuliers de l'interface.
 - [ ] Banc d'essai des outils existants (digiKam, Immich, PhotoPrism, Mylio, Excire, Tonfotos) : à mener avant de développer, pour confirmer qu'aucun ne répond déjà au besoin.
 
 ## Au-delà de la photo : d'autres types d'éléments

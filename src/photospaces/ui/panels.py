@@ -5,11 +5,11 @@ from __future__ import annotations
 from collections import Counter
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QPoint, QRect, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QLineEdit, QMenu, QProgressBar, QPushButton, QSizePolicy,
-    QTreeWidget,
+    QToolButton, QTreeWidget,
     QTreeWidgetItem, QVBoxLayout, QWidget,
 )
 
@@ -530,15 +530,15 @@ class ActionBar(QWidget):
         outside.addStretch()
         summary.addLayout(outside)
         tools = QHBoxLayout()
-        tools.setSpacing(6)
-        for text, signal in (("Tout cocher", self.check_all), ("Inverser", self.invert),
-                             ("Tout décocher", self.clear)):
-            button = QPushButton(text)
-            button.setObjectName("small")
+        tools.setSpacing(2)
+        self.check_all_button = _tool("Tout cocher", icons.check_all, "Cocher toutes les photos affichées")
+        self.invert_button = _tool("Inverser", icons.invert,
+                                   "Cocher celles qui ne le sont pas, décocher les autres")
+        self.clear_button = _tool("Tout décocher", icons.uncheck_all, "Ne plus rien cocher, nulle part")
+        for button, signal in ((self.check_all_button, self.check_all),
+                               (self.invert_button, self.invert), (self.clear_button, self.clear)):
             button.clicked.connect(signal)
             tools.addWidget(button)
-            setattr(self, {"Tout cocher": "check_all_button", "Inverser": "invert_button",
-                           "Tout décocher": "clear_button"}[text], button)
         tools.addStretch()
         summary.addLayout(tools)
         summary_widget = QWidget()
@@ -552,45 +552,49 @@ class ActionBar(QWidget):
         line.setStyleSheet(f"color: {style.BORDER};")
         layout.addWidget(line)
 
+        # The verbs of the selection: an icon and a short word under it,
+        # nothing hidden behind a hover.
         right = QVBoxLayout()
-        right.setSpacing(8)
-        top = QHBoxLayout()
-        top.setSpacing(10)
-        self.actions_label = QLabel("Avec les photos cochées :")
-        self.actions_label.setObjectName("muted")
-        top.addWidget(self.actions_label)
+        right.setSpacing(6)
         self.action_line = ActionLine()
-        top.addWidget(self.action_line, 1)
-        right.addLayout(top)
+        right.addWidget(self.action_line)
         buttons = QHBoxLayout()
-        buttons.setSpacing(10)
-        self.large_button = QPushButton("Voir en grand")
+        buttons.setSpacing(2)
+        self.large_button = _tool("En grand", icons.large, "Voir les photos cochées en grand")
         self.large_button.clicked.connect(self.large)
         buttons.addWidget(self.large_button)
-        self.favorite_button = QPushButton("★ Préférées")
+        self.favorite_button = _tool("Préférées", icons.favorite, "Marquer les photos cochées ★")
         self.favorite_button.clicked.connect(self.favorite)
         buttons.addWidget(self.favorite_button)
-        self.album_button = QPushButton("Album")
-        self.album_button.setObjectName("menuButton")
-        self.album_button.setToolTip("Ajouter les photos cochées à un album, ou en créer un")
+        self.album_button = _tool("Album ▾", icons.album,
+                                  "Ajouter les photos cochées à un album, ou en créer un")
         self.album_menu = QMenu(self.album_button)
         self.album_button.setMenu(self.album_menu)
+        self.album_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         buttons.addWidget(self.album_button)
-        self.remove_album_button = QPushButton("Retirer de l'album")
-        self.remove_album_button.setToolTip("Les photos restent partout ailleurs, intactes.")
+        self.remove_album_button = _tool("Retirer", icons.album_remove,
+                                         "Retirer de cet album : les photos restent partout "
+                                         "ailleurs, intactes")
         self.remove_album_button.clicked.connect(self.remove_from_album)
         self.remove_album_button.hide()
         buttons.addWidget(self.remove_album_button)
-        self.restore_button = QPushButton("Tout remettre en place")
+        self.more_button = _tool("Autres ▾", icons.dots, "Toutes les actions, par thème")
+        self.more_button.setMenu(self.action_line.menu)
+        self.more_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        buttons.addWidget(self.more_button)
+        self.restore_button = _tool("Tout remettre", icons.restore_arrow,
+                                    "Remettre en place tout ce qui est dans la corbeille")
         self.restore_button.clicked.connect(self.restore)
         buttons.addWidget(self.restore_button)
         buttons.addStretch()
-        self.trash_button = QPushButton("Corbeille")
-        self.trash_button.setObjectName("trash")
+        self.trash_button = _tool("Corbeille", icons.trash, "Mettre les photos cochées à la corbeille "
+                                  "(récupérables)", style.TRASH_DARK)
+        self.trash_button.setObjectName("toolTrash")
         self.trash_button.clicked.connect(self.trash)
         buttons.addWidget(self.trash_button)
-        self.empty_button = QPushButton("Vider la corbeille…")
-        self.empty_button.setObjectName("trash")
+        self.empty_button = _tool("Vider…", icons.trash, "Vider la corbeille : détruit "
+                                  "définitivement, après confirmation", style.TRASH_DARK)
+        self.empty_button.setObjectName("toolTrash")
         self.empty_button.clicked.connect(self.empty_trash)
         buttons.addWidget(self.empty_button)
         right.addLayout(buttons)
@@ -601,7 +605,7 @@ class ActionBar(QWidget):
                      trash_count: int) -> None:
         if trash_mode:
             self.count.setText(plural(trash_count, "élément") + " dans la corbeille")
-            self.outside.setText("Récupérables : rien n'est détruit avant « Vider la corbeille ».")
+            self.outside.setText("Rien n'est détruit avant « Vider ».")
             self.see_checked.hide()
         else:
             self.count.setText(f"{plural(checked, 'photo')} {'cochées' if checked > 1 else 'cochée'}")
@@ -611,7 +615,6 @@ class ActionBar(QWidget):
                        self.large_button, self.favorite_button, self.trash_button,
                        self.album_button):
             button.setVisible(not trash_mode)
-        self.actions_label.setText("Dans la corbeille :" if trash_mode else "Avec les photos cochées :")
         self.restore_button.setVisible(trash_mode)
         self.empty_button.setVisible(trash_mode)
         self.empty_button.setEnabled(trash_count > 0)
@@ -619,7 +622,10 @@ class ActionBar(QWidget):
         for button in (self.large_button, self.favorite_button, self.trash_button,
                        self.album_button, self.remove_album_button):
             button.setEnabled(checked > 0)
-        self.favorite_button.setText("Retirer des ★" if checked and all_favorite else "★ Préférées")
+        unmark = bool(checked) and all_favorite
+        self.favorite_button.setText("Plus ★" if unmark else "Préférées")
+        self.favorite_button.setToolTip("Retirer la ★ des photos cochées" if unmark
+                                        else "Marquer les photos cochées ★")
 
     def set_albums(self, albums: list, current_album: str | None) -> None:
         """The « Album » menu: existing albums, then a new one. In an album,
@@ -633,3 +639,16 @@ class ActionBar(QWidget):
                 menu.addAction(f"Ajouter à « {album.name} »",
                                lambda a=album.id: self.add_to_album.emit(a))
         self.remove_album_button.setVisible(current_album is not None)
+
+
+def _tool(text: str, draw, tooltip: str, colour: str = style.TEXT) -> QToolButton:
+    """An action of the bottom bar: its icon, and its word under it."""
+    button = QToolButton()
+    button.setObjectName("tool")
+    button.setText(text)
+    button.setToolTip(tooltip)
+    button.setIcon(icons.make_icon(draw, colour, 26))
+    button.setIconSize(QSize(26, 26))
+    button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+    button.setCursor(Qt.CursorShape.PointingHandCursor)
+    return button

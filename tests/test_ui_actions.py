@@ -21,18 +21,18 @@ def run_typed(w, text):
     return first
 
 
-def test_typed_action_makes_an_album_then_it_is_a_quick_button(window):
+def test_typed_action_makes_an_album_then_repeat_it(window):
     w, root, answers = window
     check(w, root / "Vacances" / "a.jpg")
     assert run_typed(w, "nouvel album Été") == "Nouvel album « Été »"
     (album,) = w.library.collections.albums()
     assert album.name == "Été" and album.paths == (root / "Vacances" / "a.jpg",)
     assert w.actions.action_line.input.text() == ""
-    # Remembered as « add to Été », offered as a quick button.
-    quick = w.actions.action_line.quick_buttons[0]
-    assert quick.isVisible() and quick.text() == "Ajouter à « Été »"
+    # Remembered as « add to Été »: repeated with other photos checked.
+    repeat = w.actions.action_line.repeat_button
+    assert w.actions.action_line._repeat_text == "Répéter : Ajouter à « Été »"
     check(w, root / "Noël" / "c.jpg")
-    quick.click()
+    repeat.click()
     assert w.library.collections.get(album.id).paths[-1] == root / "Noël" / "c.jpg"
 
 
@@ -69,3 +69,18 @@ def test_menu_lists_actions_by_theme(window):
     assert "Ranger" in texts and "Ajouter à un album…" in texts
     sub = next(a.menu() for a in line.menu.actions() if a.text() == "Ajouter à un album…")
     assert [a.text() for a in sub.actions()] == ["Ajouter à « Mamie »"]
+
+
+def test_repeat_needs_photos_and_lists_the_recent_ones(window):
+    w, root, answers = window
+    line = w.actions.action_line
+    assert not line.repeat_button.isEnabled()  # Nothing done yet.
+    check(w, root / "Noël" / "c.jpg")
+    run_typed(w, "étoile")
+    w.controller.clear_selection()
+    assert line._repeat_text == "Répéter : Marquer comme préférées ★"
+    line.repeat_button.click()  # Nothing checked: nothing happens.
+    line._fill_repeat_menu()
+    texts = [a.text() for a in line.repeat_menu.actions()]
+    assert texts == ["Répéter, avec les photos cochées :",
+                     "Marquer comme préférées ★  (cochez d'abord des photos)"]
