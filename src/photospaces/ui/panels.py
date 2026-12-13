@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import Counter
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QPoint, QRect, Qt, QTimer, Signal
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QLineEdit, QMenu, QProgressBar, QPushButton, QSizePolicy,
@@ -18,9 +18,10 @@ from photospaces.core import (
     CheckedSource, FolderSource, Kind, KindCriterion, Library, Query, RecentSource,
     TrashSource, View, parse_term,
 )
-from photospaces.core.search import KIND_LABELS_FR
+from photospaces.core.search import KIND_LABELS_FR, ExtensionCriterion
 
 from . import style
+from .suggestions import SuggestionList
 from .text import number, plural
 
 VIEW_ROLE = Qt.ItemDataRole.UserRole + 1
@@ -203,6 +204,9 @@ class SearchBar(QFrame):
         self.setObjectName("searchBox")
         self.query = Query()
         self.view_label: str | None = None  # None: all photos, no tag.
+        # Set by the window: the suggester for the photos shown (core.suggest).
+        self.suggester_provider = None
+        self._popup: SuggestionList | None = None
         layout = QHBoxLayout(self)
         layout.setContentsMargins(10, 2, 6, 2)
         layout.setSpacing(6)
@@ -216,19 +220,15 @@ class SearchBar(QFrame):
         self.input.setAccessibleName("Rechercher ou filtrer")
         self.input.setMinimumWidth(200)  # Tags never squeeze the typing space away.
         self.input.returnPressed.connect(self._add_typed)
-        self.input.textChanged.connect(self._preview)
+        self.input.textChanged.connect(self._update_suggestions)
+        self.input.installEventFilter(self)
         layout.addWidget(self.input, 1)
-
-        self.hint = QLabel()
-        self.hint.setObjectName("muted")
-        layout.addWidget(self.hint)
 
         self.kind_button = QPushButton("Type")
         self.kind_button.setObjectName("menuButton")
-        menu = QMenu(self.kind_button)
-        for kind in Kind:
-            menu.addAction(KIND_LABELS_FR[kind], lambda k=kind: self.add(KindCriterion(k)))
-        self.kind_button.setMenu(menu)
+        self.kind_menu = QMenu(self.kind_button)
+        self.kind_menu.aboutToShow.connect(self._fill_type_menu)
+        self.kind_button.setMenu(self.kind_menu)
         layout.addWidget(self.kind_button)
 
         self.count = QLabel()
@@ -240,22 +240,97 @@ class SearchBar(QFrame):
         self.clear_button.clicked.connect(self.clear)
         layout.addWidget(self.clear_button)
 
-    HINT_WIDTH = 240
+    # -- suggestions while typing ---------------------------------------------
 
-    def _preview(self, text: str) -> None:
-        criterion = parse_term(text)
-        hint = f"Entrée : {criterion.label}" if criterion else ""
-        self.hint.setToolTip(hint)
-        self.hint.setText(self.hint.fontMetrics().elidedText(
-            hint, Qt.TextElideMode.ElideRight, self.HINT_WIDTH))
+    def popup(self) -> SuggestionList:
+        if self._popup is None:
+            self._popup = SuggestionList(self.window())
+            self._popup.chosen.connect(self._choose)
+        return self._popup
+
+    def _suggester(self):
+        return self.suggester_provider() if self.suggester_provider else None
+
+    def _update_suggestions(self, text: str, force: bool = False) -> None:
+        """While typing; and on an empty field only when asked (click, ↓):
+        then the list shows the kinds of filters there are."""
+        suggester = self._suggester()
+        if suggester is None or not (text.strip() or force):
+            if self._popup is not None:
+                self._popup.hide()
+            return
+        window = self.window()
+        top_left = self.mapTo(window, QPoint(0, 0))
+        self.popup().show_suggestions(suggester.suggest(text), QRect(top_left, self.size()))
+
+    def _choose(self, suggestion) -> None:
+        if suggestion.criterion is None:
+            # A kind of filter: write « Dossier : » and list its values.
+            self.input.setText(suggestion.fill)
+            self.input.setFocus()
+            self._update_suggestions(suggestion.fill, force=True)
+            return
+        self.input.clear()
+        self.add(suggestion.criterion)
 
     def _add_typed(self) -> None:
+        """Enter: the suggestion highlighted in the list, or what was typed."""
+        popup = self._popup
+        suggestion = popup.current_suggestion() if popup is not None and popup.isVisible() else None
+        if suggestion is not None:
+            self._choose(suggestion)
+            return
         criterion = parse_term(self.input.text())
         if criterion is not None:
             self.input.clear()
             self.add(criterion)
 
+    def eventFilter(self, watched, event) -> bool:
+        if watched is self.input:
+            popup = self._popup
+            shown = popup is not None and popup.isVisible()
+            if event.type() == QEvent.Type.KeyPress:
+                key = event.key()
+                if shown and key in (Qt.Key.Key_Down, Qt.Key.Key_Up):
+                    popup.move_current(1 if key == Qt.Key.Key_Down else -1)
+                    return True
+                if key == Qt.Key.Key_Down:  # Hidden: show what can be searched.
+                    self._update_suggestions(self.input.text(), force=True)
+                    return True
+                if key == Qt.Key.Key_Escape:
+                    if shown:
+                        popup.hide()
+                    else:
+                        self.input.clear()
+                    return True
+                if key == Qt.Key.Key_Backspace and not self.input.text() and self.query:
+                    self.set_query(self.query.remove(self.query.criteria[-1]))
+                    return True
+            elif event.type() == QEvent.Type.MouseButtonPress and not shown:
+                # A click in the field shows the kinds of filters there are.
+                QTimer.singleShot(0, lambda: self._update_suggestions(self.input.text(), force=True))
+            elif event.type() == QEvent.Type.FocusOut and shown:
+                popup.hide()
+        return super().eventFilter(watched, event)
+
+    def _fill_type_menu(self) -> None:
+        """Types, then the file extensions present among the photos shown."""
+        menu = self.kind_menu
+        menu.clear()
+        suggester = self._suggester()
+        for kind in Kind:
+            count = f"  ({number(suggester.kinds[kind])})" if suggester else ""
+            menu.addAction(KIND_LABELS_FR[kind] + count,
+                           lambda k=kind: self.add(KindCriterion(k)))
+        if suggester and suggester.extension_counts():
+            menu.addSection("Par extension")
+            for extension, n in suggester.extension_counts():
+                menu.addAction(f"{extension}  ({number(n)})",
+                               lambda e=extension: self.add(ExtensionCriterion(e)))
+
     def add(self, criterion) -> None:
+        if self._popup is not None:
+            self._popup.hide()
         self.set_query(self.query.add(criterion))
 
     def clear(self) -> None:

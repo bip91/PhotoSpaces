@@ -59,6 +59,7 @@ class DateCriterion:
     start: date
     end: date  # Inclusive.
     text: str
+    unit: str = "Date"  # « Année », « Mois », « Jour »: the name of the filter chosen.
     family = Family.DATE
 
     def matches(self, element: Element) -> bool:
@@ -66,20 +67,21 @@ class DateCriterion:
 
     @property
     def label(self) -> str:
-        return f"Date : {self.text}"
+        return f"{self.unit} : {self.text}"
 
     @classmethod
     def year(cls, year: int) -> DateCriterion:
-        return cls(date(year, 1, 1), date(year, 12, 31), str(year))
+        return cls(date(year, 1, 1), date(year, 12, 31), str(year), "Année")
 
     @classmethod
     def month(cls, year: int, month: int) -> DateCriterion:
         last = calendar.monthrange(year, month)[1]
-        return cls(date(year, month, 1), date(year, month, last), f"{MONTHS_FR[month - 1]} {year}")
+        return cls(date(year, month, 1), date(year, month, last), f"{MONTHS_FR[month - 1]} {year}",
+                   "Mois")
 
     @classmethod
     def day(cls, day: date) -> DateCriterion:
-        return cls(day, day, f"{day.day} {MONTHS_FR[day.month - 1]} {day.year}")
+        return cls(day, day, f"{day.day} {MONTHS_FR[day.month - 1]} {day.year}", "Jour")
 
 
 @dataclass(frozen=True, slots=True)
@@ -112,7 +114,7 @@ class KindCriterion:
 class NotCriterion:
     """« Sauf … »: leaves out what the inner criterion matches."""
 
-    inner: NameCriterion | DateCriterion | FolderCriterion | KindCriterion
+    inner: NameCriterion | DateCriterion | FolderCriterion | KindCriterion | ExtensionCriterion
     family = Family.EXCLUDE
 
     def matches(self, element: Element) -> bool:
@@ -125,7 +127,29 @@ class NotCriterion:
         return f"Sauf {label[0].lower()}{label[1:]}"
 
 
-Criterion = NameCriterion | DateCriterion | FolderCriterion | KindCriterion | NotCriterion
+@dataclass(frozen=True, slots=True)
+class ExtensionCriterion:
+    """A file type by its extension (« .heic »). Same family as « Photos »,
+    « Vidéos »: one or the other is enough."""
+
+    extension: str  # Lower case, with its dot.
+    family = Family.KIND
+
+    def matches(self, element: Element) -> bool:
+        return extension_of(element) == self.extension
+
+    @property
+    def label(self) -> str:
+        return f"Type : {self.extension}"
+
+
+def extension_of(element: Element) -> str:
+    """The extension the user sees (the name, not the trash's stored path)."""
+    return Path(element.name).suffix.lower()
+
+
+Criterion = (NameCriterion | DateCriterion | FolderCriterion | KindCriterion
+             | ExtensionCriterion | NotCriterion)
 
 
 @dataclass(frozen=True, slots=True)
@@ -176,6 +200,8 @@ def parse_term(text: str) -> Criterion | None:
     folded = _fold(term)
     if folded in _KIND_WORDS:
         return KindCriterion(_KIND_WORDS[folded])
+    if re.fullmatch(r"\.[a-z0-9]{1,6}", folded):  # « .heic »
+        return ExtensionCriterion(folded)
     try:
         if m := re.fullmatch(r"(\d{4})", term):
             return DateCriterion.year(int(m[1]))

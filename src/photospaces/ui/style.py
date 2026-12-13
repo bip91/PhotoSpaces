@@ -96,6 +96,9 @@ QMenu::item:selected {{ background: {ACCENT_LIGHT}; color: {ACCENT_DARK}; }}
 QMenu::item:disabled {{ color: #A5A39C; }}
 QMenu::separator {{ height: 1px; background: {BORDER}; margin: 6px 8px; }}
 
+QListWidget#suggestions {{ background: {PANEL}; border: 1px solid {BORDER_STRONG};
+                           border-radius: 10px; padding: 4px; outline: 0; }}
+
 QToolTip {{ background: {TEXT}; color: {PANEL}; border: 0; border-radius: 6px; padding: 6px 10px; }}
 
 QMessageBox, QDialog {{ background: {PANEL}; color: {TEXT}; }}
