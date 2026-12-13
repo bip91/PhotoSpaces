@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Photothèque — écran principal</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+a{color:#2457C5}a:hover{color:#1A3F8F}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; box-sizing: border-box; display: flex; flex-direction: column; background: #F6F5F2; color: #1C1C1A; font-size: 14px">
+
+<div style="height: 60px; flex-shrink: 0; display: flex; align-items: center; gap: 20px; padding: 0 20px; background: #FFFFFF; border-bottom: 1px solid #E2E0DA">
+<div style="width: 150px; font-weight: 700; font-size: 17px">Photothèque</div>
+<div style="position: relative; flex: 1; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border: 2px solid #2457C5; border-radius: 10px; background: #FFFFFF">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5F5F5A" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+<span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: #E6EDFB; color: #1A3F8F; font-weight: 500">Personne : Mamie <span aria-hidden="true">×</span></span>
+<span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: #E7F2E4; color: #2F5130; font-weight: 500">Scène : mer <span aria-hidden="true">×</span></span>
+<span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: #FBEBDD; color: #8A4B12; font-weight: 500">Année : 2024 <span aria-hidden="true">×</span></span>
+<label for="q" style="position: absolute; left: -9999px">Rechercher ou filtrer</label>
+<input id="q" value="vid" style="flex: 1; min-width: 40px; border: 0; outline: none; font-size: 14px; color: #1C1C1A; background: transparent">
+<span style="color: #5F5F5A; white-space: nowrap">18 sur 1 212</span>
+<button style="height: 28px; padding: 0 10px; border-radius: 6px; border: 1px solid #C9C6BE; background: #FFFFFF; font-size: 12px; white-space: nowrap">Tout effacer</button>
+<div style="position: absolute; top: 46px; left: -2px; width: 660px; z-index: 5; box-sizing: border-box; padding: 14px; border-radius: 10px; background: #FFFFFF; border: 1px solid #C9C6BE; box-shadow: 0 8px 24px rgba(0,0,0,0.14); display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 12px; font-weight: 700; letter-spacing: 0.04em; color: #5F5F5A">SUGGESTIONS POUR « VID »</div>
+<div style="display: flex; gap: 8px">
+<button style="height: 32px; padding: 0 12px; border-radius: 999px; border: 0; background: #EFE7F7; color: #5B3A80; font-size: 13px; font-weight: 600">Type : vidéo</button>
+<button style="height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid #C9C6BE; background: #FFFFFF; font-size: 13px">Texte : « vid » dans les noms et légendes</button>
+</div>
+<div style="font-size: 12px; font-weight: 700; letter-spacing: 0.04em; color: #5F5F5A">AJOUTER UN CRITÈRE</div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<button style="height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #C9C6BE; background: #FFFFFF; font-size: 13px">Type</button>
+<button style="height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #C9C6BE; background: #FFFFFF; font-size: 13px">Personnes</button>
+<button style="height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #C9C6BE; background: #FFFFFF; font-size: 13px">Lieux</button>
+<button style="height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #C9C6BE; background: #FFFFFF; font-size: 13px">Dates</button>
+<button style="height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #C9C6BE; background: #FFFFFF; font-size: 13px">Retenues / écartées</button>
+<button style="height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #C9C6BE; background: #FFFFFF; font-size: 13px">Note</button>
+<button style="height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #C9C6BE; background: #FFFFFF; font-size: 13px">Tags</button>
+</div>
+</div>
+</div>
+<div style="display: flex; border: 1px solid #C9C6BE; border-radius: 10px; overflow: hidden">
+<button style="height: 38px; padding: 0 14px; border: 0; background: #1C1C1A; color: #FFFFFF; font-size: 13px; font-weight: 600">Grille</button>
+<button style="height: 38px; padding: 0 14px; border: 0; border-left: 1px solid #C9C6BE; background: #FFFFFF; color: #1C1C1A; font-size: 13px">Chronologie</button>
+<button style="height: 38px; padding: 0 14px; border: 0; border-left: 1px solid #C9C6BE; background: #FFFFFF; color: #1C1C1A; font-size: 13px">Carte</button>
+</div>
+<a href="Zoom.dc.html" style="display: inline-flex; align-items: center; height: 40px; padding: 0 18px; border-radius: 10px; background: #2457C5; color: #FFFFFF; font-weight: 600; text-decoration: none">Voir en grand</a>
+</div>
+
+<div style="flex: 1; display: flex; min-height: 0">
+
+<div style="width: 260px; flex-shrink: 0; box-sizing: border-box; padding: 16px 12px; background: #FBFAF8; border-right: 1px solid #E2E0DA; display: flex; flex-direction: column; gap: 2px; overflow: hidden">
+<label for="arbre" style="position: absolute; left: -9999px">Chercher un album, une personne, un lieu</label>
+<input id="arbre" placeholder="Chercher un album, une personne…" style="height: 36px; box-sizing: border-box; padding: 0 10px; border: 1px solid #C9C6BE; border-radius: 8px; font-size: 13px; background: #FFFFFF">
+<div style="margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: #EFE7F7; display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 12px; font-weight: 700; color: #5B3A80">✦ SUGGÉRÉ POUR LES 6 PHOTOS COCHÉES</div>
+<div style="display: flex; justify-content: space-between">Bretagne 2024 <span style="color: #5B3A80; font-size: 12px">même lieu</span></div>
+<div style="display: flex; justify-content: space-between">Mamie <span style="color: #5B3A80; font-size: 12px">visage reconnu</span></div>
+<div style="color: #5B3A80; font-size: 12px">Nouvel album « Saint-Malo, août 2024 »</div>
+</div>
+<div style="margin-top: 6px; padding: 6px 10px; border-radius: 8px; display: flex; justify-content: space-between; font-weight: 600; color: #1A3F8F; border: 1px solid #9DB8F2"><span style="display: flex; align-items: center; gap: 8px"><span style="width: 14px; height: 14px; border-radius: 999px; background: #2457C5"></span>Photos cochées</span><span>6</span></div>
+<div style="margin-top: 4px; padding: 6px 10px; border-radius: 8px; font-weight: 600; color: #8A4B12; background: #FBEBDD">Ce jour-là · 13 décembre</div>
+<div style="padding: 4px 10px; display: flex; justify-content: space-between">Derniers imports <span style="color: #5F5F5A">212</span></div>
+<div style="margin-top: 12px; padding: 0 10px; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; color: #5F5F5A">DOSSIERS</div>
+<div style="padding: 4px 10px; font-weight: 600">▾ Disque interne</div>
+<div style="padding: 4px 10px 6px 28px">▾ 2024</div>
+<div style="padding: 4px 10px 6px 46px; border-radius: 8px; background: #E6EDFB; color: #1A3F8F; font-weight: 600">2024-08 Saint-Malo</div>
+<div style="padding: 4px 10px 6px 46px">2024-09 Rennes</div>
+<div style="padding: 4px 10px; display: flex; justify-content: space-between; align-items: center; color: #5F5F5A">▸ Photos 2008–2014 <span style="font-size: 11px; padding: 2px 6px; border-radius: 6px; background: #ECEAE4; color: #4A4A46">débranché</span></div>
+<div style="margin-top: 14px; padding: 0 10px; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; color: #5F5F5A">COLLECTIONS</div>
+<div style="padding: 4px 10px; font-weight: 600">▾ Albums</div>
+<div style="padding: 4px 10px 6px 28px">Bretagne 2024</div>
+<div style="padding: 4px 10px; font-weight: 600">▾ Règles</div>
+<div style="padding: 4px 10px 6px 28px">Mamie, toutes années</div>
+<div style="padding: 4px 10px; font-weight: 600">▸ Personnes</div>
+<div style="padding: 4px 10px; font-weight: 600">▸ Lieux</div>
+<div style="margin-top: auto; padding: 6px 10px; display: flex; justify-content: space-between; border-top: 1px solid #E2E0DA">Corbeille <span style="color: #5F5F5A">9 · vidée après 30 jours</span></div>
+</div>
+
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 14px 24px 0; gap: 12px; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: #FFFFFF; border: 1px solid #E2E0DA; border-radius: 10px">
+<div style="font-weight: 700; font-size: 15px">14 – 16 août 2024</div>
+<div style="color: #5F5F5A">212 photos · 3 jours</div>
+<div style="display: flex; gap: 6px; margin-left: 8px">
+<span style="padding: 3px 10px; border-radius: 6px; background: #EEF3EA; color: #2F5130">Qui : Mamie, Léa, Paul</span>
+<span style="padding: 3px 10px; border-radius: 6px; background: #EEF3EA; color: #2F5130">Où : Saint-Malo</span>
+<span style="padding: 3px 10px; border-radius: 6px; border: 1px dashed #9A978F; color: #4A4A46">Quoi : ajouter…</span>
+</div>
+<button style="margin-left: auto; height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid #C9C6BE; background: #FFFFFF; font-size: 13px">Tout cocher</button>
+<button style="height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid #C9C6BE; background: #FFFFFF; font-size: 13px">Annoter</button>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px">
+<sc-for list="{{ tiles1 }}" as="t" hint-placeholder-count="12">
+<div style="position: relative; height: 128px; border-radius: 8px; background: {{ t.bg }}; outline: {{ t.ring }}; outline-offset: 2px">
+<sc-if value="{{ t.hasBadge }}" hint-placeholder-val="{{ false }}"><span style="position: absolute; top: 8px; left: 8px; padding: 2px 8px; border-radius: 6px; background: rgba(20,20,20,0.72); color: #FFFFFF; font-size: 11px; font-weight: 600">{{ t.badge }}</span></sc-if>
+<sc-if value="{{ t.fav }}" hint-placeholder-val="{{ false }}"><span aria-label="Préférée" style="position: absolute; left: 8px; bottom: 8px; padding: 2px 7px; border-radius: 6px; background: rgba(20,20,20,0.72); color: #F5C451; font-size: 13px">★</span></sc-if>
+<sc-if value="{{ t.selected }}" hint-placeholder-val="{{ false }}"><span aria-label="Cochée" style="position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; border-radius: 999px; background: #2457C5; border: 2px solid #FFFFFF; box-sizing: border-box; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 13px">✓</span></sc-if>
+<sc-if value="{{ t.current }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-around; padding: 6px; border-radius: 0 0 8px 8px; background: rgba(20,20,20,0.66)">
+<button aria-label="Préférée" style="width: 30px; height: 28px; border: 0; background: transparent; color: #F5C451; font-size: 16px">★</button>
+<button aria-label="Mettre à la corbeille" style="width: 30px; height: 28px; border: 0; background: transparent; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path></svg></button>
+<button aria-label="Retoucher" style="width: 30px; height: 28px; border: 0; background: transparent; color: #FFFFFF; font-size: 15px">◐</button>
+<button aria-label="Voir en grand" style="width: 30px; height: 28px; border: 0; background: transparent; color: #FFFFFF; font-size: 15px">⤢</button>
+<button aria-label="Autres actions sur cette photo" style="width: 30px; height: 28px; border: 0; background: transparent; color: #FFFFFF; font-size: 15px">…</button>
+</div>
+</sc-if>
+<sc-if value="{{ t.unselected }}" hint-placeholder-val="{{ true }}"><span aria-label="Non cochée" style="position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; border-radius: 999px; background: rgba(255,255,255,0.55); border: 2px solid #FFFFFF; box-sizing: border-box"></span></sc-if>
+</div>
+</sc-for>
+</div>
+
+<div style="display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: #FFFFFF; border: 1px solid #E2E0DA; border-radius: 10px">
+<div style="font-weight: 700; font-size: 15px">2 septembre 2024</div>
+<div style="color: #5F5F5A">6 photos · Rennes</div>
+<span style="padding: 3px 10px; border-radius: 6px; border: 1px dashed #9A978F; color: #4A4A46">Qui / Où / Quoi : à compléter</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px">
+<sc-for list="{{ tiles2 }}" as="t" hint-placeholder-count="6">
+<div style="position: relative; height: 128px; border-radius: 8px; background: {{ t.bg }}"><span aria-label="Non cochée" style="position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; border-radius: 999px; background: rgba(255,255,255,0.55); border: 2px solid #FFFFFF; box-sizing: border-box"></span></div>
+</sc-for>
+</div>
+</div>
+</div>
+
+<div style="height: 124px; flex-shrink: 0; box-sizing: border-box; display: flex; align-items: center; gap: 20px; padding: 12px 20px; background: #FFFFFF; border-top: 1px solid #E2E0DA">
+<div style="display: flex; flex-direction: column; gap: 6px; width: 300px; flex-shrink: 0">
+<div style="font-weight: 700; font-size: 16px">6 photos cochées</div>
+<div style="color: #8A4B12">dont 2 hors de cette vue (voir « Photos cochées » à gauche)</div>
+<div style="display: flex; gap: 6px; flex-wrap: wrap">
+<button style="height: 30px; padding: 0 10px; border-radius: 6px; border: 1px solid #C9C6BE; background: #FFFFFF; font-size: 12px">Tout cocher</button>
+<button style="height: 30px; padding: 0 10px; border-radius: 6px; border: 1px solid #C9C6BE; background: #FFFFFF; font-size: 12px">Inverser</button>
+<button style="height: 30px; padding: 0 10px; border-radius: 6px; border: 1px solid #C9C6BE; background: #FFFFFF; font-size: 12px">Tout décocher</button>
+</div>
+</div>
+<span style="align-self: stretch; width: 1px; background: #E2E0DA"></span>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; gap: 8px; align-items: center">
+<span style="color: #5F5F5A; margin-right: 4px">Avec les photos cochées :</span>
+<button style="height: 38px; padding: 0 14px; border-radius: 8px; border: 1px solid #C9C6BE; background: #FFFFFF; font-size: 13px">Créer un album</button>
+<button style="height: 38px; padding: 0 14px; border-radius: 8px; border: 1px solid #C9C6BE; background: #FFFFFF; font-size: 13px">Ajouter à…</button>
+<button style="height: 38px; padding: 0 14px; border-radius: 8px; border: 1px solid #C9C6BE; background: #FFFFFF; font-size: 13px">Retoucher</button>
+<button style="height: 38px; padding: 0 14px; border-radius: 8px; border: 1px solid #C9C6BE; background: #FFFFFF; font-size: 13px">★ Préférées</button>
+<button aria-label="Autres actions" style="height: 38px; width: 44px; border-radius: 8px; border: 1px solid #C9C6BE; background: #FFFFFF; font-size: 16px">…</button>
+<button style="margin-left: auto; height: 38px; padding: 0 14px; border-radius: 8px; border: 1px solid #B9542A; background: #FFFFFF; color: #8E3A17; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#8E3A17" stroke-width="2" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path></svg>Corbeille</button>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 12px; border-radius: 8px; background: #F3F1EC">
+<span style="font-weight: 700; color: #2457C5">›</span>
+<label for="cmd" style="position: absolute; left: -9999px">Agir sur les photos cochées</label>
+<input id="cmd" placeholder="Ou dites quoi faire… ex. « crée l'album Bretagne 2024 »" style="flex: 1; border: 0; outline: none; background: transparent; font-size: 14px; color: #1C1C1A">
+</div>
+</div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const pal = ['#C9B79C','#8FA6B5','#A7B59A','#D8C3A5','#7E8C9A','#B89F8A','#9FB3A6','#C2A78F','#8C9C8A','#B5A48C','#A3B8C8','#CDB89E'];
+    const sel = [1, 4, 7, 9];
+    const badges = { 2: 'Rafale · 5', 6: 'RAW + JPEG', 10: 'Rafale · 3' };
+    const tiles1 = pal.map((bg, i) => ({
+      bg,
+      selected: sel.includes(i),
+      fav: [0, 8].includes(i),
+      current: i === 3,
+      unselected: !sel.includes(i),
+      hasBadge: !!badges[i],
+      badge: badges[i] || '',
+      ring: sel.includes(i) ? '3px solid #2457C5' : 'none'
+    }));
+    const tiles2 = ['#A9B7C4','#C7B49A','#9DAE97','#BBA58E','#8E9EAD','#C4B9A3'].map((bg) => ({ bg }));
+    return { tiles1, tiles2 };
+  }
+}
+</script>
+</body>
+</html>
