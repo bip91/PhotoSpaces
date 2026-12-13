@@ -13,6 +13,7 @@ def main(argv: list[str] | None = None) -> int:
     from photospaces.core import Index, Library, ThumbnailCache
 
     from . import style
+    from .gcguard import MainThreadGarbageCollector
     from .window import DEFAULT_FONT_SIZE, MainWindow, apply_font_size
 
     argv = sys.argv if argv is None else argv
@@ -20,6 +21,8 @@ def main(argv: list[str] | None = None) -> int:
     app.setOrganizationName("PhotoSpaces")
     app.setApplicationName("PhotoSpaces")
     app.setApplicationDisplayName("Photothèque")
+    # Before any worker thread starts: see gcguard (crash fixed on 2026-12-13).
+    collector = MainThreadGarbageCollector(app)  # noqa: F841
     QLocale.setDefault(QLocale(QLocale.Language.French, QLocale.Country.France))
     app.setStyle("Fusion")  # Same look on GNOME, KDE and Windows.
     app.setStyleSheet(style.STYLE_SHEET)
