@@ -41,7 +41,8 @@ Python 3.12 + PySide6 (Qt Widgets), Linux (GNOME, KDE) et Windows 11.
 
 ## Comportements d'interface
 
-- Une pastille ronde par vignette : un clic coche ou décoche (pas de Ctrl-clic). La photo courante affiche une barre translucide : ★, Corbeille, Voir en grand, « … ».
+- Une pastille ronde par vignette : un clic coche ou décoche, sans touche à tenir. La photo courante affiche une barre translucide : ★, Corbeille, Voir en grand, « … ».
+- En plus, pour l'utilisateur avancé (décidé le 2026-12-13) : Ctrl-clic coche ou décoche une photo, Maj-clic coche toute la plage depuis la dernière photo touchée, Maj + flèches cochent les photos parcourues (un seul pas d'annulation par geste), Espace coche la photo courante. Les flèches passent d'un jour à l'autre.
 - Barre du bas : « n photos cochées, dont m hors de cette vue », Tout cocher, Inverser, Tout décocher, puis les actions ; la corbeille toujours à droite.
 - Vue en grand : 1, 2 ou 4 photos, flèches, Cocher, ★, Corbeille, bouton « Fermer ».
 - La croix veut toujours dire « retirer d'ici sans rien détruire ». Une fenêtre se ferme par « Fermer », jamais par une croix.
