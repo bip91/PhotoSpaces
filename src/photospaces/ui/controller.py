@@ -1,0 +1,259 @@
+"""The controller: every change goes through here, so that one undo stack
+covers actions AND changes of the selection."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable
+from pathlib import Path
+
+from PySide6.QtCore import QObject, QThreadPool, QTimer, Signal
+from PySide6.QtGui import QUndoCommand, QUndoStack
+
+from photospaces.core import Library, Selection, TrashEntry, TrashResult
+
+from .text import plural
+from .workers import DatesJob, ScanJob
+
+
+class _AppliedCommand(QUndoCommand):
+    """A command whose first ``redo`` is skipped: the change is already made."""
+
+    def __init__(self, text: str) -> None:
+        super().__init__(text)
+        self._applied = True
+
+    def redo(self) -> None:
+        if self._applied:
+            self._applied = False
+            return
+        self.do()
+
+    def do(self) -> None:
+        raise NotImplementedError
+
+
+class SelectionCommand(_AppliedCommand):
+    def __init__(self, controller: Controller, before, after, text: str) -> None:
+        super().__init__(text)
+        self.controller, self.before, self.after = controller, before, after
+
+    def do(self) -> None:
+        self.controller.library.selection.restore(self.after)
+        self.controller.selection_changed.emit()
+
+    def undo(self) -> None:
+        self.controller.library.selection.restore(self.before)
+        self.controller.selection_changed.emit()
+
+
+class TrashCommand(_AppliedCommand):
+    def __init__(self, controller: Controller, entries: list[TrashEntry], selection_before) -> None:
+        super().__init__(f"Corbeille ({plural(len(entries), 'élément')})")
+        self.controller = controller
+        self.entries = entries
+        self.paths = [e.original for e in entries]
+        self.selection_before = selection_before
+
+    def do(self) -> None:
+        self.entries = self.controller.library.trash(self.paths).entries
+        self.controller.content_changed.emit()
+
+    def undo(self) -> None:
+        lib = self.controller.library
+        lib.restore(self.entries)
+        lib.selection.restore(self.selection_before)
+        self.controller.content_changed.emit()
+
+
+class RestoreCommand(_AppliedCommand):
+    def __init__(self, controller: Controller, paths: list[Path]) -> None:
+        super().__init__(f"Restauration ({plural(len(paths), 'élément')})")
+        self.controller, self.paths = controller, paths
+        self.entries: list[TrashEntry] = []
+
+    def do(self) -> None:
+        self.controller.library.restore(self.entries)
+        self.controller.content_changed.emit()
+
+    def undo(self) -> None:
+        self.entries = self.controller.library.trash(self.paths).entries
+        self.controller.content_changed.emit()
+
+
+class FavoriteCommand(_AppliedCommand):
+    def __init__(self, controller: Controller, paths: list[Path], favorite: bool, previous: set[Path]) -> None:
+        super().__init__("★ Préférées" if favorite else "Retrait des ★")
+        self.controller, self.paths, self.favorite, self.previous = controller, paths, favorite, previous
+
+    def do(self) -> None:
+        self.controller.library.set_favorite(self.paths, self.favorite)
+        self.controller.marks_changed.emit()
+
+    def undo(self) -> None:
+        lib = self.controller.library
+        lib.set_favorite([p for p in self.paths if p in self.previous], True)
+        lib.set_favorite([p for p in self.paths if p not in self.previous], False)
+        self.controller.marks_changed.emit()
+
+
+class Controller(QObject):
+    selection_changed = Signal()
+    content_changed = Signal()  # Elements added, removed, or their dates changed.
+    marks_changed = Signal()
+    status_changed = Signal(str)
+
+    def __init__(self, library: Library, parent=None) -> None:
+        super().__init__(parent)
+        self.library = library
+        self.undo_stack = QUndoStack(self)
+        self.pool = QThreadPool(self)
+        self.pool.setMaxThreadCount(1)
+        self._jobs: set = set()
+        self._dates_job: DatesJob | None = None
+        self._scanning = 0
+        self._dates_total = 0
+        self._dates_done = 0
+        self._notify = QTimer(self, singleShot=True, interval=700)
+        self._notify.timeout.connect(self.content_changed)
+
+    # -- selection ----------------------------------------------------------
+
+    def change_selection(self, text: str, change: Callable[[Selection], None]) -> None:
+        selection = self.library.selection
+        before = selection.snapshot()
+        change(selection)
+        after = selection.snapshot()
+        if before != after:
+            self.undo_stack.push(SelectionCommand(self, before, after, text))
+            self.selection_changed.emit()
+
+    def toggle(self, path: Path) -> None:
+        self.change_selection("Coche", lambda s: s.toggle(path))
+
+    def set_checked(self, path: Path, checked: bool) -> None:
+        self.change_selection("Coche", lambda s: s.set_checked(path, checked))
+
+    def check_all(self, paths: Iterable[Path]) -> None:
+        paths = list(paths)
+        self.change_selection("Tout cocher", lambda s: s.check_all(paths))
+
+    def uncheck(self, paths: Iterable[Path]) -> None:
+        paths = list(paths)
+        self.change_selection("Décocher", lambda s: s.uncheck(paths))
+
+    def invert(self, paths: Iterable[Path]) -> None:
+        paths = list(paths)
+        self.change_selection("Inverser", lambda s: s.invert(paths))
+
+    def clear_selection(self) -> None:
+        self.change_selection("Tout décocher", lambda s: s.clear())
+
+    # -- actions ------------------------------------------------------------
+
+    def trash(self, paths: Iterable[Path]) -> TrashResult:
+        before = self.library.selection.snapshot()
+        result = self.library.trash(list(paths))
+        if result.entries:
+            self.undo_stack.push(TrashCommand(self, result.entries, before))
+            self.content_changed.emit()
+            self.selection_changed.emit()
+        return result
+
+    def restore(self, entries: list[TrashEntry]) -> list[Path]:
+        paths = self.library.restore(entries)
+        if paths:
+            self.undo_stack.push(RestoreCommand(self, paths))
+            self.content_changed.emit()
+        return paths
+
+    def set_favorite(self, paths: Iterable[Path], favorite: bool) -> None:
+        paths = list(paths)
+        previous = {p for p in paths if self.library.is_favorite(p)}
+        self.library.set_favorite(paths, favorite)
+        self.undo_stack.push(FavoriteCommand(self, paths, favorite, previous))
+        self.marks_changed.emit()
+
+    def empty_trash(self) -> int:
+        """Destructive: the caller has asked for confirmation. Older steps
+        could refer to destroyed files, so the undo history is cleared."""
+        count = self.library.empty_trash()
+        self.undo_stack.clear()
+        self.content_changed.emit()
+        return count
+
+    # -- folders and background work ----------------------------------------
+
+    def open_folder(self, folder: Path) -> Path | None:
+        """Show what the index knows at once, then scan in the background."""
+        root = self.library.add_folder(folder)
+        if root is None:
+            return None
+        self.content_changed.emit()
+        job = ScanJob(root)
+        job.signals.scanned.connect(self._on_scanned)
+        self._jobs.add(job)
+        self._scanning += 1
+        self._update_status()
+        self.pool.start(job)
+        return root
+
+    def close_folder(self, root: Path) -> None:
+        self.library.close_folder(root)
+        self.undo_stack.clear()
+        self.content_changed.emit()
+        self.selection_changed.emit()
+
+    def _on_scanned(self, root: Path, files: list) -> None:
+        self._jobs = {j for j in self._jobs if getattr(j, "root", None) != root}
+        self._scanning -= 1
+        if root in self.library.roots:
+            self.library.refresh(root, files=files)
+            self.content_changed.emit()
+        self._start_dates()
+        self._update_status()
+
+    def _start_dates(self) -> None:
+        if self._dates_job is not None:
+            return
+        pending = self.library.pending_dates()
+        if not pending:
+            self._dates_total = self._dates_done = 0
+            return
+        self._dates_total, self._dates_done = len(pending), 0
+        job = DatesJob(pending)
+        job.signals.batch.connect(self._on_dates)
+        job.signals.finished.connect(self._on_dates_finished)
+        self._dates_job = job
+        self.pool.start(job)
+
+    def _on_dates(self, batch: list) -> None:
+        self.library.apply_dates(batch)
+        self._dates_done += len(batch)
+        self._update_status()
+        if not self._notify.isActive():
+            self._notify.start()
+
+    def _on_dates_finished(self) -> None:
+        self._dates_job = None
+        self._notify.stop()
+        self.content_changed.emit()
+        self._start_dates()  # Folders opened meanwhile.
+        self._update_status()
+
+    def busy(self) -> bool:
+        return self._scanning > 0 or self._dates_job is not None
+
+    def stop(self) -> None:
+        if self._dates_job is not None:
+            self._dates_job.cancelled = True
+        self.pool.clear()
+        self.pool.waitForDone()
+
+    def _update_status(self) -> None:
+        if self._scanning:
+            text = "Recherche des fichiers…"
+        elif self._dates_job is not None and self._dates_total:
+            text = f"Lecture des dates : {self._dates_done * 100 // self._dates_total} %"
+        else:
+            text = ""
+        self.status_changed.emit(text)
