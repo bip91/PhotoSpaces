@@ -10,6 +10,7 @@ from pathlib import Path
 
 from .elements import Element, Kind, make_element
 from .index import Index
+from .paths import within
 from .scan import iter_files
 from .selection import Selection
 from .trash import Trash, TrashEntry, TrashError
@@ -130,11 +131,12 @@ class Library:
             del self._elements[path]
         self._pending_dates.difference_update(gone)
         self.selection.uncheck(gone)
-        self.favorites = {p for p in self.favorites if not p.is_relative_to(root)}
+        inside = within(root)
+        self.favorites = {p for p in self.favorites if not inside(p)}
 
     def root_of(self, path: Path) -> Path | None:
         for root in self.roots:
-            if Path(path).is_relative_to(root):
+            if within(root)(path):
                 return root
         return None
 
