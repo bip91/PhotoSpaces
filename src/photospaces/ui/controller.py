@@ -153,10 +153,13 @@ class Controller(QObject):
         paths = list(paths)
         self.change_selection("Tout cocher", lambda s: s.check_all(paths))
 
-    def check_range(self, paths: Iterable[Path], gesture=None) -> None:
-        """Check several photos; steps of the same gesture undo together."""
+    def set_range(self, paths: Iterable[Path], checked: bool, gesture=None) -> None:
+        """Check or uncheck several photos; steps of the same gesture undo together."""
         paths = list(paths)
-        self.change_selection("Cocher plusieurs photos", lambda s: s.check_all(paths), gesture)
+        if checked:
+            self.change_selection("Cocher plusieurs photos", lambda s: s.check_all(paths), gesture)
+        else:
+            self.change_selection("Décocher plusieurs photos", lambda s: s.uncheck(paths), gesture)
 
     def uncheck(self, paths: Iterable[Path]) -> None:
         paths = list(paths)
