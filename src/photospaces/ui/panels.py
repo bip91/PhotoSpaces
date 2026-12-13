@@ -15,12 +15,13 @@ from PySide6.QtWidgets import (
 
 from photospaces.core import (
     AllSource,
-    CheckedSource, FolderSource, Kind, KindCriterion, Library, Query, RecentSource,
+    CheckedSource, CollectionSource, FolderSource, Kind, KindCriterion, Library, Query,
+    RecentSource,
     TrashSource, View, parse_term,
 )
 from photospaces.core.search import KIND_LABELS_FR, ExtensionCriterion
 
-from . import style
+from . import icons, style
 from .suggestions import SuggestionList
 from .text import number, plural
 
@@ -56,6 +57,8 @@ class ViewsPanel(QWidget):
     view_chosen = Signal(object)  # View
     open_folder = Signal()
     close_folder = Signal(object)  # Path of an opened folder
+    rename_collection = Signal(str)  # Collection id
+    delete_collection = Signal(str)
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -86,6 +89,25 @@ class ViewsPanel(QWidget):
         self.close_button.hide()
         layout.addWidget(self.close_button)
 
+        # A collection chosen: its own verbs, visible (no right click needed).
+        self.collection_buttons = QWidget()
+        row = QHBoxLayout(self.collection_buttons)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(6)
+        rename = QPushButton("Renommer…")
+        rename.setObjectName("small")
+        rename.clicked.connect(lambda: self._collection_verb(self.rename_collection))
+        row.addWidget(rename)
+        delete = QPushButton("Supprimer")
+        delete.setObjectName("small")
+        delete.setToolTip("Supprime la collection seulement : ses photos restent en place.")
+        delete.clicked.connect(lambda: self._collection_verb(self.delete_collection))
+        row.addWidget(delete)
+        self.collection_buttons.hide()
+        layout.addWidget(self.collection_buttons)
+        self._album_icon = icons.make_icon(icons.album, style.ACCENT_DARK)
+        self._rule_icon = icons.make_icon(icons.rule, style.ACCENT_DARK)
+
         button = QPushButton("Ouvrir un dossier…")
         button.clicked.connect(self.open_folder)
         layout.addWidget(button)
@@ -104,8 +126,19 @@ class ViewsPanel(QWidget):
             return Path(key[7:])
         return None
 
+    def _current_collection(self) -> str | None:
+        item = self.tree.currentItem()
+        key = item.data(0, KEY_ROLE) if item is not None else None
+        return key[11:] if key and key.startswith("collection:") else None
+
+    def _collection_verb(self, signal) -> None:
+        collection_id = self._current_collection()
+        if collection_id is not None:
+            signal.emit(collection_id)
+
     def _update_close_button(self) -> None:
         self.close_button.setVisible(self._current_root() is not None)
+        self.collection_buttons.setVisible(self._current_collection() is not None)
 
     def _close_current(self) -> None:
         root = self._current_root()
@@ -143,6 +176,19 @@ class ViewsPanel(QWidget):
         counts, children = folder_tree(library)
         for root in library.roots:
             self._folder_items(folders, root, counts, children, top=True)
+
+        collections = self._item(self.tree, "Collections", None, "collections")
+        collections.setExpanded(True)
+        for collection in library.collections:
+            source = CollectionSource(collection.id, collection.name)
+            item = self._item(collections, collection.name, View(source),
+                              f"collection:{collection.id}", len(list(source.elements(library))))
+            item.setIcon(0, self._album_icon if collection.is_album else self._rule_icon)
+            item.setToolTip(0, "Album" if collection.is_album else "Règle : se remplit toute seule")
+        if not len(library.collections):
+            hint = QTreeWidgetItem(collections, ["Cochez des photos, puis « Album »"])
+            hint.setFlags(Qt.ItemFlag.NoItemFlags)
+            hint.setToolTip(0, "Ou bien enregistrez une recherche : c'est une règle.")
 
         self._item(self.tree, "Corbeille", View(TrashSource()), "trash", library.trash_count())
 
@@ -198,6 +244,7 @@ class SearchBar(QFrame):
     query_changed = Signal(object)  # Query
     view_removed = Signal()  # The cross on the view's tag: search everywhere.
     cleared = Signal()  # « Tout effacer »: the view's tag goes too.
+    save_search = Signal()  # « Enregistrer »: the tags become a rule.
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -235,10 +282,19 @@ class SearchBar(QFrame):
         self.count.setObjectName("muted")
         layout.addWidget(self.count)
 
+        self.save_button = QPushButton("Enregistrer")
+        self.save_button.setObjectName("small")
+        self.save_button.setToolTip("Garder cette recherche dans les collections : une règle, "
+                                    "qui se remplit toute seule")
+        self.save_button.clicked.connect(self.save_search)
+        self.save_button.hide()
+        layout.addWidget(self.save_button)
+
         self.clear_button = QPushButton("Tout effacer")
         self.clear_button.setObjectName("small")
         self.clear_button.clicked.connect(self.clear)
         layout.addWidget(self.clear_button)
+        self.can_save = False  # Set by the window: albums and the trash can't be rules.
 
     # -- suggestions while typing ---------------------------------------------
 
@@ -378,6 +434,7 @@ class SearchBar(QFrame):
         self.clear_button.setEnabled(
             bool(query) or bool(self.input.text()) or self.view_label is not None)
         tagged = bool(query) or self.view_label is not None
+        self.save_button.setVisible(tagged and self.can_save)
         self.input.setPlaceholderText(
             "Ajouter un critère… (-texte pour exclure)" if tagged
             else "Chercher : nom, 2024, juillet 2024, vidéos… ; -nom pour exclure")
@@ -444,6 +501,8 @@ class ActionBar(QWidget):
     trash = Signal()
     restore = Signal()
     empty_trash = Signal()
+    add_to_album = Signal(object)  # Album id, or None for a new album.
+    remove_from_album = Signal()
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -500,6 +559,17 @@ class ActionBar(QWidget):
         self.favorite_button = QPushButton("★ Préférées")
         self.favorite_button.clicked.connect(self.favorite)
         layout.addWidget(self.favorite_button)
+        self.album_button = QPushButton("Album")
+        self.album_button.setObjectName("menuButton")
+        self.album_button.setToolTip("Ajouter les photos cochées à un album, ou en créer un")
+        self.album_menu = QMenu(self.album_button)
+        self.album_button.setMenu(self.album_menu)
+        layout.addWidget(self.album_button)
+        self.remove_album_button = QPushButton("Retirer de l'album")
+        self.remove_album_button.setToolTip("Les photos restent partout ailleurs, intactes.")
+        self.remove_album_button.clicked.connect(self.remove_from_album)
+        self.remove_album_button.hide()
+        layout.addWidget(self.remove_album_button)
         self.restore_button = QPushButton("Tout remettre en place")
         self.restore_button.clicked.connect(self.restore)
         layout.addWidget(self.restore_button)
@@ -525,13 +595,28 @@ class ActionBar(QWidget):
             self.outside.setText(f"dont {number(outside)} hors de cette vue" if outside else "")
             self.see_checked.setVisible(outside > 0)
         for button in (self.check_all_button, self.invert_button, self.clear_button,
-                       self.large_button, self.favorite_button, self.trash_button):
+                       self.large_button, self.favorite_button, self.trash_button,
+                       self.album_button):
             button.setVisible(not trash_mode)
         self.actions_label.setText("Dans la corbeille :" if trash_mode else "Avec les photos cochées :")
         self.restore_button.setVisible(trash_mode)
         self.empty_button.setVisible(trash_mode)
         self.empty_button.setEnabled(trash_count > 0)
         self.clear_button.setEnabled(checked > 0)
-        for button in (self.large_button, self.favorite_button, self.trash_button):
+        for button in (self.large_button, self.favorite_button, self.trash_button,
+                       self.album_button, self.remove_album_button):
             button.setEnabled(checked > 0)
         self.favorite_button.setText("Retirer des ★" if checked and all_favorite else "★ Préférées")
+
+    def set_albums(self, albums: list, current_album: str | None) -> None:
+        """The « Album » menu: existing albums, then a new one. In an album,
+        « Retirer de l'album » appears."""
+        menu = self.album_menu
+        menu.clear()
+        menu.addAction("Nouvel album avec ces photos…", lambda: self.add_to_album.emit(None))
+        if albums:
+            menu.addSeparator()
+            for album in albums:
+                menu.addAction(f"Ajouter à « {album.name} »",
+                               lambda a=album.id: self.add_to_album.emit(a))
+        self.remove_album_button.setVisible(current_album is not None)

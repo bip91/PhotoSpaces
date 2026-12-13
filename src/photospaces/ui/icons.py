@@ -96,3 +96,46 @@ def restore_arrow(painter: QPainter, rect: QRectF, colour: QColor) -> None:
     painter.drawLine(QPointF(x + s * 0.5, y + s * 0.2), QPointF(x + s * 0.36, y + s * 0.08))
     painter.drawLine(QPointF(x + s * 0.5, y + s * 0.2), QPointF(x + s * 0.36, y + s * 0.32))
     painter.restore()
+
+
+def album(painter: QPainter, rect: QRectF, colour: QColor) -> None:
+    """Two photos, one over the other."""
+    s = min(rect.width(), rect.height())
+    x, y = rect.center().x() - s / 2, rect.center().y() - s / 2
+    painter.save()
+    painter.setPen(_pen(colour, max(1.4, s / 10)))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.drawRoundedRect(QRectF(x + s * 0.28, y + s * 0.12, s * 0.6, s * 0.5), s * 0.06, s * 0.06)
+    painter.setBrush(QColor("white"))
+    painter.drawRoundedRect(QRectF(x + s * 0.12, y + s * 0.36, s * 0.6, s * 0.5), s * 0.06, s * 0.06)
+    painter.restore()
+
+
+def rule(painter: QPainter, rect: QRectF, colour: QColor) -> None:
+    """A funnel: the photos found by criteria."""
+    s = min(rect.width(), rect.height())
+    x, y = rect.center().x() - s / 2, rect.center().y() - s / 2
+    painter.save()
+    pen = _pen(colour, max(1.4, s / 10), round_join=True)
+    painter.setPen(pen)
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.drawPolygon(QPolygonF([
+        QPointF(x + s * 0.12, y + s * 0.18), QPointF(x + s * 0.88, y + s * 0.18),
+        QPointF(x + s * 0.58, y + s * 0.55), QPointF(x + s * 0.58, y + s * 0.86),
+        QPointF(x + s * 0.42, y + s * 0.76), QPointF(x + s * 0.42, y + s * 0.55),
+    ]))
+    painter.restore()
+
+
+def make_icon(draw, colour: str, size: int = 20):
+    """A QIcon from one of the drawing functions above."""
+    from PySide6.QtGui import QIcon, QPixmap
+
+    pixmap = QPixmap(size * 2, size * 2)  # Sharp on high-density screens.
+    pixmap.setDevicePixelRatio(2)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    draw(painter, QRectF(1, 1, size - 2, size - 2), QColor(colour))
+    painter.end()
+    return QIcon(pixmap)

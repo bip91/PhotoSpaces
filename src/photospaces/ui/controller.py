@@ -9,7 +9,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QThreadPool, Signal
 from PySide6.QtGui import QUndoCommand, QUndoStack
 
-from photospaces.core import Library, Selection, TrashEntry, TrashResult
+from photospaces.core import Collection, Library, Query, Selection, TrashEntry, TrashResult
 
 from .text import plural
 from .workers import DatesJob, ScanJob
@@ -111,10 +111,28 @@ class FavoriteCommand(_AppliedCommand):
         self.controller.marks_changed.emit()
 
 
+class CollectionCommand(_AppliedCommand):
+    """Any change of a collection: undo puts the previous state back."""
+
+    def __init__(self, controller: Controller, collection_id: str, before, after, text: str) -> None:
+        super().__init__(text)
+        self.controller, self.collection_id = controller, collection_id
+        self.before, self.after = before, after
+
+    def do(self) -> None:
+        self.controller.library.collections.put(self.collection_id, self.after)
+        self.controller.collections_changed.emit()
+
+    def undo(self) -> None:
+        self.controller.library.collections.put(self.collection_id, self.before)
+        self.controller.collections_changed.emit()
+
+
 class Controller(QObject):
     selection_changed = Signal()
     content_changed = Signal()  # Elements added, removed, or their dates changed.
     marks_changed = Signal()
+    collections_changed = Signal()
     # Any wait: text ("" when nothing is going on), done, total (0: unknown).
     progress = Signal(str, int, int)
 
@@ -191,6 +209,54 @@ class Controller(QObject):
         self.library.set_favorite(paths, favorite)
         self.undo_stack.push(FavoriteCommand(self, paths, favorite, previous))
         self.marks_changed.emit()
+
+    # -- collections ----------------------------------------------------------
+
+    def _collection_change(self, collection_id: str, before, after, text: str) -> None:
+        self.undo_stack.push(CollectionCommand(self, collection_id, before, after, text))
+        self.collections_changed.emit()
+
+    def create_album(self, name: str, paths: Iterable[Path] = ()) -> Collection:
+        album = self.library.collections.create_album(name, list(paths))
+        self._collection_change(album.id, None, album, f"Nouvel album « {album.name} »")
+        return album
+
+    def create_rule(self, name: str, query: Query, base: str = "all") -> Collection:
+        rule = self.library.collections.create_rule(name, query, base)
+        self._collection_change(rule.id, None, rule, f"Nouvelle règle « {rule.name} »")
+        return rule
+
+    def rename_collection(self, collection_id: str, name: str) -> None:
+        store = self.library.collections
+        before = store.get(collection_id)
+        after = store.rename(collection_id, name)
+        self._collection_change(collection_id, before, after, f"Renommer « {after.name} »")
+
+    def delete_collection(self, collection_id: str) -> None:
+        store = self.library.collections
+        before = store.get(collection_id)
+        store.delete(collection_id)
+        self._collection_change(collection_id, before, None, f"Supprimer « {before.name} »")
+
+    def add_to_album(self, collection_id: str, paths: Iterable[Path]) -> int:
+        store = self.library.collections
+        before = store.get(collection_id)
+        after = store.add(collection_id, list(paths))
+        added = len(after.paths) - len(before.paths)
+        if added:
+            self._collection_change(collection_id, before, after,
+                                    f"Ajouter {plural(added, 'photo')} à « {after.name} »")
+        return added
+
+    def remove_from_album(self, collection_id: str, paths: Iterable[Path]) -> int:
+        store = self.library.collections
+        before = store.get(collection_id)
+        after = store.remove(collection_id, list(paths))
+        removed = len(before.paths) - len(after.paths)
+        if removed:
+            self._collection_change(collection_id, before, after,
+                                    f"Retirer {plural(removed, 'photo')} de « {after.name} »")
+        return removed
 
     def empty_trash(self) -> int:
         """Destructive: the caller has asked for confirmation. Older steps
