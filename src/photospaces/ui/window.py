@@ -14,11 +14,13 @@ from PySide6.QtWidgets import (
 )
 
 from photospaces.core import (
-    AllSource, CheckedSource, CollectionSource, FolderCriterion, FolderSource, Library, Query,
+    AllSource, CheckedSource, CollectionCriterion, CollectionSource, FolderCriterion, FolderSource,
+    Library, NotCriterion, Query,
     RecentSource, ThumbnailCache, TrashSource, View,
 )
 
 from photospaces.core.suggest import Suggester
+from photospaces.core.views import collection_members
 
 from .controller import Controller
 from .grid import GridModel, GridView
@@ -271,7 +273,12 @@ class MainWindow(QMainWindow):
     def suggester(self) -> Suggester:
         """Suggestions count among the photos shown now."""
         if self._suggester is None:
-            self._suggester = Suggester(self.model.elements())
+            members = lambda cid: collection_members(self.library, cid)  # noqa: E731
+            collections = [
+                CollectionCriterion(c.id, c.name, c.is_album, members(c.id))
+                for c in self.library.collections
+            ]
+            self._suggester = Suggester(self.model.elements(), collections)
         return self._suggester
 
     def _restore_position(self, index, old_top: int | None, scroll: int) -> None:
@@ -576,7 +583,35 @@ class MainWindow(QMainWindow):
         if box.clickedButton() is delete:
             self.controller.delete_collection(collection_id)
 
+    def _current_collection_tags(self) -> Query | None:
+        """The query with collection tags renamed, and those of deleted
+        collections gone; None if nothing changes."""
+        store = self.library.collections
+
+        def updated(criterion):
+            if isinstance(criterion, NotCriterion):
+                inner = updated(criterion.inner)
+                return NotCriterion(inner) if inner is not None else None
+            if isinstance(criterion, CollectionCriterion):
+                collection = store.get(criterion.collection_id)
+                if collection is None:
+                    return None
+                return CollectionCriterion(collection.id, collection.name, collection.is_album)
+            return criterion
+
+        criteria = tuple(c for c in map(updated, self.query.criteria) if c is not None)
+        labels = lambda q: [c.label for c in q]  # noqa: E731
+        if labels(criteria) == labels(self.query.criteria):
+            return None
+        return Query(criteria)
+
     def _collections_changed(self) -> None:
+        self._suggester = None
+        query = self._current_collection_tags()
+        if query is not None:
+            self.search.set_query(query)  # Refreshes the grid.
+        elif any(isinstance(c, (CollectionCriterion, NotCriterion)) for c in self.query.criteria):
+            self.refresh()  # An album in the search gained or lost photos.
         source = self.view.source
         if isinstance(source, CollectionSource):
             collection = self._collection_of(self.view)

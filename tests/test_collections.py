@@ -108,3 +108,46 @@ def test_no_write_in_the_photo_folders(photos, tmp_path):
 def test_data_dir_override(monkeypatch, tmp_path):
     monkeypatch.setenv("PHOTOSPACES_DATA_DIR", str(tmp_path))
     assert default_data_dir() == tmp_path
+
+
+def test_collection_as_a_filter(photos):
+    from photospaces.core import AllSource, CollectionCriterion, FolderSource
+
+    lib = open_library(photos)
+    root = photos.resolve()
+    sapin, clip = root / "Noël" / "Sapin.jpg", root / "Noël" / "clip.mp4"
+    img1 = root / "2024 Bretagne" / "IMG_0001.jpg"
+    a = lib.collections.create_album("A", [sapin, clip])
+    b = lib.collections.create_album("B", [img1])
+    in_a, in_b = CollectionCriterion(a.id, "A"), CollectionCriterion(b.id, "B")
+
+    def found(*criteria, source=AllSource()):
+        return names(View(source, Query(criteria)).elements(lib))
+
+    assert found(in_a) == ["Sapin.jpg", "clip.mp4"]
+    assert found(in_a, in_b) == ["IMG_0001.jpg", "Sapin.jpg", "clip.mp4"]  # OR between collections.
+    assert found(in_a, KindCriterion(Kind.VIDEO)) == ["clip.mp4"]  # AND with other kinds.
+    assert found(in_a, source=FolderSource(root / "2024 Bretagne")) == []
+    assert "Sapin.jpg" not in found(NotCriterion(in_a))
+    lib.collections.add(b.id, [sapin])  # Follows the album as it changes.
+    assert found(in_b) == ["IMG_0001.jpg", "Sapin.jpg"]
+    assert query_from_list(query_to_list(Query((NotCriterion(in_a),)))) == Query((NotCriterion(in_a),))
+
+
+def test_rule_using_a_collection_and_itself(photos):
+    from photospaces.core import CollectionCriterion
+
+    lib = open_library(photos)
+    root = photos.resolve()
+    album = lib.collections.create_album("A", [root / "Noël" / "Sapin.jpg", root / "Noël" / "clip.mp4"])
+    rule = lib.collections.create_rule("Photos de A", Query((CollectionCriterion(album.id, "A"),
+                                                              KindCriterion(Kind.PHOTO))))
+    assert names(View(CollectionSource(rule.id)).elements(lib)) == ["Sapin.jpg"]
+    loop = lib.collections.create_rule("Boucle", Query())
+    lib.collections.put(loop.id, Collection_with_query(loop, CollectionCriterion(loop.id, "Boucle")))
+    assert View(CollectionSource(loop.id)).elements(lib) == []  # No endless loop.
+
+
+def Collection_with_query(collection, criterion):
+    from dataclasses import replace
+    return replace(collection, query=Query((criterion,)))

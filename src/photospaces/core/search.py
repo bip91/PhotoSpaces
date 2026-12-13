@@ -11,7 +11,8 @@ from __future__ import annotations
 import calendar
 import re
 import unicodedata
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace
 from datetime import date
 from enum import StrEnum
 from pathlib import Path
@@ -25,6 +26,7 @@ class Family(StrEnum):
     DATE = "date"
     FOLDER = "folder"
     KIND = "kind"
+    COLLECTION = "collection"
     EXCLUDE = "exclude"
 
 
@@ -95,6 +97,25 @@ class FolderCriterion:
     @property
     def label(self) -> str:
         return f"Dossier : {self.folder.name}"
+
+
+@dataclass(frozen=True)
+class CollectionCriterion:
+    """In an album, or found by a rule. Its photos change with the
+    collection, so a query is ``bind``-ed to the library before use."""
+
+    collection_id: str
+    name: str = field(default="", compare=False)
+    is_album: bool = field(default=True, compare=False)
+    members: frozenset[Path] = field(default=frozenset(), compare=False, repr=False)
+    family = Family.COLLECTION
+
+    def matches(self, element: Element) -> bool:
+        return element.path in self.members
+
+    @property
+    def label(self) -> str:
+        return f"{'Album' if self.is_album else 'Règle'} : {self.name}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -168,6 +189,18 @@ class Query:
         """The cross on a tag: removes the criterion, destroys nothing."""
         return Query(tuple(c for c in self.criteria if c != criterion))
 
+    def bind(self, members: Callable[[str], frozenset[Path]]) -> Query:
+        """Fill in the photos of each collection criterion (``members(id)``)."""
+        def bound(criterion):
+            if isinstance(criterion, CollectionCriterion):
+                return replace(criterion, members=members(criterion.collection_id))
+            if isinstance(criterion, NotCriterion):
+                return NotCriterion(bound(criterion.inner))
+            return criterion
+        if not any(isinstance(c, (CollectionCriterion, NotCriterion)) for c in self.criteria):
+            return self
+        return Query(tuple(bound(c) for c in self.criteria))
+
     def matches(self, element: Element) -> bool:
         families: dict[Family, bool] = {}
         for criterion in self.criteria:
@@ -235,6 +268,8 @@ def criterion_to_dict(criterion: Criterion) -> dict:
             return {"kind": kind.value}
         case ExtensionCriterion(extension=extension):
             return {"extension": extension}
+        case CollectionCriterion(collection_id=cid, name=name, is_album=is_album):
+            return {"collection": cid, "text": name, "album": is_album}
         case NotCriterion(inner=inner):
             return {"not": criterion_to_dict(inner)}
     raise TypeError(f"unknown criterion {criterion!r}")
@@ -252,6 +287,8 @@ def criterion_from_dict(data: dict) -> Criterion:
         return KindCriterion(Kind(data["kind"]))
     if "extension" in data:
         return ExtensionCriterion(data["extension"])
+    if "collection" in data:
+        return CollectionCriterion(data["collection"], data.get("text", ""), data.get("album", True))
     if "not" in data:
         return NotCriterion(criterion_from_dict(data["not"]))
     raise ValueError(f"unknown criterion {data!r}")

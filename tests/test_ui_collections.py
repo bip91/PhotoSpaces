@@ -112,3 +112,20 @@ def test_rename_and_delete(window, monkeypatch):
     assert names(w) == ["a.jpg", "b.jpg", "c.jpg"]  # The photos are all there.
     w.controller.undo_stack.undo()
     assert tree_texts(w) == ["Noël 2019"]
+
+
+def test_collection_tag_follows_rename_and_delete(window):
+    from photospaces.core import CollectionCriterion
+
+    w, root, answers = window
+    album = w.controller.create_album("Brouillon", [root / "Noël" / "c.jpg"])
+    w.search.add(CollectionCriterion(album.id, album.name))
+    assert tag_texts(w) == ["Album : Brouillon"] and names(w) == ["c.jpg"]
+    check(w, root / "Vacances" / "a.jpg")
+    w.add_to_album(album.id)
+    assert names(w) == ["a.jpg", "c.jpg"]
+    answers.append("Noël")
+    w.rename_collection(album.id)
+    assert tag_texts(w) == ["Album : Noël"]
+    w.controller.delete_collection(album.id)
+    assert tag_texts(w) == [] and names(w) == ["a.jpg", "b.jpg", "c.jpg"]
