@@ -24,6 +24,19 @@ Python 3.12 + PySide6 (Qt Widgets), Linux (GNOME, KDE) et Windows 11.
 - Grille en modèle-vue virtualisée ; miniatures en arrière-plan (`QThreadPool`), Pillow + pillow-heif, cache disque clé = chemin + taille + mtime.
 - Le modèle objet ne présuppose pas la photo : l'objet de base est un élément typé.
 
+## État de `core/`
+
+- `Library` : dossiers ouverts, éléments, `selection`, corbeille (`trash`, `restore`, `empty_trash`, `trashed`).
+- `View(source, query)` avec les sources `AllSource`, `CheckedSource`, `RecentSource`, `FolderSource`, `TrashSource` ; `group_by_day` pour la grille.
+- `Query` de critères (`NameCriterion`, `DateCriterion`, `FolderCriterion`, `KindCriterion`) : ET entre familles, OU dans une même famille ; `parse_term` transforme la saisie en étiquette.
+- `Selection.snapshot()` / `restore()` servent aux commandes d'annulation de l'interface.
+- `ThumbnailCache.get(path)` : sans Qt, à appeler depuis les threads de travail.
+- Lire l'EXIF de 10 000 photos prend plusieurs secondes : l'interface ouvre avec `open_folder(..., read_dates=False)`, puis lit les dates en arrière-plan (`pending_dates`, `exif.read_capture_date`, `apply_date` sur le thread principal).
+
+## Tests
+
+`pytest` depuis la racine. `tests/conftest.py` fournit `make_photo` (JPEG avec date EXIF), `snapshot_tree` (contenu et dates de tout un dossier, fichiers cachés compris) et les fixtures `photos` et `read_only`.
+
 ## Comportements d'interface
 
 - Une pastille ronde par vignette : un clic coche ou décoche (pas de Ctrl-clic). La photo courante affiche une barre translucide : ★, Corbeille, Voir en grand, « … ».

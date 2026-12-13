@@ -1,0 +1,72 @@
+"""Thumbnail disk cache. Writes only in the user's cache folder.
+
+Key = file path + file size + modification time (+ thumbnail size).
+No Qt here: the UI calls ``get`` from its worker threads.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import sys
+import uuid
+from pathlib import Path
+
+from PIL import Image, ImageOps
+
+from .elements import is_decodable
+from .imaging import ensure_heif_support
+
+DEFAULT_SIZE = 256
+
+
+def default_cache_dir() -> Path:
+    if override := os.environ.get("PHOTOSPACES_CACHE_DIR"):
+        return Path(override)
+    if sys.platform == "win32":
+        base = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local"))
+        return base / "PhotoSpaces" / "cache"
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Caches" / "PhotoSpaces"
+    base = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache"))
+    return base / "photospaces"
+
+
+class ThumbnailCache:
+    def __init__(self, cache_dir: Path | None = None, size: int = DEFAULT_SIZE) -> None:
+        self.folder = Path(cache_dir or default_cache_dir()) / "thumbnails"
+        self.size = size
+
+    def _key(self, path: Path, st: os.stat_result) -> str:
+        text = f"{Path(path).resolve()}|{st.st_size}|{st.st_mtime_ns}|{self.size}"
+        return hashlib.sha1(text.encode("utf-8")).hexdigest()
+
+    def cached_path(self, path: Path) -> Path:
+        key = self._key(path, Path(path).stat())
+        return self.folder / key[:2] / f"{key}.jpg"
+
+    def get(self, path: Path) -> Path | None:
+        """Path of the thumbnail, made if needed; None if the file can't be decoded."""
+        path = Path(path)
+        if not is_decodable(path):
+            return None
+        try:
+            target = self.cached_path(path)
+        except OSError:
+            return None
+        if target.exists():
+            return target
+        ensure_heif_support()
+        try:
+            with Image.open(path) as image:
+                image.draft("RGB", (self.size, self.size))  # Fast JPEG downscale.
+                thumb = ImageOps.exif_transpose(image)
+                thumb.thumbnail((self.size, self.size))
+                thumb = thumb.convert("RGB")
+        except Exception:
+            return None
+        target.parent.mkdir(parents=True, exist_ok=True)
+        temporary = target.with_name(f"{target.stem}.{uuid.uuid4().hex}.tmp")
+        thumb.save(temporary, "JPEG", quality=85)
+        os.replace(temporary, target)
+        return target

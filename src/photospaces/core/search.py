@@ -1,0 +1,165 @@
+"""Tag search: each criterion is a removable tag, and the tags form a real
+structured query (not free text).
+
+Criteria of different families are combined with AND; criteria of the same
+family with OR (« photos » + « vidéos » shows both).
+"""
+
+from __future__ import annotations
+
+import calendar
+import re
+import unicodedata
+from dataclasses import dataclass
+from datetime import date
+from enum import StrEnum
+from pathlib import Path
+
+from .elements import Element, Kind
+
+
+class Family(StrEnum):
+    NAME = "name"
+    DATE = "date"
+    FOLDER = "folder"
+    KIND = "kind"
+
+
+MONTHS_FR = (
+    "janvier", "février", "mars", "avril", "mai", "juin",
+    "juillet", "août", "septembre", "octobre", "novembre", "décembre",
+)
+KIND_LABELS_FR = {Kind.PHOTO: "Photos", Kind.VIDEO: "Vidéos", Kind.OTHER: "Autres fichiers"}
+
+
+def _fold(text: str) -> str:
+    """Lower case, without accents."""
+    decomposed = unicodedata.normalize("NFKD", text.casefold())
+    return "".join(c for c in decomposed if not unicodedata.combining(c))
+
+
+@dataclass(frozen=True, slots=True)
+class NameCriterion:
+    text: str
+    family = Family.NAME
+
+    def matches(self, element: Element) -> bool:
+        return _fold(self.text) in _fold(element.name)
+
+    @property
+    def label(self) -> str:
+        return f"Nom : {self.text}"
+
+
+@dataclass(frozen=True, slots=True)
+class DateCriterion:
+    start: date
+    end: date  # Inclusive.
+    text: str
+    family = Family.DATE
+
+    def matches(self, element: Element) -> bool:
+        return self.start <= element.date.date() <= self.end
+
+    @property
+    def label(self) -> str:
+        return f"Date : {self.text}"
+
+    @classmethod
+    def year(cls, year: int) -> DateCriterion:
+        return cls(date(year, 1, 1), date(year, 12, 31), str(year))
+
+    @classmethod
+    def month(cls, year: int, month: int) -> DateCriterion:
+        last = calendar.monthrange(year, month)[1]
+        return cls(date(year, month, 1), date(year, month, last), f"{MONTHS_FR[month - 1]} {year}")
+
+    @classmethod
+    def day(cls, day: date) -> DateCriterion:
+        return cls(day, day, f"{day.day} {MONTHS_FR[day.month - 1]} {day.year}")
+
+
+@dataclass(frozen=True, slots=True)
+class FolderCriterion:
+    folder: Path
+    family = Family.FOLDER
+
+    def matches(self, element: Element) -> bool:
+        return element.path.is_relative_to(self.folder)
+
+    @property
+    def label(self) -> str:
+        return f"Dossier : {self.folder.name}"
+
+
+@dataclass(frozen=True, slots=True)
+class KindCriterion:
+    kind: Kind
+    family = Family.KIND
+
+    def matches(self, element: Element) -> bool:
+        return element.kind is self.kind
+
+    @property
+    def label(self) -> str:
+        return f"Type : {KIND_LABELS_FR[self.kind]}"
+
+
+Criterion = NameCriterion | DateCriterion | FolderCriterion | KindCriterion
+
+
+@dataclass(frozen=True, slots=True)
+class Query:
+    criteria: tuple[Criterion, ...] = ()
+
+    def __bool__(self) -> bool:
+        return bool(self.criteria)
+
+    def add(self, criterion: Criterion) -> Query:
+        if criterion in self.criteria:
+            return self
+        return Query(self.criteria + (criterion,))
+
+    def remove(self, criterion: Criterion) -> Query:
+        """The cross on a tag: removes the criterion, destroys nothing."""
+        return Query(tuple(c for c in self.criteria if c != criterion))
+
+    def matches(self, element: Element) -> bool:
+        families: dict[Family, bool] = {}
+        for criterion in self.criteria:
+            families[criterion.family] = families.get(criterion.family, False) or criterion.matches(element)
+        return all(families.values())
+
+
+_KIND_WORDS = {
+    "photo": Kind.PHOTO, "photos": Kind.PHOTO, "image": Kind.PHOTO, "images": Kind.PHOTO,
+    "video": Kind.VIDEO, "videos": Kind.VIDEO,
+    "autre": Kind.OTHER, "autres": Kind.OTHER, "document": Kind.OTHER, "documents": Kind.OTHER,
+}
+_MONTH_WORDS = {_fold(name): index + 1 for index, name in enumerate(MONTHS_FR)}
+
+
+def parse_term(text: str) -> Criterion | None:
+    """Turn what the user typed into a suggested tag."""
+    term = text.strip()
+    if not term:
+        return None
+    folded = _fold(term)
+    if folded in _KIND_WORDS:
+        return KindCriterion(_KIND_WORDS[folded])
+    try:
+        if m := re.fullmatch(r"(\d{4})", term):
+            return DateCriterion.year(int(m[1]))
+        if m := re.fullmatch(r"(\d{4})-(\d{1,2})", term):
+            return DateCriterion.month(int(m[1]), int(m[2]))
+        if m := re.fullmatch(r"(\d{1,2})/(\d{4})", term):
+            return DateCriterion.month(int(m[2]), int(m[1]))
+        if m := re.fullmatch(r"(\d{4})-(\d{1,2})-(\d{1,2})", term):
+            return DateCriterion.day(date(int(m[1]), int(m[2]), int(m[3])))
+        if m := re.fullmatch(r"(\d{1,2})/(\d{1,2})/(\d{4})", term):
+            return DateCriterion.day(date(int(m[3]), int(m[2]), int(m[1])))
+        if (m := re.fullmatch(r"(\w+)\s+(\d{4})", folded)) and m[1] in _MONTH_WORDS:
+            return DateCriterion.month(int(m[2]), _MONTH_WORDS[m[1]])
+    except ValueError:
+        pass  # Not a valid date: treat it as a name.
+    return NameCriterion(term)
