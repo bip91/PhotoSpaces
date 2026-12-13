@@ -5,12 +5,15 @@ are requested at paint time. Day headers are rows as wide as the view, so
 each day starts on a new line.
 
 - The round mark (top right) checks or unchecks, with one click.
-- For the advanced user, also: Ctrl-click checks or unchecks a photo,
-  Space the current one. Shift-click gives the whole range from the last
-  photo touched the state of that photo: check one then Shift-click to check
-  a range, uncheck one then Shift-click to uncheck it. Shift with the arrows
-  unchecks the photos passed over when it starts from a checked photo towards
-  a checked one, and checks them otherwise.
+- For the advanced user, the gestures of a file manager (Windows Explorer),
+  except that nothing ever clears the other checks, since they are kept from
+  view to view:
+  - a click or an arrow moves the current photo and sets the anchor;
+  - Ctrl-click, Space or Ctrl-Space check or uncheck one photo, and set the anchor;
+  - Shift-click and Shift + arrows check the range from the anchor; the range
+    follows the cursor, so going back unchecks what the gesture had checked.
+    When the anchor was just unchecked, the range is unchecked instead;
+  - Ctrl + arrows move without touching the anchor; Ctrl-A checks the whole view.
 - The current photo shows a translucent bar with ITS own verbs:
   ★, trash, see large, « … ». They act on this photo only.
 """
@@ -25,7 +28,7 @@ from pathlib import Path
 from PySide6.QtCore import (
     QAbstractListModel, QEvent, QModelIndex, QPoint, QRect, QRectF, QSize, Qt, Signal,
 )
-from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QFont, QKeySequence, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QAbstractItemView, QListView, QStyledItemDelegate, QToolTip
 
 from photospaces.core import Element, Kind, group_by_day
@@ -349,7 +352,9 @@ class GridView(QListView):
     restore_one = Signal(object)
     more = Signal(object, QPoint)
     toggle_one = Signal(object)
-    set_range = Signal(object, bool, object)  # paths, checked, gesture (undone together)
+    # The whole selection to apply, its undo text, and a gesture: steps with
+    # the same gesture are undone together.
+    apply_selection = Signal(object, str, object)
     day_clicked = Signal(object)  # Row of the header.
 
     def __init__(self, loader, selection_getter, favorites_getter, parent=None) -> None:
@@ -360,11 +365,10 @@ class GridView(QListView):
         self.favorites = favorites_getter
         self.trash_mode = False
         self._current_on_press = QModelIndex()
-        self._anchor: Path | None = None  # The last photo checked or unchecked.
         self._swallow_release = False
         self._gesture = 0
         self._sweeping = False
-        self._sweep_checks = True
+        self.set_anchor(None)
 
         self.setViewMode(QListView.ViewMode.IconMode)
         self.setFlow(QListView.Flow.LeftToRight)
@@ -403,8 +407,7 @@ class GridView(QListView):
             return
         path = row.element.path
         if button is Button.MARK:
-            self._anchor = path
-            self.toggle_one.emit(path)
+            self._toggle(path)
         elif button is Button.STAR:
             self.favorite_one.emit(path)
         elif button is Button.TRASH:
@@ -452,10 +455,41 @@ class GridView(QListView):
             return self.currentIndex()
         return model.index(row)
 
+    # -- checking, file manager style -----------------------------------------
+
+    def set_anchor(self, path: Path | None, checks: bool = True) -> None:
+        """Where the next range starts, and whether it checks or unchecks."""
+        self._anchor = path
+        self._anchor_checks = checks
+        self._base: frozenset[Path] | None = None  # The checks before the range.
+        self._after: frozenset[Path] | None = None  # The checks the range left.
+
+    def _toggle(self, path: Path) -> None:
+        self.toggle_one.emit(path)
+        self.set_anchor(path, path in self.selection())
+
     def _rows_between(self, first: int, last: int) -> list[Path]:
         model = self.model()
         low, high = sorted((first, last))
         return [r.element.path for r in model.rows[low:high + 1] if r.element is not None]
+
+    def _apply_range(self, target: QModelIndex, gesture) -> None:
+        """Checks = those before the range, plus (or minus) anchor..target."""
+        model = self.model()
+        anchor = model.index_of(self._anchor) if self._anchor is not None else QModelIndex()
+        if not anchor.isValid():
+            self.set_anchor(self.element_at(target).path)
+            anchor = target
+        now = self.selection().snapshot()
+        if self._base is None or now != self._after:
+            self._base = now  # Something else changed the checks: start from them.
+        paths = frozenset(self._rows_between(anchor.row(), target.row()))
+        if self._anchor_checks:
+            after, text = self._base | paths, "Cocher plusieurs photos"
+        else:
+            after, text = self._base - paths, "Décocher plusieurs photos"
+        self._after = after
+        self.apply_selection.emit(after, text, gesture)
 
     def mousePressEvent(self, event) -> None:
         self._current_on_press = self.currentIndex()
@@ -464,19 +498,18 @@ class GridView(QListView):
         element = self.element_at(index)
         modifiers = event.modifiers()
         Mod = Qt.KeyboardModifier
-        if (element is not None and not self.trash_mode
-                and event.button() == Qt.MouseButton.LeftButton
-                and modifiers & (Mod.ControlModifier | Mod.ShiftModifier)):
+        if element is None or self.trash_mode or event.button() != Qt.MouseButton.LeftButton:
+            super().mousePressEvent(event)
+            return
+        if modifiers & (Mod.ControlModifier | Mod.ShiftModifier):
             self._swallow_release = True  # The mark must not toggle a second time.
             self.setCurrentIndex(index)
-            anchor = self.model().index_of(self._anchor) if self._anchor else QModelIndex()
-            if modifiers & Mod.ShiftModifier and anchor.isValid():
-                checked = self._anchor in self.selection()  # Copy the state of the start.
-                self.set_range.emit(self._rows_between(anchor.row(), index.row()), checked, None)
+            if modifiers & Mod.ShiftModifier:
+                self._apply_range(index, None)
             else:
-                self.toggle_one.emit(element.path)
-            self._anchor = element.path
+                self._toggle(element.path)
             return
+        self.set_anchor(element.path)
         super().mousePressEvent(event)
 
     def mouseReleaseEvent(self, event) -> None:
@@ -492,7 +525,7 @@ class GridView(QListView):
             return
         super().mouseDoubleClickEvent(event)
 
-    SWEEP_KEYS = {
+    MOVE_KEYS = {
         Qt.Key.Key_Left: QAbstractItemView.CursorAction.MoveLeft,
         Qt.Key.Key_Right: QAbstractItemView.CursorAction.MoveRight,
         Qt.Key.Key_Up: QAbstractItemView.CursorAction.MoveUp,
@@ -506,43 +539,47 @@ class GridView(QListView):
     def keyPressEvent(self, event) -> None:
         element = self.current_element()
         key = event.key()
-        shift = event.modifiers() & Qt.KeyboardModifier.ShiftModifier
-        if shift and key in self.SWEEP_KEYS and not self.trash_mode:
-            # Shift + arrows: check every photo passed over, one undo step per gesture.
-            old = self.currentIndex()
-            new = self.moveCursor(self.SWEEP_KEYS[key], event.modifiers())
-            if not new.isValid():
+        Mod = Qt.KeyboardModifier
+        shift = bool(event.modifiers() & Mod.ShiftModifier)
+        ctrl = bool(event.modifiers() & Mod.ControlModifier)
+        if key in self.MOVE_KEYS:
+            new = self.moveCursor(self.MOVE_KEYS[key], event.modifiers())
+            if not new.isValid() or self.element_at(new) is None:
                 return
-            start = old.row() if old.isValid() else new.row()
-            if not self._sweeping:
-                # The gesture's direction is chosen once, at its start: from a
-                # checked photo onto a checked one it unchecks, otherwise it checks.
-                self._sweeping = True
-                self._gesture += 1
-                selection = self.selection()
-                start_path = self.element_at(self.model().index(start)).path
-                self._sweep_checks = not (start_path in selection
-                                          and self.element_at(new).path in selection)
             self.setCurrentIndex(new)
             self.scrollTo(new)
-            self._anchor = self.element_at(new).path
-            self.set_range.emit(self._rows_between(start, new.row()), self._sweep_checks,
-                                ("sweep", self._gesture))
+            if shift and not self.trash_mode:
+                if not self._sweeping:
+                    self._sweeping = True
+                    self._gesture += 1
+                self._apply_range(new, ("sweep", self._gesture))
+            elif not ctrl:
+                self.set_anchor(self.element_at(new).path)
             return
-        if element is not None and not self.trash_mode:
+        if self.trash_mode:
+            if element is not None and key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+                self.open_large.emit(element.path)
+                return
+            super().keyPressEvent(event)
+            return
+        if event.matches(QKeySequence.StandardKey.SelectAll):
+            model = self.model()
+            paths = frozenset(e.path for e in model.elements())
+            self.apply_selection.emit(self.selection().snapshot() | paths, "Tout cocher", None)
+            return
+        if element is not None:
             if key == Qt.Key.Key_Space:
-                self._anchor = element.path
-                self.toggle_one.emit(element.path)
+                self._toggle(element.path)
                 return
             if key == Qt.Key.Key_Delete:
                 self.trash_one.emit(element.path)
                 return
-        if element is not None and key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
-            self.open_large.emit(element.path)
-            return
+            if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+                self.open_large.emit(element.path)
+                return
         super().keyPressEvent(event)
 
     def keyReleaseEvent(self, event) -> None:
         if event.key() == Qt.Key.Key_Shift:
-            self._sweeping = False  # The next Shift + arrows is a new gesture.
+            self._sweeping = False  # The next Shift + arrows is a new undo step.
         super().keyReleaseEvent(event)

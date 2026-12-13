@@ -160,7 +160,7 @@ class MainWindow(QMainWindow):
 
         g = self.grid
         g.toggle_one.connect(c.toggle)
-        g.set_range.connect(c.set_range)
+        g.apply_selection.connect(c.set_selection)
         g.favorite_one.connect(lambda p: c.set_favorite([p], not self.library.is_favorite(p)))
         g.trash_one.connect(lambda p: self.trash([p]))
         g.restore_one.connect(lambda p: self.restore([p]))
