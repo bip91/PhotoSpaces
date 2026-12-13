@@ -1,16 +1,48 @@
 """Application entry point."""
 
+from __future__ import annotations
+
 import sys
+from pathlib import Path
 
 
-def main() -> int:
-    from PySide6.QtWidgets import QApplication, QLabel
+def main(argv: list[str] | None = None) -> int:
+    from PySide6.QtCore import QLocale, QSettings
+    from PySide6.QtWidgets import QApplication
 
-    app = QApplication(sys.argv)
-    label = QLabel("Photothèque — en construction")
-    label.resize(480, 120)
-    label.show()
-    return app.exec()
+    from photospaces.core import Index, Library, ThumbnailCache
+
+    from . import style
+    from .window import DEFAULT_FONT_SIZE, MainWindow, apply_font_size
+
+    argv = sys.argv if argv is None else argv
+    app = QApplication(argv)
+    app.setOrganizationName("PhotoSpaces")
+    app.setApplicationName("PhotoSpaces")
+    app.setApplicationDisplayName("Photothèque")
+    QLocale.setDefault(QLocale(QLocale.Language.French, QLocale.Country.France))
+    app.setStyle("Fusion")  # Same look on GNOME, KDE and Windows.
+    app.setStyleSheet(style.STYLE_SHEET)
+    settings = QSettings()
+    apply_font_size(int(settings.value("font_size", DEFAULT_FONT_SIZE)))
+
+    index = Index()
+    window = MainWindow(Library(index=index), ThumbnailCache())
+    geometry = settings.value("window/geometry")
+    if geometry is not None:
+        window.restoreGeometry(geometry)
+    else:
+        window.resize(1400, 900)
+    window.show()
+    window.restore_folders()
+    # Folders given on the command line, e.g. « photospaces ~/Images ».
+    for arg in argv[1:]:
+        if Path(arg).is_dir():
+            window.open_folder(Path(arg))
+    try:
+        return app.exec()
+    finally:
+        index.close()
 
 
 if __name__ == "__main__":
