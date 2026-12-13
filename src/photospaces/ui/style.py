@@ -60,6 +60,22 @@ QPushButton#primary:disabled {{ background: #9DB8F2; }}
 QPushButton#trash {{ border-color: {TRASH}; color: {TRASH_DARK}; font-weight: 600; }}
 QPushButton#trash:disabled {{ border-color: {BORDER}; color: #C9A898; }}
 QPushButton#small {{ min-height: 30px; padding: 0 10px; }}
+QToolButton#tool, QToolButton#toolTrash {{
+    min-width: 76px; padding: 4px 6px; border: 1px solid transparent; border-radius: 8px;
+    background: transparent; color: {TEXT};
+}}
+QToolButton#tool:hover, QToolButton#toolTrash:hover {{ border-color: {ACCENT}; background: {PANEL}; }}
+QToolButton#tool:disabled {{ color: {MUTED}; }}
+QToolButton#toolTrash {{ color: {TRASH_DARK}; font-weight: 600; }}
+QToolButton#toolTrash:disabled {{ color: #C9A898; }}
+QToolButton#tool::menu-indicator {{ image: none; width: 0; }}
+QToolButton#repeat {{
+    min-height: 34px; padding: 0 10px; border-radius: 8px;
+    border: 1px solid {BORDER_STRONG}; background: {PANEL}; color: {TEXT};
+}}
+QToolButton#repeat:hover {{ border-color: {ACCENT}; }}
+QToolButton#repeat:disabled {{ color: {MUTED}; }}
+QToolButton#repeat::menu-button {{ width: 22px; border-left: 1px solid {BORDER}; }}
 QPushButton#link {{ border: 0; background: transparent; color: {ACCENT}; padding: 0;
                     min-height: 0; text-decoration: underline; }}
 

@@ -2,21 +2,22 @@
 
 Three ways to the same actions (``core.actions.ACTIONS``):
 - the line, with completion: « album mam » → « Ajouter à « Pour Mamie » »;
-- the most recent actions, as quick buttons beside it, and first in the
-  list when the line is empty;
-- « Toutes les actions », a menu by theme, for those who'd rather not type.
+- « Répéter »: the last action again, on the photos checked now; its
+  arrow lists the other recent ones, which also come first in the list
+  when the line is empty;
+- « Autres ▾ » (all the actions), a menu by theme, for those who'd rather
+  not type.
 """
 
 from __future__ import annotations
 
 from PySide6.QtCore import QEvent, QPoint, QRect, Qt, QTimer, Signal
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QMenu, QToolButton, QWidget
 
 from photospaces.core.actions import ActionSuggester
 
+from . import icons, style
 from .suggestions import SuggestionList
-
-QUICK = 3  # Recent actions shown as buttons.
 
 
 class ActionLine(QWidget):
@@ -33,73 +34,87 @@ class ActionLine(QWidget):
         self.input = QLineEdit()
         self.input.setObjectName("actionInput")
         self.input.setPlaceholderText("Que faire ? Tapez : album, corbeille, grand…")
-        self.input.setMinimumWidth(220)
-        self.input.setMaximumWidth(420)
+        self.input.setFixedWidth(250)
         self.input.setClearButtonEnabled(False)
         self.input.textEdited.connect(lambda text: self._update(text))
         self.input.returnPressed.connect(self._run_current)
         self.input.installEventFilter(self)
-        layout.addWidget(self.input, 2)
+        layout.addWidget(self.input)
 
-        self.menu_button = QPushButton("Toutes les actions")
-        self.menu_button.setObjectName("menuButton")
-        self.menu = QMenu(self.menu_button)
+        # « Toutes les actions »: the menu is filled here, its button (« Autres »)
+        # sits with the icons of the bar.
+        self.menu = QMenu(self)
         self.menu.aboutToShow.connect(self._fill_menu)
-        self.menu_button.setMenu(self.menu)
-        layout.addWidget(self.menu_button)
 
-        self.recent_label = QLabel("Récemment :")
-        self.recent_label.setObjectName("muted")
-        layout.addWidget(self.recent_label)
-        self.quick_buttons: list[QPushButton] = []
-        for _ in range(QUICK):
-            button = QPushButton()
-            button.setObjectName("small")
-            button.invocation = None
-            button.clicked.connect(lambda _=False, b=button: b.invocation and self.run.emit(b.invocation))
-            button.hide()
-            layout.addWidget(button)
-            self.quick_buttons.append(button)
-        self.recent_label.hide()
+        # Do the last action again, on the photos checked now; its arrow
+        # lists the other recent actions.
+        self.repeat_button = QToolButton()
+        self.repeat_button.setObjectName("repeat")
+        self.repeat_button.setIcon(icons.make_icon(icons.repeat, style.TEXT, 22))
+        self.repeat_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.repeat_button.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
+        self.repeat_menu = QMenu(self.repeat_button)
+        self.repeat_menu.aboutToShow.connect(self._fill_repeat_menu)
+        self.repeat_button.setMenu(self.repeat_menu)
+        self.repeat_button.clicked.connect(self._repeat_last)
+        self.repeat_button.setMinimumWidth(150)  # Its text shortens to fit; never widens the window.
+        layout.addWidget(self.repeat_button)
         layout.addStretch(1)
-        self._recent: list = []
+        self._repeat_text = "Répéter"
+        self._last = None
+        self.refresh()
 
-    # -- quick buttons --------------------------------------------------------
+    # -- repeat ---------------------------------------------------------------
 
     def refresh(self) -> None:
-        """The recent actions as buttons, possible ones only."""
+        """« Répéter : <the last action> », possible or greyed with its reason."""
         suggester = self._suggester()
-        recent = [s for s in suggester.recent(QUICK)] if suggester else []
-        for button, suggestion in zip(self.quick_buttons, recent + [None] * QUICK):
-            button.invocation = suggestion.invocation if suggestion is not None else None
-            if suggestion is None:
-                continue
-            button.setText(_short(suggestion.text))
-            button.setToolTip(suggestion.text if suggestion.enabled
-                              else f"{suggestion.text} : {suggestion.detail}")
-            button.setEnabled(suggestion.enabled)
-        self._recent = recent
-        self._fit()
+        recent = suggester.recent(1) if suggester else []
+        self._last = recent[0] if recent else None
+        button = self.repeat_button
+        if self._last is None:
+            self._set_repeat_text("Répéter")
+            button.setToolTip("Rien à répéter pour l'instant : chaque action faite ici "
+                              "pourra être refaite sur d'autres photos cochées.")
+            button.setEnabled(False)
+            return
+        self._set_repeat_text(f"Répéter : {self._last.text}")
+        button.setToolTip(f"{self._last.text}, avec les photos cochées maintenant"
+                          if self._last.enabled else f"{self._last.text} : {self._last.detail}")
+        button.setEnabled(True)  # The arrow stays usable even if the last one is not.
+
+    def _set_repeat_text(self, text: str) -> None:
+        self._repeat_text = text
+        self._elide_repeat()
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
-        self._fit()
+        self._elide_repeat()
 
-    def _fit(self) -> None:
-        """As many quick buttons as there is room for: they never widen the window."""
+    def _elide_repeat(self) -> None:
+        button = self.repeat_button
         spacing = self.layout().spacing()
-        room = (self.width() - self.input.minimumWidth() - self.menu_button.sizeHint().width()
-                - self.recent_label.sizeHint().width() - 3 * spacing)
-        shown = 0
-        for i, button in enumerate(self.quick_buttons):
-            wanted = button.sizeHint().width() + spacing
-            fits = i < len(self._recent) and wanted <= room
-            if fits:
-                room -= wanted
-                shown += 1
-            if button.isVisible() != fits:
-                button.setVisible(fits)
-        self.recent_label.setVisible(shown > 0)
+        room = (self.width() - self.input.width() - spacing
+                - button.iconSize().width() - 60)  # Icon, arrow and padding.
+        room = min(room, button.fontMetrics().horizontalAdvance(self._repeat_text) + 16)
+        button.setText(button.fontMetrics().elidedText(self._repeat_text, Qt.TextElideMode.ElideRight,
+                                                       max(room, 60)))
+        button.setMaximumWidth(max(150, room + button.iconSize().width() + 60))
+
+    def _repeat_last(self) -> None:
+        if self._last is not None and self._last.enabled:
+            self.run.emit(self._last.invocation)
+
+    def _fill_repeat_menu(self) -> None:
+        self.repeat_menu.clear()
+        suggester = self._suggester()
+        heading = self.repeat_menu.addAction("Répéter, avec les photos cochées :")
+        heading.setEnabled(False)
+        for suggestion in suggester.recent(8) if suggester else []:
+            text = suggestion.text if suggestion.enabled else f"{suggestion.text}  ({suggestion.detail})"
+            action = self.repeat_menu.addAction(text)
+            action.setEnabled(suggestion.enabled)
+            action.triggered.connect(lambda _=False, i=suggestion.invocation: self.run.emit(i))
 
     # -- the menu --------------------------------------------------------------
 
@@ -186,7 +201,3 @@ class ActionLine(QWidget):
             elif event.type() == QEvent.Type.FocusOut and shown:
                 popup.hide()
         return super().eventFilter(watched, event)
-
-
-def _short(text: str, limit: int = 26) -> str:
-    return text if len(text) <= limit else text[:limit - 1] + "…"
