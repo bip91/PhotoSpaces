@@ -80,6 +80,23 @@ class TrashSource:
 
 
 @dataclass(frozen=True)
+class CollectionSource:
+    """An album (its photos) or a rule (the photos its criteria find)."""
+
+    collection_id: str
+    label: str = "Collection"
+
+    def elements(self, library: Library) -> Iterable[Element]:
+        collection = library.collections.get(self.collection_id)
+        if collection is None:
+            return []
+        if collection.is_album:
+            return [e for e in map(library.get, collection.paths) if e is not None]
+        base = {"recent": RecentSource(), "checked": CheckedSource()}.get(collection.base, AllSource())
+        return [e for e in base.elements(library) if collection.query.matches(e)]
+
+
+@dataclass(frozen=True)
 class View:
     source: Source
     query: Query = field(default_factory=Query)

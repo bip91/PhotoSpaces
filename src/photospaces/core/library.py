@@ -9,6 +9,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .elements import Element, Kind, make_element
+from .collections import CollectionStore
 from .index import Index
 from .paths import within
 from .scan import iter_files
@@ -33,7 +34,8 @@ class Library:
     """Without an index, everything stays in memory. With one, folders open
     at once from the index and only new or modified files are read again."""
 
-    def __init__(self, index: Index | None = None) -> None:
+    def __init__(self, index: Index | None = None,
+                 collections: CollectionStore | None = None) -> None:
         self.roots: list[Path] = []
         self.selection = Selection()
         self.index = index
@@ -41,6 +43,8 @@ class Library:
         self._trashes: dict[Path, Trash] = {}
         self._pending_dates: set[Path] = set()
         self.favorites: set[Path] = set()
+        # Albums and rules; in memory only unless given a store with a folder.
+        self.collections = collections if collections is not None else CollectionStore()
 
     # -- folders ------------------------------------------------------------
 

@@ -1,5 +1,6 @@
 """Core object model and file operations. Must never import Qt."""
 
+from .collections import Collection, CollectionKind, CollectionStore
 from .elements import Element, Kind, kind_for
 from .index import Index
 from .library import Library, RefreshResult, TrashResult
@@ -19,6 +20,7 @@ from .trash import Trash, TrashEntry, TrashError
 from .views import (
     AllSource,
     CheckedSource,
+    CollectionSource,
     FolderSource,
     RecentSource,
     TrashSource,
@@ -27,7 +29,8 @@ from .views import (
 )
 
 __all__ = [
-    "AllSource", "CheckedSource", "DateCriterion", "Element", "ExtensionCriterion",
+    "AllSource", "CheckedSource", "Collection", "CollectionKind", "CollectionSource",
+    "CollectionStore", "DateCriterion", "Element", "ExtensionCriterion",
     "FolderCriterion", "FolderSource", "Index", "Kind", "KindCriterion", "Library",
     "NameCriterion", "NotCriterion", "Query",
     "RecentSource", "RefreshResult", "Selection", "ThumbnailCache", "Trash", "TrashEntry",
