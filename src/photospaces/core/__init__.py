@@ -5,6 +5,7 @@ from .elements import Element, Kind, kind_for
 from .index import Index
 from .library import Library, RefreshResult, TrashResult
 from .search import (
+    CollectionCriterion,
     DateCriterion,
     ExtensionCriterion,
     FolderCriterion,
@@ -30,7 +31,7 @@ from .views import (
 
 __all__ = [
     "AllSource", "CheckedSource", "Collection", "CollectionKind", "CollectionSource",
-    "CollectionStore", "DateCriterion", "Element", "ExtensionCriterion",
+    "CollectionStore", "CollectionCriterion", "DateCriterion", "Element", "ExtensionCriterion",
     "FolderCriterion", "FolderSource", "Index", "Kind", "KindCriterion", "Library",
     "NameCriterion", "NotCriterion", "Query",
     "RecentSource", "RefreshResult", "Selection", "ThumbnailCache", "Trash", "TrashEntry",

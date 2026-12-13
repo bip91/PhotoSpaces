@@ -28,7 +28,7 @@ from pathlib import Path
 
 from .elements import Element, Kind
 from .search import (
-    _KIND_WORDS, Criterion, DateCriterion, ExtensionCriterion,
+    _KIND_WORDS, CollectionCriterion, Criterion, DateCriterion, ExtensionCriterion,
     FolderCriterion, KindCriterion, NameCriterion, NotCriterion, _fold, parse_term,
 )
 
@@ -86,6 +86,13 @@ def _type_values(s: Suggester) -> list[Suggestion]:
     return kinds + extensions
 
 
+def _collection_values(s: Suggester) -> list[Suggestion]:
+    """Albums and rules holding some of the photos shown, fullest first."""
+    paths = {e.path for e in s.elements}
+    found = [Suggestion(c, len(c.members & paths)) for c in s.collections]
+    return sorted((f for f in found if f.count), key=lambda f: (-f.count, f.criterion.name.lower()))
+
+
 def _name_free(s: Suggester, text: str) -> Suggestion | None:
     folded = _fold(text)
     return Suggestion(NameCriterion(text), sum(1 for n in s.names if folded in n)) if text else None
@@ -96,13 +103,18 @@ FACETS: list[Facet] = [
     Facet("Année", ("annee", "annees", "an", "date"), _year_values),
     Facet("Mois", ("mois",), _month_values),
     Facet("Type", ("type", "types", "format", "extension"), _type_values),
+    Facet("Collection", ("collection", "collections", "album", "albums", "regle", "regles"),
+          _collection_values),
     Facet("Nom", ("nom", "fichier"), free=_name_free, in_free_text=False),
 ]
 
 
 class Suggester:
-    def __init__(self, elements: list[Element]) -> None:
+    def __init__(self, elements: list[Element],
+                 collections: list[CollectionCriterion] = ()) -> None:
+        """``collections``: criteria already bound to their photos."""
         self.elements = elements
+        self.collections = list(collections)
         self.names = [n.lower() if n.isascii() else _fold(n) for n in (e.name for e in elements)]
         self.kinds = Counter(e.kind for e in elements)
         self.extensions = Counter(os.path.splitext(e.name)[1].lower() for e in elements)

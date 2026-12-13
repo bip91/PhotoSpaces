@@ -74,3 +74,19 @@ def test_a_new_kind_of_filter_appears_by_itself(photos, monkeypatch):
 def test_extension_criterion():
     assert parse_term(".HEIC") == ExtensionCriterion(".heic")
     assert ExtensionCriterion(".pdf").label == "Type : .pdf"
+
+
+def test_collections_are_a_kind_of_filter(photos):
+    from photospaces.core import CollectionCriterion
+
+    lib = Library()
+    lib.open_folder(photos)
+    root = photos.resolve()
+    members = frozenset({root / "Noël" / "Sapin.jpg", root / "Noël" / "clip.mp4"})
+    album = CollectionCriterion("a1", "Pour Mamie", True, members)
+    empty = CollectionCriterion("a2", "Vide", True, frozenset())
+    s = Suggester(lib.elements(), [album, empty])
+    assert "Collection : …" in texts(s.suggest(""))
+    assert readings(s.suggest("album:")) == [(album, 2)]  # Empty collections are not offered.
+    assert readings(s.suggest("mamie"))[0] == (album, 2)
+    assert texts(s.suggest("-mamie"))[0] == "Sauf album : Pour Mamie"

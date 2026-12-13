@@ -92,8 +92,24 @@ class CollectionSource:
             return []
         if collection.is_album:
             return [e for e in map(library.get, collection.paths) if e is not None]
-        base = {"recent": RecentSource(), "checked": CheckedSource()}.get(collection.base, AllSource())
-        return [e for e in base.elements(library) if collection.query.matches(e)]
+        if self.collection_id in _resolving:  # A rule that names itself: nothing.
+            return []
+        _resolving.add(self.collection_id)
+        try:
+            base = {"recent": RecentSource(), "checked": CheckedSource()}.get(collection.base,
+                                                                                AllSource())
+            query = collection.query.bind(lambda cid: collection_members(library, cid))
+            return [e for e in base.elements(library) if query.matches(e)]
+        finally:
+            _resolving.discard(self.collection_id)
+
+
+_resolving: set[str] = set()  # Rules being evaluated, against loops.
+
+
+def collection_members(library: Library, collection_id: str) -> frozenset[Path]:
+    """The photos of a collection now, for ``Query.bind``."""
+    return frozenset(e.path for e in CollectionSource(collection_id).elements(library))
 
 
 @dataclass(frozen=True)
@@ -110,7 +126,8 @@ class View:
         return View(self.source, query, self.newest_first)
 
     def elements(self, library: Library) -> list[Element]:
-        found = [e for e in self.source.elements(library) if self.query.matches(e)]
+        query = self.query.bind(lambda cid: collection_members(library, cid))
+        found = [e for e in self.source.elements(library) if query.matches(e)]
         found.sort(key=lambda e: (e.date, e.name), reverse=self.newest_first)
         return found
 
