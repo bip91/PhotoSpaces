@@ -173,3 +173,25 @@ def test_space_checks_the_current_photo(grid):
     view.setCurrentIndex(model.index(photo_rows(model)[0]))
     QTest.keyClick(view, Qt.Key.Key_Space)
     assert names(library) == ["p5.jpg"]
+
+
+def test_trash_alone_on_the_left_and_the_middle_is_the_photo(grid):
+    from PySide6.QtCore import QPoint
+    from photospaces.ui.grid import Button
+
+    view, model, *_ = grid
+    index = model.index(1)
+    delegate = view.itemDelegate()
+    rect = view.visualRect(index)
+    photo = delegate.photo_rect(rect, model.rows[1].element)
+    buttons = delegate.bar_buttons(photo)
+    assert [k for k, _ in buttons] == [Button.TRASH, Button.STAR, Button.LARGE, Button.MORE]
+    bar = delegate.bar_rect(photo)
+    trash = buttons[0][1]
+    gap = QPoint((trash.right() + buttons[1][1].left()) // 2, bar.center().y())
+    assert delegate.hit(index, rect, gap) is None  # Between them: the photo.
+    middle = QPoint(bar.center().x(), bar.center().y())
+    assert delegate.hit(index, rect, middle) is not Button.TRASH
+    assert trash.left() <= bar.left() + 4
+    assert delegate.hit(index, rect, trash.center()) is Button.TRASH
+    assert buttons[1][1].left() - trash.right() >= 24  # A gap between the trash and the rest.

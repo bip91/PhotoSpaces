@@ -42,6 +42,8 @@ SPACING = 12
 HEADER_HEIGHT = 56
 MARK = 28
 BAR_HEIGHT = 42
+BAR_BUTTON = 36  # Width of a button of the bar at most: its own square, not a share of the bar.
+BAR_GAP = 24  # At least this much free between the trash and the other buttons.
 
 ROW_ROLE = Qt.ItemDataRole.UserRole + 1
 
@@ -161,15 +163,31 @@ class GridDelegate(QStyledItemDelegate):
     def day_button_rect(rect: QRect) -> QRect:
         return QRect(rect.right() - 150, rect.top() + 10, 140, HEADER_HEIGHT - 20)
 
+    def bar_rect(self, rect: QRect) -> QRect:
+        return QRect(rect.left(), rect.bottom() - BAR_HEIGHT + 1, rect.width(), BAR_HEIGHT)
+
     def bar_buttons(self, rect: QRect) -> list[tuple[Button, QRect]]:
-        bar = QRect(rect.left(), rect.bottom() - BAR_HEIGHT + 1, rect.width(), BAR_HEIGHT)
-        kinds = (
-            [Button.RESTORE, Button.LARGE] if self.view.trash_mode
-            else [Button.STAR, Button.TRASH, Button.LARGE, Button.MORE]
+        """The trash alone on the left, the other verbs on the right: the
+        middle of the bar is still the photo, so a click meant for the photo
+        does not throw it away. Each button takes only its own square."""
+        bar = self.bar_rect(rect)
+        left, right = (
+            ([Button.RESTORE], [Button.LARGE]) if self.view.trash_mode
+            else ([Button.TRASH], [Button.STAR, Button.LARGE, Button.MORE])
         )
-        width = bar.width() // len(kinds)
-        return [(k, QRect(bar.left() + i * width, bar.top(), width, bar.height()))
-                for i, k in enumerate(kinds)]
+        count = len(left) + len(right)
+        side = min(BAR_BUTTON, (bar.width() - BAR_GAP - 4) // count)
+        if side < 22:  # Too narrow for a gap: side by side.
+            side = bar.width() // count
+            kinds = left + right
+            return [(k, QRect(bar.left() + i * side, bar.top(), side, bar.height()))
+                    for i, k in enumerate(kinds)]
+        found = [(k, QRect(bar.left() + 2 + i * side, bar.top(), side, bar.height()))
+                 for i, k in enumerate(left)]
+        start = bar.right() - 1 - len(right) * side
+        found += [(k, QRect(start + i * side, bar.top(), side, bar.height()))
+                  for i, k in enumerate(right)]
+        return found
 
     def hit(self, index: QModelIndex, rect: QRect, pos: QPoint) -> Button | None:
         row: Row = index.data(ROW_ROLE)
@@ -312,7 +330,7 @@ class GridDelegate(QStyledItemDelegate):
 
     def _paint_bar(self, painter: QPainter, rect: QRect, element: Element) -> None:
         buttons = self.bar_buttons(rect)
-        bar = QRectF(buttons[0][1].united(buttons[-1][1]))
+        bar = QRectF(self.bar_rect(rect))
         path = QPainterPath()
         path.addRoundedRect(bar, 8, 8)
         path.addRect(bar.adjusted(0, 0, 0, -10))  # Square top corners.
