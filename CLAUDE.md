@@ -46,7 +46,7 @@ Python 3.12 + PySide6 (Qt Widgets), Linux (GNOME, KDE) et Windows 11.
 
 ## Comportements d'interface
 
-- Une pastille ronde par vignette : un clic coche ou décoche, sans touche à tenir. La photo courante affiche une barre translucide : ★, Corbeille, Voir en grand, « … ».
+- Une pastille ronde par vignette : un clic coche ou décoche, sans touche à tenir. La photo courante affiche une barre translucide : la Corbeille seule à gauche, puis ★, Voir en grand, « … » groupés à droite ; chaque bouton n'occupe que son carré, le reste de la barre est la photo, pour qu'un clic destiné à la photo ne la jette pas (décidé le 2026-12-13).
 - En plus, pour l'utilisateur avancé (décidé le 2026-12-13) : les gestes d'un gestionnaire de fichiers (Explorateur Windows), mais rien n'efface jamais les autres coches. Clic ou flèche : déplace la photo courante et pose l'ancre. Ctrl-clic, Espace, Ctrl-Espace : coche ou décoche une photo et pose l'ancre. Maj-clic, Maj + flèches : coche la plage depuis l'ancre ; la plage suit le curseur (revenir en arrière rend ce que le geste avait coché) ; si l'ancre vient d'être décochée, la plage est décochée. Ctrl + flèches : déplace sans bouger l'ancre. Ctrl-A : coche toute la vue. Maj + flèches : un seul pas d'annulation par geste. Les flèches passent d'un jour à l'autre.
 - La vue choisie à gauche est la première étiquette de la barre de recherche (« Dossier : Vacances », « Photos cochées »…) ; sa croix ramène à « Toutes les photos » en gardant les autres critères ; « Tout effacer » retire tout (décidé le 2026-12-13).
 - Barre du bas : « n photos cochées, dont m hors de cette vue », Tout cocher, Inverser, Tout décocher, puis les actions ; la corbeille toujours à droite.
