@@ -1,0 +1,450 @@
+"""The contact sheet: thumbnails grouped by day.
+
+A virtualised model-view: Qt only asks for what is visible, and thumbnails
+are requested at paint time. Day headers are rows as wide as the view, so
+each day starts on a new line.
+
+- The round mark (top right) checks or unchecks, with one click.
+- The current photo shows a translucent bar with ITS own verbs:
+  ★, trash, see large, « … ». They act on this photo only.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date
+from enum import Enum, auto
+from pathlib import Path
+
+from PySide6.QtCore import (
+    QAbstractListModel, QEvent, QModelIndex, QPoint, QRect, QRectF, QSize, Qt, Signal,
+)
+from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
+from PySide6.QtWidgets import QAbstractItemView, QListView, QStyledItemDelegate, QToolTip
+
+from photospaces.core import Element, Kind, group_by_day
+from photospaces.core.elements import is_decodable
+
+from . import icons, style
+from .text import day_title, plural
+
+TILE = 176
+SPACING = 12
+HEADER_HEIGHT = 56
+MARK = 28
+BAR_HEIGHT = 42
+
+ROW_ROLE = Qt.ItemDataRole.UserRole + 1
+
+
+@dataclass(slots=True)
+class Row:
+    day: date
+    element: Element | None = None  # None: the day header.
+    day_elements: list[Element] | None = None
+
+    @property
+    def is_header(self) -> bool:
+        return self.element is None
+
+
+class GridModel(QAbstractListModel):
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self.rows: list[Row] = []
+        self._row_of: dict[Path, int] = {}
+
+    def set_elements(self, elements: list[Element]) -> None:
+        self.beginResetModel()
+        self.rows = []
+        for day, items in group_by_day(elements):
+            self.rows.append(Row(day, None, items))
+            self.rows.extend(Row(day, element) for element in items)
+        self._row_of = {r.element.path: i for i, r in enumerate(self.rows) if r.element}
+        self.endResetModel()
+
+    def elements(self) -> list[Element]:
+        return [r.element for r in self.rows if r.element is not None]
+
+    def index_of(self, path: Path) -> QModelIndex:
+        row = self._row_of.get(path)
+        return self.index(row) if row is not None else QModelIndex()
+
+    def path_changed(self, path: Path) -> None:
+        index = self.index_of(path)
+        if index.isValid():
+            self.dataChanged.emit(index, index)
+
+    def repaint_all(self) -> None:
+        if self.rows:
+            self.dataChanged.emit(self.index(0), self.index(len(self.rows) - 1))
+
+    def rowCount(self, parent=QModelIndex()) -> int:
+        return 0 if parent.isValid() else len(self.rows)
+
+    def data(self, index: QModelIndex, role=Qt.ItemDataRole.DisplayRole):
+        if not index.isValid():
+            return None
+        row = self.rows[index.row()]
+        if role == ROW_ROLE:
+            return row
+        if role in (Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.AccessibleTextRole):
+            return day_title(row.day) if row.is_header else row.element.name
+        return None
+
+    def flags(self, index: QModelIndex):
+        if not index.isValid():
+            return Qt.ItemFlag.NoItemFlags
+        if self.rows[index.row()].is_header:
+            return Qt.ItemFlag.ItemIsEnabled  # Clickable (« Tout cocher »), never current.
+        return Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable
+
+
+class Button(Enum):
+    MARK = auto()
+    DAY = auto()
+    STAR = auto()
+    TRASH = auto()
+    LARGE = auto()
+    MORE = auto()
+    RESTORE = auto()
+
+
+TOOLTIPS = {
+    Button.MARK: "Cocher ou décocher",
+    Button.STAR: "Préférée",
+    Button.TRASH: "Mettre à la corbeille",
+    Button.LARGE: "Voir en grand",
+    Button.MORE: "Autres actions sur cette photo",
+    Button.RESTORE: "Remettre à sa place",
+}
+
+
+class GridDelegate(QStyledItemDelegate):
+    def __init__(self, view: GridView) -> None:
+        super().__init__(view)
+        self.view = view
+
+    # -- geometry -----------------------------------------------------------
+
+    def sizeHint(self, option, index) -> QSize:
+        row: Row = index.data(ROW_ROLE)
+        if row is not None and row.is_header:
+            return QSize(self.view.header_width(), HEADER_HEIGHT)
+        return QSize(TILE, TILE)
+
+    @staticmethod
+    def mark_rect(rect: QRect) -> QRect:
+        return QRect(rect.right() - MARK - 8, rect.top() + 8, MARK, MARK)
+
+    @staticmethod
+    def day_button_rect(rect: QRect) -> QRect:
+        return QRect(rect.right() - 150, rect.top() + 10, 140, HEADER_HEIGHT - 20)
+
+    def bar_buttons(self, rect: QRect) -> list[tuple[Button, QRect]]:
+        bar = QRect(rect.left(), rect.bottom() - BAR_HEIGHT + 1, rect.width(), BAR_HEIGHT)
+        kinds = (
+            [Button.RESTORE, Button.LARGE] if self.view.trash_mode
+            else [Button.STAR, Button.TRASH, Button.LARGE, Button.MORE]
+        )
+        width = bar.width() // len(kinds)
+        return [(k, QRect(bar.left() + i * width, bar.top(), width, bar.height()))
+                for i, k in enumerate(kinds)]
+
+    def hit(self, index: QModelIndex, rect: QRect, pos: QPoint) -> Button | None:
+        row: Row = index.data(ROW_ROLE)
+        if row is None:
+            return None
+        if row.is_header:
+            return Button.DAY if self.day_button_rect(rect).contains(pos) else None
+        if not self.view.trash_mode and self.mark_rect(rect).adjusted(-6, -6, 6, 6).contains(pos):
+            return Button.MARK
+        if index == self.view.currentIndex():
+            for kind, area in self.bar_buttons(rect):
+                if area.contains(pos):
+                    return kind
+        return None
+
+    # -- painting -----------------------------------------------------------
+
+    def paint(self, painter: QPainter, option, index) -> None:
+        row: Row = index.data(ROW_ROLE)
+        if row is None:
+            return
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        if row.is_header:
+            self._paint_header(painter, option.rect, row)
+        else:
+            self._paint_tile(painter, option.rect, row.element, index == self.view.currentIndex())
+        painter.restore()
+
+    def _paint_header(self, painter: QPainter, rect: QRect, row: Row) -> None:
+        card = QRectF(rect).adjusted(0, 4, 0, -4)
+        painter.setPen(QPen(QColor(style.BORDER), 1))
+        painter.setBrush(QColor(style.PANEL))
+        painter.drawRoundedRect(card, 10, 10)
+
+        font = QFont(painter.font())
+        font.setBold(True)
+        painter.setFont(font)
+        painter.setPen(QColor(style.TEXT))
+        title = day_title(row.day)
+        text_rect = card.adjusted(16, 0, 0, 0)
+        painter.drawText(text_rect, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, title)
+        title_width = painter.fontMetrics().horizontalAdvance(title)
+
+        font.setBold(False)
+        painter.setFont(font)
+        painter.setPen(QColor(style.MUTED))
+        painter.drawText(text_rect.adjusted(title_width + 14, 0, 0, 0),
+                         Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
+                         plural(len(row.day_elements), "photo"))
+
+        if not self.view.trash_mode:
+            selection = self.view.selection()
+            all_checked = all(e.path in selection for e in row.day_elements)
+            button = QRectF(self.day_button_rect(rect))
+            painter.setPen(QPen(QColor(style.BORDER_STRONG), 1))
+            painter.setBrush(QColor(style.PANEL))
+            painter.drawRoundedRect(button, 8, 8)
+            painter.setPen(QColor(style.TEXT))
+            painter.drawText(button, Qt.AlignmentFlag.AlignCenter,
+                             "Tout décocher" if all_checked else "Tout cocher")
+
+    def _paint_tile(self, painter: QPainter, rect: QRect, element: Element, current: bool) -> None:
+        tile = QRectF(rect)
+        clip = QPainterPath()
+        clip.addRoundedRect(tile, 8, 8)
+        painter.fillPath(clip, QColor(style.TILE))
+
+        pixmap = None
+        if is_decodable(element.path):
+            pixmap = self.view.loader.pixmap(element.path)
+        if pixmap is not None and not pixmap.isNull():
+            size = pixmap.size().scaled(rect.size(), Qt.AspectRatioMode.KeepAspectRatio)
+            target = QRectF(0, 0, size.width(), size.height())
+            target.moveCenter(tile.center())
+            painter.save()
+            painter.setClipPath(clip)
+            painter.drawPixmap(target.toRect(), pixmap)
+            painter.restore()
+        elif not is_decodable(element.path) or self.view.loader.is_failed(element.path):
+            self._paint_file_card(painter, tile, element)
+
+        selection = self.view.selection()
+        if element.path in self.view.favorites():
+            pill = QRectF(tile.left() + 8, tile.bottom() - 34, 30, 26)
+            if current:
+                pill.moveTop(tile.top() + 8)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(20, 20, 20, 184))
+            painter.drawRoundedRect(pill, 6, 6)
+            icons.star(painter, pill.adjusted(7, 5, -7, -5), QColor(style.STAR))
+
+        if current:
+            painter.setPen(QPen(QColor(style.ACCENT), 3))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawRoundedRect(tile.adjusted(1.5, 1.5, -1.5, -1.5), 8, 8)
+            self._paint_bar(painter, rect, element)
+
+        if not self.view.trash_mode:
+            self._paint_mark(painter, QRectF(self.mark_rect(rect)), element.path in selection)
+
+    def _paint_file_card(self, painter: QPainter, tile: QRectF, element: Element) -> None:
+        painter.setPen(QColor(style.MUTED))
+        font = QFont(painter.font())
+        if element.kind is Kind.VIDEO:
+            label = "▶"
+            font.setPixelSize(40)
+        else:
+            label = element.path.suffix.upper().lstrip(".") or "?"
+            font.setPixelSize(26)
+            font.setBold(True)
+        painter.save()
+        painter.setFont(font)
+        painter.drawText(tile.adjusted(0, 0, 0, -36), Qt.AlignmentFlag.AlignCenter, label)
+        painter.restore()
+        name_rect = tile.adjusted(10, tile.height() - 40, -10, -8)
+        name = painter.fontMetrics().elidedText(element.name, Qt.TextElideMode.ElideMiddle,
+                                                int(name_rect.width()))
+        painter.setPen(QColor(style.TEXT))
+        painter.drawText(name_rect, Qt.AlignmentFlag.AlignCenter, name)
+
+    def _paint_mark(self, painter: QPainter, rect: QRectF, checked: bool) -> None:
+        if checked:
+            painter.setPen(QPen(QColor("white"), 2))
+            painter.setBrush(QColor(style.ACCENT))
+            painter.drawEllipse(rect.adjusted(1, 1, -1, -1))
+            icons.check(painter, rect.adjusted(5, 5, -5, -5), QColor("white"))
+        else:
+            painter.setPen(QPen(QColor(0, 0, 0, 90), 1))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawEllipse(rect)
+            painter.setPen(QPen(QColor("white"), 2))
+            painter.setBrush(QColor(255, 255, 255, 140))
+            painter.drawEllipse(rect.adjusted(1, 1, -1, -1))
+
+    def _paint_bar(self, painter: QPainter, rect: QRect, element: Element) -> None:
+        buttons = self.bar_buttons(rect)
+        bar = QRectF(buttons[0][1].united(buttons[-1][1]))
+        path = QPainterPath()
+        path.addRoundedRect(bar, 8, 8)
+        path.addRect(bar.adjusted(0, 0, 0, -10))  # Square top corners.
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(20, 20, 20, 170))
+        painter.drawPath(path.simplified())
+        white = QColor("white")
+        for kind, area in buttons:
+            icon = QRectF(area).adjusted(0, 0, 0, 0)
+            side = 20
+            icon = QRectF(icon.center().x() - side / 2, icon.center().y() - side / 2, side, side)
+            if kind is Button.STAR:
+                icons.star(painter, icon, QColor(style.STAR), element.path in self.view.favorites())
+            elif kind is Button.TRASH:
+                icons.trash(painter, icon, white)
+            elif kind is Button.LARGE:
+                icons.expand(painter, icon, white)
+            elif kind is Button.MORE:
+                icons.dots(painter, icon, white)
+            elif kind is Button.RESTORE:
+                icons.restore_arrow(painter, icon, white)
+
+    # -- events -------------------------------------------------------------
+
+    def editorEvent(self, event, model, option, index) -> bool:
+        if (event.type() == QEvent.Type.MouseButtonRelease
+                and event.button() == Qt.MouseButton.LeftButton):
+            button = self.hit(index, option.rect, event.position().toPoint())
+            if button is Button.MARK or button is Button.DAY:
+                self.view.button_clicked(button, index)
+                return True
+            if button is not None and self.view.was_current_on_press(index):
+                self.view.button_clicked(button, index)
+                return True
+        return False
+
+    def helpEvent(self, event, view, option, index) -> bool:
+        button = self.hit(index, option.rect, event.pos())
+        if button in TOOLTIPS:
+            QToolTip.showText(event.globalPos(), TOOLTIPS[button], view)
+            return True
+        QToolTip.hideText()
+        return True
+
+
+class GridView(QListView):
+    """Signals carry element paths."""
+
+    open_large = Signal(object)
+    trash_one = Signal(object)
+    favorite_one = Signal(object)
+    restore_one = Signal(object)
+    more = Signal(object, QPoint)
+    toggle_one = Signal(object)
+    day_clicked = Signal(object)  # Row of the header.
+
+    def __init__(self, loader, selection_getter, favorites_getter, parent=None) -> None:
+        super().__init__(parent)
+        self.setObjectName("grid")
+        self.loader = loader
+        self.selection = selection_getter
+        self.favorites = favorites_getter
+        self.trash_mode = False
+        self._current_on_press = QModelIndex()
+
+        self.setViewMode(QListView.ViewMode.IconMode)
+        self.setFlow(QListView.Flow.LeftToRight)
+        self.setWrapping(True)
+        self.setResizeMode(QListView.ResizeMode.Adjust)
+        self.setMovement(QListView.Movement.Static)
+        self.setSpacing(SPACING // 2)
+        self.setUniformItemSizes(False)
+        self.setLayoutMode(QListView.LayoutMode.Batched)
+        self.setBatchSize(500)
+        self.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+        self.verticalScrollBar().setSingleStep(48)
+        self.setItemDelegate(GridDelegate(self))
+        loader.ready.connect(self._thumbnail_ready)
+
+    def header_width(self) -> int:
+        return max(TILE, self.viewport().width() - 2 * self.spacing() - 2)
+
+    def element_at(self, index: QModelIndex) -> Element | None:
+        row: Row | None = index.data(ROW_ROLE) if index.isValid() else None
+        return row.element if row else None
+
+    def current_element(self) -> Element | None:
+        return self.element_at(self.currentIndex())
+
+    def was_current_on_press(self, index: QModelIndex) -> bool:
+        return index == self._current_on_press
+
+    def button_clicked(self, button: Button, index: QModelIndex) -> None:
+        row: Row = index.data(ROW_ROLE)
+        if button is Button.DAY:
+            self.day_clicked.emit(row)
+            return
+        path = row.element.path
+        if button is Button.MARK:
+            self.toggle_one.emit(path)
+        elif button is Button.STAR:
+            self.favorite_one.emit(path)
+        elif button is Button.TRASH:
+            self.trash_one.emit(path)
+        elif button is Button.LARGE:
+            self.open_large.emit(path)
+        elif button is Button.RESTORE:
+            self.restore_one.emit(path)
+        elif button is Button.MORE:
+            rect = self.visualRect(index)
+            self.more.emit(path, self.viewport().mapToGlobal(rect.bottomRight()))
+
+    def _thumbnail_ready(self, path: Path) -> None:
+        model = self.model()
+        if isinstance(model, GridModel):
+            model.path_changed(path)
+
+    # -- Qt overrides -------------------------------------------------------
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self.scheduleDelayedItemsLayout()  # Day headers follow the width.
+
+    def currentChanged(self, current: QModelIndex, previous: QModelIndex) -> None:
+        super().currentChanged(current, previous)
+        row = current.data(ROW_ROLE) if current.isValid() else None
+        if row is not None and row.is_header:
+            # A day header is never the current photo: keep the previous one.
+            self.selectionModel().setCurrentIndex(
+                previous, self.selectionModel().SelectionFlag.NoUpdate)
+
+    def mousePressEvent(self, event) -> None:
+        self._current_on_press = self.currentIndex()
+        super().mousePressEvent(event)
+
+    def mouseDoubleClickEvent(self, event) -> None:
+        element = self.element_at(self.indexAt(event.position().toPoint()))
+        if element is not None:
+            self.open_large.emit(element.path)
+            return
+        super().mouseDoubleClickEvent(event)
+
+    def keyPressEvent(self, event) -> None:
+        element = self.current_element()
+        key = event.key()
+        if element is not None and not self.trash_mode:
+            if key == Qt.Key.Key_Space:
+                self.toggle_one.emit(element.path)
+                return
+            if key == Qt.Key.Key_Delete:
+                self.trash_one.emit(element.path)
+                return
+        if element is not None and key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            self.open_large.emit(element.path)
+            return
+        super().keyPressEvent(event)
