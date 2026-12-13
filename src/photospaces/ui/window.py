@@ -1,0 +1,444 @@
+"""The single window: views on the left, search on top, the grid in the
+middle, the selection and its verbs at the bottom."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from PySide6.QtCore import QSettings, QTimer, QUrl, Qt
+from PySide6.QtGui import QDesktopServices, QKeySequence, QShortcut
+from PySide6.QtWidgets import (
+    QApplication, QFileDialog, QHBoxLayout, QLabel, QMainWindow, QMenu, QMessageBox,
+    QPushButton, QStackedWidget, QVBoxLayout, QWidget,
+)
+
+from photospaces.core import (
+    CheckedSource, FolderSource, Library, Query, RecentSource, ThumbnailCache, TrashSource, View,
+)
+
+from .controller import Controller
+from .grid import GridModel, GridView
+from .panels import ActionBar, SearchBar, ViewsPanel
+from .text import number, plural, short_date
+from .viewer import BigView
+from .workers import ThumbnailLoader
+
+FONT_SIZES = (14, 15, 16, 18, 20, 22)
+DEFAULT_FONT_SIZE = 16
+
+
+def view_key(view: View) -> str:
+    source = view.source
+    if isinstance(source, CheckedSource):
+        return "checked"
+    if isinstance(source, RecentSource):
+        return "recent"
+    if isinstance(source, TrashSource):
+        return "trash"
+    if isinstance(source, FolderSource):
+        return f"folder:{source.folder}"
+    return "all"
+
+
+class MainWindow(QMainWindow):
+    def __init__(self, library: Library, thumbnails: ThumbnailCache) -> None:
+        super().__init__()
+        self.setWindowTitle("Photothèque")
+        self.settings = QSettings()
+        self.library = library
+        self.controller = Controller(library, self)
+        self.loader = ThumbnailLoader(thumbnails, parent=self)
+        self.view = View(RecentSource())
+        self.query = Query()
+        self._big_view: BigView | None = None
+
+        central = QWidget()
+        central.setObjectName("central")
+        self.setCentralWidget(central)
+        outer = QHBoxLayout(central)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+
+        self.panel = ViewsPanel()
+        self.panel.view_chosen.connect(self.set_view)
+        self.panel.open_folder.connect(self.ask_folder)
+        self.panel.close_folder.connect(self.close_folder)
+        outer.addWidget(self.panel)
+
+        main = QVBoxLayout()
+        main.setContentsMargins(0, 0, 0, 0)
+        main.setSpacing(0)
+        outer.addLayout(main, 1)
+
+        top = QWidget()
+        top.setObjectName("topBar")
+        top.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+        top_layout = QHBoxLayout(top)
+        top_layout.setContentsMargins(20, 10, 20, 10)
+        top_layout.setSpacing(12)
+        self.title = QLabel()
+        self.title.setObjectName("appTitle")
+        self.title.setMinimumWidth(160)
+        top_layout.addWidget(self.title)
+        self.search = SearchBar()
+        self.search.query_changed.connect(self.set_query)
+        top_layout.addWidget(self.search, 1)
+        self.undo_button = QPushButton("Annuler")
+        self.undo_button.setAccessibleName("Annuler la dernière action")
+        self.undo_button.clicked.connect(self.controller.undo_stack.undo)
+        top_layout.addWidget(self.undo_button)
+        smaller = QPushButton("A−")
+        smaller.setToolTip("Texte plus petit")
+        smaller.setAccessibleName("Texte plus petit")
+        smaller.clicked.connect(lambda: self.change_font_size(-1))
+        top_layout.addWidget(smaller)
+        bigger = QPushButton("A+")
+        bigger.setToolTip("Texte plus grand")
+        bigger.setAccessibleName("Texte plus grand")
+        bigger.clicked.connect(lambda: self.change_font_size(1))
+        top_layout.addWidget(bigger)
+        main.addWidget(top)
+
+        self.stack = QStackedWidget()
+        self.empty = self._make_empty_page()
+        self.stack.addWidget(self.empty)
+        self.model = GridModel(self)
+        self.grid = GridView(self.loader, lambda: self.library.selection,
+                             lambda: self.library.favorites)
+        self.grid.setModel(self.model)
+        self.stack.addWidget(self.grid)
+        self.nothing = QLabel()
+        self.nothing.setObjectName("muted")
+        self.nothing.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.nothing.setWordWrap(True)
+        self.stack.addWidget(self.nothing)
+        main.addWidget(self.stack, 1)
+
+        self.actions = ActionBar()
+        main.addWidget(self.actions)
+
+        self._connect()
+        self._update_undo()
+        self.set_view(self.view)
+
+    def _make_empty_page(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.addStretch()
+        text = QLabel("Pour commencer, choisissez le dossier où sont vos photos.\n"
+                      "Elles restent où elles sont : rien n'est copié ni modifié.")
+        text.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(text)
+        button = QPushButton("Ouvrir un dossier…")
+        button.setObjectName("primary")
+        button.setMinimumHeight(48)
+        button.clicked.connect(self.ask_folder)
+        row = QHBoxLayout()
+        row.addStretch()
+        row.addWidget(button)
+        row.addStretch()
+        layout.addLayout(row)
+        layout.addStretch()
+        return page
+
+    def _connect(self) -> None:
+        c = self.controller
+        c.selection_changed.connect(self._selection_changed)
+        c.content_changed.connect(self._content_changed)
+        c.marks_changed.connect(self._marks_changed)
+        c.status_changed.connect(self.panel.status.setText)
+        stack = c.undo_stack
+        stack.canUndoChanged.connect(self._update_undo)
+        stack.undoTextChanged.connect(self._update_undo)
+
+        undo = QShortcut(QKeySequence.StandardKey.Undo, self)
+        undo.setContext(Qt.ShortcutContext.ApplicationShortcut)
+        undo.activated.connect(stack.undo)
+        redo = QShortcut(QKeySequence.StandardKey.Redo, self)
+        redo.setContext(Qt.ShortcutContext.ApplicationShortcut)
+        redo.activated.connect(stack.redo)
+
+        g = self.grid
+        g.toggle_one.connect(c.toggle)
+        g.favorite_one.connect(lambda p: c.set_favorite([p], not self.library.is_favorite(p)))
+        g.trash_one.connect(lambda p: self.trash([p]))
+        g.restore_one.connect(lambda p: self.restore([p]))
+        g.open_large.connect(self.open_large)
+        g.more.connect(self.more_menu)
+        g.day_clicked.connect(self._day_clicked)
+
+        a = self.actions
+        a.check_all.connect(lambda: c.check_all(e.path for e in self.model.elements()))
+        a.invert.connect(lambda: c.invert(e.path for e in self.model.elements()))
+        a.clear.connect(c.clear_selection)
+        a.show_checked.connect(lambda: self.panel.select("checked"))
+        a.large.connect(self.open_checked_large)
+        a.favorite.connect(self.favorite_checked)
+        a.trash.connect(lambda: self.trash(list(self.library.selection)))
+        a.restore.connect(lambda: self.restore(None))
+        a.empty_trash.connect(self.empty_trash)
+
+    # -- views --------------------------------------------------------------
+
+    @property
+    def trash_mode(self) -> bool:
+        return isinstance(self.view.source, TrashSource)
+
+    def set_view(self, view: View) -> None:
+        self.view = view
+        self.loader.cancel_pending()
+        self.title.setText(view.label)
+        self.grid.trash_mode = self.trash_mode
+        self.refresh(keep_position=False)
+        self.panel.rebuild(self.library, view_key(view))
+
+    def set_query(self, query: Query) -> None:
+        self.query = query
+        self.loader.cancel_pending()
+        self.refresh(keep_position=False)
+
+    def refresh(self, keep_position: bool = True) -> None:
+        """Show the current view again, keeping the current photo and the scroll."""
+        current = self.grid.current_element()
+        scroll = self.grid.verticalScrollBar().value()
+        elements = self.view.with_query(self.query).elements(self.library)
+        self.model.set_elements(elements)
+        self.search.set_count(len(elements), len(list(self.view.source.elements(self.library))))
+        if not self.library.roots:
+            self.stack.setCurrentWidget(self.empty)
+        elif not elements:
+            self.nothing.setText(self._nothing_text())
+            self.stack.setCurrentWidget(self.nothing)
+        else:
+            self.stack.setCurrentWidget(self.grid)
+        if keep_position:
+            if current is not None:
+                index = self.model.index_of(current.path)
+                if index.isValid():
+                    self.grid.setCurrentIndex(index)
+            QTimer.singleShot(0, lambda: self.grid.verticalScrollBar().setValue(scroll))
+        else:
+            first = next((i for i, r in enumerate(self.model.rows) if not r.is_header), None)
+            if first is not None:
+                self.grid.setCurrentIndex(self.model.index(first))
+            self.grid.scrollToTop()
+        self._update_actions()
+
+    def _nothing_text(self) -> str:
+        if self.query:
+            return "Aucune photo ne correspond à la recherche.\nRetirez un critère pour en voir plus."
+        if self.trash_mode:
+            return "La corbeille est vide."
+        if isinstance(self.view.source, CheckedSource):
+            return "Aucune photo cochée.\nCliquez sur la pastille ronde d'une photo pour la cocher."
+        if isinstance(self.view.source, RecentSource):
+            return "Aucune photo ajoutée ces 30 derniers jours."
+        return "Ce dossier ne contient aucun fichier."
+
+    def _update_actions(self) -> None:
+        selection = self.library.selection
+        shown = [e.path for e in self.model.elements()]
+        checked = [p for p in selection if self.library.get(p) is not None]
+        all_favorite = bool(checked) and all(self.library.is_favorite(p) for p in checked)
+        self.actions.update_state(len(checked), selection.count_outside(shown), all_favorite,
+                                  self.trash_mode, self.library.trash_count())
+
+    def _update_undo(self, *_args) -> None:
+        stack = self.controller.undo_stack
+        self.undo_button.setEnabled(stack.canUndo())
+        text = stack.undoText()
+        self.undo_button.setToolTip(f"Annuler : {text} (Ctrl-Z)" if text else "Rien à annuler")
+
+    # -- reactions to the controller ------------------------------------------
+
+    def _selection_changed(self) -> None:
+        # « Photos cochées » keeps what was unchecked until it is opened again:
+        # nothing disappears under the user's hand, and a click puts it back.
+        self.model.repaint_all()
+        self._update_actions()
+        self.panel.rebuild(self.library, view_key(self.view))
+
+    def _content_changed(self) -> None:
+        self.refresh()
+        self.panel.rebuild(self.library, view_key(self.view))
+
+    def _marks_changed(self) -> None:
+        self.model.repaint_all()
+        self._update_actions()
+
+    def _day_clicked(self, row) -> None:
+        paths = [e.path for e in row.day_elements]
+        selection = self.library.selection
+        if all(p in selection for p in paths):
+            self.controller.uncheck(paths)
+        else:
+            self.controller.check_all(paths)
+
+    # -- folders ------------------------------------------------------------
+
+    def ask_folder(self) -> None:
+        start = str(self.library.roots[-1].parent) if self.library.roots else str(Path.home())
+        folder = QFileDialog.getExistingDirectory(self, "Ouvrir un dossier de photos", start)
+        if folder:
+            self.open_folder(Path(folder))
+
+    def open_folder(self, folder: Path, show: bool = True) -> None:
+        if not folder.is_dir():
+            return
+        root = self.controller.open_folder(folder)
+        self._save_folders()
+        if root is not None and show:
+            self.set_view(View(FolderSource(root)))
+
+    def close_folder(self, root: Path) -> None:
+        answer = QMessageBox.question(
+            self, "Retirer le dossier",
+            f"Retirer « {root.name} » de la liste ?\n\n"
+            "Le dossier et ses photos restent sur le disque, intacts. "
+            "Vous pourrez l'ouvrir de nouveau plus tard.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        self.controller.close_folder(root)
+        self._save_folders()
+        self.set_view(View(RecentSource()))
+
+    def _save_folders(self) -> None:
+        self.settings.setValue("folders", [str(r) for r in self.library.roots])
+
+    def restore_folders(self) -> None:
+        folders = self.settings.value("folders", []) or []
+        if isinstance(folders, str):
+            folders = [folders]
+        for folder in folders:
+            self.open_folder(Path(folder), show=False)
+        self.set_view(self.view)
+
+    # -- actions ------------------------------------------------------------
+
+    def trash(self, paths: list[Path]) -> None:
+        if not paths:
+            return
+        result = self.controller.trash(paths)
+        if result.failed:
+            lines = "\n".join(f"{p.name} : {why}" for p, why in result.failed[:10])
+            QMessageBox.warning(self, "Corbeille",
+                                f"{plural(len(result.failed), 'fichier')} n'ont pas pu être mis "
+                                f"à la corbeille :\n\n{lines}")
+
+    def restore(self, stored: list[Path] | None) -> None:
+        """Put back the given trash items (their stored paths), or all of them."""
+        entries = [entry for entry, element in self.library.trashed()
+                   if stored is None or element.path in stored]
+        if entries:
+            self.controller.restore(entries)
+
+    def empty_trash(self) -> None:
+        count = self.library.trash_count()
+        if not count:
+            return
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setWindowTitle("Vider la corbeille")
+        box.setText(f"Détruire définitivement {plural(count, 'élément')} ?")
+        box.setInformativeText("Après cela, on ne peut plus les récupérer.")
+        destroy = box.addButton("Vider la corbeille", QMessageBox.ButtonRole.DestructiveRole)
+        keep = box.addButton("Ne pas vider", QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(keep)
+        box.exec()
+        if box.clickedButton() is destroy:
+            self.controller.empty_trash()
+
+    def favorite_checked(self) -> None:
+        checked = [p for p in self.library.selection if self.library.get(p) is not None]
+        if checked:
+            all_favorite = all(self.library.is_favorite(p) for p in checked)
+            self.controller.set_favorite(checked, not all_favorite)
+
+    def open_large(self, path: Path) -> None:
+        if self.trash_mode:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
+            return
+        paths = [e.path for e in self.model.elements()]
+        self._show_big(paths, path, self.view.label)
+
+    def open_checked_large(self) -> None:
+        checked = View(CheckedSource()).elements(self.library)
+        if checked:
+            self._show_big([e.path for e in checked], None, "Photos cochées")
+
+    def _show_big(self, paths: list[Path], start: Path | None, title: str) -> None:
+        big = BigView(self.controller, paths, start, title, self)
+        big.setWindowModality(Qt.WindowModality.ApplicationModal)
+        big.finished.connect(lambda _: self._big_closed(big))
+        self._big_view = big
+        big.showMaximized()
+
+    def _big_closed(self, big: BigView) -> None:
+        # Come back on the last photo seen.
+        if big.first is not None:
+            index = self.model.index_of(big.first)
+            if index.isValid():
+                self.grid.setCurrentIndex(index)
+                self.grid.scrollTo(index)
+        self._big_view = None
+        big.deleteLater()
+
+    def more_menu(self, path: Path, position) -> None:
+        element = self.library.get(path)
+        if element is None:
+            return
+        menu = QMenu(self)
+        menu.addAction("Ouvrir avec l'application habituelle",
+                       lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))))
+        menu.addAction("Montrer le dossier",
+                       lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.parent))))
+        menu.addAction("Cocher toute la journée", lambda: self.controller.check_all(
+            e.path for e in self.model.elements() if e.date.date() == element.date.date()))
+        menu.addSeparator()
+        menu.addAction("Informations…", lambda: self._info(path))
+        menu.exec(position)
+
+    def _info(self, path: Path) -> None:
+        element = self.library.get(path)
+        if element is None:
+            return
+        size = element.size / 1_000_000
+        size_text = f"{size:.1f} Mo".replace(".", ",") if size >= 0.1 else \
+            f"{number(element.size // 1000)} ko"
+        when = element.date
+        source = "date de prise de vue" if element.taken_at else "date du fichier"
+        box = QMessageBox(self)
+        box.setWindowTitle("Informations")
+        box.setText(element.name)
+        box.setInformativeText(
+            f"{short_date(when.date())} à {when:%H:%M} ({source})\n"
+            f"Taille : {size_text}\n"
+            f"Dossier : {element.folder}")
+        box.addButton("Fermer", QMessageBox.ButtonRole.AcceptRole)
+        box.exec()
+
+    # -- text size ----------------------------------------------------------
+
+    def change_font_size(self, step: int) -> None:
+        current = int(self.settings.value("font_size", DEFAULT_FONT_SIZE))
+        i = min(range(len(FONT_SIZES)), key=lambda k: abs(FONT_SIZES[k] - current))
+        size = FONT_SIZES[max(0, min(len(FONT_SIZES) - 1, i + step))]
+        self.settings.setValue("font_size", size)
+        apply_font_size(size)
+
+    # -- closing ------------------------------------------------------------
+
+    def closeEvent(self, event) -> None:
+        self.settings.setValue("window/geometry", self.saveGeometry())
+        self.controller.stop()
+        self.loader.cancel_pending()
+        self.loader.wait(3000)
+        super().closeEvent(event)
+
+
+def apply_font_size(size: int) -> None:
+    app = QApplication.instance()
+    font = app.font()
+    font.setPixelSize(size)
+    app.setFont(font)
