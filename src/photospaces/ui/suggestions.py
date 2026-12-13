@@ -25,7 +25,10 @@ class _Delegate(QStyledItemDelegate):
         return QSize(option.rect.width(), ROW_HEIGHT)
 
     def paint(self, painter: QPainter, option, index) -> None:
-        suggestion: Suggestion = index.data(SUGGESTION_ROLE)
+        suggestion = index.data(SUGGESTION_ROLE)
+        if not isinstance(suggestion, Suggestion):
+            self._paint_action(painter, option, suggestion)
+            return
         painter.save()
         rect = option.rect
         if option.state & QStyle.StateFlag.State_Selected:
@@ -68,6 +71,31 @@ class _Delegate(QStyledItemDelegate):
         painter.restore()
 
 
+    def _paint_action(self, painter: QPainter, option, suggestion) -> None:
+        """An action: its text, greyed with the reason when not possible now."""
+        painter.save()
+        rect = option.rect
+        if option.state & QStyle.StateFlag.State_Selected:
+            painter.fillRect(rect, QColor(style.ACCENT_LIGHT))
+        text_rect = rect.adjusted(14, 0, -14, 0)
+        font = QFont(painter.font())
+        font.setWeight(QFont.Weight.Medium if suggestion.enabled else QFont.Weight.Normal)
+        painter.setFont(font)
+        painter.setPen(QColor(style.TEXT if suggestion.enabled else style.MUTED))
+        width = text_rect.width()
+        label = painter.fontMetrics().elidedText(suggestion.text, Qt.TextElideMode.ElideRight, width)
+        painter.drawText(text_rect, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, label)
+        used = painter.fontMetrics().horizontalAdvance(label)
+        if suggestion.detail and used + 40 < width:
+            painter.setFont(option.font)
+            painter.setPen(QColor(style.MUTED))
+            detail = painter.fontMetrics().elidedText(
+                suggestion.detail, Qt.TextElideMode.ElideRight, width - used - 16)
+            painter.drawText(text_rect.adjusted(used + 16, 0, 0, 0),
+                             Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, detail)
+        painter.restore()
+
+
 class SuggestionList(QListWidget):
     chosen = Signal(object)  # Suggestion
 
@@ -82,8 +110,9 @@ class SuggestionList(QListWidget):
         self.itemEntered.connect(lambda item: self.setCurrentItem(item))
         self.hide()
 
-    def show_suggestions(self, suggestions: list[Suggestion], under: QRect) -> None:
-        """``under``: the search box, in the parent's coordinates."""
+    def show_suggestions(self, suggestions: list, under: QRect, above: bool = False) -> None:
+        """``under``: the typing box, in the parent's coordinates; the list
+        opens below it, or above it (``above``: the bar at the bottom)."""
         self.clear()
         if not suggestions:
             self.hide()
@@ -95,8 +124,9 @@ class SuggestionList(QListWidget):
         self.setCurrentRow(0)
         rows = min(len(suggestions), MAX_ROWS)
         width = max(under.width() // 2, 420)
-        self.setGeometry(under.left(), under.bottom() + 4, min(width, under.width()),
-                         rows * ROW_HEIGHT + 2 * self.frameWidth() + 8)
+        height = rows * ROW_HEIGHT + 2 * self.frameWidth() + 8
+        top = under.top() - 4 - height if above else under.bottom() + 4
+        self.setGeometry(under.left(), top, max(min(width, under.width()), 420), height)
         self.show()
         self.raise_()
 
