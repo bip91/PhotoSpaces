@@ -212,7 +212,7 @@ class SearchBar(QFrame):
 
         self.input = QLineEdit()
         self.input.setObjectName("searchInput")
-        self.input.setPlaceholderText("Chercher : nom, 2024, juillet 2024, vidéos…")
+        self.input.setPlaceholderText("Chercher : nom, 2024, juillet 2024, vidéos… ; -nom pour exclure")
         self.input.setAccessibleName("Rechercher ou filtrer")
         self.input.setMinimumWidth(200)  # Tags never squeeze the typing space away.
         self.input.returnPressed.connect(self._add_typed)
@@ -240,9 +240,14 @@ class SearchBar(QFrame):
         self.clear_button.clicked.connect(self.clear)
         layout.addWidget(self.clear_button)
 
+    HINT_WIDTH = 240
+
     def _preview(self, text: str) -> None:
         criterion = parse_term(text)
-        self.hint.setText(f"Entrée : {criterion.label}" if criterion else "")
+        hint = f"Entrée : {criterion.label}" if criterion else ""
+        self.hint.setToolTip(hint)
+        self.hint.setText(self.hint.fontMetrics().elidedText(
+            hint, Qt.TextElideMode.ElideRight, self.HINT_WIDTH))
 
     def _add_typed(self) -> None:
         criterion = parse_term(self.input.text())
@@ -271,6 +276,7 @@ class SearchBar(QFrame):
         tag.setStyleSheet(
             f"QPushButton {{ background: {background}; color: {colour}; border: 0;"
             f" border-radius: 14px; min-height: 28px; padding: 0 12px; font-weight: 500; }}")
+        tag.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)  # Never stretched.
         tag.clicked.connect(on_remove)
         return tag
 
@@ -284,6 +290,7 @@ class SearchBar(QFrame):
         while self.tags.count():
             widget = self.tags.takeAt(0).widget()
             if widget is not None:
+                widget.hide()  # Gone at once, not when Qt gets round to deleting it.
                 widget.deleteLater()
         if self.view_label is not None:
             self.tags.addWidget(self._tag(
@@ -297,7 +304,8 @@ class SearchBar(QFrame):
             bool(query) or bool(self.input.text()) or self.view_label is not None)
         tagged = bool(query) or self.view_label is not None
         self.input.setPlaceholderText(
-            "Ajouter un critère…" if tagged else "Chercher : nom, 2024, juillet 2024, vidéos…")
+            "Ajouter un critère… (-texte pour exclure)" if tagged
+            else "Chercher : nom, 2024, juillet 2024, vidéos… ; -nom pour exclure")
 
     def set_count(self, shown: int, total: int) -> None:
         self.count.setText(f"{number(shown)} sur {number(total)}" if self.query else "")

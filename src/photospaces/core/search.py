@@ -2,7 +2,8 @@
 structured query (not free text).
 
 Criteria of different families are combined with AND; criteria of the same
-family with OR (« photos » + « vidéos » shows both).
+family with OR (« photos » + « vidéos » shows both). An excluding criterion
+(typed with a leading « - ») removes whatever it matches, whatever the rest.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ class Family(StrEnum):
     DATE = "date"
     FOLDER = "folder"
     KIND = "kind"
+    EXCLUDE = "exclude"
 
 
 MONTHS_FR = (
@@ -106,7 +108,24 @@ class KindCriterion:
         return f"Type : {KIND_LABELS_FR[self.kind]}"
 
 
-Criterion = NameCriterion | DateCriterion | FolderCriterion | KindCriterion
+@dataclass(frozen=True, slots=True)
+class NotCriterion:
+    """« Sauf … »: leaves out what the inner criterion matches."""
+
+    inner: NameCriterion | DateCriterion | FolderCriterion | KindCriterion
+    family = Family.EXCLUDE
+
+    def matches(self, element: Element) -> bool:
+        """True when the element is left out."""
+        return self.inner.matches(element)
+
+    @property
+    def label(self) -> str:
+        label = self.inner.label
+        return f"Sauf {label[0].lower()}{label[1:]}"
+
+
+Criterion = NameCriterion | DateCriterion | FolderCriterion | KindCriterion | NotCriterion
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,6 +147,10 @@ class Query:
     def matches(self, element: Element) -> bool:
         families: dict[Family, bool] = {}
         for criterion in self.criteria:
+            if isinstance(criterion, NotCriterion):
+                if criterion.matches(element):
+                    return False
+                continue
             families[criterion.family] = families.get(criterion.family, False) or criterion.matches(element)
         return all(families.values())
 
@@ -145,6 +168,11 @@ def parse_term(text: str) -> Criterion | None:
     term = text.strip()
     if not term:
         return None
+    if term.startswith("-"):  # « -lzn »: everything but that.
+        inner = parse_term(term[1:])
+        if inner is None or isinstance(inner, NotCriterion):
+            return None
+        return NotCriterion(inner)
     folded = _fold(term)
     if folded in _KIND_WORDS:
         return KindCriterion(_KIND_WORDS[folded])
