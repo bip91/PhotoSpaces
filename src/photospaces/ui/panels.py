@@ -218,7 +218,7 @@ class SearchBar(QFrame):
         layout.addWidget(self.hint)
 
         self.kind_button = QPushButton("Type")
-        self.kind_button.setObjectName("small")
+        self.kind_button.setObjectName("menuButton")
         menu = QMenu(self.kind_button)
         for kind in Kind:
             menu.addAction(KIND_LABELS_FR[kind], lambda k=kind: self.add(KindCriterion(k)))

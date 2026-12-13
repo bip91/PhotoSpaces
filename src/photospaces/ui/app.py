@@ -24,8 +24,7 @@ def main(argv: list[str] | None = None) -> int:
     # Before any worker thread starts: see gcguard (crash fixed on 2026-12-13).
     collector = MainThreadGarbageCollector(app)  # noqa: F841
     QLocale.setDefault(QLocale(QLocale.Language.French, QLocale.Country.France))
-    app.setStyle("Fusion")  # Same look on GNOME, KDE and Windows.
-    app.setStyleSheet(style.STYLE_SHEET)
+    style.setup_application(app)  # Same look everywhere, whatever the system theme.
     settings = QSettings()
     apply_font_size(int(settings.value("font_size", DEFAULT_FONT_SIZE)))
 
