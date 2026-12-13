@@ -8,6 +8,7 @@ from .search import (
     FolderCriterion,
     KindCriterion,
     NameCriterion,
+    NotCriterion,
     Query,
     parse_term,
 )
@@ -26,7 +27,8 @@ from .views import (
 
 __all__ = [
     "AllSource", "CheckedSource", "DateCriterion", "Element", "FolderCriterion",
-    "FolderSource", "Index", "Kind", "KindCriterion", "Library", "NameCriterion", "Query",
+    "FolderSource", "Index", "Kind", "KindCriterion", "Library", "NameCriterion",
+    "NotCriterion", "Query",
     "RecentSource", "RefreshResult", "Selection", "ThumbnailCache", "Trash", "TrashEntry",
     "TrashError", "TrashResult", "TrashSource", "View", "group_by_day", "kind_for",
     "parse_term",

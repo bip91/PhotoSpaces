@@ -4,7 +4,7 @@ from datetime import date, datetime
 
 from photospaces.core import (
     AllSource, CheckedSource, DateCriterion, FolderCriterion, FolderSource, Kind,
-    KindCriterion, Library, NameCriterion, Query, RecentSource, TrashSource, View,
+    KindCriterion, Library, NameCriterion, NotCriterion, Query, RecentSource, TrashSource, View,
     group_by_day, parse_term,
 )
 
@@ -27,6 +27,29 @@ def test_parse_term():
     assert parse_term("Vidéos") == KindCriterion(Kind.VIDEO)
     assert parse_term("sapin") == NameCriterion("sapin")
     assert parse_term("2024-13") == NameCriterion("2024-13")  # Not a date.
+
+
+def test_parse_exclusions():
+    assert parse_term("-lzn") == NotCriterion(NameCriterion("lzn"))
+    assert parse_term(" -2019") == NotCriterion(DateCriterion.year(2019))
+    assert parse_term("-vidéos") == NotCriterion(KindCriterion(Kind.VIDEO))
+    assert parse_term("-") is None
+    assert parse_term("--x") is None
+    assert NotCriterion(NameCriterion("lzn")).label == "Sauf nom : lzn"
+
+
+def test_exclusions_leave_out_whatever_they_match(photos):
+    lib = Library()
+    lib.open_folder(photos)
+    elements = lib.elements()
+    match = lambda q: names(e for e in elements if q.matches(e))
+
+    q = Query().add(DateCriterion.year(2024)).add(NotCriterion(NameCriterion("0002")))
+    assert match(q) == ["IMG_0001.jpg", "IMG_0003.jpg"]
+    q = q.add(NotCriterion(NameCriterion("0003")))  # Each exclusion leaves out more.
+    assert match(q) == ["IMG_0001.jpg"]
+    only_out = Query().add(NotCriterion(KindCriterion(Kind.PHOTO)))
+    assert match(only_out) == ["clip.mp4", "menu.pdf"]
 
 
 def test_labels_are_french():

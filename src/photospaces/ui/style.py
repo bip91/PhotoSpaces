@@ -32,7 +32,8 @@ FAMILY_COLOURS = {
     "date": ("#FBEBDD", "#8A4B12"),
     "folder": ("#E7F2E4", "#2F5130"),
     "kind": ("#EFE7F7", "#5B3A80"),
-    "view": (ACCENT_LIGHT, ACCENT_DARK),  # The view chosen in the left column.
+    "view": (ACCENT_LIGHT, ACCENT_DARK),
+    "exclude": ("#FBE4DC", "#8E3A17"),  # « Sauf … », brick red like the trash.  # The view chosen in the left column.
 }
 
 STYLE_SHEET = f"""
