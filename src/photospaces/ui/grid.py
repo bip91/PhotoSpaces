@@ -232,12 +232,18 @@ class GridDelegate(QStyledItemDelegate):
         if is_decodable(element.path):
             pixmap = self.view.loader.pixmap(element.path)
         if pixmap is not None and not pixmap.isNull():
-            size = pixmap.size().scaled(rect.size(), Qt.AspectRatioMode.KeepAspectRatio)
-            target = QRectF(0, 0, size.width(), size.height())
-            target.moveCenter(tile.center())
+            # The photo fills the square tile, centred: no grey bands. The big
+            # view shows the whole photo.
+            source = QRectF(pixmap.rect())
+            ratio = tile.width() / tile.height()
+            if source.width() / source.height() > ratio:
+                source.setWidth(source.height() * ratio)
+            else:
+                source.setHeight(source.width() / ratio)
+            source.moveCenter(QRectF(pixmap.rect()).center())
             painter.save()
             painter.setClipPath(clip)
-            painter.drawPixmap(target.toRect(), pixmap)
+            painter.drawPixmap(tile, pixmap, source)
             painter.restore()
         elif not is_decodable(element.path) or self.view.loader.is_failed(element.path):
             self._paint_file_card(painter, tile, element)

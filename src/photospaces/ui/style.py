@@ -1,4 +1,9 @@
-"""Colours and style sheet, taken from the mockup (docs/maquette)."""
+"""Colours, font and style sheet, taken from the mockup (docs/maquette).
+
+The look does not depend on the system theme: Fusion style, a full palette
+and a style sheet for every kind of widget shown. Otherwise a dark GNOME or
+Cinnamon theme would leave white text on our light backgrounds.
+"""
 
 BACKGROUND = "#F6F5F2"
 PANEL = "#FFFFFF"
@@ -59,8 +64,8 @@ QFrame#searchBox {{ border: 2px solid {ACCENT}; border-radius: 10px; background:
 QLineEdit#searchInput {{ border: 0; background: transparent; min-height: 30px; }}
 
 QTreeWidget#views {{ border: 0; background: transparent; outline: 0; }}
-QTreeWidget#views::item {{ min-height: 34px; padding: 0 6px; border-radius: 8px; }}
-QTreeWidget#views::item:selected {{ background: {ACCENT_LIGHT}; color: {ACCENT_DARK}; }}
+QTreeWidget#views::item {{ min-height: 34px; padding: 0 6px; }}
+QTreeWidget#views::item:selected {{ background: {ACCENT_LIGHT}; color: {ACCENT_DARK}; border: 0; }}
 QTreeWidget#views::item:hover:!selected {{ background: #F0EEE9; }}
 
 QWidget#progressStrip {{ background: {ACCENT_LIGHT}; border-bottom: 1px solid {BORDER}; }}
@@ -68,6 +73,39 @@ QWidget#progressStrip QProgressBar {{ border: 0; border-radius: 4px; background:
 QWidget#progressStrip QProgressBar::chunk {{ border-radius: 4px; background: {ACCENT}; }}
 
 QListView#grid {{ border: 0; background: {BACKGROUND}; outline: 0; }}
+
+QTreeWidget#views {{ show-decoration-selected: 1; }}
+QTreeWidget#views::item:focus {{ outline: 0; }}
+QTreeWidget#views::item:selected:!active {{ background: {ACCENT_LIGHT}; color: {ACCENT_DARK}; }}
+
+QScrollBar:vertical {{ background: transparent; width: 14px; margin: 2px; }}
+QScrollBar:horizontal {{ background: transparent; height: 14px; margin: 2px; }}
+QScrollBar::handle {{ background: {BORDER_STRONG}; border-radius: 5px; }}
+QScrollBar::handle:vertical {{ min-height: 40px; }}
+QScrollBar::handle:horizontal {{ min-width: 40px; }}
+QScrollBar::handle:hover {{ background: {MUTED}; }}
+QScrollBar::add-line, QScrollBar::sub-line {{ width: 0; height: 0; border: 0; }}
+QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
+
+QMenu {{ background: {PANEL}; color: {TEXT}; border: 1px solid {BORDER_STRONG};
+         border-radius: 10px; padding: 6px; }}
+QMenu::item {{ padding: 8px 18px; border-radius: 6px; }}
+QMenu::item:selected {{ background: {ACCENT_LIGHT}; color: {ACCENT_DARK}; }}
+QMenu::item:disabled {{ color: #A5A39C; }}
+QMenu::separator {{ height: 1px; background: {BORDER}; margin: 6px 8px; }}
+
+QToolTip {{ background: {TEXT}; color: {PANEL}; border: 0; border-radius: 6px; padding: 6px 10px; }}
+
+QMessageBox, QDialog {{ background: {PANEL}; color: {TEXT}; }}
+QMessageBox QLabel {{ color: {TEXT}; }}
+QMessageBox QPushButton {{ min-width: 120px; }}
+
+QLineEdit {{ background: {PANEL}; color: {TEXT}; border: 1px solid {BORDER_STRONG};
+             border-radius: 8px; padding: 4px 8px; selection-background-color: {ACCENT}; }}
+QLineEdit:focus {{ border-color: {ACCENT}; }}
+QPushButton#menuButton {{ min-height: 30px; padding: 0 28px 0 10px; }}
+QPushButton#menuButton::menu-indicator {{ subcontrol-origin: padding;
+                                           subcontrol-position: right center; right: 10px; }}
 
 QDialog#bigView {{ background: {DARK_BG}; color: {DARK_TEXT}; }}
 QDialog#bigView QLabel {{ color: {DARK_TEXT}; }}
@@ -89,3 +127,52 @@ QDialog#bigView QWidget[compact="true"] QPushButton#slotTrash {{
 QDialog#bigView QWidget[compact="true"] QPushButton#star {{
     min-height: 32px; min-width: 40px; font-size: 18px; border-radius: 8px; }}
 """
+
+
+PREFERRED_FONTS = ("Inter", "Noto Sans", "Open Sans", "Cantarell", "Segoe UI", "Ubuntu",
+                   "DejaVu Sans")
+
+
+def palette():
+    """Every colour role, so that nothing comes from the system theme."""
+    from PySide6.QtGui import QColor, QPalette
+
+    p = QPalette()
+    R = QPalette.ColorRole
+    for role, colour in (
+        (R.Window, BACKGROUND), (R.WindowText, TEXT), (R.Base, PANEL),
+        (R.AlternateBase, SIDEBAR), (R.Text, TEXT), (R.PlaceholderText, MUTED),
+        (R.Button, PANEL), (R.ButtonText, TEXT), (R.BrightText, "#FFFFFF"),
+        (R.Highlight, ACCENT), (R.HighlightedText, "#FFFFFF"),
+        (R.ToolTipBase, TEXT), (R.ToolTipText, PANEL),
+        (R.Link, ACCENT), (R.LinkVisited, ACCENT_DARK),
+        (R.Light, "#FFFFFF"), (R.Midlight, BORDER), (R.Mid, BORDER_STRONG),
+        (R.Dark, MUTED), (R.Shadow, "#00000040"),
+    ):
+        p.setColor(role, QColor(colour))
+    disabled = QPalette.ColorGroup.Disabled
+    for role in (R.WindowText, R.Text, R.ButtonText):
+        p.setColor(disabled, role, QColor("#A5A39C"))
+    return p
+
+
+def pick_font_family() -> str | None:
+    from PySide6.QtGui import QFontDatabase
+
+    installed = set(QFontDatabase.families())
+    return next((f for f in PREFERRED_FONTS if f in installed), None)
+
+
+def setup_application(app) -> None:
+    """The same look on GNOME, Cinnamon, KDE and Windows, light or dark theme."""
+    from PySide6.QtCore import Qt
+
+    app.setStyle("Fusion")
+    app.styleHints().setColorScheme(Qt.ColorScheme.Light)
+    app.setPalette(palette())
+    family = pick_font_family()
+    if family:
+        font = app.font()
+        font.setFamily(family)
+        app.setFont(font)
+    app.setStyleSheet(STYLE_SHEET)
