@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
 )
 
 from photospaces.core import (
+    AllSource,
     CheckedSource, FolderSource, Kind, KindCriterion, Library, Query, RecentSource,
     TrashSource, View, parse_term,
 )
@@ -129,6 +130,7 @@ class ViewsPanel(QWidget):
         self.tree.blockSignals(True)
         self.tree.clear()
 
+        self._item(self.tree, "Toutes les photos", View(AllSource()), "all", len(library))
         checked = self._item(self.tree, "Photos cochées", View(CheckedSource()), "checked",
                              len(library.checked()))
         checked.setForeground(0, Qt.GlobalColor.darkBlue)
@@ -193,11 +195,14 @@ class SearchBar(QFrame):
     """Search and filters in one bar: every criterion is a tag with a cross."""
 
     query_changed = Signal(object)  # Query
+    view_removed = Signal()  # The cross on the view's tag: search everywhere.
+    cleared = Signal()  # « Tout effacer »: the view's tag goes too.
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self.setObjectName("searchBox")
         self.query = Query()
+        self.view_label: str | None = None  # None: all photos, no tag.
         layout = QHBoxLayout(self)
         layout.setContentsMargins(10, 2, 6, 2)
         layout.setSpacing(6)
@@ -209,6 +214,7 @@ class SearchBar(QFrame):
         self.input.setObjectName("searchInput")
         self.input.setPlaceholderText("Chercher : nom, 2024, juillet 2024, vidéos…")
         self.input.setAccessibleName("Rechercher ou filtrer")
+        self.input.setMinimumWidth(200)  # Tags never squeeze the typing space away.
         self.input.returnPressed.connect(self._add_typed)
         self.input.textChanged.connect(self._preview)
         layout.addWidget(self.input, 1)
@@ -250,25 +256,48 @@ class SearchBar(QFrame):
     def clear(self) -> None:
         self.input.clear()
         self.set_query(Query())
+        self.cleared.emit()
+
+    def set_view_label(self, label: str | None) -> None:
+        """The view chosen on the left, shown as the first tag."""
+        self.view_label = label
+        self._rebuild_tags()
+
+    def _tag(self, text: str, family: str, tooltip: str, on_remove) -> QPushButton:
+        background, colour = style.FAMILY_COLOURS[family]
+        tag = QPushButton(f"{text}  ×")
+        tag.setToolTip(tooltip)
+        tag.setAccessibleName(f"Retirer {text}")
+        tag.setStyleSheet(
+            f"QPushButton {{ background: {background}; color: {colour}; border: 0;"
+            f" border-radius: 14px; min-height: 28px; padding: 0 12px; font-weight: 500; }}")
+        tag.clicked.connect(on_remove)
+        return tag
 
     def set_query(self, query: Query) -> None:
         self.query = query
+        self._rebuild_tags()
+        self.query_changed.emit(query)
+
+    def _rebuild_tags(self) -> None:
+        query = self.query
         while self.tags.count():
             widget = self.tags.takeAt(0).widget()
             if widget is not None:
                 widget.deleteLater()
+        if self.view_label is not None:
+            self.tags.addWidget(self._tag(
+                self.view_label, "view", "Retirer : chercher dans toutes les photos",
+                lambda _=False: self.view_removed.emit()))
         for criterion in query.criteria:
-            background, colour = style.FAMILY_COLOURS[criterion.family.value]
-            tag = QPushButton(f"{criterion.label}  ×")
-            tag.setToolTip("Retirer ce critère")
-            tag.setAccessibleName(f"Retirer le critère {criterion.label}")
-            tag.setStyleSheet(
-                f"QPushButton {{ background: {background}; color: {colour}; border: 0;"
-                f" border-radius: 14px; min-height: 28px; padding: 0 12px; font-weight: 500; }}")
-            tag.clicked.connect(lambda _=False, c=criterion: self.set_query(self.query.remove(c)))
-            self.tags.addWidget(tag)
-        self.clear_button.setEnabled(bool(query) or bool(self.input.text()))
-        self.query_changed.emit(query)
+            self.tags.addWidget(self._tag(
+                criterion.label, criterion.family.value, "Retirer ce critère",
+                lambda _=False, c=criterion: self.set_query(self.query.remove(c))))
+        self.clear_button.setEnabled(
+            bool(query) or bool(self.input.text()) or self.view_label is not None)
+        tagged = bool(query) or self.view_label is not None
+        self.input.setPlaceholderText(
+            "Ajouter un critère…" if tagged else "Chercher : nom, 2024, juillet 2024, vidéos…")
 
     def set_count(self, shown: int, total: int) -> None:
         self.count.setText(f"{number(shown)} sur {number(total)}" if self.query else "")
