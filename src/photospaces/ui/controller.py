@@ -33,9 +33,24 @@ class _AppliedCommand(QUndoCommand):
 
 
 class SelectionCommand(_AppliedCommand):
-    def __init__(self, controller: Controller, before, after, text: str) -> None:
+    """``gesture`` groups the steps of one gesture (Shift held with the arrows)
+    into a single undo step."""
+
+    MERGE_ID = 1
+
+    def __init__(self, controller: Controller, before, after, text: str, gesture=None) -> None:
         super().__init__(text)
         self.controller, self.before, self.after = controller, before, after
+        self.gesture = gesture
+
+    def id(self) -> int:
+        return -1 if self.gesture is None else self.MERGE_ID
+
+    def mergeWith(self, other) -> bool:
+        if not isinstance(other, SelectionCommand) or other.gesture != self.gesture:
+            return False
+        self.after = other.after
+        return True
 
     def do(self) -> None:
         self.controller.library.selection.restore(self.after)
@@ -118,13 +133,14 @@ class Controller(QObject):
 
     # -- selection ----------------------------------------------------------
 
-    def change_selection(self, text: str, change: Callable[[Selection], None]) -> None:
+    def change_selection(self, text: str, change: Callable[[Selection], None],
+                         gesture=None) -> None:
         selection = self.library.selection
         before = selection.snapshot()
         change(selection)
         after = selection.snapshot()
         if before != after:
-            self.undo_stack.push(SelectionCommand(self, before, after, text))
+            self.undo_stack.push(SelectionCommand(self, before, after, text, gesture))
             self.selection_changed.emit()
 
     def toggle(self, path: Path) -> None:
@@ -136,6 +152,11 @@ class Controller(QObject):
     def check_all(self, paths: Iterable[Path]) -> None:
         paths = list(paths)
         self.change_selection("Tout cocher", lambda s: s.check_all(paths))
+
+    def check_range(self, paths: Iterable[Path], gesture=None) -> None:
+        """Check several photos; steps of the same gesture undo together."""
+        paths = list(paths)
+        self.change_selection("Cocher plusieurs photos", lambda s: s.check_all(paths), gesture)
 
     def uncheck(self, paths: Iterable[Path]) -> None:
         paths = list(paths)

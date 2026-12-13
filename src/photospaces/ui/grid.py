@@ -5,6 +5,9 @@ are requested at paint time. Day headers are rows as wide as the view, so
 each day starts on a new line.
 
 - The round mark (top right) checks or unchecks, with one click.
+- For the advanced user, also: Ctrl-click checks or unchecks a photo,
+  Shift-click checks every photo from the last one touched, Shift with the
+  arrows checks the photos passed over, Space checks the current one.
 - The current photo shows a translucent bar with ITS own verbs:
   ★, trash, see large, « … ». They act on this photo only.
 """
@@ -343,6 +346,7 @@ class GridView(QListView):
     restore_one = Signal(object)
     more = Signal(object, QPoint)
     toggle_one = Signal(object)
+    check_range = Signal(object, object)  # paths, gesture (steps undone together)
     day_clicked = Signal(object)  # Row of the header.
 
     def __init__(self, loader, selection_getter, favorites_getter, parent=None) -> None:
@@ -353,6 +357,10 @@ class GridView(QListView):
         self.favorites = favorites_getter
         self.trash_mode = False
         self._current_on_press = QModelIndex()
+        self._anchor: Path | None = None  # The last photo checked or unchecked.
+        self._swallow_release = False
+        self._gesture = 0
+        self._sweeping = False
 
         self.setViewMode(QListView.ViewMode.IconMode)
         self.setFlow(QListView.Flow.LeftToRight)
@@ -391,6 +399,7 @@ class GridView(QListView):
             return
         path = row.element.path
         if button is Button.MARK:
+            self._anchor = path
             self.toggle_one.emit(path)
         elif button is Button.STAR:
             self.favorite_one.emit(path)
@@ -423,9 +432,53 @@ class GridView(QListView):
             self.selectionModel().setCurrentIndex(
                 previous, self.selectionModel().SelectionFlag.NoUpdate)
 
+    def moveCursor(self, action, modifiers) -> QModelIndex:
+        """Day headers are skipped: the arrows go from one photo to the next."""
+        index = super().moveCursor(action, modifiers)
+        model = self.model()
+        if not index.isValid() or not isinstance(model, GridModel):
+            return index
+        Action = QAbstractItemView.CursorAction
+        forward = action in (Action.MoveRight, Action.MoveNext, Action.MoveDown,
+                             Action.MovePageDown, Action.MoveHome)
+        row = index.row()
+        while 0 <= row < len(model.rows) and model.rows[row].is_header:
+            row += 1 if forward else -1
+        if not 0 <= row < len(model.rows):
+            return self.currentIndex()
+        return model.index(row)
+
+    def _rows_between(self, first: int, last: int) -> list[Path]:
+        model = self.model()
+        low, high = sorted((first, last))
+        return [r.element.path for r in model.rows[low:high + 1] if r.element is not None]
+
     def mousePressEvent(self, event) -> None:
         self._current_on_press = self.currentIndex()
+        self._swallow_release = False
+        index = self.indexAt(event.position().toPoint())
+        element = self.element_at(index)
+        modifiers = event.modifiers()
+        Mod = Qt.KeyboardModifier
+        if (element is not None and not self.trash_mode
+                and event.button() == Qt.MouseButton.LeftButton
+                and modifiers & (Mod.ControlModifier | Mod.ShiftModifier)):
+            self._swallow_release = True  # The mark must not toggle a second time.
+            self.setCurrentIndex(index)
+            anchor = self.model().index_of(self._anchor) if self._anchor else QModelIndex()
+            if modifiers & Mod.ShiftModifier and anchor.isValid():
+                self.check_range.emit(self._rows_between(anchor.row(), index.row()), None)
+            else:
+                self.toggle_one.emit(element.path)
+            self._anchor = element.path
+            return
         super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:
+        if self._swallow_release:
+            self._swallow_release = False
+            return
+        super().mouseReleaseEvent(event)
 
     def mouseDoubleClickEvent(self, event) -> None:
         element = self.element_at(self.indexAt(event.position().toPoint()))
@@ -434,11 +487,39 @@ class GridView(QListView):
             return
         super().mouseDoubleClickEvent(event)
 
+    SWEEP_KEYS = {
+        Qt.Key.Key_Left: QAbstractItemView.CursorAction.MoveLeft,
+        Qt.Key.Key_Right: QAbstractItemView.CursorAction.MoveRight,
+        Qt.Key.Key_Up: QAbstractItemView.CursorAction.MoveUp,
+        Qt.Key.Key_Down: QAbstractItemView.CursorAction.MoveDown,
+        Qt.Key.Key_PageUp: QAbstractItemView.CursorAction.MovePageUp,
+        Qt.Key.Key_PageDown: QAbstractItemView.CursorAction.MovePageDown,
+        Qt.Key.Key_Home: QAbstractItemView.CursorAction.MoveHome,
+        Qt.Key.Key_End: QAbstractItemView.CursorAction.MoveEnd,
+    }
+
     def keyPressEvent(self, event) -> None:
         element = self.current_element()
         key = event.key()
+        shift = event.modifiers() & Qt.KeyboardModifier.ShiftModifier
+        if shift and key in self.SWEEP_KEYS and not self.trash_mode:
+            # Shift + arrows: check every photo passed over, one undo step per gesture.
+            old = self.currentIndex()
+            new = self.moveCursor(self.SWEEP_KEYS[key], event.modifiers())
+            if not new.isValid():
+                return
+            if not self._sweeping:
+                self._sweeping = True
+                self._gesture += 1
+            start = old.row() if old.isValid() else new.row()
+            self.setCurrentIndex(new)
+            self.scrollTo(new)
+            self._anchor = self.element_at(new).path
+            self.check_range.emit(self._rows_between(start, new.row()), ("sweep", self._gesture))
+            return
         if element is not None and not self.trash_mode:
             if key == Qt.Key.Key_Space:
+                self._anchor = element.path
                 self.toggle_one.emit(element.path)
                 return
             if key == Qt.Key.Key_Delete:
@@ -448,3 +529,8 @@ class GridView(QListView):
             self.open_large.emit(element.path)
             return
         super().keyPressEvent(event)
+
+    def keyReleaseEvent(self, event) -> None:
+        if event.key() == Qt.Key.Key_Shift:
+            self._sweeping = False  # The next Shift + arrows is a new gesture.
+        super().keyReleaseEvent(event)

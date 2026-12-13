@@ -102,9 +102,9 @@ class MainWindow(QMainWindow):
         self.stack = QStackedWidget()
         self.empty = self._make_empty_page()
         self.stack.addWidget(self.empty)
-        self.model = GridModel(self)
         self.grid = GridView(self.loader, lambda: self.library.selection,
                              lambda: self.library.favorites)
+        self.model = GridModel(self.grid)  # Destroyed after the view, never before.
         self.grid.setModel(self.model)
         self.stack.addWidget(self.grid)
         self.nothing = QLabel()
@@ -160,6 +160,7 @@ class MainWindow(QMainWindow):
 
         g = self.grid
         g.toggle_one.connect(c.toggle)
+        g.check_range.connect(c.check_range)
         g.favorite_one.connect(lambda p: c.set_favorite([p], not self.library.is_favorite(p)))
         g.trash_one.connect(lambda p: self.trash([p]))
         g.restore_one.connect(lambda p: self.restore([p]))
