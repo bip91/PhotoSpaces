@@ -19,7 +19,7 @@ from pathlib import Path
 from .elements import Element, kind_for
 from .thumbnails import default_cache_dir
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 _SCHEMA = """
 CREATE TABLE elements (
@@ -32,6 +32,11 @@ CREATE TABLE elements (
     date_read INTEGER NOT NULL
 );
 CREATE INDEX elements_root ON elements(root);
+-- The ★ mark. User data kept here until XMP (xmp:Rating) is handled.
+CREATE TABLE favorites (
+    path TEXT PRIMARY KEY,
+    root TEXT NOT NULL
+);
 """
 
 
@@ -63,6 +68,7 @@ class Index:
             if version != SCHEMA_VERSION:
                 with db:
                     db.execute("DROP TABLE IF EXISTS elements")
+                    db.execute("DROP TABLE IF EXISTS favorites")
                     db.executescript(_SCHEMA)
                     db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
         except sqlite3.DatabaseError:
@@ -96,6 +102,10 @@ class Index:
             )
             found.append((element, bool(date_read)))
         return found
+
+    def load_favorites(self, root: Path) -> set[Path]:
+        rows = self._db.execute("SELECT path FROM favorites WHERE root = ?", (str(root),))
+        return {Path(path) for (path,) in rows}
 
     # -- writing ------------------------------------------------------------
 
@@ -140,3 +150,15 @@ class Index:
             self._db.executemany(
                 "DELETE FROM elements WHERE path = ?", ((str(p),) for p in paths)
             )
+
+    def set_favorites(self, root: Path, paths: Iterable[Path], favorite: bool) -> None:
+        with self._db:
+            if favorite:
+                self._db.executemany(
+                    "INSERT OR IGNORE INTO favorites VALUES (?, ?)",
+                    ((str(p), str(root)) for p in paths),
+                )
+            else:
+                self._db.executemany(
+                    "DELETE FROM favorites WHERE path = ?", ((str(p),) for p in paths)
+                )
