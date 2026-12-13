@@ -78,4 +78,10 @@ QDialog#bigView QPushButton#check:checked {{ background: {ACCENT}; color: white;
 QDialog#bigView QPushButton#star {{ color: {STAR}; min-height: 48px; min-width: 56px; font-size: 24px; }}
 QDialog#bigView QPushButton#star:checked {{ background: #4A3F1E; }}
 QDialog#bigView QPushButton#slotTrash {{ min-height: 48px; font-weight: 600; }}
+QDialog#bigView QWidget[compact="true"] QPushButton,
+QDialog#bigView QWidget[compact="true"] QPushButton#check,
+QDialog#bigView QWidget[compact="true"] QPushButton#slotTrash {{
+    min-height: 32px; padding: 0 10px; border-radius: 8px; }}
+QDialog#bigView QWidget[compact="true"] QPushButton#star {{
+    min-height: 32px; min-width: 40px; font-size: 18px; border-radius: 8px; }}
 """
