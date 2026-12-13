@@ -401,15 +401,16 @@ class MainWindow(QMainWindow):
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
             return
         paths = [e.path for e in self.model.elements()]
-        self._show_big(paths, path, self.view.label)
+        self._show_big(paths, path, self.view.label, per_page=1)  # One photo, from a thumbnail.
 
     def open_checked_large(self) -> None:
         checked = View(CheckedSource()).elements(self.library)
         if checked:
             self._show_big([e.path for e in checked], None, "Photos cochées")
 
-    def _show_big(self, paths: list[Path], start: Path | None, title: str) -> None:
-        big = BigView(self.controller, paths, start, title, self)
+    def _show_big(self, paths: list[Path], start: Path | None, title: str,
+                  per_page: int | None = None) -> None:
+        big = BigView(self.controller, paths, start, title, self, per_page=per_page)
         big.setWindowModality(Qt.WindowModality.ApplicationModal)
         big.finished.connect(lambda _: self._big_closed(big))
         self._big_view = big
