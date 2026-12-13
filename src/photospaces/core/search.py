@@ -16,6 +16,7 @@ from enum import StrEnum
 from pathlib import Path
 
 from .elements import Element, Kind
+from .paths import is_within
 
 
 class Family(StrEnum):
@@ -85,7 +86,7 @@ class FolderCriterion:
     family = Family.FOLDER
 
     def matches(self, element: Element) -> bool:
-        return element.path.is_relative_to(self.folder)
+        return is_within(element.path, self.folder)
 
     @property
     def label(self) -> str:

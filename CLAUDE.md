@@ -33,6 +33,7 @@ Python 3.12 + PySide6 (Qt Widgets), Linux (GNOME, KDE) et Windows 11.
 - `ThumbnailCache.get(path)` : sans Qt, à appeler depuis les threads de travail.
 - Index SQLite (`core/index.py`) : cache jetable dans le dossier de cache de l'utilisateur, jamais dans les dossiers de photos. Le lien entre l'index et le XMP est reporté à plus tard, hors POC.
 - Ouverture en deux temps pour l'interface : `add_folder` affiche ce que l'index connaît sans lire le disque ; `refresh(root, files=...)` remet à jour d'après le disque (`scan.iter_files` peut tourner dans un thread de travail, `refresh` sur le thread principal). 10 000 photos : 0,2 s depuis l'index, puis 0,4 s de vérification.
+- Dans les boucles sur tous les éléments, tester l'appartenance à un dossier avec `paths.within(folder)` (comparaison de chaînes), jamais `Path.is_relative_to` : sur 10 000 éléments il coûte des secondes.
 - Les dates EXIF manquantes se lisent en arrière-plan : `pending_dates`, `exif.read_capture_date` dans un thread de travail, puis `apply_dates` par lots sur le thread principal (une transaction par appel).
 
 ## Tests

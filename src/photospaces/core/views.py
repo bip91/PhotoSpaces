@@ -15,6 +15,7 @@ from typing import Protocol
 
 from .elements import Element
 from .library import Library
+from .paths import within
 from .search import Query
 
 
@@ -65,7 +66,8 @@ class FolderSource:
 
     def elements(self, library: Library) -> Iterable[Element]:
         if self.recursive:
-            return [e for e in library.elements() if e.path.is_relative_to(self.folder)]
+            inside = within(self.folder)
+            return [e for e in library.elements() if inside(e.path)]
         return [e for e in library.elements() if e.folder == self.folder]
 
 

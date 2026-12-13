@@ -257,7 +257,7 @@ class MainWindow(QMainWindow):
         # nothing disappears under the user's hand, and a click puts it back.
         self.model.repaint_all()
         self._update_actions()
-        self.panel.rebuild(self.library, view_key(self.view))
+        self.panel.set_checked_count(len(self.library.checked()))
 
     def _content_changed(self) -> None:
         self.refresh()

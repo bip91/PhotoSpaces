@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
@@ -22,6 +23,28 @@ from .text import number, plural
 
 VIEW_ROLE = Qt.ItemDataRole.UserRole + 1
 KEY_ROLE = Qt.ItemDataRole.UserRole + 2
+
+
+def folder_tree(library: Library) -> tuple[dict[Path, int], dict[Path, set[Path]]]:
+    """Elements per folder (subfolders included) and subfolders of each folder,
+    in one pass over the elements: the column is rebuilt often."""
+    direct = Counter(e.folder for e in library.elements())
+    counts: dict[Path, int] = {}
+    children: dict[Path, set[Path]] = {}
+    for root in library.roots:
+        counts[root] = 0
+    for folder, n in direct.items():
+        root = library.root_of(folder)
+        if root is None:
+            continue
+        current = folder
+        while True:
+            counts[current] = counts.get(current, 0) + n
+            if current == root or current.parent == current:
+                break
+            children.setdefault(current.parent, set()).add(current)
+            current = current.parent
+    return counts, children
 
 
 class ViewsPanel(QWidget):
@@ -118,9 +141,9 @@ class ViewsPanel(QWidget):
 
         folders = self._item(self.tree, "Dossiers", None, "folders")
         folders.setExpanded(True)
-        all_folders = {e.folder for e in library.elements()}
+        counts, children = folder_tree(library)
         for root in library.roots:
-            self._folder_items(folders, root, all_folders, library, top=True)
+            self._folder_items(folders, root, counts, children, top=True)
 
         self._item(self.tree, "Corbeille", View(TrashSource()), "trash", library.trash_count())
 
@@ -131,15 +154,13 @@ class ViewsPanel(QWidget):
         self.tree.blockSignals(False)
         self._update_close_button()
 
-    def _folder_items(self, parent, folder: Path, all_folders: set[Path], library, top=False):
-        count = sum(1 for e in library.elements() if e.path.is_relative_to(folder)) if top else None
+    def _folder_items(self, parent, folder: Path, counts: dict[Path, int],
+                      children: dict[Path, set[Path]], top=False) -> None:
         item = self._item(parent, folder.name or str(folder), View(FolderSource(folder)),
-                          f"folder:{folder}", count)
+                          f"folder:{folder}", counts.get(folder, 0))
         item.setToolTip(0, str(folder))
-        children = sorted({f.relative_to(folder).parts[0] for f in all_folders
-                           if f != folder and f.is_relative_to(folder)})
-        for name in children:
-            self._folder_items(item, folder / name, all_folders, library)
+        for child in sorted(children.get(folder, ()), key=lambda f: f.name.lower()):
+            self._folder_items(item, child, counts, children)
         item.setExpanded(top or f"folder:{folder}" in self._expanded)
 
     def _remember(self, item: QTreeWidgetItem) -> None:
@@ -159,6 +180,12 @@ class ViewsPanel(QWidget):
                 return item
             stack.extend(item.child(i) for i in range(item.childCount()))
         return None
+
+    def set_checked_count(self, count: int) -> None:
+        """After a change of the checks, only this number changes: no rebuild."""
+        item = self._find("checked")
+        if item is not None:
+            item.setText(1, number(count))
 
     def select(self, key: str) -> None:
         item = self._find(key)
