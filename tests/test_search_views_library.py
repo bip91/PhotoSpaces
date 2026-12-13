@@ -163,9 +163,9 @@ def test_dates_read_in_background(photos):
     pending = lib.pending_dates()
     assert len(pending) == 5  # Photos only.
     assert all(lib.get(p).taken_at is None for p in pending)
-    for path in pending:
-        lib.apply_date(path, read_capture_date(path))
+    updated = lib.apply_dates((p, read_capture_date(p)) for p in pending)
+    assert len(updated) == 5
     assert lib.pending_dates() == []
     sapin = lib.get(photos.resolve() / "Noël" / "Sapin.jpg")
     assert sapin.taken_at == datetime(2023, 12, 25, 18, 0)
-    assert lib.apply_date(photos.resolve() / "gone.jpg", None) is None
+    assert lib.apply_dates([(photos.resolve() / "gone.jpg", None)]) == []

@@ -31,7 +31,9 @@ Python 3.12 + PySide6 (Qt Widgets), Linux (GNOME, KDE) et Windows 11.
 - `Query` de critères (`NameCriterion`, `DateCriterion`, `FolderCriterion`, `KindCriterion`) : ET entre familles, OU dans une même famille ; `parse_term` transforme la saisie en étiquette.
 - `Selection.snapshot()` / `restore()` servent aux commandes d'annulation de l'interface.
 - `ThumbnailCache.get(path)` : sans Qt, à appeler depuis les threads de travail.
-- Lire l'EXIF de 10 000 photos prend plusieurs secondes : l'interface ouvre avec `open_folder(..., read_dates=False)`, puis lit les dates en arrière-plan (`pending_dates`, `exif.read_capture_date`, `apply_date` sur le thread principal).
+- Index SQLite (`core/index.py`) : cache jetable dans le dossier de cache de l'utilisateur, jamais dans les dossiers de photos. Le lien entre l'index et le XMP est reporté à plus tard, hors POC.
+- Ouverture en deux temps pour l'interface : `add_folder` affiche ce que l'index connaît sans lire le disque ; `refresh(root, files=...)` remet à jour d'après le disque (`scan.iter_files` peut tourner dans un thread de travail, `refresh` sur le thread principal). 10 000 photos : 0,2 s depuis l'index, puis 0,4 s de vérification.
+- Les dates EXIF manquantes se lisent en arrière-plan : `pending_dates`, `exif.read_capture_date` dans un thread de travail, puis `apply_dates` par lots sur le thread principal (une transaction par appel).
 
 ## Tests
 
