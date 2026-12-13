@@ -17,3 +17,23 @@ def ensure_heif_support() -> bool:
             register_heif_opener()
             _heif_registered = True
     return _heif_registered
+
+
+def load_preview(path, max_side: int):
+    """The photo as an RGB Pillow image, upright, at most ``max_side`` wide or
+    high; None if it can't be decoded. Reads the file, never writes it."""
+    from PIL import Image, ImageOps
+
+    from .elements import is_decodable
+
+    if not is_decodable(path):
+        return None
+    ensure_heif_support()
+    try:
+        with Image.open(path) as image:
+            image.draft("RGB", (max_side, max_side))  # Fast JPEG downscale.
+            upright = ImageOps.exif_transpose(image)
+            upright.thumbnail((max_side, max_side))
+            return upright.convert("RGB")
+    except Exception:
+        return None
