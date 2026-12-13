@@ -63,6 +63,10 @@ QTreeWidget#views::item {{ min-height: 34px; padding: 0 6px; border-radius: 8px;
 QTreeWidget#views::item:selected {{ background: {ACCENT_LIGHT}; color: {ACCENT_DARK}; }}
 QTreeWidget#views::item:hover:!selected {{ background: #F0EEE9; }}
 
+QWidget#progressStrip {{ background: {ACCENT_LIGHT}; border-bottom: 1px solid {BORDER}; }}
+QWidget#progressStrip QProgressBar {{ border: 0; border-radius: 4px; background: {PANEL}; }}
+QWidget#progressStrip QProgressBar::chunk {{ border-radius: 4px; background: {ACCENT}; }}
+
 QListView#grid {{ border: 0; background: {BACKGROUND}; outline: 0; }}
 
 QDialog#bigView {{ background: {DARK_BG}; color: {DARK_TEXT}; }}

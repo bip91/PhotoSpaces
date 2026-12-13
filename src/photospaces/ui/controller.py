@@ -6,7 +6,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QThreadPool, QTimer, Signal
+from PySide6.QtCore import QObject, QThreadPool, Signal
 from PySide6.QtGui import QUndoCommand, QUndoStack
 
 from photospaces.core import Library, Selection, TrashEntry, TrashResult
@@ -115,7 +115,8 @@ class Controller(QObject):
     selection_changed = Signal()
     content_changed = Signal()  # Elements added, removed, or their dates changed.
     marks_changed = Signal()
-    status_changed = Signal(str)
+    # Any wait: text ("" when nothing is going on), done, total (0: unknown).
+    progress = Signal(str, int, int)
 
     def __init__(self, library: Library, parent=None) -> None:
         super().__init__(parent)
@@ -128,8 +129,6 @@ class Controller(QObject):
         self._scanning = 0
         self._dates_total = 0
         self._dates_done = 0
-        self._notify = QTimer(self, singleShot=True, interval=700)
-        self._notify.timeout.connect(self.content_changed)
 
     # -- selection ----------------------------------------------------------
 
@@ -249,13 +248,12 @@ class Controller(QObject):
     def _on_dates(self, batch: list) -> None:
         self.library.apply_dates(batch)
         self._dates_done += len(batch)
+        # The grid is not reordered batch after batch: photos would move under
+        # the user's eyes. It is reordered once, when every date is read.
         self._update_status()
-        if not self._notify.isActive():
-            self._notify.start()
 
     def _on_dates_finished(self) -> None:
         self._dates_job = None
-        self._notify.stop()
         self.content_changed.emit()
         self._start_dates()  # Folders opened meanwhile.
         self._update_status()
@@ -271,9 +269,9 @@ class Controller(QObject):
 
     def _update_status(self) -> None:
         if self._scanning:
-            text = "Recherche des fichiers…"
+            self.progress.emit("Recherche des photos dans le dossier…", 0, 0)
         elif self._dates_job is not None and self._dates_total:
-            text = f"Lecture des dates : {self._dates_done * 100 // self._dates_total} %"
+            self.progress.emit("Lecture des dates de prise de vue, les photos se rangeront ensuite",
+                               self._dates_done, self._dates_total)
         else:
-            text = ""
-        self.status_changed.emit(text)
+            self.progress.emit("", 0, 0)

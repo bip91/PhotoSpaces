@@ -18,7 +18,7 @@ from photospaces.core import (
 
 from .controller import Controller
 from .grid import GridModel, GridView
-from .panels import ActionBar, SearchBar, ViewsPanel
+from .panels import ActionBar, ProgressStrip, SearchBar, ViewsPanel
 from .text import number, plural, short_date
 from .viewer import BigView
 from .workers import ThumbnailLoader
@@ -98,6 +98,8 @@ class MainWindow(QMainWindow):
         bigger.clicked.connect(lambda: self.change_font_size(1))
         top_layout.addWidget(bigger)
         main.addWidget(top)
+        self.progress = ProgressStrip()
+        main.addWidget(self.progress)
 
         self.stack = QStackedWidget()
         self.empty = self._make_empty_page()
@@ -146,7 +148,7 @@ class MainWindow(QMainWindow):
         c.selection_changed.connect(self._selection_changed)
         c.content_changed.connect(self._content_changed)
         c.marks_changed.connect(self._marks_changed)
-        c.status_changed.connect(self.panel.status.setText)
+        c.progress.connect(self.progress.set_progress)
         stack = c.undo_stack
         stack.canUndoChanged.connect(self._update_undo)
         stack.undoTextChanged.connect(self._update_undo)
@@ -202,6 +204,13 @@ class MainWindow(QMainWindow):
         """Show the current view again, keeping the current photo and the scroll."""
         current = self.grid.current_element()
         scroll = self.grid.verticalScrollBar().value()
+        # Where the current photo is on screen, to put it back at the same place
+        # if the photos have been reordered (dates read in the background).
+        old_top = None
+        if current is not None:
+            rect = self.grid.visualRect(self.model.index_of(current.path))
+            if rect.intersects(self.grid.viewport().rect()):
+                old_top = rect.top()
         elements = self.view.with_query(self.query).elements(self.library)
         self.model.set_elements(elements)
         self.search.set_count(len(elements), len(list(self.view.source.elements(self.library))))
@@ -213,17 +222,24 @@ class MainWindow(QMainWindow):
         else:
             self.stack.setCurrentWidget(self.grid)
         if keep_position:
-            if current is not None:
-                index = self.model.index_of(current.path)
-                if index.isValid():
-                    self.grid.setCurrentIndex(index)
-            QTimer.singleShot(0, lambda: self.grid.verticalScrollBar().setValue(scroll))
+            index = self.model.index_of(current.path) if current is not None else None
+            if index is not None and index.isValid():
+                self.grid.setCurrentIndex(index)
+            QTimer.singleShot(0, lambda: self._restore_position(index, old_top, scroll))
         else:
             first = next((i for i, r in enumerate(self.model.rows) if not r.is_header), None)
             if first is not None:
                 self.grid.setCurrentIndex(self.model.index(first))
             self.grid.scrollToTop()
         self._update_actions()
+
+    def _restore_position(self, index, old_top: int | None, scroll: int) -> None:
+        bar = self.grid.verticalScrollBar()
+        if index is not None and index.isValid() and old_top is not None:
+            self.grid.doItemsLayout()
+            bar.setValue(bar.value() + self.grid.visualRect(index).top() - old_top)
+        else:
+            bar.setValue(scroll)
 
     def _nothing_text(self) -> str:
         if self.query:
