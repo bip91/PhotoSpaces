@@ -218,3 +218,48 @@ def parse_term(text: str) -> Criterion | None:
     except ValueError:
         pass  # Not a valid date: treat it as a name.
     return NameCriterion(term)
+
+
+# -- saving a query (rules) ----------------------------------------------------
+
+
+def criterion_to_dict(criterion: Criterion) -> dict:
+    match criterion:
+        case NameCriterion(text=text):
+            return {"name": text}
+        case DateCriterion(start=start, end=end, text=text, unit=unit):
+            return {"date": [start.isoformat(), end.isoformat()], "text": text, "unit": unit}
+        case FolderCriterion(folder=folder):
+            return {"folder": str(folder)}
+        case KindCriterion(kind=kind):
+            return {"kind": kind.value}
+        case ExtensionCriterion(extension=extension):
+            return {"extension": extension}
+        case NotCriterion(inner=inner):
+            return {"not": criterion_to_dict(inner)}
+    raise TypeError(f"unknown criterion {criterion!r}")
+
+
+def criterion_from_dict(data: dict) -> Criterion:
+    if "name" in data:
+        return NameCriterion(data["name"])
+    if "date" in data:
+        start, end = (date.fromisoformat(d) for d in data["date"])
+        return DateCriterion(start, end, data["text"], data.get("unit", "Date"))
+    if "folder" in data:
+        return FolderCriterion(Path(data["folder"]))
+    if "kind" in data:
+        return KindCriterion(Kind(data["kind"]))
+    if "extension" in data:
+        return ExtensionCriterion(data["extension"])
+    if "not" in data:
+        return NotCriterion(criterion_from_dict(data["not"]))
+    raise ValueError(f"unknown criterion {data!r}")
+
+
+def query_to_list(query: Query) -> list[dict]:
+    return [criterion_to_dict(c) for c in query.criteria]
+
+
+def query_from_list(items: list[dict]) -> Query:
+    return Query(tuple(criterion_from_dict(item) for item in items))
