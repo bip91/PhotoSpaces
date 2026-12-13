@@ -31,6 +31,7 @@ Python 3.12 + PySide6 (Qt Widgets), Linux (GNOME, KDE) et Windows 11.
 - `View(source, query)` avec les sources `AllSource`, `CheckedSource`, `RecentSource`, `FolderSource`, `TrashSource` ; `group_by_day` pour la grille.
 - `Query` de critères (`NameCriterion`, `DateCriterion`, `FolderCriterion`, `KindCriterion`) : ET entre familles, OU dans une même famille ; `parse_term` transforme la saisie en étiquette.
 - `Selection.snapshot()` / `restore()` servent aux commandes d'annulation de l'interface.
+- Suggestions de recherche (`core/suggest.py`) : chaque type de filtre (Dossier, Année, Mois, Type, Nom…) est une `Facet` du registre `FACETS` ; un nouveau type de filtre (personnes, lieux, albums) s'y ajoute et apparaît seul dans les suggestions. Champ vide : les types de filtres ; « Dossier : vac » : leurs valeurs ; texte libre : les valeurs de tous les types, puis le nom.
 - `ThumbnailCache.get(path)` : sans Qt, à appeler depuis les threads de travail.
 - Index SQLite (`core/index.py`) : cache jetable dans le dossier de cache de l'utilisateur, jamais dans les dossiers de photos. Le lien entre l'index et le XMP est reporté à plus tard, hors POC.
 - Ouverture en deux temps pour l'interface : `add_folder` affiche ce que l'index connaît sans lire le disque ; `refresh(root, files=...)` remet à jour d'après le disque (`scan.iter_files` peut tourner dans un thread de travail, `refresh` sur le thread principal). 10 000 photos : 0,2 s depuis l'index, puis 0,4 s de vérification.

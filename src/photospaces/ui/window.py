@@ -17,6 +17,8 @@ from photospaces.core import (
     CheckedSource, FolderSource, Library, Query, RecentSource, ThumbnailCache, TrashSource, View,
 )
 
+from photospaces.core.suggest import Suggester
+
 from .controller import Controller
 from .grid import GridModel, GridView
 from .panels import ActionBar, ProgressStrip, SearchBar, ViewsPanel
@@ -92,6 +94,8 @@ class MainWindow(QMainWindow):
         top_layout.addWidget(title)
         self.search = SearchBar()
         self.search.query_changed.connect(self.set_query)
+        self._suggester: Suggester | None = None
+        self.search.suggester_provider = self.suggester
         # The view chosen on the left is the first tag; its cross searches everywhere.
         self.search.view_removed.connect(lambda: self.set_view(View(AllSource())))
         self.search.cleared.connect(lambda: self.set_view(View(AllSource())))
@@ -226,6 +230,7 @@ class MainWindow(QMainWindow):
                 old_top = rect.top()
         elements = self.view.with_query(self.query).elements(self.library)
         self.model.set_elements(elements)
+        self._suggester = None  # Made again, from these elements, at the next keystroke.
         self.search.set_count(len(elements), len(list(self.view.source.elements(self.library))))
         if not self.library.roots:
             self.stack.setCurrentWidget(self.empty)
@@ -245,6 +250,12 @@ class MainWindow(QMainWindow):
                 self.grid.setCurrentIndex(self.model.index(first))
             self.grid.scrollToTop()
         self._update_actions()
+
+    def suggester(self) -> Suggester:
+        """Suggestions count among the photos shown now."""
+        if self._suggester is None:
+            self._suggester = Suggester(self.model.elements())
+        return self._suggester
 
     def _restore_position(self, index, old_top: int | None, scroll: int) -> None:
         bar = self.grid.verticalScrollBar()

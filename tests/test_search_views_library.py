@@ -53,7 +53,9 @@ def test_exclusions_leave_out_whatever_they_match(photos):
 
 
 def test_labels_are_french():
-    assert DateCriterion.month(2024, 7).label == "Date : juillet 2024"
+    assert DateCriterion.month(2024, 7).label == "Mois : juillet 2024"
+    assert DateCriterion.year(2024).label == "Année : 2024"
+    assert NotCriterion(DateCriterion.year(2019)).label == "Sauf année : 2019"
     assert KindCriterion(Kind.VIDEO).label == "Type : Vidéos"
 
 
