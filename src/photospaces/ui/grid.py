@@ -142,6 +142,17 @@ class GridDelegate(QStyledItemDelegate):
             return QSize(self.view.header_width(), HEADER_HEIGHT)
         return QSize(TILE, TILE)
 
+    def photo_rect(self, rect: QRect, element: Element) -> QRect:
+        """Where the whole photo is drawn in its tile; the tile itself until the
+        thumbnail is ready. The mark and the bar sit on the photo."""
+        pixmap = self.view.loader.peek(element.path) if is_decodable(element.path) else None
+        if pixmap is None or pixmap.isNull():
+            return QRect(rect)
+        size = pixmap.size().scaled(rect.size(), Qt.AspectRatioMode.KeepAspectRatio)
+        photo = QRect(0, 0, size.width(), size.height())
+        photo.moveCenter(rect.center())
+        return photo
+
     @staticmethod
     def mark_rect(rect: QRect) -> QRect:
         return QRect(rect.right() - MARK - 8, rect.top() + 8, MARK, MARK)
@@ -166,10 +177,11 @@ class GridDelegate(QStyledItemDelegate):
             return None
         if row.is_header:
             return Button.DAY if self.day_button_rect(rect).contains(pos) else None
-        if not self.view.trash_mode and self.mark_rect(rect).adjusted(-6, -6, 6, 6).contains(pos):
+        photo = self.photo_rect(rect, row.element)
+        if not self.view.trash_mode and self.mark_rect(photo).adjusted(-6, -6, 6, 6).contains(pos):
             return Button.MARK
         if index == self.view.currentIndex():
-            for kind, area in self.bar_buttons(rect):
+            for kind, area in self.bar_buttons(photo):
                 if area.contains(pos):
                     return kind
         return None
@@ -223,49 +235,46 @@ class GridDelegate(QStyledItemDelegate):
                              "Tout décocher" if all_checked else "Tout cocher")
 
     def _paint_tile(self, painter: QPainter, rect: QRect, element: Element, current: bool) -> None:
-        tile = QRectF(rect)
+        pixmap = self.view.loader.pixmap(element.path) if is_decodable(element.path) else None
+        loaded = pixmap is not None and not pixmap.isNull()
+        # The whole photo, as in Picasa: for sorting, nothing must be cropped.
+        # It lies on the page itself, without grey bands around it.
+        photo = QRectF(self.photo_rect(rect, element))
         clip = QPainterPath()
-        clip.addRoundedRect(tile, 8, 8)
-        painter.fillPath(clip, QColor(style.TILE))
-
-        pixmap = None
-        if is_decodable(element.path):
-            pixmap = self.view.loader.pixmap(element.path)
-        if pixmap is not None and not pixmap.isNull():
-            # The photo fills the square tile, centred: no grey bands. The big
-            # view shows the whole photo.
-            source = QRectF(pixmap.rect())
-            ratio = tile.width() / tile.height()
-            if source.width() / source.height() > ratio:
-                source.setWidth(source.height() * ratio)
-            else:
-                source.setHeight(source.width() / ratio)
-            source.moveCenter(QRectF(pixmap.rect()).center())
+        clip.addRoundedRect(photo, 6, 6)
+        if loaded:
             painter.save()
             painter.setClipPath(clip)
-            painter.drawPixmap(tile, pixmap, source)
+            painter.drawPixmap(photo, pixmap, QRectF(pixmap.rect()))
             painter.restore()
-        elif not is_decodable(element.path) or self.view.loader.is_failed(element.path):
-            self._paint_file_card(painter, tile, element)
+        else:
+            painter.fillPath(clip, QColor(style.TILE))  # Waiting, or not an image.
+            if not is_decodable(element.path) or self.view.loader.is_failed(element.path):
+                self._paint_file_card(painter, photo, element)
 
-        selection = self.view.selection()
         if element.path in self.view.favorites():
-            pill = QRectF(tile.left() + 8, tile.bottom() - 34, 30, 26)
+            pill = QRectF(photo.left() + 6, photo.bottom() - 32, 30, 26)
             if current:
-                pill.moveTop(tile.top() + 8)
+                pill.moveTop(photo.top() + 6)
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(20, 20, 20, 184))
             painter.drawRoundedRect(pill, 6, 6)
             icons.star(painter, pill.adjusted(7, 5, -7, -5), QColor(style.STAR))
 
-        if current:
-            painter.setPen(QPen(QColor(style.ACCENT), 3))
+        checked = element.path in self.view.selection()
+        if checked and not self.view.trash_mode:
+            # Seen from afar: a checked photo is framed, not only marked.
+            painter.setPen(QPen(QColor(style.ACCENT), 4))
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawRoundedRect(tile.adjusted(1.5, 1.5, -1.5, -1.5), 8, 8)
-            self._paint_bar(painter, rect, element)
+            painter.drawRoundedRect(photo.adjusted(2, 2, -2, -2), 5, 5)
+        if current:
+            painter.setPen(QPen(QColor(style.TEXT), 2, Qt.PenStyle.SolidLine))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawRoundedRect(photo.adjusted(1, 1, -1, -1), 6, 6)  # Inside: no trace left.
+            self._paint_bar(painter, photo.toRect(), element)
 
         if not self.view.trash_mode:
-            self._paint_mark(painter, QRectF(self.mark_rect(rect)), element.path in selection)
+            self._paint_mark(painter, QRectF(self.mark_rect(photo.toRect())), checked)
 
     def _paint_file_card(self, painter: QPainter, tile: QRectF, element: Element) -> None:
         painter.setPen(QColor(style.MUTED))

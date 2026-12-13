@@ -62,6 +62,10 @@ class ThumbnailLoader(QObject):
             self.pool.start(_ThumbJob(self.cache, path, self._signals), self._priority)
         return None
 
+    def peek(self, path: Path) -> QPixmap | None:
+        """The thumbnail if ready, without asking for it."""
+        return self._pixmaps.get(path)
+
     def is_failed(self, path: Path) -> bool:
         return path in self._pixmaps and self._pixmaps[path] is None
 
