@@ -10,6 +10,7 @@ from pathlib import Path
 
 from .elements import Element, Kind, make_element
 from .collections import CollectionStore
+from .edits import EditStore
 from .index import Index
 from .paths import within
 from .scan import iter_files
@@ -35,7 +36,8 @@ class Library:
     at once from the index and only new or modified files are read again."""
 
     def __init__(self, index: Index | None = None,
-                 collections: CollectionStore | None = None) -> None:
+                 collections: CollectionStore | None = None,
+                 edits: EditStore | None = None) -> None:
         self.roots: list[Path] = []
         self.selection = Selection()
         self.index = index
@@ -45,6 +47,8 @@ class Library:
         self.favorites: set[Path] = set()
         # Albums and rules; in memory only unless given a store with a folder.
         self.collections = collections if collections is not None else CollectionStore()
+        # Edit recipes; the originals are never modified.
+        self.edits = edits if edits is not None else EditStore()
 
     # -- folders ------------------------------------------------------------
 
