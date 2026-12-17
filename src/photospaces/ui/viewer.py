@@ -1,5 +1,8 @@
 """« Voir en grand »: 1, 2 or 4 photos side by side, each with its own
-Cocher, ★ and Corbeille. Closed by « Fermer », never by a cross.
+Cocher, ★ and Corbeille. Closed by « Fermer », never by a cross. « Infos »
+and « Retoucher » open a panel at the right, for the current photo.
+
+A photo is shown as its edit recipe makes it; the original is never modified.
 
 The viewer walks a fixed list of paths. A photo put in the trash leaves the
 list as shown, and comes back if the trash is undone.
@@ -17,12 +20,14 @@ from PySide6.QtWidgets import (
     QSizePolicy, QVBoxLayout, QWidget,
 )
 
-from photospaces.core import Element, Kind
+from photospaces.core import Element, Kind, Recipe
+from photospaces.core.edits import render
 from photospaces.core.elements import is_decodable
-from photospaces.core.imaging import load_preview
+from photospaces.core.metadata import FileInfo, read_info
 
 from . import style
 from .text import number, plural, short_date
+from .viewerpanels import EditPanel, InfoPanel, dimensions
 
 PREVIEW_SIDE = 2400
 CACHE_SIZE = 12
@@ -32,58 +37,67 @@ CACHE_SIZE = 12
 
 
 class _ImageSignals(QObject):
-    done = Signal(str, QImage)
+    done = Signal(object, QImage, object)  # (path, recipe), image, full size
 
 
 class _ImageJob(QRunnable):
-    def __init__(self, path: Path, signals: _ImageSignals) -> None:
+    def __init__(self, key: tuple[Path, Recipe], signals: _ImageSignals) -> None:
         super().__init__()
-        self.path, self.signals = path, signals
+        self.key, self.signals = key, signals
 
     def run(self) -> None:
-        image = load_preview(self.path, PREVIEW_SIDE)
-        if image is None:
-            result = QImage()
+        path, recipe = self.key
+        rendered = render(path, PREVIEW_SIDE, recipe)
+        if rendered is None:
+            result, size = QImage(), None
         else:
+            image, size = rendered
             data = image.tobytes()
             result = QImage(data, image.width, image.height, 3 * image.width,
                             QImage.Format.Format_RGB888).copy()
-        self.signals.done.emit(str(self.path), result)
+        self.signals.done.emit(self.key, result, size)
 
 
 class ImageLoader(QObject):
+    """Photos as shown, by (path, recipe): a new recipe is a new image."""
+
     ready = Signal(object)  # Path
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self.pool = QThreadPool(self)
         self.pool.setMaxThreadCount(2)
-        self._images: OrderedDict[Path, QImage] = OrderedDict()
-        self._pending: set[Path] = set()
+        self._images: OrderedDict[tuple[Path, Recipe], tuple[QImage, object]] = OrderedDict()
+        self._pending: set[tuple[Path, Recipe]] = set()
         self._signals = _ImageSignals()
         self._signals.done.connect(self._on_done)
 
-    def image(self, path: Path) -> QImage | None:
+    def image(self, path: Path, recipe: Recipe = Recipe()) -> QImage | None:
         """The image if decoded (null if it can't be); otherwise None, and it is asked for."""
-        if path in self._images:
-            self._images.move_to_end(path)
-            return self._images[path]
-        if path not in self._pending:
-            self._pending.add(path)
-            self.pool.start(_ImageJob(path, self._signals))
+        entry = self.entry(path, recipe)
+        return entry[0] if entry is not None else None
+
+    def entry(self, path: Path, recipe: Recipe = Recipe()) -> tuple[QImage, object] | None:
+        """(image, full size of the edited photo), or None while it is decoded."""
+        key = (path, recipe)
+        if key in self._images:
+            self._images.move_to_end(key)
+            return self._images[key]
+        if key not in self._pending:
+            self._pending.add(key)
+            self.pool.start(_ImageJob(key, self._signals))
         return None
 
     def stop(self) -> None:
         self.pool.clear()
         self.pool.waitForDone()
 
-    def _on_done(self, path_text: str, image: QImage) -> None:
-        path = Path(path_text)
-        self._pending.discard(path)
-        self._images[path] = image
+    def _on_done(self, key: tuple[Path, Recipe], image: QImage, size) -> None:
+        self._pending.discard(key)
+        self._images[key] = (image, size)
         while len(self._images) > CACHE_SIZE:
             self._images.popitem(last=False)
-        self.ready.emit(path)
+        self.ready.emit(key[0])
 
 
 # -- one photo ---------------------------------------------------------------
@@ -99,11 +113,14 @@ class PhotoArea(QWidget):
         self.image: QImage | None = None
         self.message = ""
         self.current = False
+        # An edited photo is drawn at most at its own size, so that a smaller
+        # photo is seen smaller; an original fills the room.
+        self.edited = False
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setMinimumSize(200, 150)
 
-    def show_image(self, image: QImage | None, message: str = "") -> None:
-        self.image, self.message = image, message
+    def show_image(self, image: QImage | None, message: str = "", edited: bool = False) -> None:
+        self.image, self.message, self.edited = image, message, edited
         self.update()
 
     def mousePressEvent(self, event) -> None:
@@ -116,6 +133,8 @@ class PhotoArea(QWidget):
         area = QRectF(self.rect()).adjusted(4, 4, -4, -4)
         if self.image is not None and not self.image.isNull():
             size = self.image.size().scaled(area.size().toSize(), Qt.AspectRatioMode.KeepAspectRatio)
+            if self.edited and size.width() > self.image.width():
+                size = self.image.size()
             target = QRectF(0, 0, size.width(), size.height())
             target.moveCenter(area.center())
             painter.drawImage(target, self.image)
@@ -140,6 +159,7 @@ class Slot(QWidget):
         super().__init__()
         self.viewer = viewer
         self.element: Element | None = None
+        self.shown_path: Path | None = None
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(8)
@@ -192,7 +212,6 @@ class Slot(QWidget):
         self.element = element
         self.setVisible(element is not None)
         if element is not None:
-            self.caption.setText(f"{element.name} · {short_date(element.date.date())}")
             self.open_button.setVisible(not is_decodable(element.path))
         self.refresh()
 
@@ -201,6 +220,8 @@ class Slot(QWidget):
         if element is None:
             return
         lib = self.viewer.controller.library
+        recipe = lib.edits.get(element.path)
+        caption = f"{element.name} · {short_date(element.date.date())}"
         checked = element.path in lib.selection
         self.check.setChecked(checked)
         self.check.setText("✓ Cochée" if checked else "Cocher")
@@ -209,14 +230,22 @@ class Slot(QWidget):
             kind = {Kind.VIDEO: "Vidéo"}.get(element.kind, "Fichier")
             self.photo.show_image(None, f"{kind} : {element.name}\n\n"
                                         "« Ouvrir » le montre avec l'application habituelle.")
+            self.caption.setText(caption)
             return
-        image = self.viewer.loader.image(element.path)
-        if image is None:
-            self.photo.show_image(None, "Chargement…")
-        elif image.isNull():
+        entry = self.viewer.loader.entry(element.path, recipe)
+        if entry is None:
+            # A new recipe: keep the photo shown until the new one is ready.
+            if self.photo.image is None or self.shown_path != element.path:
+                self.photo.show_image(None, "Chargement…")
+        elif entry[0].isNull():
             self.photo.show_image(None, f"Cette photo ne peut pas être affichée :\n{element.name}")
         else:
-            self.photo.show_image(image)
+            image, size = entry
+            self.photo.show_image(image, edited=bool(recipe))
+            if recipe and size is not None:
+                caption += f" · retouchée : {dimensions(*size)} pixels"
+        self.shown_path = element.path
+        self.caption.setText(caption)
 
     def _toggle(self) -> None:
         if self.element is not None:
@@ -288,11 +317,22 @@ class BigView(QDialog):
             self.count_group.addButton(button, n)
             top.addWidget(button)
         top.addSpacing(20)
+        # Panels on demand, one at a time; a second click closes it.
+        self.panel_buttons: dict[str, QPushButton] = {}
+        for key, text, tip in (("info", "Infos", "Afficher ou masquer les informations de la photo"),
+                               ("edit", "Retoucher", "Afficher ou masquer la retouche")):
+            button = QPushButton(text)
+            button.setCheckable(True)
+            button.setMinimumWidth(110)
+            button.setToolTip(tip)
+            button.clicked.connect(lambda checked, key=key: self.show_panel(key if checked else ""))
+            self.panel_buttons[key] = button
+            top.addWidget(button)
+        top.addSpacing(20)
         self.undo_button = QPushButton("Annuler")
         self.undo_button.clicked.connect(controller.undo_stack.undo)
         controller.undo_stack.canUndoChanged.connect(self.undo_button.setEnabled)
-        controller.undo_stack.undoTextChanged.connect(
-            lambda text: self.undo_button.setToolTip(f"Annuler : {text}" if text else ""))
+        controller.undo_stack.undoTextChanged.connect(self._undo_text)
         self.undo_button.setEnabled(controller.undo_stack.canUndo())
         top.addWidget(self.undo_button)
         close = QPushButton("Fermer")
@@ -320,11 +360,16 @@ class BigView(QDialog):
         self.next.setAccessibleName("Photos suivantes")
         self.next.clicked.connect(lambda: self.move_page(1))
         middle.addWidget(self.next)
+        self.info_panel = InfoPanel(self)
+        self.edit_panel = EditPanel(self)
+        for panel in (self.info_panel, self.edit_panel):
+            panel.hide()
+            middle.addWidget(panel)
         layout.addLayout(middle, 1)
 
         bottom = QHBoxLayout()
         hint = QLabel("Clavier, en option : ← → changer de photos · Espace cocher · "
-                      "Suppr corbeille · Ctrl-Z annuler")
+                      "Suppr corbeille · I infos · Ctrl-Z annuler")
         hint.setObjectName("muted")
         hint.setWordWrap(True)
         bottom.addWidget(hint, 1)
@@ -343,9 +388,13 @@ class BigView(QDialog):
         controller.selection_changed.connect(self._refresh_slots)
         controller.marks_changed.connect(self._refresh_slots)
         controller.content_changed.connect(self.update_page)
+        controller.edits_changed.connect(self._edits_changed)
         self.finished.connect(self._disconnect)
+        self._infos: dict[Path, FileInfo | None] = {}
+        self.panel = ""
         self._place_slots()
         self.update_page()
+        self.show_panel(str(self.settings.value("viewer/panel", "")))
 
     # -- content ------------------------------------------------------------
 
@@ -380,6 +429,8 @@ class BigView(QDialog):
             self.previous.setEnabled(False)
             self.next.setEnabled(False)
             self._update_summary()
+            if hasattr(self, "panel"):
+                self._update_panel()
             return
         start = self._start(visible)
         self.first = visible[start]
@@ -406,12 +457,50 @@ class BigView(QDialog):
         # Read the next page ahead.
         for path in visible[start + self.per_page:start + 2 * self.per_page]:
             if is_decodable(path):
-                self.loader.image(path)
+                self.loader.image(path, lib.edits.get(path))
 
     def _refresh_slots(self) -> None:
         for slot in self.slots:
             slot.refresh()
         self._update_summary()
+        if self.panel == "edit":
+            self.edit_panel.refresh()  # « Les n photos cochées ».
+
+    def _edits_changed(self) -> None:
+        for slot in self.slots:
+            slot.refresh()
+        self._update_panel()
+
+    # -- panels ---------------------------------------------------------------
+
+    def info(self, path: Path) -> FileInfo | None:
+        """What the file says about itself, read once (headers only)."""
+        if path not in self._infos:
+            try:
+                self._infos[path] = read_info(path)
+            except OSError:
+                self._infos[path] = None
+        return self._infos[path]
+
+    def show_panel(self, key: str) -> None:
+        """« info », « edit », or "" for none."""
+        if key not in self.panel_buttons:
+            key = ""
+        self.panel = key
+        self.settings.setValue("viewer/panel", key)
+        for name, button in self.panel_buttons.items():
+            button.setChecked(name == key)
+        self.info_panel.setVisible(key == "info")
+        self.edit_panel.setVisible(key == "edit")
+        self._update_panel()
+
+    def _update_panel(self) -> None:
+        slot = self._current()
+        element = slot.element if slot is not None else None
+        if self.panel == "info":
+            self.info_panel.show_element(element)
+        elif self.panel == "edit":
+            self.edit_panel.show_element(element)
 
     def _update_summary(self) -> None:
         checked = len(self.controller.library.selection)
@@ -481,6 +570,8 @@ class BigView(QDialog):
         for i, slot in enumerate(self.slots):
             slot.photo.current = many and i == self.current_slot
             slot.photo.update()
+        if hasattr(self, "panel"):  # Not while the window is being built.
+            self._update_panel()
 
     def _current(self) -> Slot | None:
         slot = self.slots[self.current_slot] if 0 <= self.current_slot < 4 else None
@@ -506,12 +597,20 @@ class BigView(QDialog):
             slot._toggle()
         elif key == Qt.Key.Key_Delete and slot is not None:
             slot._trash()
+        elif key == Qt.Key.Key_I:
+            self.show_panel("" if self.panel == "info" else "info")
         else:
             super().keyPressEvent(event)
 
+    def _undo_text(self, text: str) -> None:
+        self.undo_button.setToolTip(f"Annuler : {text}" if text else "")
+
     def _disconnect(self) -> None:
         self.loader.stop()
-        for signal, slot in ((self.controller.selection_changed, self._refresh_slots),
+        for signal, slot in ((self.controller.undo_stack.canUndoChanged, self.undo_button.setEnabled),
+                             (self.controller.undo_stack.undoTextChanged, self._undo_text),
+                             (self.controller.selection_changed, self._refresh_slots),
                              (self.controller.marks_changed, self._refresh_slots),
-                             (self.controller.content_changed, self.update_page)):
+                             (self.controller.content_changed, self.update_page),
+                             (self.controller.edits_changed, self._edits_changed)):
             signal.disconnect(slot)

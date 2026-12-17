@@ -9,7 +9,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QThreadPool, Signal
 from PySide6.QtGui import QUndoCommand, QUndoStack
 
-from photospaces.core import Collection, Library, Query, Selection, TrashEntry, TrashResult
+from photospaces.core import Collection, Library, Query, Recipe, Selection, TrashEntry, TrashResult
 
 from .text import plural
 from .workers import DatesJob, ScanJob
@@ -128,11 +128,28 @@ class CollectionCommand(_AppliedCommand):
         self.controller.collections_changed.emit()
 
 
+class EditCommand(_AppliedCommand):
+    """Edit recipes set on photos: undo puts the previous ones back."""
+
+    def __init__(self, controller: Controller, before: dict, after: dict, text: str) -> None:
+        super().__init__(text)
+        self.controller, self.before, self.after = controller, before, after
+
+    def do(self) -> None:
+        self.controller.library.edits.put(self.after)
+        self.controller.edits_changed.emit()
+
+    def undo(self) -> None:
+        self.controller.library.edits.put(self.before)
+        self.controller.edits_changed.emit()
+
+
 class Controller(QObject):
     selection_changed = Signal()
     content_changed = Signal()  # Elements added, removed, or their dates changed.
     marks_changed = Signal()
     collections_changed = Signal()
+    edits_changed = Signal()
     # Any wait: text ("" when nothing is going on), done, total (0: unknown).
     progress = Signal(str, int, int)
 
@@ -257,6 +274,21 @@ class Controller(QObject):
             self._collection_change(collection_id, before, after,
                                     f"Retirer {plural(removed, 'photo')} de « {after.name} »")
         return removed
+
+    # -- edits ----------------------------------------------------------------
+
+    def edit(self, paths: Iterable[Path], change: Callable[[Recipe], Recipe], text: str) -> int:
+        """Change the recipe of each photo; the originals are never touched.
+        Returns how many photos changed."""
+        edits = self.library.edits
+        after = {p: change(edits.get(p)) for p in paths}
+        after = {p: r for p, r in after.items() if r != edits.get(p)}
+        if not after:
+            return 0
+        before = edits.put(after)
+        self.undo_stack.push(EditCommand(self, before, after, text))
+        self.edits_changed.emit()
+        return len(after)
 
     def empty_trash(self) -> int:
         """Destructive: the caller has asked for confirmation. Older steps
