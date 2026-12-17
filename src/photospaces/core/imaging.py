@@ -37,3 +37,19 @@ def load_preview(path, max_side: int):
             return upright.convert("RGB")
     except Exception:
         return None
+
+
+ORIENTATION = 0x0112
+# EXIF orientations that turn the picture a quarter: width and height swap.
+QUARTER_TURNS = (5, 6, 7, 8)
+
+
+def upright_size(image) -> tuple[int, int]:
+    """Full size of an opened Pillow image, as shown (EXIF orientation applied).
+    Call before ``draft``, which shrinks the decoded size."""
+    width, height = image.size
+    try:
+        orientation = image.getexif().get(ORIENTATION)
+    except Exception:
+        orientation = None
+    return (height, width) if orientation in QUARTER_TURNS else (width, height)

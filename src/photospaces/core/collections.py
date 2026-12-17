@@ -9,9 +9,7 @@ version as a backup.
 
 from __future__ import annotations
 
-import json
 import os
-import shutil
 import sys
 import uuid
 from dataclasses import dataclass, field, replace
@@ -19,6 +17,7 @@ from enum import StrEnum
 from pathlib import Path
 
 from .search import Query, query_from_list, query_to_list
+from .storage import read_json, write_json
 
 FORMAT_VERSION = 1
 
@@ -90,15 +89,9 @@ class CollectionStore:
     # -- reading ------------------------------------------------------------
 
     def _load(self) -> None:
-        for candidate in (self.path, self.path.with_suffix(".json.bak")):
-            try:
-                data = json.loads(candidate.read_text(encoding="utf-8"))
-            except FileNotFoundError:
-                continue
-            except (OSError, ValueError):
-                continue  # Damaged: try the backup.
+        data = read_json(self.path)
+        if data is not None:
             self._items = {c["id"]: Collection.from_dict(c) for c in data.get("collections", [])}
-            return
 
     def __iter__(self):
         return iter(sorted(self._items.values(), key=lambda c: c.name.casefold()))
@@ -155,10 +148,4 @@ class CollectionStore:
     def _save(self) -> None:
         if self.path is None:
             return
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        data = {"version": FORMAT_VERSION, "collections": [c.to_dict() for c in self]}
-        temporary = self.path.with_name(f"{self.path.name}.{uuid.uuid4().hex}.tmp")
-        temporary.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-        if self.path.exists():
-            shutil.copy2(self.path, self.path.with_suffix(".json.bak"))
-        os.replace(temporary, self.path)
+        write_json(self.path, {"version": FORMAT_VERSION, "collections": [c.to_dict() for c in self]})

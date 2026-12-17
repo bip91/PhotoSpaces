@@ -10,7 +10,7 @@ def main(argv: list[str] | None = None) -> int:
     from PySide6.QtCore import QLocale, QSettings
     from PySide6.QtWidgets import QApplication
 
-    from photospaces.core import CollectionStore, Index, Library, ThumbnailCache
+    from photospaces.core import CollectionStore, EditStore, Index, Library, ThumbnailCache
     from photospaces.core.collections import default_data_dir
 
     from . import style
@@ -30,7 +30,8 @@ def main(argv: list[str] | None = None) -> int:
     apply_font_size(int(settings.value("font_size", DEFAULT_FONT_SIZE)))
 
     index = Index()
-    library = Library(index=index, collections=CollectionStore(default_data_dir()))
+    data_dir = default_data_dir()
+    library = Library(index=index, collections=CollectionStore(data_dir), edits=EditStore(data_dir))
     window = MainWindow(library, ThumbnailCache())
     geometry = settings.value("window/geometry")
     if geometry is not None:
