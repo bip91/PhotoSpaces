@@ -1,0 +1,127 @@
+"""Types, traits and roles: the declarations the engine works from.
+
+A trait is a unit of cross-cutting behaviour: fields, verbs (and later
+filters, views, reactions). A type composes traits and has one parent. A
+role is carried by a node of the subject tree (« Personnes »): the node and
+everything below it get the role's trait (prototype inheritance), and an
+object linked to one of them gets the role's grafted trait — an aspect: a
+trait grafted by a pointcut.
+
+Spike: declarations live in code. In the target model they are objects too.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+# Field kinds and the Python values they accept. Dates are ISO strings,
+# possibly partial (« 1975 », « 1982-07 »).
+KINDS = {"text": str, "date": str, "int": int, "real": (int, float), "bool": bool, "list": list}
+
+
+class SchemaError(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class Field:
+    name: str
+    kind: str = "text"
+    indexed: bool = False  # Kept in a projection table, to sort and filter on.
+
+    def check(self, value) -> None:
+        if value is None:
+            return
+        expected = KINDS[self.kind]
+        if isinstance(value, bool) and self.kind != "bool":
+            raise SchemaError(f"{self.name}: {self.kind} expected, got a boolean")
+        if not isinstance(value, expected):
+            raise SchemaError(f"{self.name}: {self.kind} expected, got {type(value).__name__}")
+
+
+@dataclass(frozen=True)
+class Trait:
+    name: str
+    fields: tuple[Field, ...] = ()
+    verbs: tuple[str, ...] = ()
+
+    def field(self, name: str) -> Field | None:
+        return next((f for f in self.fields if f.name == name), None)
+
+    @property
+    def indexed(self) -> tuple[Field, ...]:
+        return tuple(f for f in self.fields if f.indexed)
+
+
+@dataclass(frozen=True)
+class ObjectType:
+    name: str
+    parent: str | None = None
+    traits: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Role:
+    """Set on a subject node: ``node_trait`` for the node and its descendants,
+    ``graft_trait`` for the objects linked to them by ``nature``."""
+
+    name: str
+    node_trait: str
+    graft_trait: str | None = None
+    nature: str = "tagged"
+
+
+@dataclass(frozen=True)
+class Provenance:
+    """Where a trait of an object comes from: shown from the object, so that
+    nothing acts at a distance unseen."""
+
+    trait: str
+    via: str  # « type Photo », « rôle Personne de Personnes », « tag Mamie »
+
+
+@dataclass
+class Schema:
+    traits: dict[str, Trait] = field(default_factory=dict)
+    types: dict[str, ObjectType] = field(default_factory=dict)
+    roles: dict[str, Role] = field(default_factory=dict)
+
+    def add(self, *items) -> Schema:
+        for item in items:
+            table = {Trait: self.traits, ObjectType: self.types, Role: self.roles}[type(item)]
+            table[item.name] = item
+        return self
+
+    def chain(self, type_name: str) -> list[ObjectType]:
+        """The type, then its ancestors."""
+        chain = []
+        name: str | None = type_name
+        while name is not None:
+            if name not in self.types:
+                raise SchemaError(f"unknown type {name!r}")
+            chain.append(self.types[name])
+            name = self.types[name].parent
+        return chain
+
+    def is_a(self, type_name: str, ancestor: str) -> bool:
+        return any(t.name == ancestor for t in self.chain(type_name))
+
+    def subtypes(self, ancestor: str) -> list[str]:
+        return [name for name in self.types if self.is_a(name, ancestor)]
+
+    def type_traits(self, type_name: str) -> list[str]:
+        names = []
+        for t in reversed(self.chain(type_name)):
+            names += [n for n in t.traits if n not in names]
+        return names
+
+    def validate(self, type_name: str, attributes: dict, extra_traits=()) -> None:
+        """Every attribute belongs to a trait of the object, with the right kind."""
+        fields = {}
+        for name in [*self.type_traits(type_name), *extra_traits]:
+            for f in self.traits[name].fields:
+                fields[f.name] = f
+        for key, value in attributes.items():
+            if key not in fields:
+                raise SchemaError(f"{type_name} has no attribute {key!r}")
+            fields[key].check(value)
