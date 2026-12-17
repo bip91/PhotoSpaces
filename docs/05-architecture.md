@@ -18,6 +18,8 @@ Le modèle reprend les concepts d'openspaces (`~/src/openspaces`, `docs/spec.md`
 | A4 | Le premier type d'espace est la **Photothèque** ; d'autres types d'espace viendront s'il n'y a pas que des photos | 17/12/2026 |
 | A5 | Stockage SQLite sur le poste, pour l'instant | 17/12/2026 |
 | A6 | Une photo peut avoir des variantes associées (original, restaurée, recadrée), liées entre elles | 17/12/2026 |
+| A7 | Un trait est une unité de comportement transverse ; un aspect est un trait greffé par une coupe ; un type est la coupe implicite « mes instances » | 17/12/2026 |
+| A8 | Les tags porteurs de rôles sont des objets : un nœud joue le rôle de classe pour ce qui est en dessous (prototypes), une feuille comme « Mamie » est une instance persistée | 17/12/2026 |
 
 ## Glossaire
 
@@ -94,9 +96,33 @@ Points à retenir :
 - **Photo et fichier sont distincts.** Une photo regroupe un fichier principal et ses compagnons (RAW + JPEG, photo animée, verso). Un fichier se retrouve par son empreinte s'il est déplacé hors de l'application.
 - **Les méta-objets sont des objets** (comme dans openspaces) : un type, un trait, une recette se versionnent et se partagent.
 
-## Traits
+## Traits et aspects
 
-Un trait est une unité de comportement sans état propre, composée dans un type ou attachée à un nœud de l'arbre des sujets (tags porteurs de rôles, [02](02-lot0-ergonomie.md)). Il déclare quatre choses :
+Un trait et un aspect répondent au même problème : les préoccupations transverses, que l'héritage simple ne sait pas ranger. On retrouve les deux moitiés de la programmation orientée aspect (AspectJ) : les déclarations inter-types (ajouter des membres à un type depuis l'extérieur) et les advices (réagir à un point de jonction).
+
+- **Un trait** est une unité de comportement transverse, sans état propre : des attributs, des verbes, des filtres, des vues, et des réactions à des événements.
+- **Un aspect** est un trait greffé par une coupe sur les objets qu'elle désigne.
+- **Un type** qui compose un trait n'est que le cas le plus simple : la coupe « mes instances ».
+
+Coupes envisagées :
+
+| Coupe | Exemple | Trait greffé |
+| --- | --- | --- |
+| Instances d'un type | toutes les `Media` | `Datable`, `Rateable` |
+| Sous un nœud de l'arbre des sujets | ce qui est sous « Personnes » | `Person` (le nœud), `Depicts` (les photos liées) |
+| Dans un espace | les photos de « Généalogie » | certitude d'identification, date en fourchette |
+| Par une requête | les photos d'avant 1980 | « raviver une vieille photo » |
+
+L'Aspect d'openspaces (coupe + action) est le cas d'un trait qui ne porte qu'une réaction.
+
+Deux garde-fous :
+
+1. **Visibilité** : un objet liste ses traits et leur provenance (« Datable, par le type Media », « Depicts, par le tag Mamie »). L'échec de la programmation orientée aspect, c'est l'action à distance invisible (invariant 8 d'openspaces).
+2. **Conflits explicites** : si deux traits apportent un verbe de même nom, il s'affiche avec sa provenance (traits de Pharo).
+
+La perméabilité n'est ni un trait ni un aspect : c'est un filtre à la lecture, à la frontière d'un espace. En faire des aspects produirait des copies modifiées au lieu d'une projection.
+
+Un trait déclare :
 
 | Déclaration | Effet | Remplace dans le POC |
 | --- | --- | --- |
@@ -119,7 +145,22 @@ Premiers traits :
 | `Exportable` | — | exporter, envoyer |
 | `Member` (contenants) | — | ajouter à, retirer de |
 
-Conflit de noms entre deux traits : le verbe s'affiche avec sa provenance, et l'utilisateur choisit (résolution explicite, comme les traits de Pharo).
+## L'arbre des sujets : classification et comportement
+
+Un tag classe. S'il est placé sous un nœud porteur de rôle, il apporte aussi un comportement.
+
+| Nœud | Rôle dans le modèle | Ce qu'il porte |
+| --- | --- | --- |
+| `Personnes` | joue le rôle de classe | la définition : le rôle Personne (trait `Person` pour les nœuds en dessous, trait `Depicts` greffé sur les objets liés) |
+| `Famille` | sous-catégorie | éventuellement un trait de plus (liens de parenté) |
+| `Mamie` | instance | les valeurs : nom, naissance… |
+| `Plage` | tag sans rôle | rien : classification seule |
+
+- **Prototypes** (Self, comme dans openspaces) : chaque nœud est un objet, il hérite de son parent. Un rôle s'applique en dessous du nœud qui le porte ; un attribut absent est cherché le long de la chaîne des parents.
+- **Les attributs de la personne vivent dans son nœud**, une seule fois. La photo taguée ne reçoit qu'un lien, qui porte ce qui appartient au couple (zone du visage, certitude). Les comportements de la photo (âge sur la photo, « qui d'autre ? ») lisent les attributs de Mamie à travers le lien.
+- **Taguer crée l'instance** au premier usage, avec son seul nom ; rien n'est obligatoire (leçon de Nepomuk).
+- **Poser un rôle sur un nœud enrichit tout ce qui est en dessous**, sans toucher aux photos ni migrer de données.
+- **Une seule Mamie par univers**, vue de tous les espaces ; la perméabilité décide quels attributs passent.
 
 ## Variantes et versions
 
@@ -168,7 +209,7 @@ Repris d'openspaces, adapté au poste :
 
 Ce qui n'est pas le travail de l'utilisateur reste un **cache jetable** à part : miniatures, index des fichiers, aperçus, vecteurs. On peut l'effacer sans rien perdre.
 
-## Stockage (SQLite)
+## Stockage (SQLite) : vérifié par une maquette
 
 Deux bases distinctes :
 
@@ -177,7 +218,44 @@ Deux bases distinctes :
 | Univers | dossier de données | espaces, objets, versions, liens, événements, types, traits, recettes, perméabilité | inacceptable : sauvegarde, `.bak`, XMP en projection |
 | Cache | dossier de cache | fichiers vus sur les volumes, empreintes, dates EXIF lues, miniatures | sans conséquence : reconstruit par un scan |
 
-Schéma de la base de l'univers, calqué sur le modèle d'openspaces (lot 1) : `space`, `object_type`, `trait`, `object`, `version` (attributs JSON, empreinte, auteur, nature), `link`, `event`, `permeability`. Le ★ du POC, rangé aujourd'hui dans le cache, y passe : c'est le travail de l'utilisateur.
+Le ★ du POC, rangé aujourd'hui dans le cache, passe dans la base de l'univers : c'est le travail de l'utilisateur.
+
+La maquette du moteur (`src/photospaces/engine/`, mesures par `tools/bench_engine.py`) tient en quatre tables génériques :
+
+```sql
+object    (n, id, type, parent, attributes JSON, rev)  -- état courant
+link      (n, nature, source, target, attributes JSON) -- liens porteurs d'attributs
+operation (id, at, author, name, undoes, undone_by)    -- une action de l'utilisateur ou d'un agent
+event     (seq, op, kind, target, before, after)       -- journal, en ajout seul
+```
+
+Choix retenus par la maquette :
+
+- **Deux identités** : un UUID global (partage, synchronisation, XMP), stocké une fois en 16 octets ; une clé entière locale `n`, jamais réutilisée, pour toutes les références. L'API ne parle qu'en UUID. Gain mesuré : base divisée par 2,5, recherches 3 à 20 fois plus rapides.
+- **Pas de copie complète par version** : l'état courant est dans `object`, l'historique dans le journal. Création et lien n'enregistrent que leur clé, suppression l'état complet, mise à jour ce qui change. Une version passée se relit à rebours depuis l'état courant. Compatible avec la notion de Version d'openspaces, stockée autrement (sa question ouverte « copie complète ou faits immuables »).
+- **Annulation tirée du journal** : rejouer une opération à l'envers, comme une nouvelle opération ; refaire, c'est annuler l'annulation.
+- **Écriture optimiste** : chaque mise à jour porte le `rev` lu.
+- **Projections** : chaque trait déclare ses champs indexés ; le moteur tient une table par trait dans le cache (`p_datable`, `p_rateable`, `p_person`), reconstruite en moins d'une seconde.
+- **L'arbre des sujets est en mémoire** (quelques milliers de nœuds au plus) : héritage des rôles et des attributs sans requête.
+
+Mesures sur 50 000 photos synthétiques (100 503 objets, 200 000 liens, 300 503 événements), sur le poste de développement :
+
+| Mesure | Résultat |
+| --- | --- |
+| Base de l'univers / cache | 41 Mo / 6 Mo |
+| Import complet (objets, fichiers, liens, journal) | 10 s (hors lecture EXIF et empreintes) |
+| Ouverture des deux bases et de l'arbre | 4 ms |
+| Toutes les photos triées par date (la grille) | 110 ms |
+| Recherche à trois critères (période, ★, sous-arbre Famille) | 22 ms |
+| Une personne ET une région | 11 ms |
+| Taguer 300 photos / annuler / refaire | 6 / 9 / 5 ms |
+| Noter 300 photos (lecture + écriture optimiste) | 25 ms |
+| Traits d'une photo et leur provenance | 0,1 ms |
+| Reconstruire toutes les projections | 0,5 s |
+
+Premier essai, avec des UUID en texte partout et l'état complet dans chaque événement : 138 Mo, import de 23 s, recherches de 40 à 70 ms. La moitié du poids venait du journal.
+
+Ce que la maquette ne couvre pas encore : les méta-objets (types et traits sont déclarés dans le code), les espaces et la perméabilité, les variantes, la grille qui affiche aussi le nom et la miniature (une jointure de plus), l'évolution des schémas des traits, les empreintes des fichiers.
 
 ## Ce qui change dans le POC
 
@@ -201,8 +279,9 @@ Ce qui se garde : la séparation `core/` sans Qt, la lecture en deux temps (inde
 - [ ] **Espaces imbriqués** (« Généalogie » > « Branche Pennec ») ou à plat, la structure interne relevant des contenants ?
 - [ ] **Univers global** (compte « Famille » commun) : dans cette spec, ou seulement l'univers local en préservant la possibilité ?
 - [ ] **Sélection** : un vrai contenant (nommable, qu'on peut garder comme album) ou un état de l'interface ? Proposition : un contenant éphémère, un par espace.
-- [ ] **Attributs propres à un espace** (certitude d'identification en « Généalogie », commentaires en « Famille ») : partition des attributs par portée (univers ou espace) dans la version, ou objet de lecture par couple (espace, objet), proche du typage par calque d'openspaces ?
-- [ ] **Versions** : copie complète des attributs (comme openspaces) ; à vérifier sur 50 000 photos annotées par lot.
+- [ ] **Attributs propres à un espace** (certitude d'identification en « Généalogie », commentaires en « Famille ») : piste retenue, des traits greffés par la coupe « dans cet espace », dont les valeurs vivent dans l'espace qui les greffe. Stockage à préciser (attributs de l'objet rangés par espace, ou lien de participation porteur d'attributs).
+- [ ] **Sauvegarde de la base de l'univers** : des valeurs comme la date de naissance de Mamie n'existent dans aucun XMP. Sauvegarde automatique de la base, export portable des sujets (un fichier par personne, ou l'arbre), ou les deux ?
+- [ ] **Évolution des schémas** : un numéro de version par trait et une migration à la lecture ?
 
 ## À remonter vers openspaces
 
@@ -213,3 +292,5 @@ Ce que la photothèque oblige à résoudre, et qui vaut pour openspaces :
 3. **La perméabilité** comme objet de frontière, filtrant par type et par attribut : rejoint l'orientation sécurité d'openspaces (filtrage par objet ou par attribut au partage).
 4. **Les variantes** : un objet dérivé par recette, choisi par espace.
 5. **La couche physique** (volume, fichier, empreinte) sous l'univers, jamais exposée à un espace partagé.
+6. **Trait et aspect réunis** : un aspect est un trait greffé par une coupe ; l'Aspect d'openspaces en est le cas « une seule réaction ».
+7. **Version sans copie complète** : état courant + journal des différences, mesuré sur 300 000 événements ; deux identités (UUID global, clé locale).

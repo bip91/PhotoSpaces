@@ -110,7 +110,7 @@ Deux garde-fous : toute fonction avancée s'atteint à partir d'un élément de 
 - **Côté photo, plusieurs rôles cohabitent** sans problème ; une action de même nom venant de deux branches s'affiche avec sa provenance.
 - **L'état vit dans le tag** (la date de naissance appartient au tag `Mamie`, pas à chaque photo).
 - **Portabilité** : le chemin du tag voyage en XMP (`lr:hierarchicalSubject`) ; les traits restent des définitions de l'application.
-- Même mécanisme que les « aspects » d'openspaces : la photothèque peut lui servir de premier banc d'essai.
+- Un rôle posé sur un nœud est un aspect au sens de la programmation orientée aspect : un trait greffé par une coupe (« ce qui est sous ce nœud »). Voir [Architecture](05-architecture.md) ; la photothèque sert de premier banc d'essai à openspaces.
 
 **Analyse d'image et assistant, deux couches distinctes.** Les analyseurs (visages, recherche par contenu, objets, flou, doublons) tournent en local dans le moteur, en arrière-plan, sur toute la photothèque. L'assistant conversationnel passe par MCP, à la demande, sur une sélection.
 
