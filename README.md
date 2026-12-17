@@ -19,6 +19,7 @@ Preuve de concept en Python 3.12 + PySide6 (Qt Widgets) : faire tourner la maque
 | [Lot 0 — Ergonomie](docs/02-lot0-ergonomie.md) | Démarche, logiciels de référence, principes et orientations retenues |
 | [Synthèse — comparaison inverse](docs/03-synthese-comparaison.md) | Meilleur modèle observé et choix proposé, fonction par fonction |
 | [POC PySide6](docs/04-poc-pyside6.md) | Périmètre, architecture, critères d'acceptation du POC |
+| [Architecture](docs/05-architecture.md) | Modèle objet (univers, espaces, types, traits), moteur et stockage — brouillon |
 | [Maquette](docs/maquette/) | Écran principal, vue en grand, panneau Retouche |
 
 ## Développement
