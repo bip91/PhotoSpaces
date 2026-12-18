@@ -22,6 +22,7 @@ Le modèle reprend les concepts d'openspaces (`~/src/openspaces`, `docs/spec.md`
 | A9 | Une seule Photothèque pour commencer : deux objets support, `Universe` (l'univers de la personne, voir A11) et un `Space` unique ; on décide au fur et à mesure sur lequel poser chaque attribut, méthode ou trait. Espaces multiples, perméabilité et univers global seront réifiés plus tard. D'ici là, seules les coutures sont posées (voir « Un seul espace d'abord ») | 18/12/2026 |
 | A10 | Le moteur fait foi ; le XMP est sa projection durable et le format d'échange. En contrepartie : sauvegarde automatique de la base de l'univers, projection XMP suffisante pour reconstruire la base, divergences arbitrées (voir « Vérité et projection XMP ») | 18/12/2026 |
 | A11 | L'univers est celui de **la personne**, pas du poste : on le retrouve depuis n'importe quel appareil, comme un compte iCloud ou Google. Le poste n'était que le support de départ d'openspaces. Les univers globaux sont les univers de partage (famille, association). Le statut de l'appareil reste à creuser | 18/12/2026 |
+| A12 | Les faits sont à l'univers, une seule fois : un objet, un lien (« Marie est sur P ») n'appartient à aucun espace. Un espace **tient** des objets (`holds`) ou les **voit** par perméabilité ; ce qui est propre à son activité devient un objet de l'espace (événement, citation, album) qui pointe vers ceux de l'univers. Le contexte d'un changement (depuis quel espace) est noté dans l'opération, pas dans le lien. La perméabilité est toujours un filtre explicite, jamais une fuite par défaut : souple entre deux espaces d'un même univers, plus stricte pour un espace partagé entre univers (voir « Faits, espaces, perméabilité ») | 18/12/2026 |
 | A8 | Les tags porteurs de rôles sont des objets : un nœud joue le rôle de classe pour ce qui est en dessous (prototypes), une feuille comme « Mamie » est une instance persistée | 17/12/2026 |
 
 ## Glossaire
@@ -197,10 +198,13 @@ Un espace peut montrer une variante plutôt que l'original : « Généalogie » 
 | `companion` | File → Element | fichier compagnon (RAW, verso, son) |
 | `derived_from` | variante → original | avec la recette |
 | `contains` | Album → Element | ordonné |
-| `participates` | Space → Object | l'objet est dans l'espace |
+| `holds` | Universe → Space, Space → Object | composition : l'espace tient l'objet (implicite pour tout tant qu'il n'y a qu'un espace, A9) |
 | `depicts` | Element → Person / Place / Event | qui, où, quoi |
 | `tagged` | Element → Tag | |
-| `child_of` | Subject → Subject | l'arbre des sujets, parent unique |
+| `child_of` | Subject → Subject | l'arbre des sujets, parent unique (dans le moteur : la colonne `parent`, délégation par prototype) |
+| `stored_on` | File → Volume | le fichier est sur ce volume, à un chemin relatif |
+
+Une filiation généalogique (« Marie est la fille de… ») est un lien d'un espace Généalogie, jamais le `parent` de l'arbre des sujets.
 
 ## Perméabilité
 
@@ -211,6 +215,35 @@ La perméabilité généralise la « règle de portée » de [01](01-expression-
 - le sens : lecture seule, ou contribution en retour.
 
 Les identités de l'univers (Mamie, la maison) traversent les espaces : référencées, jamais copiées. La couche physique (chemins, volumes) ne passe jamais vers un espace partagé.
+
+### Faits, espaces, perméabilité (A12)
+
+Exemple : une photo P de Marie, utilisée dans Photothèque et dans Généalogie.
+
+```
+Univers (les faits, une seule fois)
+  Photo P ──depicts──▶ Marie (rôle Personne ; née en 1921…)
+
+Photothèque                         Généalogie
+  holds P                             holds Marie, Mariage 1946, ses sources
+  Marie, par l'arbre des sujets       enfant_de, épouse_de (liens de l'espace)
+  zone du visage sur depicts          P : vue par perméabilité, ou versée au
+  « les photos de Marie »             dossier par une Citation (P ↔ Mariage,
+                                      fiabilité, commentaire)
+```
+
+1. Un objet ou un lien est à l'univers ; un espace ne possède pas les faits, il les tient (`holds`) ou les voit.
+2. Un espace voit ce qu'il tient, les liens entre ces objets, et ce que sa perméabilité laisse passer.
+3. Ce qui est propre à une activité devient un objet de l'espace (événement, citation, album) qui pointe vers les objets de l'univers ; seule une donnée légère sur un lien partagé (zone du visage) reste un attribut du lien.
+4. Le contexte est dans l'opération (colonne `space`, à ajouter), pas dans le lien : utile à l'historique et au partage, sans cloisonner le fait.
+5. L'espace est l'unité de partage : partager Généalogie, c'est partager ce qu'elle tient et voit, pas le reste de Photothèque.
+
+La perméabilité est un **filtre**, à deux niveaux :
+
+- **entre deux espaces d'un même univers** : souple, c'est la même personne ; elle sert à relier les activités (Généalogie voit les photos de Photothèque qui représentent ses individus) ;
+- **pour un espace partagé entre univers** : plus stricte, c'est une frontière de confidentialité ; ce qui passe est déclaré (types, attributs, sens), le reste ne sort pas.
+
+Point dur : un lien posé dans un espace privé (Marie identifiée sur une photo privée) ne doit pas apparaître dans un espace partagé du seul fait que ses deux bouts y sont visibles. La règle : un lien ne traverse une frontière que si la perméabilité le laisse passer, comme un objet.
 
 ## Le moteur
 
@@ -367,9 +400,10 @@ Ce que la photothèque oblige à résoudre, et qui vaut pour openspaces :
 
 1. **Un objet partagé entre plusieurs espaces** : identité dans l'univers, participation par lien.
 2. **Des espaces typés** (Photothèque) qui apportent leurs types, contenants et vues par défaut.
-3. **La perméabilité** comme objet de frontière, filtrant par type et par attribut : rejoint l'orientation sécurité d'openspaces (filtrage par objet ou par attribut au partage).
+3. **La perméabilité** comme objet de frontière, filtrant par type et par attribut : rejoint l'orientation sécurité d'openspaces (filtrage par objet ou par attribut au partage). Deux niveaux : souple entre espaces d'un même univers, stricte entre univers ; les liens filtrés comme les objets (A12).
 4. **Les variantes** : un objet dérivé par recette, choisi par espace.
 5. **La couche physique** (volume, fichier, empreinte) sous l'univers, jamais exposée à un espace partagé.
 6. **Trait et aspect réunis** : un aspect est un trait greffé par une coupe ; l'Aspect d'openspaces en est le cas « une seule réaction ».
 7. **Version sans copie complète** : état courant + journal des différences, mesuré sur 300 000 événements ; deux identités (UUID global, clé locale).
 8. **L'univers est celui de la personne**, pas du poste (le poste était le support de départ) ; l'appareil est une notion à définir, surtout sans maître dans le nuage.
+9. **Les faits sont à l'univers, l'activité à l'espace** (A12) : un espace tient ou voit, il ne possède pas ; ce qui lui est propre est un objet à lui ; le contexte d'un changement est dans l'opération.
