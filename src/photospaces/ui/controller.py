@@ -119,22 +119,6 @@ class EngineCommand(_AppliedCommand):
         self.changed.emit()
 
 
-class EditCommand(_AppliedCommand):
-    """Edit recipes set on photos: undo puts the previous ones back."""
-
-    def __init__(self, controller: Controller, before: dict, after: dict, text: str) -> None:
-        super().__init__(text)
-        self.controller, self.before, self.after = controller, before, after
-
-    def do(self) -> None:
-        self.controller.library.edits.put(self.after)
-        self.controller.edits_changed.emit()
-
-    def undo(self) -> None:
-        self.controller.library.edits.put(self.before)
-        self.controller.edits_changed.emit()
-
-
 class Controller(QObject):
     selection_changed = Signal()
     content_changed = Signal()  # Elements added, removed, or their dates changed.
@@ -280,10 +264,10 @@ class Controller(QObject):
         edits = self.library.edits
         after = {p: change(edits.get(p)) for p in paths}
         after = {p: r for p, r in after.items() if r != edits.get(p)}
-        if not after:
+        operation = edits.put(after, text)
+        if operation is None:
             return 0
-        before = edits.put(after)
-        self.undo_stack.push(EditCommand(self, before, after, text))
+        self.undo_stack.push(EngineCommand(self, operation, text, self.edits_changed))
         self.edits_changed.emit()
         return len(after)
 

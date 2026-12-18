@@ -2,8 +2,9 @@
 
 The original file is never modified. A recipe is a list of operations with
 their parameters; it is applied each time the photo is shown (and, later,
-when it is exported). Recipes are the user's work, so they are kept in the
-application's data folder (``edits.json``), never in the photo folders.
+when it is exported). Recipes are the user's work: they live in the
+universe, as the trait ``Editable`` of the photo, never in the photo
+folders. The POC's ``edits.json`` is read once, for the take-up.
 The XMP link (recipes as XMP parameters) comes later, outside the POC.
 
 An operation works in the original's pixels, whatever the size of the image
@@ -18,9 +19,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar
 
-from .storage import read_json, write_json
+from .storage import read_json
 
-FORMAT_VERSION = 1
+POC_FILE = "edits.json"
 
 Size = tuple[int, int]
 
@@ -143,46 +144,54 @@ def render(path: Path, max_side: int, recipe: Recipe):
 
 
 class EditStore:
-    """Recipes by photo, in memory and in ``<data>/edits.json``.
-    Without a folder (tests, trial), nothing is written.
+    """The recipes of the photos, in the universe (trait ``Editable`` of the
+    element, docs/05, migration step 4). Read and set by path, as the
+    interface knows the photos; kept by identity, so a recipe follows its
+    photo through the trash, a restart, a change of the file's content."""
 
-    Photos are known by their path for now; identity by content comes with
-    the fingerprints of lot 1."""
+    def __init__(self, library) -> None:
+        self.library = library  # Path ↔ identity, and the engine.
 
-    def __init__(self, folder: Path | None = None) -> None:
-        self.path = Path(folder) / "edits.json" if folder is not None else None
-        self._recipes: dict[Path, Recipe] = {}
-        if self.path is not None:
-            data = read_json(self.path)
-            if data is not None:
-                self._recipes = {Path(p): Recipe.from_list(ops)
-                                 for p, ops in data.get("edits", {}).items()}
-                self._recipes = {p: r for p, r in self._recipes.items() if r}
+    def _object(self, path: Path):
+        element = self.library.get(path)
+        if element is None or element.id is None:
+            return None
+        return self.library.engine.get(element.id)
 
     def get(self, path: Path) -> Recipe:
-        return self._recipes.get(path, Recipe())
+        obj = self._object(path)
+        if obj is None:
+            return Recipe()
+        return Recipe.from_list(obj.attributes.get("recipe", []))
 
     def __contains__(self, path: Path) -> bool:
-        return path in self._recipes
+        return bool(self.get(path))
 
     def __len__(self) -> int:
-        return len(self._recipes)
+        """Photos with a recipe, among those here now."""
+        return sum(1 for e in self.library.elements() if e.path in self)
 
-    def put(self, recipes: Mapping[Path, Recipe]) -> dict[Path, Recipe]:
+    def put(self, recipes: Mapping[Path, Recipe], text: str = "Retouche",
+            author: str | None = None, author_kind: str = "human") -> int | None:
         """Set the recipes of several photos (an empty one: back to the
-        original). Returns the previous ones, to put back for undo."""
-        previous = {path: self.get(path) for path in recipes}
-        for path, recipe in recipes.items():
-            if recipe:
-                self._recipes[path] = recipe
-            else:
-                self._recipes.pop(path, None)
-        if previous != dict(recipes):
-            self._save()
-        return previous
+        original), as one operation. Returns it, or None if nothing changed."""
+        lib = self.library
+        changes = {p: r for p, r in recipes.items() if lib.get(p) is not None and r != self.get(p)}
+        if not changes:
+            return None
+        ids = dict(zip(changes, lib.ids_of(changes)))
+        with lib.engine.operation(text, author or lib.author, author_kind) as op:
+            for path, recipe in changes.items():
+                obj = lib.engine.get(ids[path])
+                lib.engine.update(obj.id, {"recipe": recipe.to_list() or None}, expected_rev=obj.rev)
+        return op
 
-    def _save(self) -> None:
-        if self.path is None:
-            return
-        edits = {str(p): r.to_list() for p, r in sorted(self._recipes.items())}
-        write_json(self.path, {"version": FORMAT_VERSION, "edits": edits})
+
+def read_poc_edits(folder: Path) -> dict[Path, Recipe]:
+    """What the POC kept in ``<data>/edits.json`` (its ``.bak`` if damaged),
+    for the one-time take-up; the file is never written again."""
+    data = read_json(Path(folder) / POC_FILE)
+    if data is None:
+        return {}
+    recipes = {Path(p): Recipe.from_list(ops) for p, ops in data.get("edits", {}).items()}
+    return {p: r for p, r in recipes.items() if r}
