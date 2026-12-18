@@ -1,15 +1,11 @@
-"""JSON files of the user's own work, in the application's data folder.
-
-Every write is atomic, and keeps the previous version as ``<name>.bak``; a
-damaged file is read from its backup.
+"""The POC's JSON files (collections, edits), read once for their take-up
+into the universe. Nothing writes them any more: the user's work goes
+through the engine. A damaged file is read from its ``.bak``.
 """
 
 from __future__ import annotations
 
 import json
-import os
-import shutil
-import uuid
 from pathlib import Path
 
 
@@ -27,12 +23,3 @@ def read_json(path: Path) -> dict | None:
         if isinstance(data, dict):
             return data
     return None
-
-
-def write_json(path: Path, data: dict) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(f"{path.name}.{uuid.uuid4().hex}.tmp")
-    temporary.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-    if path.exists():
-        shutil.copy2(path, backup_path(path))
-    os.replace(temporary, path)

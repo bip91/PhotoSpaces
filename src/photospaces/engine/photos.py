@@ -15,6 +15,8 @@ def photo_schema() -> Schema:
         # A saved search: its criteria (as the search bar stores them) and
         # what it searches before them.
         Trait("Searching", (Field("query", "list"), Field("base"))),
+        # An edit recipe: operations applied when shown, never to the original.
+        Trait("Editable", (Field("recipe", "list"),)),
         # ``path``: relative to the volume's root, POSIX separators.
         Trait("Stored", (Field("path"), Field("fingerprint", indexed=True), Field("size", "int"))),
         Trait("Classifying", (Field("roles", "list"),), verbs=("Renommer", "Déplacer")),
@@ -28,7 +30,7 @@ def photo_schema() -> Schema:
         # Types.
         ObjectType("Element"),
         ObjectType("Media", "Element", ("Datable", "Rateable")),
-        ObjectType("Photo", "Media"),
+        ObjectType("Photo", "Media", ("Editable",)),
         ObjectType("Video", "Media"),
         ObjectType("Document", "Element"),
         # Physical: a file represents an element and is on a volume.

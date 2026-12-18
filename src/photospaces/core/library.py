@@ -15,7 +15,7 @@ from photospaces.engine.engine import SYSTEM
 
 from .elements import Element, Kind, make_element
 from .collections import CollectionKind, CollectionStore, read_poc_collections
-from .edits import EditStore
+from .edits import EditStore, read_poc_edits
 from .index import Index
 from .paths import relative_to, within
 from .scan import iter_files
@@ -44,16 +44,13 @@ class Library:
     at once from the index and only new or modified files are read again."""
 
     def __init__(self, index: Index | None = None,
-                 edits: EditStore | None = None, engine: Engine | None = None,
-                 poc_data: Path | None = None) -> None:
+                 engine: Engine | None = None, poc_data: Path | None = None) -> None:
         self.roots: list[Path] = []
         self.selection = Selection()
         self.index = index
         self._elements: dict[Path, Element] = {}
         self._trashes: dict[Path, Trash] = {}
         self._pending_dates: set[Path] = set()
-        # Edit recipes; the originals are never modified.
-        self.edits = edits if edits is not None else EditStore()
         # The object engine (docs/05), taking over step by step (migration
         # plan). Without one, a universe in memory: one code path everywhere.
         self.engine = engine if engine is not None else memory_universe()
@@ -61,6 +58,8 @@ class Library:
         self.author = current_author()  # Who the person's operations are by.
         # Albums and rules, in the universe (migration step 3).
         self.collections = CollectionStore(self.engine, self.author)
+        # Edit recipes, in the universe (step 4); the originals are never modified.
+        self.edits = EditStore(self)
         # The POC's data folder: what it kept there is taken up once.
         self._poc_data = poc_data
         self._take_up_poc_collections()
@@ -142,6 +141,7 @@ class Library:
         result.removed = len(gone)
         self._sync_identities(root, seen)
         self._take_up_poc_album_members(root)
+        self._take_up_poc_edits(root)
         if self.index is not None:
             self.index.replace_root(
                 root,
@@ -324,6 +324,19 @@ class Library:
             members = self.ids_of(paths)
             with self.engine.operation(f"Reprise de l'album du POC : {poc.name}", SYSTEM, "system"):
                 self.collections._append(poc.id, members)
+        self.engine.set_meta(key, "done")
+
+    def _take_up_poc_edits(self, root: Path) -> None:
+        """The POC kept recipes in ``edits.json``, by path: taken up folder by
+        folder as they open, once, by a system operation."""
+        key = f"poc_edits_taken:{root}"
+        if self._poc_data is None or self.engine.meta(key):
+            return
+        inside = within(root)
+        recipes = {p: r for p, r in read_poc_edits(self._poc_data).items()
+                   if inside(p) and p in self._elements}
+        if recipes:
+            self.edits.put(recipes, f"Reprise des retouches du POC : {root.name}", SYSTEM, "system")
         self.engine.set_meta(key, "done")
 
     def ids_of(self, paths: Iterable[Path]) -> list[str]:

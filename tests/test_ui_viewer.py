@@ -11,7 +11,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp(prefix="photospaces-test-config-")
 QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 
-from photospaces.core import EditStore, Library, Recipe, Resize  # noqa: E402
+from photospaces.core import Library, Recipe, Resize  # noqa: E402
 from photospaces.ui.controller import Controller  # noqa: E402
 from photospaces.ui.viewer import BigView  # noqa: E402
 
@@ -35,7 +35,7 @@ def viewer(app, tmp_path):
     make_photo(root / "a.jpg", datetime(2024, 7, 14, 10, 30), size=(2000, 1500))
     make_photo(root / "b.jpg", datetime(2024, 7, 14, 11, 0), size=(1600, 1200))
     make_photo(root / "petite.jpg", datetime(2024, 7, 14, 12, 0), size=(800, 600))
-    library = Library(edits=EditStore(tmp_path / "data"))
+    library = Library()
     library.open_folder(root)
     controller = Controller(library)
     paths = sorted(e.path for e in library.elements())

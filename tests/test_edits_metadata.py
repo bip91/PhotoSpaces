@@ -6,7 +6,7 @@ from PIL.TiffImagePlugin import IFDRational as Fraction
 
 from PIL import Image
 
-from photospaces.core import EditStore, Library, Recipe, Resize
+from photospaces.core import Library, Recipe, Resize
 from photospaces.core.edits import render
 from photospaces.core.metadata import read_info
 
@@ -53,52 +53,95 @@ def test_render_applies_the_recipe_upright(tmp_path):
     assert size == image.size == (50, 100)
 
 
-# -- the store -------------------------------------------------------------------
+# -- recipes in the universe (migration step 4) ------------------------------------
 
 
-def test_store_persists_and_returns_the_previous_recipes(tmp_path):
-    store = EditStore(tmp_path / "data")
-    a, b = tmp_path / "a.jpg", tmp_path / "b.jpg"
-    previous = store.put({a: Recipe((Resize(640),)), b: Recipe()})
-    assert previous == {a: Recipe(), b: Recipe()}
-    assert a in store and b not in store
-    again = EditStore(tmp_path / "data")
-    assert again.get(a) == Recipe((Resize(640),))
-    store.put(previous)  # Undo.
-    assert EditStore(tmp_path / "data").get(a) == Recipe()
+def sapin(photos):
+    return photos.resolve() / "Noël" / "Sapin.jpg"
 
 
-def test_damaged_file_is_read_from_its_backup(tmp_path):
-    data = tmp_path / "data"
-    store = EditStore(data)
-    a = tmp_path / "a.jpg"
-    store.put({a: Recipe((Resize(640),))})
-    store.put({a: Recipe((Resize(1024),))})
-    (data / "edits.json").write_text("{broken", encoding="utf-8")
-    assert EditStore(data).get(a) == Recipe((Resize(640),))
-    assert json.loads((data / "edits.json.bak").read_text())["version"] == 1
+def test_a_recipe_is_an_attribute_of_the_photo(photos):
+    lib = Library()
+    lib.open_folder(photos)
+    op = lib.edits.put({sapin(photos): Recipe((Resize(640),))}, "Taille pour courriel")
+    assert lib.edits.get(sapin(photos)) == Recipe((Resize(640),))
+    assert sapin(photos) in lib.edits and len(lib.edits) == 1
+    element = lib.get(sapin(photos)).id
+    assert lib.engine.get(element).attributes == {"recipe": [{"op": "resize", "long_side": 640}]}
+    assert lib.edits.put({sapin(photos): Recipe((Resize(640),))}) is None  # Nothing to change.
+    lib.engine.undo(op, lib.author)
+    assert lib.edits.get(sapin(photos)) == Recipe() and lib.engine.get(element).attributes == {}
+
+
+def test_back_to_the_original_removes_the_attribute(photos):
+    lib = Library()
+    lib.open_folder(photos)
+    lib.edits.put({sapin(photos): Recipe((Resize(640),))})
+    lib.edits.put({sapin(photos): Recipe()})
+    assert lib.engine.get(lib.get(sapin(photos)).id).attributes == {}
+
+
+def test_recipe_survives_a_restart(photos, tmp_path):
+    from photospaces.engine import open_universe
+
+    engine = open_universe(tmp_path / "data", tmp_path / "cache")
+    lib = Library(engine=engine)
+    lib.open_folder(photos)
+    lib.edits.put({sapin(photos): Recipe((Resize(640),))})
+    engine.close()
+    engine = open_universe(tmp_path / "data", tmp_path / "cache")
+    again = Library(engine=engine)
+    again.open_folder(photos)
+    assert again.edits.get(sapin(photos)) == Recipe((Resize(640),))
+    engine.close()
 
 
 def test_editing_writes_nothing_in_the_photo_folders(photos, tmp_path):
+    from photospaces.engine import open_universe
+
     before = snapshot_tree(photos)
-    lib = Library(edits=EditStore(tmp_path / "data"))
+    engine = open_universe(tmp_path / "data", tmp_path / "cache")
+    lib = Library(engine=engine)
     lib.open_folder(photos)
-    paths = [e.path for e in lib.elements()]
+    paths = [e.path for e in lib.elements() if e.kind.value == "photo"]
     lib.edits.put({p: Recipe((Resize(16),)) for p in paths})
     for path in paths:
         render(path, 2400, lib.edits.get(path))
         read_info(path)
+    engine.close()
     assert snapshot_tree(photos) == before
-    assert (tmp_path / "data" / "edits.json").exists()
 
 
 def test_edit_survives_trash_and_restore(photos):
     lib = Library()
     lib.open_folder(photos)
-    path = photos.resolve() / "Noël" / "Sapin.jpg"
-    lib.edits.put({path: Recipe((Resize(16),))})
-    lib.restore(lib.trash([path]).entries)
-    assert lib.edits.get(path) == Recipe((Resize(16),))
+    lib.edits.put({sapin(photos): Recipe((Resize(16),))})
+    entries = lib.trash([sapin(photos)]).entries
+    lib.refresh(photos.resolve())
+    lib.restore(entries)
+    assert lib.edits.get(sapin(photos)) == Recipe((Resize(16),))
+
+
+def test_poc_edits_are_taken_up_once(photos, tmp_path):
+    from photospaces.core import Index
+    from photospaces.engine import open_universe
+
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "edits.json").write_text(json.dumps({"version": 1, "edits": {
+        str(sapin(photos)): [{"op": "resize", "long_side": 1024}]}}), encoding="utf-8")
+    poc_file = (data / "edits.json").read_bytes()
+    engine = open_universe(data, tmp_path / "cache")
+    lib = Library(Index(tmp_path / "index.sqlite"), engine=engine, poc_data=data)
+    lib.open_folder(photos)
+    assert lib.edits.get(sapin(photos)) == Recipe((Resize(1024),))
+    lib.edits.put({sapin(photos): Recipe()})  # Back to the original.
+    lib.close_folder(photos.resolve())
+    lib.open_folder(photos)
+    assert lib.edits.get(sapin(photos)) == Recipe()  # Not taken up again.
+    assert (data / "edits.json").read_bytes() == poc_file
+    lib.index.close()
+    engine.close()
 
 
 # -- file information ------------------------------------------------------------
@@ -135,3 +178,13 @@ def test_read_info_of_a_non_image(photos):
     info = read_info(photos / "Noël" / "menu.pdf")
     assert info.format is None and info.width is None
     assert info.size_bytes > 0
+
+
+def test_a_damaged_poc_file_is_read_from_its_backup(tmp_path):
+    from photospaces.core.edits import read_poc_edits
+
+    a = tmp_path / "a.jpg"
+    (tmp_path / "edits.json").write_text("{broken", encoding="utf-8")
+    (tmp_path / "edits.json.bak").write_text(json.dumps(
+        {"version": 1, "edits": {str(a): [{"op": "resize", "long_side": 640}]}}), encoding="utf-8")
+    assert read_poc_edits(tmp_path) == {a: Recipe((Resize(640),))}
