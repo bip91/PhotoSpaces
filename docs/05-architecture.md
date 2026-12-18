@@ -19,7 +19,7 @@ Le modèle reprend les concepts d'openspaces (`~/src/openspaces`, `docs/spec.md`
 | A5 | Stockage SQLite sur le poste, pour l'instant | 17/12/2026 |
 | A6 | Une photo peut avoir des variantes associées (original, restaurée, recadrée), liées entre elles | 17/12/2026 |
 | A7 | Un trait est une unité de comportement transverse ; un aspect est un trait greffé par une coupe ; un type est la coupe implicite « mes instances » | 17/12/2026 |
-| A9 | Une seule Photothèque pour commencer : un objet support `Space`, unique, porte tout ce qui relève de l'espace ; univers et espaces multiples seront réifiés plus tard. D'ici là, seules les coutures sont posées (voir « Un seul espace d'abord ») | 18/12/2026 |
+| A9 | Une seule Photothèque pour commencer : deux objets support, `Universe` (le poste, le PC, comme le bureau dans openspaces) et un `Space` unique ; on décide au fur et à mesure sur lequel poser chaque attribut, méthode ou trait. Espaces multiples, perméabilité et univers global seront réifiés plus tard. D'ici là, seules les coutures sont posées (voir « Un seul espace d'abord ») | 18/12/2026 |
 | A8 | Les tags porteurs de rôles sont des objets : un nœud joue le rôle de classe pour ce qui est en dessous (prototypes), une feuille comme « Mamie » est une instance persistée | 17/12/2026 |
 
 ## Glossaire
@@ -69,7 +69,7 @@ Décision A9 : la première version n'a qu'un espace, la Photothèque. On ne con
 
 | Couture | Aujourd'hui | Plus tard |
 | --- | --- | --- |
-| Objet support | un objet `Space` « Photothèque », créé au premier lancement ; les contenants (albums, recherches enregistrées, sélection, corbeille) y sont rattachés | plusieurs `Space`, l'univers devient un objet à part |
+| Objets support | un objet `Universe` (le poste : une base, ses volumes connus, ses préférences, ses identités comme les personnes) et un objet `Space` « Photothèque » qu'il contient ; les contenants (albums, recherches enregistrées, sélection, corbeille) sont rattachés à l'espace | plusieurs `Space` dans l'univers ; plus tard, rattachement à des univers globaux |
 | Identité des objets | dans l'univers (la base), jamais rattachée à un espace : aucune colonne « espace » sur les objets | inchangé |
 | Participation | implicite : tout objet de l'univers est dans la Photothèque | des liens `participates`, créés par une migration (une requête) |
 | Lecture | les services du moteur reçoivent l'espace courant en paramètre, même s'il n'y en a qu'un | la perméabilité s'y branche comme filtre, en un seul endroit |
