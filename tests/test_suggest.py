@@ -90,3 +90,16 @@ def test_collections_are_a_kind_of_filter(photos):
     assert readings(s.suggest("album:")) == [(album, 2)]  # Empty collections are not offered.
     assert readings(s.suggest("mamie"))[0] == (album, 2)
     assert texts(s.suggest("-mamie"))[0] == "Sauf album : Pour Mamie"
+
+
+def test_rules_are_offered_without_a_count(photos):
+    from photospaces.core import CollectionCriterion
+
+    lib = Library()
+    lib.open_folder(photos)
+    root = photos.resolve()
+    album = CollectionCriterion("a1", "Pour Mamie", True, frozenset({root / "Noël" / "Sapin.jpg"}))
+    rule = CollectionCriterion("r1", "Vacances", False)  # Not bound: not computed.
+    s = Suggester(lib.elements(), [album, rule])
+    assert readings(s.suggest("Collection : ")) == [(album, 1), (rule, None)]
+    assert readings(s.suggest("vacan"))[0] == (rule, None)

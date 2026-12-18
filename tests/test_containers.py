@@ -97,3 +97,14 @@ def test_a_new_container_kind_appears_without_interface_code(photos):
     finally:
         unregister("Favorites")
     assert "Favorites" not in CONTAINERS
+
+
+def test_a_rule_is_not_counted_in_the_column(photos):
+    """Its count would be a whole search at each rebuild: its photos are
+    looked for when it is chosen (decided 2026-12-19)."""
+    from photospaces.core import NameCriterion, Query
+
+    library = Library()
+    library.open_folder(photos)
+    library.collections.create_rule("Images", Query((NameCriterion("IMG"),)))
+    assert dict(layout(library))["collections"] == [("Images", None)]

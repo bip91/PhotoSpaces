@@ -10,6 +10,7 @@ import time
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date
+from operator import attrgetter
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
@@ -118,8 +119,8 @@ class CollectionSource:
         try:
             base = {"recent": RecentSource(), "checked": CheckedSource()}.get(collection.base,
                                                                                 AllSource())
-            query = collection.query.bind(lambda cid: collection_members(library, cid))
-            return [e for e in base.elements(library) if query.matches(e)]
+            matches = collection.query.bind(lambda cid: collection_members(library, cid)).predicate()
+            return [e for e in base.elements(library) if matches(e)]
         finally:
             _resolving.discard(self.collection_id)
 
@@ -147,9 +148,16 @@ class View:
 
     def elements(self, library: Library) -> list[Element]:
         query = self.query.bind(lambda cid: collection_members(library, cid))
-        found = [e for e in self.source.elements(library) if query.matches(e)]
-        found.sort(key=lambda e: (e.date, e.name), reverse=self.newest_first)
+        if query:
+            matches = query.predicate()
+            found = [e for e in self.source.elements(library) if matches(e)]
+        else:
+            found = list(self.source.elements(library))
+        found.sort(key=_by_date, reverse=self.newest_first)
         return found
+
+
+_by_date = attrgetter("sort_key")
 
 
 def group_by_day(elements: Iterable[Element]) -> list[tuple[date, list[Element]]]:

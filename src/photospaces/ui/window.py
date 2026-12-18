@@ -271,9 +271,11 @@ class MainWindow(QMainWindow):
     def suggester(self) -> Suggester:
         """Suggestions count among the photos shown now."""
         if self._suggester is None:
-            members = lambda cid: collection_members(self.library, cid)  # noqa: E731
+            # Albums with their photos (a read of their links); rules unbound:
+            # their photos are looked for when chosen, not to count them.
             collections = [
-                CollectionCriterion(c.id, c.name, c.is_album, members(c.id))
+                CollectionCriterion(c.id, c.name, c.is_album,
+                                    collection_members(self.library, c.id) if c.is_album else frozenset())
                 for c in self.library.collections
             ]
             elements = self.model.elements()

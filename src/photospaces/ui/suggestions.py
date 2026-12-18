@@ -37,7 +37,10 @@ class _Delegate(QStyledItemDelegate):
 
         # A value: how many photos it keeps. A kind of filter: nothing here,
         # its number of values is in the detail.
-        count = number(suggestion.count) if suggestion.criterion is not None else "›"
+        if suggestion.criterion is None:
+            count = "›"
+        else:  # A rule is not counted (its count would be a whole search).
+            count = number(suggestion.count) if suggestion.count is not None else ""
         painter.setPen(QColor(style.MUTED))
         painter.drawText(text_rect, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, count)
         right = text_rect.right() - painter.fontMetrics().horizontalAdvance(count) - 16
