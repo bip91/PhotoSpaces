@@ -12,10 +12,13 @@ Seule référence du vocabulaire de PhotoSpaces : les autres documents et le cod
 | Terme | Code | openspaces | Interface | Définition |
 | --- | --- | --- | --- | --- |
 | Univers | `Universe` | univers local ⚠ | — | tout ce qui est à la personne : ses espaces, ses objets, leurs liens, son journal ; le même depuis tous ses appareils (A11). Contient l'information sans filtre ; on ne le voit jamais qu'à travers un espace |
-| Univers partagé | — | univers global | — | univers d'un groupe (famille, association) ; on n'y verse rien directement, seulement à travers un espace pare-feu |
+| Univers partagé | — | univers global | — | univers d'un groupe (famille, association) ; on n'y verse rien directement, seulement par une frontière |
 | Espace | `Space` | espace | « Photothèque » | une activité de la personne, typée (première : `PhotoLibrary`) ; tient des objets, en voit d'autres par perméabilité ; apporte ses contenants, ses vues, ses actions |
 | Perméabilité | — | à proposer | — | filtre souple entre deux espaces d'un même univers : ce qui passe (types, attributs, liens) et dans quel sens |
-| Espace pare-feu ⚠ | — | à proposer | — | espace défini et filtré de l'univers d'origine, seule voie d'un univers à un autre : il exporte, ou permet d'exporter, des objets vers un univers partagé. Le point de sécurité. Nom provisoire (avant : « prisme ») |
+| Calque | — | calque (`Layer`) | — | lecture d'un espace par une personne ou un rôle : ce qu'elle en voit (types, attributs, liens, vues). Plusieurs calques par espace |
+| Frontière | — | à proposer | (« partage ») ⚠ | le lien entre deux univers, seule voie de l'un à l'autre ; le point de sécurité. Portée par des calques : pour chaque espace partagé, un calque de sortie et un calque d'entrée. Porte le mode (copie ou référence, ponctuel ou suivi, retrait, correspondances d'identité) : le calque dit quoi, la frontière dit comment |
+| Calque de sortie | — | à proposer | — | la lecture d'un de mes espaces que je donne à un univers partagé : seul ce qu'il montre sort, vérifié à l'export (filtre d'export, pas seulement d'affichage), liens compris |
+| Calque d'entrée | — | à proposer | — | ma lecture de ce qui vient d'un univers partagé : ce que j'en accepte (directement ou en proposition à valider) et comment je le vois chez moi |
 | Appareil ⚠ | — | (le poste) | — | ordinateur ou téléphone par lequel la personne voit son univers ; statut à creuser (fenêtre, réplique, support de stockage) |
 | Tenir | `holds` (lien) | — | — | composition : l'univers tient ses espaces, un espace tient ses objets et ses contenants |
 | Fait | — | — | — | objet ou lien de l'univers (« Marie est sur P ») ; n'appartient à aucun espace (A12) |
@@ -81,8 +84,8 @@ Seule référence du vocabulaire de PhotoSpaces : les autres documents et le cod
 ## Écarts avec openspaces, à remonter ou à trancher
 
 1. **Univers** : openspaces dit « univers local = le poste ». Chez nous, l'univers est celui de la personne (A11) ; le poste devient l'appareil. À remonter.
-2. **Calque et objet-frontière** : dans openspaces, un calque est la lecture d'un espace par une personne ou un rôle ; un objet-frontière est lu différemment par plusieurs calques. Notre exemple Marie vue par Photothèque et par Généalogie est exactement un objet-frontière. Mais chez nous, Photothèque et Généalogie sont des espaces (des activités), pas des calques d'un même espace. ⚠ À trancher : nos espaces d'un même univers sont-ils les calques d'openspaces, ou le calque reste-t-il un niveau en dessous (plusieurs lectures dans un espace) ?
-3. **Espace et partage** : openspaces fait de l'espace la seule frontière de droits et de partage, chaque objet relevant d'un seul espace (limite qu'il note lui-même). Chez nous, les faits sont à l'univers (A12) et le partage passe par un espace pare-feu. Résout la limite d'openspaces ; à remonter.
+2. **Calque et objet-frontière** : repris tels quels. Un calque est une lecture d'un espace par une personne ou un rôle, plusieurs par espace ; nos espaces (Photothèque, Généalogie) restent des activités, pas des calques. Marie, vue par deux espaces ou deux calques, est un objet-frontière. Ajout à remonter : un calque peut servir de **filtre d'export** (calque de sortie d'une frontière), et pas seulement de lecture ; il faut alors garantir que ce qu'il ne montre n'est jamais envoyé.
+3. **Espace et partage** : openspaces fait de l'espace la seule frontière de droits et de partage, chaque objet relevant d'un seul espace (limite qu'il note lui-même). Chez nous, les faits sont à l'univers (A12) et le partage entre univers passe par une frontière, portée par des calques d'entrée et de sortie. Résout la limite d'openspaces ; à remonter.
 4. **Dossier** : le Dossier d'openspaces est notre contenant (album, règle) ; notre « dossier » est celui du disque. Garder les deux mots, mais ne jamais les traduire l'un par l'autre.
 5. **Version** : openspaces garde une copie complète par version ; nous gardons l'état courant et le journal des différences.
 6. **Trait** : openspaces ne précise pas où vivent les valeurs ; chez nous, dans l'objet (ou dans le nœud porteur d'un rôle).
@@ -90,8 +93,7 @@ Seule référence du vocabulaire de PhotoSpaces : les autres documents et le cod
 
 ## Termes à trancher (⚠)
 
-- **Espace pare-feu** : alternatives possibles, *sas* (passage contrôlé entre deux milieux), *espace d'échange*, *espace frontière* (mais confusion avec objet-frontière), *douane*. « Passerelle » est pris dans openspaces (LiteLLM).
-- **Calque** : voir écart 2.
+- **Frontière** : mot de l'interface (« partage » ?) ; et le mode, à définir plus tard.
 - **Appareil**, **Point d'accès** : concepts ouverts (docs/05, à trancher).
 - **Variante** : mot de l'interface (« version retouchée », « copie retouchée »).
 - **Sélection** : état de séance ou contenant éphémère.
