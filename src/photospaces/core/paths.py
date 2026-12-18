@@ -25,3 +25,17 @@ def within(folder: Path) -> Callable[[Path], bool]:
 
 def is_within(path: Path, folder: Path) -> bool:
     return within(folder)(path)
+
+
+def relative_to(folder: Path) -> Callable[[Path], str | None]:
+    """« Where is this path inside the folder? », as a POSIX relative path
+    (the form a volume stores), or None outside it. Made once per folder."""
+    inside = within(folder)
+    prefix_length = len(str(folder).rstrip(os.sep)) + 1
+
+    def relative(path: Path) -> str | None:
+        if not inside(path):
+            return None
+        return str(path)[prefix_length:].replace(os.sep, "/")
+
+    return relative

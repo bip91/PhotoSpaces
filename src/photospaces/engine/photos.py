@@ -12,6 +12,7 @@ def photo_schema() -> Schema:
         Trait("Datable", (Field("taken_at", "date", indexed=True), Field("precision")),
               verbs=("Décaler la date",)),
         Trait("Rateable", (Field("rating", "int", indexed=True),), verbs=("Préférée",)),
+        # ``path``: relative to the volume's root, POSIX separators.
         Trait("Stored", (Field("path"), Field("fingerprint", indexed=True), Field("size", "int"))),
         Trait("Classifying", (Field("roles", "list"),), verbs=("Renommer", "Déplacer")),
         Trait("Person", (Field("born", "date", indexed=True), Field("died", "date"),
@@ -26,7 +27,10 @@ def photo_schema() -> Schema:
         ObjectType("Media", "Element", ("Datable", "Rateable")),
         ObjectType("Photo", "Media"),
         ObjectType("Video", "Media"),
+        ObjectType("Document", "Element"),
+        # Physical: a file represents an element and is on a volume.
         ObjectType("File", None, ("Stored",)),
+        ObjectType("Volume", None, ("Named",)),
         ObjectType("Subject", None, ("Named", "Classifying")),
         ObjectType("Tag", "Subject"),
         ObjectType("Container", None, ("Named",)),

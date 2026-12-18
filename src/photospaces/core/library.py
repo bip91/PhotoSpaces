@@ -8,11 +8,13 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 
+from photospaces.engine import Engine, forget, known_files, memory_universe, register, volume_for
+
 from .elements import Element, Kind, make_element
 from .collections import CollectionStore
 from .edits import EditStore
 from .index import Index
-from .paths import within
+from .paths import relative_to, within
 from .scan import iter_files
 from .selection import Selection
 from .trash import Trash, TrashEntry, TrashError
@@ -37,7 +39,7 @@ class Library:
 
     def __init__(self, index: Index | None = None,
                  collections: CollectionStore | None = None,
-                 edits: EditStore | None = None, engine=None) -> None:
+                 edits: EditStore | None = None, engine: Engine | None = None) -> None:
         self.roots: list[Path] = []
         self.selection = Selection()
         self.index = index
@@ -49,9 +51,10 @@ class Library:
         self.collections = collections if collections is not None else CollectionStore()
         # Edit recipes; the originals are never modified.
         self.edits = edits if edits is not None else EditStore()
-        # The object engine (docs/05): in service, taking over step by step
-        # (migration plan). None: tests and trials without a universe.
-        self.engine = engine
+        # The object engine (docs/05), taking over step by step (migration
+        # plan). Without one, a universe in memory: one code path everywhere.
+        self.engine = engine if engine is not None else memory_universe()
+        self._volumes: dict[Path, str] = {}  # Opened folder → its volume.
 
     # -- folders ------------------------------------------------------------
 
@@ -65,6 +68,7 @@ class Library:
         if root is None:
             return 0
         self.refresh(root, read_dates=read_dates)
+        self.register_identities(root)
         return sum(1 for e in self._elements.values() if e.root == root)
 
     def add_folder(self, folder: Path) -> Path | None:
@@ -83,6 +87,8 @@ class Library:
                 if not date_read:
                     self._pending_dates.add(element.path)
             self.favorites |= self.index.load_favorites(root)
+        self._volumes[root] = volume_for(self.engine, root)
+        self._identify(root)
         return root
 
     def refresh(
@@ -125,6 +131,7 @@ class Library:
         self._pending_dates.difference_update(gone)
         self.selection.uncheck(gone)
         result.removed = len(gone)
+        self._sync_identities(root, seen)
         if self.index is not None:
             self.index.replace_root(
                 root,
@@ -137,6 +144,7 @@ class Library:
         root = Path(root).resolve()
         self.roots.remove(root)
         del self._trashes[root]
+        del self._volumes[root]
         gone = [p for p, e in self._elements.items() if e.root == root]
         for path in gone:
             del self._elements[path]
@@ -144,6 +152,54 @@ class Library:
         self.selection.uncheck(gone)
         inside = within(root)
         self.favorites = {p for p in self.favorites if not inside(p)}
+
+    # -- identities (engine) ------------------------------------------------
+    # Every file of an opened folder is represented by an element of the
+    # universe; the folder is its volume (docs/05, migration step 1).
+
+    def volume_of(self, root: Path) -> str:
+        return self._volumes[root]
+
+    def _identify(self, root: Path) -> None:
+        """Give each element of the folder the identity the universe knows."""
+        known = known_files(self.engine, self._volumes[root])
+        relative = relative_to(root)
+        for path, element in list(self._elements.items()):
+            if element.root != root:
+                continue
+            entry = known.get(relative(path))
+            identity = entry.element if entry is not None else None
+            if element.id != identity:
+                self._elements[path] = replace(element, id=identity)
+
+    def _sync_identities(self, root: Path, seen: set[Path]) -> None:
+        """After a refresh: files the universe knows but the disk no longer
+        has are forgotten (an element the user worked on is kept). Files
+        in the folder's trash are still the user's: they stay known."""
+        volume = self._volumes[root]
+        relative = relative_to(root)
+        present = {relative(p) for p in seen}
+        present |= {relative(e.original) for e in self._trashes[root].entries()}
+        vanished = [p for p in known_files(self.engine, volume) if p not in present]
+        if vanished:
+            forget(self.engine, volume, vanished)
+        self._identify(root)
+
+    def pending_identities(self, root: Path) -> list[Path]:
+        """Files of the folder without an identity yet."""
+        return sorted(p for p, e in self._elements.items() if e.root == root and e.id is None)
+
+    def register_identities(self, root: Path, limit: int | None = None) -> int:
+        """Register up to ``limit`` new files (one operation); how many were."""
+        pending = self.pending_identities(root)[:limit]
+        if not pending:
+            return 0
+        relative = relative_to(root)
+        created = register(self.engine, self._volumes[root],
+                           [(relative(p), self._elements[p].kind.value) for p in pending])
+        for path in pending:
+            self._elements[path] = replace(self._elements[path], id=created[relative(path)])
+        return len(pending)
 
     def root_of(self, path: Path) -> Path | None:
         for root in self.roots:
@@ -238,8 +294,9 @@ class Library:
             if root is None:
                 raise TrashError(f"{entry.original} n'est plus dans un dossier ouvert")
             path = self._trashes[root].restore(entry.id)
-            element = make_element(path, root)
-            self._elements[path] = element
+            self._elements[path] = make_element(path, root)
+            self._identify(root)  # The universe kept its identity.
+            element = self._elements[path]
             if self.index is not None:
                 self.index.upsert([element])
             restored.append(path)
