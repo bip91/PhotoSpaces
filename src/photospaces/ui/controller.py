@@ -6,7 +6,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QThreadPool, Signal
+from PySide6.QtCore import QObject, QThreadPool, QTimer, Signal
 from PySide6.QtGui import QUndoCommand, QUndoStack
 
 from photospaces.core import Collection, Library, Query, Recipe, Selection, TrashEntry, TrashResult
@@ -162,6 +162,12 @@ class Controller(QObject):
         self._jobs: set = set()
         self._dates_job: DatesJob | None = None
         self._scanning = 0
+        # New files get their identity in the universe by batches, on the
+        # main thread (the engine's connection lives there), between events.
+        self._identity_roots: list[Path] = []
+        self._identity_done = 0
+        self._identity_total = 0
+        self._stopped = False
         self._dates_total = 0
         self._dates_done = 0
 
@@ -326,6 +332,40 @@ class Controller(QObject):
         if root in self.library.roots:
             self.library.refresh(root, files=files)
             self.content_changed.emit()
+            self._start_identities(root)
+        else:
+            self._start_dates()
+        self._update_status()
+
+    IDENTITY_BATCH = 500
+
+    def _start_identities(self, root: Path) -> None:
+        pending = len(self.library.pending_identities(root))
+        if not pending:
+            self._start_dates()
+            return
+        self._identity_total += pending
+        if root not in self._identity_roots:
+            self._identity_roots.append(root)
+        if len(self._identity_roots) == 1:
+            QTimer.singleShot(0, self._identity_step)
+
+    def _identity_step(self) -> None:
+        """One batch, then let the window breathe before the next one."""
+        if self._stopped:
+            return
+        while self._identity_roots:
+            root = self._identity_roots[0]
+            done = self.library.register_identities(root, self.IDENTITY_BATCH) \
+                if root in self.library.roots else 0
+            if done:
+                self._identity_done += done
+                self._update_status()
+                QTimer.singleShot(0, self._identity_step)
+                return
+            self._identity_roots.pop(0)
+        self._identity_done = self._identity_total = 0
+        self.content_changed.emit()
         self._start_dates()
         self._update_status()
 
@@ -357,16 +397,21 @@ class Controller(QObject):
         self._update_status()
 
     def busy(self) -> bool:
-        return self._scanning > 0 or self._dates_job is not None
+        return self._scanning > 0 or self._dates_job is not None or bool(self._identity_roots)
 
     def stop(self) -> None:
+        self._stopped = True
+        self._identity_roots.clear()
         if self._dates_job is not None:
             self._dates_job.cancelled = True
         self.pool.clear()
         self.pool.waitForDone()
 
     def _update_status(self) -> None:
-        if self._scanning:
+        if self._identity_roots and self._identity_total:
+            self.progress.emit("Enregistrement des nouvelles photos dans la photothèque",
+                               self._identity_done, self._identity_total)
+        elif self._scanning:
             self.progress.emit("Recherche des photos dans le dossier…", 0, 0)
         elif self._dates_job is not None and self._dates_total:
             self.progress.emit("Lecture des dates de prise de vue, les photos se rangeront ensuite",

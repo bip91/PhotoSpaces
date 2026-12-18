@@ -50,7 +50,8 @@ Python 3.12 + PySide6 (Qt Widgets), Linux (GNOME, KDE) et Windows 11.
 - Sauvegarde (`engine/backup.py`) : copie SQLite vérifiée, plusieurs générations, à l'ouverture et à la fermeture de l'application si elle est due et si l'univers a changé ; `restore` garde la base remplacée. Une sauvegarde ratée avertit sans bloquer.
 - Pas d'optimisation hasardeuse : un seul chemin de code par règle (les projections se reconstruisent par la fonction qui les écrit), pas de cache sans nécessité mesurée.
 - `tools/bench_engine.py` mesure le moteur sur 50 000 photos synthétiques.
-- La migration du POC vers le moteur suit le plan de docs/05 ; `Library.engine` est en place, rien n'y est encore délégué.
+- Éléments, fichiers, volumes (`engine/media.py`) : un `File` représente un élément (`represents`) et est sur un `Volume` (`stored_on`) à un chemin relatif POSIX ; le point de montage est local (table `local_mount`, hors des objets). `volume_for`, `known_files` (une requête), `register` (une opération), `forget` (garde un élément sur lequel l'utilisateur a travaillé).
+- La migration du POC vers le moteur suit le plan de docs/05. Étape 1 faite : `Library` a toujours un moteur (en mémoire sans autre précision), chaque dossier ouvert est un volume, `Element.id` est l'identité dans l'univers ; le contrôleur enregistre les nouveaux fichiers par lots (`IDENTITY_BATCH`) sur le fil principal. L'interface garde le chemin comme clé de séance ; les données gardées (★, collections, retouches) passent à l'identifiant aux étapes 2 à 4.
 
 ## Tests
 

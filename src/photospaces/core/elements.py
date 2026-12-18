@@ -50,7 +50,8 @@ class Element:
     """A file of the library.
 
     ``path`` is where the file currently is; ``name`` is what the user sees
-    (it differs from ``path.name`` for a file stored in the trash).
+    (it differs from ``path.name`` for a file stored in the trash). ``id`` is
+    the element's identity in the universe (engine), None until registered.
     """
 
     path: Path
@@ -61,6 +62,7 @@ class Element:
     mtime: float
     added: float
     taken_at: datetime | None = None
+    id: str | None = None
 
     @property
     def date(self) -> datetime:

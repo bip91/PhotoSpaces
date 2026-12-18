@@ -10,6 +10,7 @@ from .backup import BackupError, BackupPolicy, backup_now, backups, maybe_backup
 from .engine import (
     SCHEMA_VERSION, ConflictError, Engine, EngineError, Link, NewerUniverseError, Obj,
 )
+from .media import Known, forget, known_files, mount_of, register, volume_for
 from .model import Field, ObjectType, Provenance, Role, Schema, SchemaError, Trait
 from .photos import photo_schema
 
@@ -27,13 +28,19 @@ def open_universe(data_dir: Path, cache_dir: Path, schema: Schema | None = None)
     return Engine(data_dir / UNIVERSE_FILE, cache_dir / CACHE_FILE, schema or photo_schema())
 
 
+def memory_universe(schema: Schema | None = None) -> Engine:
+    """A universe that lives in memory only: tests and trials."""
+    return Engine(Path(":memory:"), Path(":memory:"), schema or photo_schema())
+
+
 def default_backup_policy(data_dir: Path) -> BackupPolicy:
     return BackupPolicy(Path(data_dir) / BACKUP_FOLDER)
 
 
 __all__ = [
     "BACKUP_FOLDER", "CACHE_FILE", "SCHEMA_VERSION", "UNIVERSE_FILE", "BackupError", "BackupPolicy",
-    "ConflictError", "Engine", "EngineError", "Field", "Link", "NewerUniverseError", "Obj",
+    "ConflictError", "Engine", "EngineError", "Field", "Known", "Link", "NewerUniverseError", "Obj",
     "ObjectType", "Provenance", "Role", "Schema", "SchemaError", "Trait", "backup_now", "backups",
-    "default_backup_policy", "maybe_backup", "open_universe", "photo_schema", "restore",
+    "default_backup_policy", "forget", "known_files", "maybe_backup", "memory_universe",
+    "mount_of", "open_universe", "photo_schema", "register", "restore", "volume_for",
 ]

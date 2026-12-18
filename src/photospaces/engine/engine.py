@@ -85,6 +85,11 @@ CREATE TABLE IF NOT EXISTS event (
 );
 CREATE INDEX IF NOT EXISTS event_op ON event(op);
 CREATE INDEX IF NOT EXISTS event_target ON event(target);
+-- Local to this device, outside the objects: where each volume is mounted.
+CREATE TABLE IF NOT EXISTS local_mount (
+    path TEXT PRIMARY KEY,
+    volume INTEGER NOT NULL
+);
 """
 
 OPERATORS = {"=", "<", "<=", ">", ">=", "!=", "like"}
