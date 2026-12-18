@@ -17,6 +17,8 @@ def photo_schema() -> Schema:
         Trait("Searching", (Field("query", "list"), Field("base"))),
         # An edit recipe: operations applied when shown, never to the original.
         Trait("Editable", (Field("recipe", "list"),)),
+        # « Derniers ajouts »: files copied in the last ``days`` days.
+        Trait("Recency", (Field("days", "int"),)),
         # ``path``: relative to the volume's root, POSIX separators.
         Trait("Stored", (Field("path"), Field("fingerprint", indexed=True), Field("size", "int"))),
         Trait("Classifying", (Field("roles", "list"),), verbs=("Renommer", "Déplacer")),
@@ -42,6 +44,10 @@ def photo_schema() -> Schema:
         ObjectType("Album", "Container"),
         ObjectType("SavedSearch", "Container", ("Searching",)),
         ObjectType("Trash", "Container"),
+        # The space's standard containers (step 6): what the left column lists.
+        ObjectType("Everything", "Container"),
+        ObjectType("Selection", "Container"),
+        ObjectType("Recent", "Container", ("Recency",)),
         # The universe is the person's, the same from all their devices; it
         # holds the spaces, each oriented to an activity (docs/05, A11).
         ObjectType("Universe", None, ("Named",)),

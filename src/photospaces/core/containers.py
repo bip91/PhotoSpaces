@@ -1,0 +1,205 @@
+"""The containers of the space: what the left column lists (docs/05,
+migration step 6).
+
+Every container is an object held by the space: « Toutes les photos »,
+« Photos cochées », « Derniers ajouts », the opened folders (their volumes),
+the albums and rules, the trash. What a type of container is to the
+interface (where it goes, what it is called, its members, its count, its
+verbs) is declared once, in a ``ContainerKind`` of the ``CONTAINERS``
+registry: a new type of container appears in the column by itself, like a
+new facet in the suggestions or a new action in « Que faire ? ».
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+from collections.abc import Callable
+from dataclasses import dataclass, replace
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from photospaces.engine import Obj, mount_of
+from photospaces.engine.engine import HOLDS, SYSTEM
+
+from .views import (
+    AllSource, CheckedSource, CollectionSource, FolderSource, RecentSource, Source, TrashSource,
+)
+
+if TYPE_CHECKING:
+    from .library import Library
+
+
+@dataclass(frozen=True)
+class Section:
+    key: str
+    label: str  # Empty: its entries are at the top level, without a header.
+    empty_hint: str = ""
+    hint_tooltip: str = ""
+
+
+SECTIONS = (
+    Section("top", ""),
+    Section("folders", "Dossiers"),
+    Section("collections", "Collections", "Cochez des photos, puis « Album »",
+            "Ou bien enregistrez une recherche : c'est une règle."),
+    Section("end", ""),
+)
+
+
+@dataclass(frozen=True)
+class Entry:
+    """One line of the left column."""
+
+    key: str
+    label: str
+    source: Source
+    count: int
+    sort: str = ""
+    icon: str | None = None  # A name the interface knows how to draw.
+    tooltip: str = ""
+    verbs: tuple[str, ...] = ()  # « rename », « delete », « close »: shown under the list.
+    emphasis: bool = False
+    children: tuple[Entry, ...] = ()
+    expanded: bool = False
+
+
+@dataclass(frozen=True)
+class ContainerKind:
+    type: str  # The engine's type.
+    section: str
+    order: int  # Within its section; entries of equal order sort by their ``sort``.
+    entries: Callable[[Library, Obj], list[Entry]]
+    standard: dict | None = None  # Attributes, if every space has one from the start.
+
+
+CONTAINERS: dict[str, ContainerKind] = {}
+
+
+def register(kind: ContainerKind) -> None:
+    CONTAINERS[kind.type] = kind
+
+
+def unregister(type_name: str) -> None:
+    CONTAINERS.pop(type_name, None)
+
+
+def ensure_standard(library: Library) -> None:
+    """The standard containers the space lacks are created, held by the
+    space, by one system operation."""
+    engine = library.engine
+    held = {engine.get(link.target).type for link in engine.links(HOLDS, source=engine.space)}
+    missing = [k for k in CONTAINERS.values() if k.standard is not None and k.type not in held]
+    if not missing:
+        return
+    with engine.operation("Contenants de la Photothèque", SYSTEM, "system"):
+        for kind in missing:
+            container = engine.create(kind.type, dict(kind.standard))
+            engine.link(HOLDS, engine.space, container)
+
+
+def held(library: Library) -> list[Obj]:
+    """The space's containers, of the types the registry knows."""
+    engine = library.engine
+    objects = (engine.get(link.target) for link in engine.links(HOLDS, source=engine.space))
+    return [obj for obj in objects if obj is not None and obj.type in CONTAINERS]
+
+
+def column(library: Library) -> list[tuple[Section, list[Entry]]]:
+    """The left column: each section with its entries, in order."""
+    by_section: dict[str, list[tuple[int, Entry]]] = {s.key: [] for s in SECTIONS}
+    for obj in held(library):
+        kind = CONTAINERS[obj.type]
+        by_section[kind.section].extend((kind.order, entry) for entry in kind.entries(library, obj))
+    return [(section, [e for _, e in sorted(by_section[section.key], key=lambda p: (p[0], p[1].sort))])
+            for section in SECTIONS]
+
+
+# -- the standard kinds ---------------------------------------------------------------
+
+
+def _name(obj: Obj, default: str) -> str:
+    return obj.attributes.get("name", default)
+
+
+def _everything(library: Library, obj: Obj) -> list[Entry]:
+    return [Entry("all", _name(obj, "Toutes les photos"), AllSource(), len(library))]
+
+
+def _selection(library: Library, obj: Obj) -> list[Entry]:
+    return [Entry("checked", _name(obj, "Photos cochées"), CheckedSource(), len(library.checked()),
+                  emphasis=True)]
+
+
+def _recent(library: Library, obj: Obj) -> list[Entry]:
+    source = RecentSource(obj.attributes.get("days", 30))
+    return [Entry("recent", _name(obj, "Derniers ajouts"), source, len(source.elements(library)))]
+
+
+def _trash(library: Library, obj: Obj) -> list[Entry]:
+    return [Entry("trash", _name(obj, "Corbeille"), TrashSource(), library.trash_count())]
+
+
+def _collection(library: Library, obj: Obj) -> list[Entry]:
+    collection = library.collections.get(obj.id)
+    if collection is None:
+        return []
+    source = CollectionSource(collection.id, collection.name)
+    album = collection.is_album
+    return [Entry(source.key, collection.name, source, len(list(source.elements(library))),
+                  sort=collection.name.casefold(), icon="album" if album else "rule",
+                  tooltip="Album" if album else "Règle : se remplit toute seule",
+                  verbs=("rename", "delete"))]
+
+
+def folder_tree(library: Library) -> tuple[dict[Path, int], dict[Path, set[Path]]]:
+    """Elements per folder (subfolders included) and subfolders of each folder,
+    in one pass over the elements: the column is rebuilt often."""
+    direct = Counter(e.folder for e in library.elements())
+    counts: dict[Path, int] = {}
+    children: dict[Path, set[Path]] = {}
+    for root in library.roots:
+        counts[root] = 0
+    for folder, n in direct.items():
+        root = library.root_of(folder)
+        if root is None:
+            continue
+        current = folder
+        while True:
+            counts[current] = counts.get(current, 0) + n
+            if current == root or current.parent == current:
+                break
+            children.setdefault(current.parent, set()).add(current)
+            current = current.parent
+    return counts, children
+
+
+def _volume(library: Library, obj: Obj) -> list[Entry]:
+    """An opened folder (its volume, for the POC), with its subfolders. A
+    volume that is not opened on this device is not listed."""
+    root = mount_of(library.engine, obj.id)
+    if root is None or root not in library.roots:
+        return []
+    counts, children = folder_tree(library)
+
+    def entry(folder: Path, top: bool) -> Entry:
+        subfolders = sorted(children.get(folder, ()), key=lambda f: f.name.lower())
+        return Entry(f"folder:{folder}", folder.name or str(folder), FolderSource(folder),
+                     counts.get(folder, 0), tooltip=str(folder), verbs=("close",) if top else (),
+                     children=tuple(entry(f, False) for f in subfolders), expanded=top)
+
+    return [replace(entry(root, True), sort=f"{library.roots.index(root):06}")]
+
+
+for _kind in (
+    ContainerKind("Everything", "top", 0, _everything, {"name": "Toutes les photos"}),
+    ContainerKind("Selection", "top", 1, _selection, {"name": "Photos cochées"}),
+    ContainerKind("Recent", "top", 2, _recent, {"name": "Derniers ajouts", "days": 30}),
+    ContainerKind("Volume", "folders", 0, _volume),
+    ContainerKind("Album", "collections", 0, _collection),
+    ContainerKind("SavedSearch", "collections", 0, _collection),
+    ContainerKind("Trash", "end", 0, _trash, {"name": "Corbeille"}),
+):
+    register(_kind)
+
+__all__ = ["CONTAINERS", "ContainerKind", "Entry", "SECTIONS", "Section", "column", "ensure_standard",
+           "folder_tree", "held", "register", "unregister"]

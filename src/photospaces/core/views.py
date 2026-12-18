@@ -11,16 +11,24 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 from .elements import Element
-from .library import Library
 from .paths import within
 from .search import Query
 
+if TYPE_CHECKING:
+    from .library import Library
+
 
 class Source(Protocol):
+    """What a container gives: its members now. ``key`` names it in the
+    left column."""
+
     label: str
+
+    @property
+    def key(self) -> str: ...
 
     def elements(self, library: Library) -> Iterable[Element]: ...
 
@@ -28,6 +36,7 @@ class Source(Protocol):
 @dataclass(frozen=True)
 class AllSource:
     label: str = "Toutes les photos"
+    key = "all"
 
     def elements(self, library: Library) -> Iterable[Element]:
         return library.elements()
@@ -38,6 +47,7 @@ class CheckedSource:
     """« Photos cochées »: the selection is a view like any other."""
 
     label: str = "Photos cochées"
+    key = "checked"
 
     def elements(self, library: Library) -> Iterable[Element]:
         return library.checked()
@@ -49,6 +59,7 @@ class RecentSource:
 
     days: int = 30
     label: str = "Derniers ajouts"
+    key = "recent"
 
     def elements(self, library: Library) -> Iterable[Element]:
         limit = time.time() - self.days * 86400
@@ -64,6 +75,10 @@ class FolderSource:
     def label(self) -> str:
         return self.folder.name
 
+    @property
+    def key(self) -> str:
+        return f"folder:{self.folder}"
+
     def elements(self, library: Library) -> Iterable[Element]:
         if self.recursive:
             inside = within(self.folder)
@@ -74,6 +89,7 @@ class FolderSource:
 @dataclass(frozen=True)
 class TrashSource:
     label: str = "Corbeille"
+    key = "trash"
 
     def elements(self, library: Library) -> Iterable[Element]:
         return [element for _, element in library.trashed()]
@@ -85,6 +101,10 @@ class CollectionSource:
 
     collection_id: str
     label: str = "Collection"
+
+    @property
+    def key(self) -> str:
+        return f"collection:{self.collection_id}"
 
     def elements(self, library: Library) -> Iterable[Element]:
         collection = library.collections.get(self.collection_id)

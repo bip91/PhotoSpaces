@@ -1,0 +1,99 @@
+"""Migration step 6: the left column is built from the space's containers."""
+
+import pytest
+
+from photospaces.core import Library, TrashSource
+from photospaces.core.containers import (
+    CONTAINERS, ContainerKind, Entry, column, held, register, unregister,
+)
+from photospaces.engine import ObjectType, memory_universe, open_universe, photo_schema
+from photospaces.engine.engine import HOLDS
+
+
+@pytest.fixture
+def universe(tmp_path):
+    def open_():
+        return open_universe(tmp_path / "data", tmp_path / "cache")
+    return open_
+
+
+def held_types(library):
+    return sorted(obj.type for obj in held(library))
+
+
+def layout(library):
+    """Each section's key with the labels and counts of its entries."""
+    def flat(entry, depth=0):
+        yield ("  " * depth + entry.label, entry.count)
+        for child in entry.children:
+            yield from flat(child, depth + 1)
+    return [(section.key, [line for e in entries for line in flat(e)])
+            for section, entries in column(library)]
+
+
+def test_standard_containers_are_created_once(universe, photos):
+    library = Library(engine=universe())
+    assert held_types(library) == ["Everything", "Recent", "Selection", "Trash"]
+    library.engine.close()
+    library = Library(engine=universe())
+    assert held_types(library) == ["Everything", "Recent", "Selection", "Trash"]
+
+
+def test_an_opened_folder_is_a_volume_held_by_the_space(universe, photos):
+    library = Library(engine=universe())
+    library.open_folder(photos)
+    assert "Volume" in held_types(library)
+    library.engine.close()
+    library = Library(engine=universe())
+    library.open_folder(photos)
+    assert held_types(library).count("Volume") == 1
+
+
+def test_volume_made_before_step_6_is_attached_to_the_space(universe, photos):
+    library = Library(engine=universe())
+    library.open_folder(photos)
+    engine = library.engine
+    (link,) = [l for l in engine.links(HOLDS, source=engine.space)
+               if engine.get(l.target).type == "Volume"]
+    with engine.operation("Détacher", "test", "system"):
+        engine.unlink(link.id)
+    engine.close()
+    library = Library(engine=universe())
+    library.open_folder(photos)
+    assert held_types(library).count("Volume") == 1
+
+
+def test_column_layout(photos):
+    library = Library()
+    library.open_folder(photos)
+    library.collections.create_album("Été", [library.get(photos.resolve() / "Noël" / "Sapin.jpg").id])
+    assert layout(library) == [
+        ("top", [("Toutes les photos", 7), ("Photos cochées", 0), ("Derniers ajouts", 7)]),
+        ("folders", [("Photos", 7), ("  2024 Bretagne", 3), ("  Noël", 4)]),
+        ("collections", [("Été", 1)]),
+        ("end", [("Corbeille", 0)]),
+    ]
+
+
+def test_a_closed_folder_leaves_the_column(photos):
+    library = Library()
+    library.open_folder(photos)
+    library.close_folder(photos)
+    assert dict(layout(library))["folders"] == []
+
+
+def test_a_new_container_kind_appears_without_interface_code(photos):
+    """A new engine type and its ContainerKind: created in the space, listed."""
+    schema = photo_schema().add(ObjectType("Favorites", "Container"))
+
+    def entries(library, obj):
+        return [Entry("favorites", obj.attributes["name"], TrashSource(), 0)]
+
+    register(ContainerKind("Favorites", "top", 3, entries, {"name": "Coups de cœur"}))
+    try:
+        library = Library(engine=memory_universe(schema))
+        assert "Favorites" in held_types(library)
+        assert dict(layout(library))["top"][-1] == ("Coups de cœur", 0)
+    finally:
+        unregister("Favorites")
+    assert "Favorites" not in CONTAINERS

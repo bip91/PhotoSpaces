@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections import Counter
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt, QTimer, Signal
@@ -14,11 +13,9 @@ from PySide6.QtWidgets import (
 )
 
 from photospaces.core import (
-    AllSource,
-    CheckedSource, CollectionSource, FolderSource, Kind, KindCriterion, Library, Query,
-    RecentSource,
-    TrashSource, View, parse_term,
+    CollectionSource, FolderSource, Kind, KindCriterion, Library, Query, View, parse_term,
 )
+from photospaces.core.containers import Entry, column
 from photospaces.core.search import KIND_LABELS_FR, ExtensionCriterion
 
 from . import icons, style
@@ -28,28 +25,7 @@ from .text import number, plural
 
 VIEW_ROLE = Qt.ItemDataRole.UserRole + 1
 KEY_ROLE = Qt.ItemDataRole.UserRole + 2
-
-
-def folder_tree(library: Library) -> tuple[dict[Path, int], dict[Path, set[Path]]]:
-    """Elements per folder (subfolders included) and subfolders of each folder,
-    in one pass over the elements: the column is rebuilt often."""
-    direct = Counter(e.folder for e in library.elements())
-    counts: dict[Path, int] = {}
-    children: dict[Path, set[Path]] = {}
-    for root in library.roots:
-        counts[root] = 0
-    for folder, n in direct.items():
-        root = library.root_of(folder)
-        if root is None:
-            continue
-        current = folder
-        while True:
-            counts[current] = counts.get(current, 0) + n
-            if current == root or current.parent == current:
-                break
-            children.setdefault(current.parent, set()).add(current)
-            current = current.parent
-    return counts, children
+ENTRY_ROLE = Qt.ItemDataRole.UserRole + 3
 
 
 class ViewsPanel(QWidget):
@@ -106,31 +82,35 @@ class ViewsPanel(QWidget):
         row.addWidget(delete)
         self.collection_buttons.hide()
         layout.addWidget(self.collection_buttons)
-        self._album_icon = icons.make_icon(icons.album, style.ACCENT_DARK)
-        self._rule_icon = icons.make_icon(icons.rule, style.ACCENT_DARK)
+        # The icons a container kind may name (Entry.icon).
+        self._icons = {"album": icons.make_icon(icons.album, style.ACCENT_DARK),
+                       "rule": icons.make_icon(icons.rule, style.ACCENT_DARK)}
 
         button = QPushButton("Ouvrir un dossier…")
         button.clicked.connect(self.open_folder)
         layout.addWidget(button)
         self._expanded: set[str] = set()
-        self._roots: set[Path] = set()
 
     def _clicked(self, item: QTreeWidgetItem | None) -> None:
         self._update_close_button()
         if item is not None and item.data(0, VIEW_ROLE) is not None:
             self.view_chosen.emit(item.data(0, VIEW_ROLE))
 
-    def _current_root(self) -> Path | None:
+    def _current_entry(self) -> Entry | None:
         item = self.tree.currentItem()
-        key = item.data(0, KEY_ROLE) if item is not None else None
-        if key and key.startswith("folder:") and Path(key[7:]) in self._roots:
-            return Path(key[7:])
+        return item.data(0, ENTRY_ROLE) if item is not None else None
+
+    def _current_root(self) -> Path | None:
+        entry = self._current_entry()
+        if entry is not None and "close" in entry.verbs and isinstance(entry.source, FolderSource):
+            return entry.source.folder
         return None
 
     def _current_collection(self) -> str | None:
-        item = self.tree.currentItem()
-        key = item.data(0, KEY_ROLE) if item is not None else None
-        return key[11:] if key and key.startswith("collection:") else None
+        entry = self._current_entry()
+        if entry is not None and "rename" in entry.verbs and isinstance(entry.source, CollectionSource):
+            return entry.source.collection_id
+        return None
 
     def _collection_verb(self, signal) -> None:
         collection_id = self._current_collection()
@@ -158,56 +138,45 @@ class ViewsPanel(QWidget):
             item.setFont(0, font)
         return item
 
+    def _entry_item(self, parent, entry: Entry) -> QTreeWidgetItem:
+        item = self._item(parent, entry.label, View(entry.source), entry.key, entry.count)
+        item.setData(0, ENTRY_ROLE, entry)
+        if entry.icon in self._icons:
+            item.setIcon(0, self._icons[entry.icon])
+        if entry.tooltip:
+            item.setToolTip(0, entry.tooltip)
+        if entry.emphasis:
+            item.setForeground(0, Qt.GlobalColor.darkBlue)
+        for child in entry.children:
+            self._entry_item(item, child)
+        item.setExpanded(entry.expanded or entry.key in self._expanded)
+        return item
+
     def rebuild(self, library: Library, current_key: str | None) -> None:
-        """Rebuild the list, keeping what was open and what was chosen."""
+        """Rebuild the list from the space's containers (core.containers),
+        keeping what was open and what was chosen."""
         for i in range(self.tree.topLevelItemCount()):
             self._remember(self.tree.topLevelItem(i))
         self.tree.blockSignals(True)
         self.tree.clear()
 
-        self._item(self.tree, "Toutes les photos", View(AllSource()), "all", len(library))
-        checked = self._item(self.tree, "Photos cochées", View(CheckedSource()), "checked",
-                             len(library.checked()))
-        checked.setForeground(0, Qt.GlobalColor.darkBlue)
-        recent = View(RecentSource())
-        self._item(self.tree, "Derniers ajouts", recent, "recent", len(recent.elements(library)))
+        for section, entries in column(library):
+            parent = self.tree
+            if section.label:
+                parent = self._item(self.tree, section.label, None, section.key)
+                parent.setExpanded(True)
+            for entry in entries:
+                self._entry_item(parent, entry)
+            if section.label and not entries and section.empty_hint:
+                hint = QTreeWidgetItem(parent, [section.empty_hint])
+                hint.setFlags(Qt.ItemFlag.NoItemFlags)
+                hint.setToolTip(0, section.hint_tooltip)
 
-        folders = self._item(self.tree, "Dossiers", None, "folders")
-        folders.setExpanded(True)
-        counts, children = folder_tree(library)
-        for root in library.roots:
-            self._folder_items(folders, root, counts, children, top=True)
-
-        collections = self._item(self.tree, "Collections", None, "collections")
-        collections.setExpanded(True)
-        for collection in library.collections:
-            source = CollectionSource(collection.id, collection.name)
-            item = self._item(collections, collection.name, View(source),
-                              f"collection:{collection.id}", len(list(source.elements(library))))
-            item.setIcon(0, self._album_icon if collection.is_album else self._rule_icon)
-            item.setToolTip(0, "Album" if collection.is_album else "Règle : se remplit toute seule")
-        if not len(library.collections):
-            hint = QTreeWidgetItem(collections, ["Cochez des photos, puis « Album »"])
-            hint.setFlags(Qt.ItemFlag.NoItemFlags)
-            hint.setToolTip(0, "Ou bien enregistrez une recherche : c'est une règle.")
-
-        self._item(self.tree, "Corbeille", View(TrashSource()), "trash", library.trash_count())
-
-        self._roots = set(library.roots)
         target = self._find(current_key) if current_key else None
         if target is not None:
             self.tree.setCurrentItem(target)
         self.tree.blockSignals(False)
         self._update_close_button()
-
-    def _folder_items(self, parent, folder: Path, counts: dict[Path, int],
-                      children: dict[Path, set[Path]], top=False) -> None:
-        item = self._item(parent, folder.name or str(folder), View(FolderSource(folder)),
-                          f"folder:{folder}", counts.get(folder, 0))
-        item.setToolTip(0, str(folder))
-        for child in sorted(children.get(folder, ()), key=lambda f: f.name.lower()):
-            self._folder_items(item, child, counts, children)
-        item.setExpanded(top or f"folder:{folder}" in self._expanded)
 
     def _remember(self, item: QTreeWidgetItem) -> None:
         key = item.data(0, KEY_ROLE)
