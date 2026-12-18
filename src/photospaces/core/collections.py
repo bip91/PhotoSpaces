@@ -1,25 +1,33 @@
 """Collections: albums, which list photos, and rules, which describe them
 (a saved search). Both are handled the same way: a view, a target.
 
-They are the user's own work, so they are not kept in the index (a
-disposable cache) but in the application's data folder, never in the photo
-folders. Every change rewrites the file atomically and keeps the previous
-version as a backup.
+They are the user's work, so they live in the universe (docs/05, migration
+step 3): an ``Album`` contains elements (links ``contains``, ordered by a
+position on the link), a ``SavedSearch`` keeps its criteria; both are held
+by the space (``holds``, decision A12). Every change is one operation of
+the person, undone through the engine's journal.
+
+The POC kept them in ``collections.json``: ``read_poc_collections`` reads
+that file for the one-time take-up; it is never written again nor erased.
 """
 
 from __future__ import annotations
 
 import os
 import sys
-import uuid
-from dataclasses import dataclass, field, replace
+from collections.abc import Iterable
+from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
 
-from .search import Query, query_from_list, query_to_list
-from .storage import read_json, write_json
+from photospaces.engine import Engine, EngineError, current_author
+from photospaces.engine.engine import HOLDS
 
-FORMAT_VERSION = 1
+from .search import Query, query_from_list, query_to_list
+from .storage import read_json
+
+CONTAINS = "contains"
+POC_FILE = "collections.json"
 
 
 def default_data_dir() -> Path:
@@ -42,110 +50,188 @@ class CollectionKind(StrEnum):
 # What a rule searches before its criteria (a view of the left column).
 RULE_BASES = ("all", "recent", "checked")
 
+TYPE_FOR_KIND = {CollectionKind.ALBUM: "Album", CollectionKind.RULE: "SavedSearch"}
+
 
 @dataclass(frozen=True)
 class Collection:
+    """What the interface reads of a collection: a snapshot of the universe."""
+
     id: str
     name: str
     kind: CollectionKind
-    paths: tuple[Path, ...] = ()  # An album: its photos, in order.
+    members: tuple[str, ...] = ()  # An album: its elements, in order.
     query: Query = field(default_factory=Query)  # A rule: its criteria.
     base: str = "all"  # A rule: where it searches (RULE_BASES).
-    parent: str | None = None  # For virtual folders later.
 
     @property
     def is_album(self) -> bool:
         return self.kind is CollectionKind.ALBUM
 
-    def to_dict(self) -> dict:
-        data = {"id": self.id, "name": self.name, "kind": self.kind.value, "parent": self.parent}
-        if self.is_album:
-            data["paths"] = [str(p) for p in self.paths]
-        else:
-            data["query"] = query_to_list(self.query)
-            data["base"] = self.base
-        return data
 
-    @classmethod
-    def from_dict(cls, data: dict) -> Collection:
-        return cls(
-            id=data["id"], name=data["name"], kind=CollectionKind(data["kind"]),
-            paths=tuple(Path(p) for p in data.get("paths", ())),
-            query=query_from_list(data.get("query", [])),
-            base=data.get("base", "all"), parent=data.get("parent"),
-        )
+@dataclass(frozen=True)
+class Change:
+    """A collection changed: which one, and the operation (None: nothing
+    to change, nothing to undo)."""
+
+    id: str
+    operation: int | None
 
 
 class CollectionStore:
-    """The collections, in memory and in ``<data>/collections.json``.
-    Without a folder (tests, trial), nothing is written."""
+    """The collections of the space, read from and written to the universe."""
 
-    def __init__(self, folder: Path | None = None) -> None:
-        self.path = Path(folder) / "collections.json" if folder is not None else None
-        self._items: dict[str, Collection] = {}
-        if self.path is not None:
-            self._load()
+    def __init__(self, engine: Engine, author: str | None = None) -> None:
+        self.engine = engine
+        self.author = author or current_author()
 
     # -- reading ------------------------------------------------------------
 
-    def _load(self) -> None:
-        data = read_json(self.path)
-        if data is not None:
-            self._items = {c["id"]: Collection.from_dict(c) for c in data.get("collections", [])}
+    def _read(self, collection_id: str) -> Collection | None:
+        obj = self.engine.get(collection_id)
+        if obj is None or obj.type not in ("Album", "SavedSearch"):
+            return None
+        name = obj.attributes.get("name", "")
+        if obj.type == "Album":
+            return Collection(obj.id, name, CollectionKind.ALBUM, self._members(collection_id))
+        return Collection(obj.id, name, CollectionKind.RULE,
+                          query=query_from_list(obj.attributes.get("query", [])),
+                          base=obj.attributes.get("base", "all"))
+
+    def _members(self, album: str) -> tuple[str, ...]:
+        """The album's elements in order: one query."""
+        rows = self.engine.db.execute(
+            "SELECT lower(hex(t.id)) FROM link l JOIN object t ON t.n = l.target "
+            "WHERE l.nature = ? AND l.source = ? ORDER BY json_extract(l.attributes, '$.position')",
+            (CONTAINS, self.engine.key(album)))
+        return tuple(row[0] for row in rows)
+
+    def _last_position(self, album: str) -> int:
+        row = self.engine.db.execute(
+            "SELECT max(json_extract(attributes, '$.position')) FROM link WHERE nature = ? AND source = ?",
+            (CONTAINS, self.engine.key(album))).fetchone()
+        return row[0] or 0
 
     def __iter__(self):
-        return iter(sorted(self._items.values(), key=lambda c: c.name.casefold()))
+        held = (self._read(link.target) for link in self.engine.links(HOLDS, source=self.engine.space))
+        return iter(sorted((c for c in held if c is not None), key=lambda c: c.name.casefold()))
 
     def __len__(self) -> int:
-        return len(self._items)
+        return sum(1 for _ in self)
 
     def get(self, collection_id: str) -> Collection | None:
-        return self._items.get(collection_id)
+        try:
+            return self._read(collection_id)
+        except EngineError:  # Not an identity at all.
+            return None
 
     def albums(self) -> list[Collection]:
         return [c for c in self if c.is_album]
 
-    # -- changes --------------------------------------------------------------
-    # Each returns the new state; ``put`` sets any state back (for undo).
+    # -- changes ------------------------------------------------------------
+    # One operation each, by the person; ``Change.operation`` is undone by
+    # ``engine.undo``.
 
-    def create_album(self, name: str, paths=()) -> Collection:
-        album = Collection(uuid.uuid4().hex, name.strip(), CollectionKind.ALBUM,
-                           tuple(dict.fromkeys(paths)))
-        return self.put(album.id, album)
+    def create_album(self, name: str, members: Iterable[str] = (), *, collection_id: str | None = None,
+                     author: str | None = None, author_kind: str = "human") -> Change:
+        name = name.strip()
+        with self.engine.operation(f"Nouvel album « {name} »", author or self.author, author_kind) as op:
+            album = self.engine.create("Album", {"name": name}, object_id=collection_id)
+            self.engine.link(HOLDS, self.engine.space, album)
+            self._append(album, members)
+        return Change(album, op)
 
-    def create_rule(self, name: str, query: Query, base: str = "all") -> Collection:
+    def create_rule(self, name: str, query: Query, base: str = "all", *,
+                    collection_id: str | None = None, author: str | None = None,
+                    author_kind: str = "human") -> Change:
         if base not in RULE_BASES:
             raise ValueError(f"a rule cannot search in {base!r}")
-        rule = Collection(uuid.uuid4().hex, name.strip(), CollectionKind.RULE, query=query, base=base)
-        return self.put(rule.id, rule)
+        name = name.strip()
+        with self.engine.operation(f"Nouvelle règle « {name} »", author or self.author, author_kind) as op:
+            rule = self.engine.create("SavedSearch", {"name": name, "query": query_to_list(query),
+                                                      "base": base}, object_id=collection_id)
+            self.engine.link(HOLDS, self.engine.space, rule)
+        return Change(rule, op)
 
-    def rename(self, collection_id: str, name: str) -> Collection:
-        return self.put(collection_id, replace(self._items[collection_id], name=name.strip()))
+    def rename(self, collection_id: str, name: str) -> Change:
+        return self._update(collection_id, {"name": name.strip()}, f"Renommer « {name.strip()} »")
 
-    def add(self, collection_id: str, paths) -> Collection:
-        """Add photos at the end of an album; those already in stay where they are."""
-        album = self._items[collection_id]
-        return self.put(collection_id, replace(album, paths=tuple(dict.fromkeys(album.paths + tuple(paths)))))
+    def set_query(self, collection_id: str, query: Query) -> Change:
+        name = self.engine.get(collection_id).attributes.get("name", "")
+        return self._update(collection_id, {"query": query_to_list(query)}, f"Modifier « {name} »")
 
-    def remove(self, collection_id: str, paths) -> Collection:
-        """Take photos out of an album: they stay everywhere else."""
-        gone = set(paths)
-        album = self._items[collection_id]
-        return self.put(collection_id, replace(album, paths=tuple(p for p in album.paths if p not in gone)))
+    def _update(self, collection_id: str, changes: dict, text: str) -> Change:
+        obj = self.engine.get(collection_id)
+        if all(obj.attributes.get(k) == v for k, v in changes.items()):
+            return Change(collection_id, None)
+        with self.engine.operation(text, self.author) as op:
+            self.engine.update(collection_id, changes, expected_rev=obj.rev)
+        return Change(collection_id, op)
 
-    def delete(self, collection_id: str) -> None:
+    def add(self, collection_id: str, members: Iterable[str]) -> Change:
+        """Add elements at the end of an album; those already in stay where they are."""
+        present = set(self._members(collection_id))
+        new = [m for m in dict.fromkeys(members) if m not in present]
+        if not new:
+            return Change(collection_id, None)
+        name = self.engine.get(collection_id).attributes.get("name", "")
+        with self.engine.operation(f"Ajouter à « {name} »", self.author) as op:
+            self._append(collection_id, new)
+        return Change(collection_id, op)
+
+    def _append(self, album: str, members: Iterable[str]) -> None:
+        position = self._last_position(album)
+        present = set(self._members(album))
+        for member in dict.fromkeys(members):
+            if member not in present:
+                position += 1
+                self.engine.link(CONTAINS, album, member, {"position": position})
+
+    def remove(self, collection_id: str, members: Iterable[str]) -> Change:
+        """Take elements out of an album: they stay everywhere else."""
+        keys = [k for k in map(self.engine.key, set(members)) if k is not None]
+        links = [row[0] for row in self.engine.db.execute(
+            f"SELECT n FROM link WHERE nature = ? AND source = ? AND target IN ({','.join('?' * len(keys))})",
+            (CONTAINS, self.engine.key(collection_id), *keys))] if keys else []
+        if not links:
+            return Change(collection_id, None)
+        name = self.engine.get(collection_id).attributes.get("name", "")
+        with self.engine.operation(f"Retirer de « {name} »", self.author) as op:
+            for link in links:
+                self.engine.unlink(link)
+        return Change(collection_id, op)
+
+    def delete(self, collection_id: str) -> Change:
         """The collection only: its photos are untouched."""
-        self.put(collection_id, None)
+        name = self.engine.get(collection_id).attributes.get("name", "")
+        with self.engine.operation(f"Supprimer « {name} »", self.author) as op:
+            for link in (self.engine.links(CONTAINS, source=collection_id)
+                         + self.engine.links(HOLDS, target=collection_id)):
+                self.engine.unlink(link.id)
+            self.engine.delete(collection_id)
+        return Change(collection_id, op)
 
-    def put(self, collection_id: str, collection: Collection | None) -> Collection | None:
-        if collection is None:
-            self._items.pop(collection_id, None)
-        else:
-            self._items[collection_id] = collection
-        self._save()
-        return collection
 
-    def _save(self) -> None:
-        if self.path is None:
-            return
-        write_json(self.path, {"version": FORMAT_VERSION, "collections": [c.to_dict() for c in self]})
+# -- the POC's file, read once for the take-up ---------------------------------------
+
+
+@dataclass(frozen=True)
+class PocCollection:
+    id: str
+    name: str
+    kind: CollectionKind
+    paths: tuple[Path, ...] = ()
+    query: Query = field(default_factory=Query)
+    base: str = "all"
+
+
+def read_poc_collections(folder: Path) -> list[PocCollection]:
+    """What ``<data>/collections.json`` holds (its ``.bak`` if damaged)."""
+    data = read_json(Path(folder) / POC_FILE)
+    if data is None:
+        return []
+    return [PocCollection(
+        id=c["id"], name=c["name"], kind=CollectionKind(c["kind"]),
+        paths=tuple(Path(p) for p in c.get("paths", ())),
+        query=query_from_list(c.get("query", [])), base=c.get("base", "all"),
+    ) for c in data.get("collections", [])]

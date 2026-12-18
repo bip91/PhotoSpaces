@@ -1,12 +1,19 @@
+"""Collections in the universe (migration step 3): albums contain elements,
+rules keep their criteria, both held by the space."""
+
 import json
 from datetime import date
 
+import pytest
+
 from photospaces.core import (
-    CollectionSource, CollectionStore, DateCriterion, FolderCriterion, Kind, KindCriterion,
+    CollectionCriterion, CollectionSource, DateCriterion, FolderCriterion, Index, Kind, KindCriterion,
     Library, NameCriterion, NotCriterion, Query, View,
 )
 from photospaces.core.collections import default_data_dir
 from photospaces.core.search import ExtensionCriterion, query_from_list, query_to_list
+from photospaces.engine import open_universe
+from photospaces.engine.engine import HOLDS
 
 from conftest import snapshot_tree
 
@@ -15,10 +22,22 @@ def names(elements):
     return sorted(e.name for e in elements)
 
 
-def open_library(photos, folder=None):
-    lib = Library(collections=CollectionStore(folder))
-    lib.open_folder(photos)
-    return lib
+@pytest.fixture
+def lib(photos):
+    library = Library()
+    library.open_folder(photos)
+    return library
+
+
+@pytest.fixture
+def universe(tmp_path):
+    def open_():
+        return open_universe(tmp_path / "data", tmp_path / "cache")
+    return open_
+
+
+def files(photos, *relative):
+    return [photos.resolve() / r for r in relative]
 
 
 def test_query_round_trip(tmp_path):
@@ -30,78 +49,99 @@ def test_query_round_trip(tmp_path):
     assert query_from_list(json.loads(json.dumps(query_to_list(query)))) == query
 
 
-def test_album_lists_its_photos_and_survives_a_restart(photos, tmp_path):
-    data = tmp_path / "data"
-    lib = open_library(photos, data)
-    root = photos.resolve()
-    sapin, clip = root / "Noël" / "Sapin.jpg", root / "Noël" / "clip.mp4"
-    album = lib.collections.create_album("Noël 2023", [sapin])
-    lib.collections.add(album.id, [clip, sapin])  # Already in: not twice.
-    view = View(CollectionSource(album.id, album.name))
+def test_album_contains_elements_in_order(lib, photos):
+    sapin, clip = lib.ids_of(files(photos, "Noël/Sapin.jpg", "Noël/clip.mp4"))
+    album = lib.collections.create_album("Noël 2023", [sapin]).id
+    lib.collections.add(album, [clip, sapin])  # Already in: not twice.
+    assert lib.collections.get(album).members == (sapin, clip)
+    view = View(CollectionSource(album, "Noël 2023"))
     assert names(view.elements(lib)) == ["Sapin.jpg", "clip.mp4"]
-
-    again = open_library(photos, data)  # Read back from the file.
-    assert again.collections.get(album.id).paths == (sapin, clip)
-
-    lib.collections.remove(album.id, [clip])  # Out of the album only.
+    lib.collections.remove(album, [clip])  # Out of the album only.
     assert names(view.elements(lib)) == ["Sapin.jpg"]
-    assert lib.get(clip) is not None
+    assert lib.get(photos.resolve() / "Noël" / "clip.mp4") is not None
 
 
-def test_album_follows_the_trash(photos):
-    lib = open_library(photos)
-    sapin = photos.resolve() / "Noël" / "Sapin.jpg"
-    album = lib.collections.create_album("A", [sapin])
-    view = View(CollectionSource(album.id))
+def test_collections_are_held_by_the_space(lib):
+    album = lib.collections.create_album("A").id
+    rule = lib.collections.create_rule("R", Query((KindCriterion(Kind.PHOTO),))).id
+    held = {link.target for link in lib.engine.links(HOLDS, source=lib.engine.space)}
+    assert {album, rule} <= held
+    assert lib.engine.get(rule).type == "SavedSearch"
+    assert [c.name for c in lib.collections] == ["A", "R"]
+
+
+def test_album_survives_a_restart(photos, universe):
+    engine = universe()
+    lib = Library(engine=engine)
+    lib.open_folder(photos)
+    album = lib.collections.create_album("Noël", lib.ids_of(files(photos, "Noël/Sapin.jpg"))).id
+    engine.close()
+    engine = universe()
+    again = Library(engine=engine)
+    again.open_folder(photos)
+    assert names(View(CollectionSource(album)).elements(again)) == ["Sapin.jpg"]
+    engine.close()
+
+
+def test_album_follows_the_element_through_the_trash(lib, photos):
+    (sapin,) = files(photos, "Noël/Sapin.jpg")
+    album = lib.collections.create_album("A", lib.ids_of([sapin])).id
+    view = View(CollectionSource(album))
     entries = lib.trash([sapin]).entries
+    lib.refresh(photos.resolve())
     assert view.elements(lib) == []
     lib.restore(entries)
     assert names(view.elements(lib)) == ["Sapin.jpg"]
 
 
-def test_rule_finds_photos_by_itself(photos):
-    lib = open_library(photos)
-    rule = lib.collections.create_rule("Été 2024", Query((DateCriterion.year(2024),)))
-    view = View(CollectionSource(rule.id, rule.name))
-    assert names(view.elements(lib)) == ["IMG_0001.jpg", "IMG_0002.jpg", "IMG_0003.jpg"]
+def test_an_album_keeps_an_element_whose_file_vanished(lib, photos):
+    (sapin,) = files(photos, "Noël/Sapin.jpg")
+    (element,) = lib.ids_of([sapin])
+    album = lib.collections.create_album("A", [element]).id
+    sapin.unlink()
+    lib.refresh(photos.resolve())
+    assert lib.engine.get(element) is not None
+    assert lib.collections.get(album).members == (element,)  # Shown again if the file comes back.
+
+
+def test_rule_finds_photos_by_itself(lib, photos):
+    rule = lib.collections.create_rule("Été 2024", Query((DateCriterion.year(2024),))).id
+    assert names(View(CollectionSource(rule)).elements(lib)) == ["IMG_0001.jpg", "IMG_0002.jpg",
+                                                                  "IMG_0003.jpg"]
     checked = lib.collections.create_rule("Cochées de 2024", Query((DateCriterion.year(2024),)),
-                                          base="checked")
+                                          base="checked").id
     lib.selection.set_checked(photos.resolve() / "2024 Bretagne" / "IMG_0002.jpg", True)
-    assert names(View(CollectionSource(checked.id)).elements(lib)) == ["IMG_0002.jpg"]
+    assert names(View(CollectionSource(checked)).elements(lib)) == ["IMG_0002.jpg"]
 
 
-def test_rename_delete_and_put_back(photos):
-    lib = open_library(photos)
-    store = lib.collections
-    album = store.create_album("Brouillon")
-    store.rename(album.id, "  Vacances ")
-    assert store.get(album.id).name == "Vacances"
-    before = store.get(album.id)
-    store.delete(album.id)
-    assert store.get(album.id) is None and lib.get(photos.resolve() / "Noël" / "Sapin.jpg")
-    store.put(album.id, before)  # Undo.
-    assert store.get(album.id) == before
+def test_every_change_is_undone_through_the_journal(lib, photos):
+    store, engine = lib.collections, lib.engine
+    created = store.create_album("Brouillon", lib.ids_of(files(photos, "Noël/Sapin.jpg")))
+    album = created.id
+    renamed = store.rename(album, "  Vacances ")
+    assert store.get(album).name == "Vacances"
+    assert store.rename(album, "Vacances").operation is None  # Nothing to change.
+    before = store.get(album)
+    deleted = store.delete(album)
+    assert store.get(album) is None and lib.get(photos.resolve() / "Noël" / "Sapin.jpg")
+    engine.undo(deleted.operation, lib.author)
+    assert store.get(album) == before  # Same identity, same photos.
+    engine.undo(renamed.operation, lib.author)
+    assert store.get(album).name == "Brouillon"
+    ops = engine.db.execute("SELECT author_kind FROM operation WHERE id = ?", (created.operation,))
+    assert ops.fetchone()[0] == "human"
 
 
-def test_atomic_save_with_backup(photos, tmp_path):
-    data = tmp_path / "data"
-    store = CollectionStore(data)
-    store.create_album("Un")
-    store.create_album("Deux")
-    assert (data / "collections.json.bak").exists()
-    assert not list(data.glob("*.tmp"))
-    (data / "collections.json").write_text("{ damaged", encoding="utf-8")
-    assert [c.name for c in CollectionStore(data)] == ["Un"]  # From the backup.
-
-
-def test_no_write_in_the_photo_folders(photos, tmp_path):
+def test_no_write_in_the_photo_folders(photos, universe):
     before = snapshot_tree(photos)
-    lib = open_library(photos, tmp_path / "data")
-    root = photos.resolve()
-    album = lib.collections.create_album("A", [root / "Noël" / "Sapin.jpg"])
+    engine = universe()
+    lib = Library(engine=engine)
+    lib.open_folder(photos)
+    album = lib.collections.create_album("A", lib.ids_of(files(photos, "Noël/Sapin.jpg"))).id
     lib.collections.create_rule("R", Query((KindCriterion(Kind.PHOTO),)))
-    lib.collections.rename(album.id, "B")
-    lib.collections.delete(album.id)
+    lib.collections.rename(album, "B")
+    lib.collections.delete(album)
+    engine.close()
     assert snapshot_tree(photos) == before
 
 
@@ -110,16 +150,15 @@ def test_data_dir_override(monkeypatch, tmp_path):
     assert default_data_dir() == tmp_path
 
 
-def test_collection_as_a_filter(photos):
-    from photospaces.core import AllSource, CollectionCriterion, FolderSource
+def test_collection_as_a_filter(lib, photos):
+    from photospaces.core import AllSource, FolderSource
 
-    lib = open_library(photos)
     root = photos.resolve()
-    sapin, clip = root / "Noël" / "Sapin.jpg", root / "Noël" / "clip.mp4"
-    img1 = root / "2024 Bretagne" / "IMG_0001.jpg"
-    a = lib.collections.create_album("A", [sapin, clip])
-    b = lib.collections.create_album("B", [img1])
-    in_a, in_b = CollectionCriterion(a.id, "A"), CollectionCriterion(b.id, "B")
+    sapin, clip, img1 = lib.ids_of(files(photos, "Noël/Sapin.jpg", "Noël/clip.mp4",
+                                         "2024 Bretagne/IMG_0001.jpg"))
+    a = lib.collections.create_album("A", [sapin, clip]).id
+    b = lib.collections.create_album("B", [img1]).id
+    in_a, in_b = CollectionCriterion(a, "A"), CollectionCriterion(b, "B")
 
     def found(*criteria, source=AllSource()):
         return names(View(source, Query(criteria)).elements(lib))
@@ -129,25 +168,62 @@ def test_collection_as_a_filter(photos):
     assert found(in_a, KindCriterion(Kind.VIDEO)) == ["clip.mp4"]  # AND with other kinds.
     assert found(in_a, source=FolderSource(root / "2024 Bretagne")) == []
     assert "Sapin.jpg" not in found(NotCriterion(in_a))
-    lib.collections.add(b.id, [sapin])  # Follows the album as it changes.
+    lib.collections.add(b, [sapin])  # Follows the album as it changes.
     assert found(in_b) == ["IMG_0001.jpg", "Sapin.jpg"]
     assert query_from_list(query_to_list(Query((NotCriterion(in_a),)))) == Query((NotCriterion(in_a),))
 
 
-def test_rule_using_a_collection_and_itself(photos):
-    from photospaces.core import CollectionCriterion
+def test_rule_using_a_collection_and_itself(lib, photos):
+    album = lib.collections.create_album("A", lib.ids_of(files(photos, "Noël/Sapin.jpg",
+                                                               "Noël/clip.mp4"))).id
+    rule = lib.collections.create_rule("Photos de A", Query((CollectionCriterion(album, "A"),
+                                                              KindCriterion(Kind.PHOTO)))).id
+    assert names(View(CollectionSource(rule)).elements(lib)) == ["Sapin.jpg"]
+    loop = lib.collections.create_rule("Boucle", Query()).id
+    lib.collections.set_query(loop, Query((CollectionCriterion(loop, "Boucle"),)))
+    assert View(CollectionSource(loop)).elements(lib) == []  # No endless loop.
 
-    lib = open_library(photos)
+
+# -- the POC's collections.json, taken up once -----------------------------------------
+
+
+def write_poc_file(data, photos, rule_query):
     root = photos.resolve()
-    album = lib.collections.create_album("A", [root / "Noël" / "Sapin.jpg", root / "Noël" / "clip.mp4"])
-    rule = lib.collections.create_rule("Photos de A", Query((CollectionCriterion(album.id, "A"),
-                                                              KindCriterion(Kind.PHOTO))))
-    assert names(View(CollectionSource(rule.id)).elements(lib)) == ["Sapin.jpg"]
-    loop = lib.collections.create_rule("Boucle", Query())
-    lib.collections.put(loop.id, Collection_with_query(loop, CollectionCriterion(loop.id, "Boucle")))
-    assert View(CollectionSource(loop.id)).elements(lib) == []  # No endless loop.
+    data.mkdir(parents=True, exist_ok=True)
+    (data / "collections.json").write_text(json.dumps({"version": 1, "collections": [
+        {"id": "0123456789abcdef0123456789abcdef", "name": "Noël", "kind": "album", "parent": None,
+         "paths": [str(root / "Noël" / "clip.mp4"), str(root / "Noël" / "Sapin.jpg")]},
+        {"id": "fedcba9876543210fedcba9876543210", "name": "Vidéos de Noël", "kind": "rule",
+         "parent": None, "query": query_to_list(rule_query), "base": "all"},
+    ]}), encoding="utf-8")
 
 
-def Collection_with_query(collection, criterion):
-    from dataclasses import replace
-    return replace(collection, query=Query((criterion,)))
+def test_poc_collections_are_taken_up_once(photos, universe, tmp_path):
+    data = tmp_path / "data"
+    album_id = "0123456789abcdef0123456789abcdef"
+    rule_query = Query((CollectionCriterion(album_id, "Noël"), KindCriterion(Kind.VIDEO)))
+    write_poc_file(data, photos, rule_query)
+    poc_file = (data / "collections.json").read_bytes()
+    engine = universe()
+    lib = Library(Index(tmp_path / "index.sqlite"), engine=engine, poc_data=data)
+    lib.open_folder(photos)
+    album = lib.collections.get(album_id)
+    assert album.name == "Noël"
+    assert [e.name for e in lib.elements_of(album.members)] == ["clip.mp4", "Sapin.jpg"]
+    rule = lib.collections.get("fedcba9876543210fedcba9876543210")
+    assert rule.query == rule_query  # Its criterion still names the album.
+    assert names(View(CollectionSource(rule.id)).elements(lib)) == ["clip.mp4"]
+    taken = engine.db.execute("SELECT DISTINCT author_kind FROM operation WHERE name LIKE '%POC%' "
+                              "OR name LIKE 'Nouvel%'").fetchall()
+    assert taken == [("system",)]
+
+    lib.collections.delete(album_id)  # The person changes their mind.
+    lib.index.close()
+    engine.close()
+    engine = universe()
+    again = Library(Index(tmp_path / "index.sqlite"), engine=engine, poc_data=data)
+    again.open_folder(photos)
+    assert again.collections.get(album_id) is None  # Not taken up a second time.
+    assert (data / "collections.json").read_bytes() == poc_file  # Never written, never erased.
+    again.index.close()
+    engine.close()

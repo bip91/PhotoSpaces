@@ -10,7 +10,7 @@ def main(argv: list[str] | None = None) -> int:
     from PySide6.QtCore import QLocale, QSettings
     from PySide6.QtWidgets import QApplication, QMessageBox
 
-    from photospaces.core import CollectionStore, EditStore, Index, Library, ThumbnailCache
+    from photospaces.core import EditStore, Index, Library, ThumbnailCache
     from photospaces.core.collections import default_data_dir
     from photospaces.core.thumbnails import default_cache_dir
     from photospaces.engine import NewerUniverseError, default_backup_policy, open_universe
@@ -42,8 +42,7 @@ def main(argv: list[str] | None = None) -> int:
     backup_policy = default_backup_policy(data_dir)
     _backup(engine, backup_policy)
     index = Index()
-    library = Library(index=index, collections=CollectionStore(data_dir), edits=EditStore(data_dir),
-                      engine=engine)
+    library = Library(index=index, edits=EditStore(data_dir), engine=engine, poc_data=data_dir)
     window = MainWindow(library, ThumbnailCache())
     geometry = settings.value("window/geometry")
     if geometry is not None:

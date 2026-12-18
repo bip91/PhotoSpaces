@@ -26,14 +26,14 @@ def test_typed_action_makes_an_album_then_repeat_it(window):
     check(w, root / "Vacances" / "a.jpg")
     assert run_typed(w, "nouvel album Été") == "Nouvel album « Été »"
     (album,) = w.library.collections.albums()
-    assert album.name == "Été" and album.paths == (root / "Vacances" / "a.jpg",)
+    assert album.name == "Été" and w.library.elements_of(album.members) == [w.library.get(root / "Vacances" / "a.jpg")]
     assert w.actions.action_line.input.text() == ""
     # Remembered as « add to Été »: repeated with other photos checked.
     repeat = w.actions.action_line.repeat_button
     assert w.actions.action_line._repeat_text == "Répéter : Ajouter à « Été »"
     check(w, root / "Noël" / "c.jpg")
     repeat.click()
-    assert w.library.collections.get(album.id).paths[-1] == root / "Noël" / "c.jpg"
+    assert w.library.elements_of(w.library.collections.get(album.id).members)[-1].path == root / "Noël" / "c.jpg"
 
 
 def test_an_action_that_needs_photos_says_so(window):

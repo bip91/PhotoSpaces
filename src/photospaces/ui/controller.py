@@ -10,6 +10,7 @@ from PySide6.QtCore import QObject, QThreadPool, QTimer, Signal
 from PySide6.QtGui import QUndoCommand, QUndoStack
 
 from photospaces.core import Collection, Library, Query, Recipe, Selection, TrashEntry, TrashResult
+from photospaces.core.collections import Change
 
 from .text import plural
 from .workers import DatesJob, ScanJob
@@ -116,23 +117,6 @@ class EngineCommand(_AppliedCommand):
         self.operation = lib.engine.undo(self.undone_by, lib.author, name=f"Refaire : {self.text()}")
         self.undone_by = None
         self.changed.emit()
-
-
-class CollectionCommand(_AppliedCommand):
-    """Any change of a collection: undo puts the previous state back."""
-
-    def __init__(self, controller: Controller, collection_id: str, before, after, text: str) -> None:
-        super().__init__(text)
-        self.controller, self.collection_id = controller, collection_id
-        self.before, self.after = before, after
-
-    def do(self) -> None:
-        self.controller.library.collections.put(self.collection_id, self.after)
-        self.controller.collections_changed.emit()
-
-    def undo(self) -> None:
-        self.controller.library.collections.put(self.collection_id, self.before)
-        self.controller.collections_changed.emit()
 
 
 class EditCommand(_AppliedCommand):
@@ -243,50 +227,49 @@ class Controller(QObject):
 
     # -- collections ----------------------------------------------------------
 
-    def _collection_change(self, collection_id: str, before, after, text: str) -> None:
-        self.undo_stack.push(CollectionCommand(self, collection_id, before, after, text))
+    def _collection_change(self, change: Change, text: str) -> None:
+        if change.operation is None:
+            return  # Nothing changed: nothing to undo.
+        self.undo_stack.push(EngineCommand(self, change.operation, text, self.collections_changed))
         self.collections_changed.emit()
 
     def create_album(self, name: str, paths: Iterable[Path] = ()) -> Collection:
-        album = self.library.collections.create_album(name, list(paths))
-        self._collection_change(album.id, None, album, f"Nouvel album « {album.name} »")
+        change = self.library.collections.create_album(name, self.library.ids_of(paths))
+        album = self.library.collections.get(change.id)
+        self._collection_change(change, f"Nouvel album « {album.name} »")
         return album
 
     def create_rule(self, name: str, query: Query, base: str = "all") -> Collection:
-        rule = self.library.collections.create_rule(name, query, base)
-        self._collection_change(rule.id, None, rule, f"Nouvelle règle « {rule.name} »")
+        change = self.library.collections.create_rule(name, query, base)
+        rule = self.library.collections.get(change.id)
+        self._collection_change(change, f"Nouvelle règle « {rule.name} »")
         return rule
 
     def rename_collection(self, collection_id: str, name: str) -> None:
-        store = self.library.collections
-        before = store.get(collection_id)
-        after = store.rename(collection_id, name)
-        self._collection_change(collection_id, before, after, f"Renommer « {after.name} »")
+        change = self.library.collections.rename(collection_id, name)
+        self._collection_change(change, f"Renommer « {name.strip()} »")
 
     def delete_collection(self, collection_id: str) -> None:
-        store = self.library.collections
-        before = store.get(collection_id)
-        store.delete(collection_id)
-        self._collection_change(collection_id, before, None, f"Supprimer « {before.name} »")
+        name = self.library.collections.get(collection_id).name
+        change = self.library.collections.delete(collection_id)
+        self._collection_change(change, f"Supprimer « {name} »")
 
     def add_to_album(self, collection_id: str, paths: Iterable[Path]) -> int:
         store = self.library.collections
-        before = store.get(collection_id)
-        after = store.add(collection_id, list(paths))
-        added = len(after.paths) - len(before.paths)
-        if added:
-            self._collection_change(collection_id, before, after,
-                                    f"Ajouter {plural(added, 'photo')} à « {after.name} »")
+        before = len(store.get(collection_id).members)
+        change = store.add(collection_id, self.library.ids_of(paths))
+        after = store.get(collection_id)
+        added = len(after.members) - before
+        self._collection_change(change, f"Ajouter {plural(added, 'photo')} à « {after.name} »")
         return added
 
     def remove_from_album(self, collection_id: str, paths: Iterable[Path]) -> int:
         store = self.library.collections
-        before = store.get(collection_id)
-        after = store.remove(collection_id, list(paths))
-        removed = len(before.paths) - len(after.paths)
-        if removed:
-            self._collection_change(collection_id, before, after,
-                                    f"Retirer {plural(removed, 'photo')} de « {after.name} »")
+        before = len(store.get(collection_id).members)
+        change = store.remove(collection_id, self.library.ids_of(paths))
+        after = store.get(collection_id)
+        removed = before - len(after.members)
+        self._collection_change(change, f"Retirer {plural(removed, 'photo')} de « {after.name} »")
         return removed
 
     # -- edits ----------------------------------------------------------------
