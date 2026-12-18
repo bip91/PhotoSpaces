@@ -20,6 +20,7 @@ from photospaces.core import (
     RecentSource, ThumbnailCache, TrashSource, View,
 )
 
+from photospaces.core import traits
 from photospaces.core.actions import ActionContext, ActionSuggester, Invocation, remember
 from photospaces.core.suggest import Suggester
 from photospaces.core.views import collection_members
@@ -275,7 +276,9 @@ class MainWindow(QMainWindow):
                 CollectionCriterion(c.id, c.name, c.is_album, members(c.id))
                 for c in self.library.collections
             ]
-            self._suggester = Suggester(self.model.elements(), collections)
+            elements = self.model.elements()
+            self._suggester = Suggester(elements, collections,
+                                        traits.element_traits(self.library, elements))
         return self._suggester
 
     def _restore_position(self, index, old_top: int | None, scroll: int) -> None:
@@ -502,14 +505,19 @@ class MainWindow(QMainWindow):
 
     def action_suggester(self) -> ActionSuggester:
         current = self._collection_of(self.view)
+        checked = [e for e in map(self.library.get, self.library.selection) if e is not None]
+        # The objects in play: the checked photos, or else those shown (their
+        # verbs show, greyed until some are checked).
+        chosen = checked or self.model.elements()
         context = ActionContext(
-            checked=sum(1 for p in self.library.selection if self.library.get(p) is not None),
+            checked=len(checked),
             trash_mode=self.trash_mode,
             albums=tuple((a.id, a.name) for a in self.library.collections.albums()),
             current_album=(current.id, current.name) if current is not None and current.is_album
             else None,
             can_save_search=self.search.save_button.isVisibleTo(self.search),
             can_undo=self.controller.undo_stack.canUndo(),
+            traits=traits.in_play(self.library, chosen),
         )
         return ActionSuggester(context, self.action_history)
 

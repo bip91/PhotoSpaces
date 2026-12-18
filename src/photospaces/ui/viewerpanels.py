@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
     QButtonGroup, QFrame, QGridLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget,
 )
 
-from photospaces.core import Element, Recipe, Resize
+from photospaces.core import Element, Recipe, Resize, traits
 from photospaces.core.edits import RESIZE_PRESETS
 from photospaces.core.metadata import FileInfo
 
@@ -55,62 +55,97 @@ def coordinate(value: float, positive: str, negative: str) -> str:
     return f"{decimal(abs(value), 4)}° {positive if value >= 0 else negative}"
 
 
-def describe(info: FileInfo, element: Element | None, recipe: Recipe) -> list[tuple[str, list[tuple[str, str]]]]:
-    """Sections of (label, value), in French, for the Infos panel."""
-    sections = []
-    file_rows = [("Nom", info.path.name), ("Dossier", str(info.path.parent)),
-                 ("Taille", file_size(info.size_bytes))]
+Rows = list[tuple[str, str]]
+
+
+def _file_section(info: FileInfo, element: Element | None, recipe: Recipe) -> Rows | None:
+    rows = [("Nom", info.path.name), ("Dossier", str(info.path.parent)),
+            ("Taille", file_size(info.size_bytes))]
     if info.format:
-        file_rows.append(("Format", info.format))
+        rows.append(("Format", info.format))
     if info.width and info.height:
         megapixels = info.width * info.height / 1_000_000
-        file_rows.append(("Dimensions", f"{dimensions(info.width, info.height)} pixels "
-                                        f"({decimal(megapixels)} mégapixels)"))
-    file_rows.append(("Modifié le", date_time(info.modified)))
-    sections.append(("Fichier", file_rows))
+        rows.append(("Dimensions", f"{dimensions(info.width, info.height)} pixels "
+                                   f"({decimal(megapixels)} mégapixels)"))
+    rows.append(("Modifié le", date_time(info.modified)))
+    return rows
 
-    if info.format:
-        shot = []
-        if info.taken:
-            shot.append(("Date", date_time(info.taken)))
-        elif element is not None:
-            shot.append(("Date", f"{date_time(element.date)} (date du fichier, "
-                                  "l'appareil n'en a pas noté)"))
-        if info.camera:
-            shot.append(("Appareil", info.camera))
-        if info.lens:
-            shot.append(("Objectif", info.lens))
-        settings = []
-        if info.f_number:
-            settings.append(f"f/{decimal(info.f_number)}")
-        if info.exposure:
-            settings.append(exposure(info.exposure))
-        if info.iso:
-            settings.append(f"ISO {info.iso}")
-        if info.focal_length:
-            settings.append(f"{decimal(info.focal_length)} mm")
-        if settings:
-            shot.append(("Réglages", " · ".join(settings)))
-        if info.flash is not None:
-            shot.append(("Flash", "Oui" if info.flash else "Non"))
-        if info.software:
-            shot.append(("Logiciel", info.software))
-        sections.append(("Prise de vue", shot or [("", "L'appareil n'a rien noté.")]))
 
-        if info.latitude is not None and info.longitude is not None:
-            place = [("Position", f"{coordinate(info.latitude, 'N', 'S')}, "
-                                  f"{coordinate(info.longitude, 'E', 'O')}")]
-            if info.altitude is not None:
-                place.append(("Altitude", f"{decimal(info.altitude, 0)} m"))
-        else:
-            place = [("", "Aucun lieu enregistré.")]
-        sections.append(("Lieu", place))
+def _shot_section(info: FileInfo, element: Element | None, recipe: Recipe) -> Rows | None:
+    if not info.format:
+        return None
+    shot = []
+    if info.taken:
+        shot.append(("Date", date_time(info.taken)))
+    elif element is not None:
+        shot.append(("Date", f"{date_time(element.date)} (date du fichier, "
+                              "l'appareil n'en a pas noté)"))
+    if info.camera:
+        shot.append(("Appareil", info.camera))
+    if info.lens:
+        shot.append(("Objectif", info.lens))
+    settings = []
+    if info.f_number:
+        settings.append(f"f/{decimal(info.f_number)}")
+    if info.exposure:
+        settings.append(exposure(info.exposure))
+    if info.iso:
+        settings.append(f"ISO {info.iso}")
+    if info.focal_length:
+        settings.append(f"{decimal(info.focal_length)} mm")
+    if settings:
+        shot.append(("Réglages", " · ".join(settings)))
+    if info.flash is not None:
+        shot.append(("Flash", "Oui" if info.flash else "Non"))
+    if info.software:
+        shot.append(("Logiciel", info.software))
+    return shot or [("", "L'appareil n'a rien noté.")]
 
-        if recipe and info.width and info.height:
-            width, height = recipe.output_size((info.width, info.height))
-            sections.append(("Retouche", [("Taille", f"réduite à {dimensions(width, height)} pixels")]))
-        else:
-            sections.append(("Retouche", [("", "Aucune : la photo est telle qu'à l'origine.")]))
+
+def _place_section(info: FileInfo, element: Element | None, recipe: Recipe) -> Rows | None:
+    if not info.format:
+        return None
+    if info.latitude is None or info.longitude is None:
+        return [("", "Aucun lieu enregistré.")]
+    place = [("Position", f"{coordinate(info.latitude, 'N', 'S')}, "
+                          f"{coordinate(info.longitude, 'E', 'O')}")]
+    if info.altitude is not None:
+        place.append(("Altitude", f"{decimal(info.altitude, 0)} m"))
+    return place
+
+
+def _edit_section(info: FileInfo, element: Element | None, recipe: Recipe) -> Rows | None:
+    if not info.format:
+        return None
+    if recipe and info.width and info.height:
+        width, height = recipe.output_size((info.width, info.height))
+        return [("Taille", f"réduite à {dimensions(width, height)} pixels")]
+    return [("", "Aucune : la photo est telle qu'à l'origine.")]
+
+
+# The view each trait gives in the Infos panel, in this order (docs/05: a trait
+# declares its views). A trait without a view here is only listed in
+# « Propriétés ».
+INFO_SECTIONS = {
+    "Stored": ("Fichier", _file_section),
+    "Datable": ("Prise de vue", _shot_section),
+    "Locatable": ("Lieu", _place_section),
+    "Editable": ("Retouche", _edit_section),
+}
+
+
+def describe(info: FileInfo, element: Element | None, recipe: Recipe,
+             provenance: list[tuple[str, str]]) -> list[tuple[str, Rows]]:
+    """Sections of (label, value), in French, for the Infos panel: one per
+    trait of the element that has a view, then its traits and where they come
+    from (``provenance``: traits.provenance)."""
+    present = {trait for trait, _ in provenance}
+    sections = []
+    for trait, (title, section) in INFO_SECTIONS.items():
+        rows = section(info, element, recipe) if trait in present else None
+        if rows is not None:
+            sections.append((title, rows))
+    sections.append(("Propriétés", [(traits.label(trait), via) for trait, via in provenance]))
     return sections
 
 
@@ -180,8 +215,9 @@ class InfoPanel(_Panel):
         if info is None:
             self.rows.addWidget(QLabel("Ce fichier n'a pas pu être lu."))
             return
-        recipe = self.viewer.controller.library.edits.get(element.path)
-        for title, rows in describe(info, element, recipe):
+        library = self.viewer.controller.library
+        recipe = library.edits.get(element.path)
+        for title, rows in describe(info, element, recipe, traits.provenance(library, element)):
             self.rows.addSpacing(6)
             self.rows.addWidget(_section_title(title))
             grid = QGridLayout()
@@ -261,9 +297,13 @@ class EditPanel(_Panel):
         return [p for p in lib.selection if lib.get(p) is not None]
 
     def targets(self) -> list[Path]:
+        """The photos the edit applies to: only those that take a recipe
+        (trait ``Editable``; a video or a document is left alone)."""
         if self.target_group.checkedId() == self.CHECKED:
-            return self.checked_paths()
-        return [self.element.path] if self.element is not None else []
+            paths = self.checked_paths()
+        else:
+            paths = [self.element.path] if self.element is not None else []
+        return [p for p in paths if self.viewer.controller.library.edits.can_take(p)]
 
     def show_element(self, element: Element | None) -> None:
         self.element = element
@@ -285,7 +325,7 @@ class EditPanel(_Panel):
         recipe = self.viewer.controller.library.edits.get(element.path) if element else Recipe()
         resize = recipe.get(Resize.kind)
         current = resize.long_side if resize is not None else 0
-        usable = size is not None or on_checked
+        usable = bool(self.targets()) and (size is not None or on_checked)
         for side, button in self.size_buttons.items():
             if side == 0:
                 text = "Originale"

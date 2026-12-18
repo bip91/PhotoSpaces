@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from .storage import read_json
+from .traits import kind_traits
 
 POC_FILE = "edits.json"
 
@@ -32,6 +33,7 @@ class Resize:
 
     long_side: int
     kind: ClassVar[str] = "resize"
+    trait: ClassVar[str] = "Editable"  # The trait that declares it (core/traits.py).
 
     def __post_init__(self) -> None:
         if self.long_side < 1:
@@ -68,8 +70,14 @@ class Resize:
         return cls(int(data["long_side"]))
 
 
-# Every kind of operation; a new one is added here.
+# Every kind of operation, each declared by a trait (``trait``); a new one is
+# added here.
 OPERATIONS = {Resize.kind: Resize}
+
+
+def operations_of(traits: frozenset[str]) -> dict[str, type]:
+    """The operations an object with these traits can take."""
+    return {kind: op for kind, op in OPERATIONS.items() if op.trait in traits}
 
 # The sizes offered, longest side in pixels.
 RESIZE_PRESETS = (2048, 1600, 1024, 640)
@@ -171,12 +179,22 @@ class EditStore:
         """Photos with a recipe, among those here now."""
         return sum(1 for e in self.library.elements() if e.path in self)
 
+    def can_take(self, path: Path, recipe: Recipe = Recipe()) -> bool:
+        """The element is ``Editable`` and carries the trait of every operation
+        of ``recipe`` (a video, a document are skipped)."""
+        element = self.library.get(path)
+        if element is None:
+            return False
+        held = kind_traits(self.library, element.kind)
+        return "Editable" in held and all(op.trait in held for op in recipe.operations)
+
     def put(self, recipes: Mapping[Path, Recipe], text: str = "Retouche",
             author: str | None = None, author_kind: str = "human") -> int | None:
         """Set the recipes of several photos (an empty one: back to the
         original), as one operation. Returns it, or None if nothing changed."""
         lib = self.library
-        changes = {p: r for p, r in recipes.items() if lib.get(p) is not None and r != self.get(p)}
+        changes = {p: r for p, r in recipes.items()
+                   if self.can_take(p, r) and r != self.get(p)}
         if not changes:
             return None
         ids = dict(zip(changes, lib.ids_of(changes)))

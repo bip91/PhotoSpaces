@@ -1,6 +1,8 @@
 """Actions written rather than looked for among buttons.
 
 There will never be enough buttons: every action is an entry of ``ACTIONS``,
+declared by a trait (``trait``, docs/05): it is offered only where an object
+in play carries that trait (core/traits.py),
 and the action line finds it from a few words, its own or those of its
 argument (« album mam » → « Ajouter à « Pour Mamie » »). The same registry
 fills the « Toutes les actions » menu; a new action appears in both by itself.
@@ -18,6 +20,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from .search import _fold
+from .traits import APPLICATION
 
 
 @dataclass(frozen=True)
@@ -30,6 +33,8 @@ class ActionContext:
     current_album: tuple[str, str] | None = None  # The album shown, if any.
     can_save_search: bool = False
     can_undo: bool = False
+    # The traits of the objects in play (traits.in_play); None: all of them.
+    traits: frozenset[str] | None = None
 
 
 @dataclass(frozen=True)
@@ -59,6 +64,7 @@ class ActionSpec:
     # A free argument: what the typed words become (« Nouvel album « Été » »).
     free: Callable[[str], str] | None = None
     available: Callable[[ActionContext], bool] = lambda c: True
+    trait: str = APPLICATION  # The trait that declares it.
 
     def vocabulary(self) -> tuple[str, ...]:
         return tuple(_tokens(self.name)) + self.words
@@ -74,34 +80,40 @@ def _current_album(c: ActionContext) -> list[tuple[str, str]]:
 
 
 ACTIONS: list[ActionSpec] = [
-    ActionSpec("large", "Voir en grand", "Voir", ("afficher", "ouvrir", "agrandir", "regarder")),
+    ActionSpec("large", "Voir en grand", "Voir", ("afficher", "ouvrir", "agrandir", "regarder"),
+               trait="Previewable"),
     ActionSpec("show_checked", "Voir les photos cochées", "Voir", ("afficher", "selection"),
-               needs_checked=False, where="any"),
+               needs_checked=False, where="any", trait="Checklist"),
     ActionSpec("favorite", "Marquer comme préférées ★", "Ranger",
-               ("prefere", "etoile", "favori", "favoris", "aime", "coeur")),
+               ("prefere", "etoile", "favori", "favoris", "aime", "coeur"), trait="Rateable"),
     ActionSpec("unfavorite", "Retirer des préférées", "Ranger",
-               ("prefere", "etoile", "favori", "favoris", "enlever")),
+               ("prefere", "etoile", "favori", "favoris", "enlever"), trait="Rateable"),
     ActionSpec("album_add", "Ajouter à un album…", "Ranger", ("mettre", "ranger", "album"),
-               values=_albums, available=lambda c: bool(c.albums)),
+               values=_albums, available=lambda c: bool(c.albums), trait="Member"),
     ActionSpec("album_new", "Nouvel album avec ces photos…", "Ranger",
-               ("nouveau", "creer", "album"), free=lambda name: f"Nouvel album « {name} »"),
+               ("nouveau", "creer", "album"), free=lambda name: f"Nouvel album « {name} »",
+               trait="Member"),
     ActionSpec("album_remove", "Retirer de l'album", "Ranger", ("enlever", "sortir", "album"),
-               values=_current_album, available=lambda c: c.current_album is not None),
+               values=_current_album, available=lambda c: c.current_album is not None,
+               trait="Member"),
     ActionSpec("save_search", "Enregistrer la recherche…", "Ranger",
                ("regle", "garder", "memoriser", "sauver"), needs_checked=False, where="any",
-               available=lambda c: c.can_save_search),
-    ActionSpec("check_all", "Tout cocher", "Cocher", ("selectionner", "tout"), needs_checked=False),
+               available=lambda c: c.can_save_search, trait="Collecting"),
+    ActionSpec("check_all", "Tout cocher", "Cocher", ("selectionner", "tout"), needs_checked=False,
+               trait="Checklist"),
     ActionSpec("invert", "Inverser les coches", "Cocher", ("cocher", "inverse"),
-               needs_checked=False),
-    ActionSpec("clear", "Tout décocher", "Cocher", ("deselectionner", "aucune", "rien")),
+               needs_checked=False, trait="Checklist"),
+    ActionSpec("clear", "Tout décocher", "Cocher", ("deselectionner", "aucune", "rien"),
+               trait="Checklist"),
     ActionSpec("trash", "Mettre à la corbeille", "Corbeille",
-               ("supprimer", "effacer", "jeter", "poubelle", "detruire")),
+               ("supprimer", "effacer", "jeter", "poubelle", "detruire"), trait="Trashable"),
     ActionSpec("restore", "Tout remettre en place", "Corbeille",
-               ("restaurer", "recuperer", "corbeille"), needs_checked=False, where="trash"),
+               ("restaurer", "recuperer", "corbeille"), needs_checked=False, where="trash", trait="Bin"),
     ActionSpec("empty_trash", "Vider la corbeille…", "Corbeille",
-               ("supprimer", "detruire", "definitivement"), needs_checked=False, where="trash"),
+               ("supprimer", "detruire", "definitivement"), needs_checked=False, where="trash",
+               trait="Bin"),
     ActionSpec("open_folder", "Ouvrir un dossier…", "Autres",
-               ("ajouter", "importer", "dossier"), needs_checked=False, where="any"),
+               ("ajouter", "importer", "dossier"), needs_checked=False, where="any", trait="Volumes"),
     ActionSpec("undo", "Annuler la dernière action", "Autres", ("defaire", "retour", "oups"),
                needs_checked=False, where="any", available=lambda c: c.can_undo),
     ActionSpec("bigger", "Agrandir le texte", "Affichage", ("plus", "gros", "police", "taille"),
@@ -142,6 +154,8 @@ class ActionSuggester:
     def relevant(self, spec: ActionSpec) -> bool:
         """Shown at all here: the trash's actions in the trash, the others elsewhere."""
         c = self.context
+        if c.traits is not None and spec.trait not in c.traits:
+            return False
         if spec.where == "trash" and not c.trash_mode:
             return False
         if spec.where == "photos" and c.trash_mode:

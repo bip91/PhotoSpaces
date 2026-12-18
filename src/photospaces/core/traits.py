@@ -1,0 +1,107 @@
+"""Traits as the interface sees them (docs/05, migration step 7).
+
+A trait is what an object can do: the interface offers a verb, a search
+filter or an edit operation only where some object in play carries the
+trait that declares it. Each ``ActionSpec`` (core/actions.py), ``Facet``
+(core/suggest.py) and edit operation (core/edits.py) names its trait; a new
+trait in the schema, with its declarations, is all it takes for its verbs and
+filters to appear, and only on the objects that have it.
+
+The objects in play: the elements chosen (or shown) with their files, the
+space and the containers it holds. ``APPLICATION`` is the program's own: its
+verbs (undo, text size) are always offered.
+
+The engine knows the traits of a type (``Schema.type_traits``) and of one
+object with their provenance (``Engine.traits_of``); no Qt here.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from typing import TYPE_CHECKING
+
+from photospaces.engine import Provenance
+from photospaces.engine.engine import HOLDS
+from photospaces.engine.media import TYPE_FOR_KIND
+
+from .elements import Element, Kind
+
+if TYPE_CHECKING:
+    from .library import Library
+
+APPLICATION = "Application"
+
+# What a trait is called in the interface (the Infos panel lists them).
+LABELS = {
+    "Named": "Nom",
+    "Datable": "Date de prise de vue",
+    "Rateable": "Préférée ★",
+    "Locatable": "Lieu",
+    "Editable": "Retouches",
+    "Previewable": "Voir en grand",
+    "Trashable": "Corbeille",
+    "Member": "Albums",
+    "Stored": "Fichier sur le disque",
+}
+
+# Where a trait comes from, in words: « type Photo » → « c'est une photo ».
+_TYPE_WORDS = {"Element": "un élément", "Media": "une photo ou une vidéo", "Photo": "une photo",
+               "Video": "une vidéo", "Document": "un fichier"}
+
+
+def label(trait: str) -> str:
+    return LABELS.get(trait, trait)
+
+
+def kind_traits(library: Library, kind: Kind) -> frozenset[str]:
+    """The traits of an element of this kind: its type's, and its file's."""
+    schema = library.engine.schema
+    return frozenset(schema.type_traits(TYPE_FOR_KIND[kind.value])) | frozenset(schema.type_traits("File"))
+
+
+def in_play(library: Library, elements: Iterable[Element] = ()) -> frozenset[str]:
+    """The traits of the objects in play: these elements (and their files),
+    the space and the containers it holds, and the application's."""
+    schema, engine = library.engine.schema, library.engine
+    found = {APPLICATION, *schema.type_traits(engine.get(engine.space).type)}
+    for link in engine.links(HOLDS, source=engine.space):
+        held = engine.get(link.target)
+        if held is not None:
+            found.update(schema.type_traits(held.type))
+    for kind in {e.kind for e in elements}:
+        found |= kind_traits(library, kind)
+    return frozenset(found)
+
+
+def element_traits(library: Library, elements: Iterable[Element]) -> frozenset[str]:
+    """The traits of the elements alone (search filters apply to them)."""
+    found: set[str] = {APPLICATION}
+    for kind in {e.kind for e in elements}:
+        found |= kind_traits(library, kind)
+    return frozenset(found)
+
+
+def provenance(library: Library, element: Element) -> list[tuple[str, str]]:
+    """Each trait of the element and where it comes from, in words:
+    nothing acts at a distance unseen (docs/05, « Visibilité »)."""
+    engine = library.engine
+    found: list[Provenance] = []
+    if element.id is not None and engine.get(element.id) is not None:
+        found = engine.traits_of(element.id)
+    else:  # Not yet registered: its type says the same.
+        for t in reversed(engine.schema.chain(TYPE_FOR_KIND[element.kind.value])):
+            found += [Provenance(n, f"type {t.name}") for n in t.traits]
+    found += [Provenance(n, "fichier") for n in engine.schema.type_traits("File")]
+    return [(p.trait, _via(p.via)) for p in found]
+
+
+def _via(via: str) -> str:
+    if via == "fichier":
+        return "son fichier"
+    if via.startswith("type "):
+        name = via[5:]
+        return f"c'est {_TYPE_WORDS.get(name, name)}"
+    return via
+
+
+__all__ = ["APPLICATION", "LABELS", "element_traits", "in_play", "kind_traits", "label", "provenance"]
