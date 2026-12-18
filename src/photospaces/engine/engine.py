@@ -28,8 +28,8 @@ updates what changed.
 
 from __future__ import annotations
 
+import getpass
 import json
-import socket
 import sqlite3
 import uuid
 from collections.abc import Iterable, Iterator
@@ -138,6 +138,15 @@ def new_id() -> str:
     return uuid.uuid4().hex
 
 
+def _person_name() -> str:
+    """A first name for the universe: the person's account name. Renamed by
+    the person later; the device is not part of it (docs/05, A11)."""
+    try:
+        return getpass.getuser() or "Mon univers"
+    except (KeyError, OSError):
+        return "Mon univers"
+
+
 def _raw(object_id: str) -> bytes:
     try:
         raw = bytes.fromhex(object_id)
@@ -190,7 +199,7 @@ class Engine:
     # -- the universe and its space ---------------------------------------------
 
     def _support_objects(self) -> tuple[str, str]:
-        """The universe (this computer) and its one space, the photo library,
+        """The universe (the person's) and its one space, the photo library,
         created the first time. Further spaces come later (docs/05, A9)."""
         universes = self.find("Universe")
         if len(universes) > 1:
@@ -199,7 +208,7 @@ class Engine:
             universe = universes[0]
         else:
             with self.operation("Création de l'univers", SYSTEM, "system"):
-                universe = self.create("Universe", {"name": socket.gethostname() or "Ce poste"})
+                universe = self.create("Universe", {"name": _person_name()})
                 space = self.create("PhotoLibrary", {"name": "Photothèque"})
                 self.link(HOLDS, universe, space)
             return universe, space

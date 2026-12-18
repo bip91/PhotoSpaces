@@ -31,7 +31,8 @@ def photo_schema() -> Schema:
         ObjectType("Tag", "Subject"),
         ObjectType("Container", None, ("Named",)),
         ObjectType("Album", "Container"),
-        # The universe is this computer; it holds the spaces, each an activity.
+        # The universe is the person's, the same from all their devices; it
+        # holds the spaces, each oriented to an activity (docs/05, A11).
         ObjectType("Universe", None, ("Named",)),
         ObjectType("Space", None, ("Named",)),
         ObjectType("PhotoLibrary", "Space"),  # « Photothèque »: the first kind of space.
