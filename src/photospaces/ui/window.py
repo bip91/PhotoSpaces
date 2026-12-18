@@ -36,18 +36,8 @@ DEFAULT_FONT_SIZE = 16
 
 
 def view_key(view: View) -> str:
-    source = view.source
-    if isinstance(source, CheckedSource):
-        return "checked"
-    if isinstance(source, RecentSource):
-        return "recent"
-    if isinstance(source, TrashSource):
-        return "trash"
-    if isinstance(source, FolderSource):
-        return f"folder:{source.folder}"
-    if isinstance(source, CollectionSource):
-        return f"collection:{source.collection_id}"
-    return "all"
+    """The view's line in the left column."""
+    return view.source.key
 
 
 def view_tag(view: View) -> str | None:

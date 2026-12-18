@@ -22,7 +22,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-from .engine import SYSTEM, Engine, EngineError
+from .engine import HOLDS, SYSTEM, Engine, EngineError
 
 REPRESENTS = "represents"
 STORED_ON = "stored_on"
@@ -43,17 +43,25 @@ def _volume_name(engine: Engine, volume: str) -> str:
 
 
 def volume_for(engine: Engine, mount: Path) -> str:
-    """The volume mounted at ``mount`` on this device, created the first time."""
+    """The volume mounted at ``mount`` on this device, created the first time.
+    The space holds it: its folders are in the space's « Dossiers »."""
     mount_text = str(Path(mount))
     row = engine.db.execute("SELECT volume FROM local_mount WHERE path = ?", (mount_text,)).fetchone()
     if row is not None:
         try:
-            return engine._uuid(row[0])
+            volume = engine._uuid(row[0])
         except EngineError:  # The volume was undone: its mount goes too.
             engine.db.execute("DELETE FROM local_mount WHERE path = ?", (mount_text,))
+        else:
+            if not engine.links(HOLDS, source=engine.space, target=volume):  # Made before step 6.
+                with engine.operation(f"Rattacher le volume : {_volume_name(engine, volume)}",
+                                      SYSTEM, "system"):
+                    engine.link(HOLDS, engine.space, volume)
+            return volume
     name = Path(mount).name or mount_text
     with engine.operation(f"Nouveau volume : {name}", SYSTEM, "system"):
         volume = engine.create("Volume", {"name": name})
+        engine.link(HOLDS, engine.space, volume)
         engine.db.execute("INSERT INTO local_mount (path, volume) VALUES (?, ?)",
                           (mount_text, engine.key(volume)))
     return volume

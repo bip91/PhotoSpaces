@@ -15,6 +15,7 @@ from photospaces.engine.engine import HOLDS, SYSTEM
 
 from .elements import Element, Kind, kind_for, make_element
 from .collections import CollectionKind, CollectionStore, read_poc_collections
+from .containers import ensure_standard
 from .edits import EditStore, read_poc_edits
 from .index import Index
 from .paths import relative_to, within
@@ -76,6 +77,8 @@ class Library:
         self.engine.register_effect(TRASH_MOVE, TrashMove(self))
         self.engine.register_effect(TRASH_DESTROY, TrashDestroy(self))
         self.trash_divergences: list[str] = []  # Universe and trash manifests disagree.
+        # The space's standard containers (step 6): « Toutes les photos »…
+        ensure_standard(self)
 
     # -- folders ------------------------------------------------------------
 
@@ -395,7 +398,8 @@ class Library:
         return self._trashes[root]
 
     def _trash_container(self) -> str:
-        """The space's Trash, created the first time (inside an operation)."""
+        """The space's Trash (a standard container, or created now if the
+        registry was changed: inside an operation)."""
         for link in self.engine.links(HOLDS, source=self.engine.space):
             if self.engine.get(link.target).type == "Trash":
                 return link.target
