@@ -2,6 +2,7 @@
 
 Photothèque de bureau locale, successeur de Picasa, pour un public âgé et peu technique (et un utilisateur avancé sur la même base). Le besoin et les décisions sont dans `docs/` : les lire avant toute décision de conception.
 
+- `docs/00-glossaire.md` : le vocabulaire, seule référence (documents et code)
 - `docs/01-expression-de-besoin.md` : principes, modèle de données, lots
 - `docs/02-lot0-ergonomie.md` : règles d'ergonomie retenues (sélection / marques / actions, vues, vocabulaire des gestes)
 - `docs/04-poc-pyside6.md` : périmètre et critères d'acceptation du POC en cours

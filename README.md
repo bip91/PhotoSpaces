@@ -15,6 +15,7 @@ Preuve de concept en Python 3.12 + PySide6 (Qt Widgets) : faire tourner la maque
 
 | Document | Contenu |
 | --- | --- |
+| [Glossaire](docs/00-glossaire.md) | Le vocabulaire : seule référence pour les documents et le code |
 | [Expression de besoin](docs/01-expression-de-besoin.md) | Contexte, principes, modèle de données, fonctions, architecture, priorisation par lots |
 | [Lot 0 — Ergonomie](docs/02-lot0-ergonomie.md) | Démarche, logiciels de référence, principes et orientations retenues |
 | [Synthèse — comparaison inverse](docs/03-synthese-comparaison.md) | Meilleur modèle observé et choix proposé, fonction par fonction |
