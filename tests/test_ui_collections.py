@@ -78,8 +78,9 @@ def test_add_to_existing_album(window):
     album = w.controller.create_album("Noël", [root / "Noël" / "c.jpg"])
     check(w, root / "Vacances" / "b.jpg", root / "Noël" / "c.jpg")
     w.add_to_album(album.id)
-    assert w.library.collections.get(album.id).paths == (root / "Noël" / "c.jpg",
-                                                         root / "Vacances" / "b.jpg")
+    members = w.library.collections.get(album.id).members
+    assert [e.path for e in w.library.elements_of(members)] == [root / "Noël" / "c.jpg",
+                                                                 root / "Vacances" / "b.jpg"]
     menu = [a.text() for a in w.actions.album_menu.actions() if a.text()]
     assert menu[0] == "Nouvel album avec ces photos…" and "Ajouter à « Noël »" in menu
 

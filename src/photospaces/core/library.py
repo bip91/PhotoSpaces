@@ -14,7 +14,7 @@ from photospaces.engine import (
 from photospaces.engine.engine import SYSTEM
 
 from .elements import Element, Kind, make_element
-from .collections import CollectionStore
+from .collections import CollectionKind, CollectionStore, read_poc_collections
 from .edits import EditStore
 from .index import Index
 from .paths import relative_to, within
@@ -44,16 +44,14 @@ class Library:
     at once from the index and only new or modified files are read again."""
 
     def __init__(self, index: Index | None = None,
-                 collections: CollectionStore | None = None,
-                 edits: EditStore | None = None, engine: Engine | None = None) -> None:
+                 edits: EditStore | None = None, engine: Engine | None = None,
+                 poc_data: Path | None = None) -> None:
         self.roots: list[Path] = []
         self.selection = Selection()
         self.index = index
         self._elements: dict[Path, Element] = {}
         self._trashes: dict[Path, Trash] = {}
         self._pending_dates: set[Path] = set()
-        # Albums and rules; in memory only unless given a store with a folder.
-        self.collections = collections if collections is not None else CollectionStore()
         # Edit recipes; the originals are never modified.
         self.edits = edits if edits is not None else EditStore()
         # The object engine (docs/05), taking over step by step (migration
@@ -61,6 +59,11 @@ class Library:
         self.engine = engine if engine is not None else memory_universe()
         self._volumes: dict[Path, str] = {}  # Opened folder → its volume.
         self.author = current_author()  # Who the person's operations are by.
+        # Albums and rules, in the universe (migration step 3).
+        self.collections = CollectionStore(self.engine, self.author)
+        # The POC's data folder: what it kept there is taken up once.
+        self._poc_data = poc_data
+        self._take_up_poc_collections()
 
     # -- folders ------------------------------------------------------------
 
@@ -138,6 +141,7 @@ class Library:
         self.selection.uncheck(gone)
         result.removed = len(gone)
         self._sync_identities(root, seen)
+        self._take_up_poc_album_members(root)
         if self.index is not None:
             self.index.replace_root(
                 root,
@@ -290,6 +294,49 @@ class Library:
                 obj = self.engine.get(element)
                 self.engine.update(element, {"rating": rating}, expected_rev=obj.rev)
         return op
+
+    def _take_up_poc_collections(self) -> None:
+        """The POC kept albums and rules in ``collections.json``: created once
+        in the universe, with the same identities (rules citing a collection
+        keep working). Album photos follow folder by folder, as they open."""
+        if self._poc_data is None or self.engine.meta("poc_collections_taken"):
+            return
+        for poc in read_poc_collections(self._poc_data):
+            if self.collections.get(poc.id) is not None:
+                continue  # Taken up before an interruption.
+            if poc.kind is CollectionKind.ALBUM:
+                self.collections.create_album(poc.name, collection_id=poc.id,
+                                              author=SYSTEM, author_kind="system")
+            else:
+                self.collections.create_rule(poc.name, poc.query, poc.base, collection_id=poc.id,
+                                             author=SYSTEM, author_kind="system")
+        self.engine.set_meta("poc_collections_taken", "done")
+
+    def _take_up_poc_album_members(self, root: Path) -> None:
+        key = f"poc_album_members_taken:{root}"
+        if self._poc_data is None or self.engine.meta(key):
+            return
+        inside = within(root)
+        for poc in read_poc_collections(self._poc_data):
+            paths = [p for p in poc.paths if inside(p) and p in self._elements]
+            if poc.kind is not CollectionKind.ALBUM or not paths or self.collections.get(poc.id) is None:
+                continue
+            members = self.ids_of(paths)
+            with self.engine.operation(f"Reprise de l'album du POC : {poc.name}", SYSTEM, "system"):
+                self.collections._append(poc.id, members)
+        self.engine.set_meta(key, "done")
+
+    def ids_of(self, paths: Iterable[Path]) -> list[str]:
+        """The identities of these files, in order (registered now if need be)."""
+        paths = [p for p in paths if p in self._elements]
+        self.ensure_identities(paths)
+        return [self._elements[p].id for p in paths]
+
+    def elements_of(self, ids: Iterable[str]) -> list[Element]:
+        """The elements with these identities, in order, that are here now
+        (in an opened folder, not in the trash)."""
+        by_id = {e.id: e for e in self._elements.values() if e.id is not None}
+        return [by_id[i] for i in ids if i in by_id]
 
     def _take_up_poc_favorites(self, root: Path) -> None:
         """The POC kept ★ in the index (a cache). Taken up once per folder by

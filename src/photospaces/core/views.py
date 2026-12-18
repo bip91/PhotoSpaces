@@ -91,7 +91,7 @@ class CollectionSource:
         if collection is None:
             return []
         if collection.is_album:
-            return [e for e in map(library.get, collection.paths) if e is not None]
+            return library.elements_of(collection.members)
         if self.collection_id in _resolving:  # A rule that names itself: nothing.
             return []
         _resolving.add(self.collection_id)

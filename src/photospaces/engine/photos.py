@@ -12,6 +12,9 @@ def photo_schema() -> Schema:
         Trait("Datable", (Field("taken_at", "date", indexed=True), Field("precision")),
               verbs=("Décaler la date",)),
         Trait("Rateable", (Field("rating", "int", indexed=True),), verbs=("Préférée",)),
+        # A saved search: its criteria (as the search bar stores them) and
+        # what it searches before them.
+        Trait("Searching", (Field("query", "list"), Field("base"))),
         # ``path``: relative to the volume's root, POSIX separators.
         Trait("Stored", (Field("path"), Field("fingerprint", indexed=True), Field("size", "int"))),
         Trait("Classifying", (Field("roles", "list"),), verbs=("Renommer", "Déplacer")),
@@ -35,6 +38,7 @@ def photo_schema() -> Schema:
         ObjectType("Tag", "Subject"),
         ObjectType("Container", None, ("Named",)),
         ObjectType("Album", "Container"),
+        ObjectType("SavedSearch", "Container", ("Searching",)),
         # The universe is the person's, the same from all their devices; it
         # holds the spaces, each oriented to an activity (docs/05, A11).
         ObjectType("Universe", None, ("Named",)),
