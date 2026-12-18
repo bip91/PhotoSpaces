@@ -19,6 +19,7 @@ Le modèle reprend les concepts d'openspaces (`~/src/openspaces`, `docs/spec.md`
 | A5 | Stockage SQLite sur le poste, pour l'instant | 17/12/2026 |
 | A6 | Une photo peut avoir des variantes associées (original, restaurée, recadrée), liées entre elles | 17/12/2026 |
 | A7 | Un trait est une unité de comportement transverse ; un aspect est un trait greffé par une coupe ; un type est la coupe implicite « mes instances » | 17/12/2026 |
+| A9 | Une seule Photothèque pour commencer : un objet support `Space`, unique, porte tout ce qui relève de l'espace ; univers et espaces multiples seront réifiés plus tard. D'ici là, seules les coutures sont posées (voir « Un seul espace d'abord ») | 18/12/2026 |
 | A8 | Les tags porteurs de rôles sont des objets : un nœud joue le rôle de classe pour ce qui est en dessous (prototypes), une feuille comme « Mamie » est une instance persistée | 17/12/2026 |
 
 ## Glossaire
@@ -61,6 +62,18 @@ Univers (la personne, le poste)
 **Une photo n'appartient pas à un espace, elle y participe.** Son identité vit dans l'univers ; un espace la référence par un lien. La même photo sert à « Famille » et à « Généalogie ». C'est le cas qu'openspaces n'a pas encore résolu (ses objets sont rattachés à un seul espace).
 
 **Complexité exposée minimale.** Avec un seul espace, la couche est invisible : la colonne de gauche ressemble à celle du POC. Les espaces apparaissent en tête de colonne à partir du deuxième.
+
+## Un seul espace d'abord
+
+Décision A9 : la première version n'a qu'un espace, la Photothèque. On ne construit ni la perméabilité, ni plusieurs espaces, ni l'univers global. On pose seulement les coutures qui rendront la réification peu coûteuse :
+
+| Couture | Aujourd'hui | Plus tard |
+| --- | --- | --- |
+| Objet support | un objet `Space` « Photothèque », créé au premier lancement ; les contenants (albums, recherches enregistrées, sélection, corbeille) y sont rattachés | plusieurs `Space`, l'univers devient un objet à part |
+| Identité des objets | dans l'univers (la base), jamais rattachée à un espace : aucune colonne « espace » sur les objets | inchangé |
+| Participation | implicite : tout objet de l'univers est dans la Photothèque | des liens `participates`, créés par une migration (une requête) |
+| Lecture | les services du moteur reçoivent l'espace courant en paramètre, même s'il n'y en a qu'un | la perméabilité s'y branche comme filtre, en un seul endroit |
+| Attributs propres à un espace | aucun : tout est attribut de l'objet | traits greffés par la coupe « dans cet espace » |
 
 ## Types
 
@@ -275,9 +288,7 @@ Ce qui se garde : la séparation `core/` sans Qt, la lecture en deux temps (inde
 
 - [ ] **Vérité : moteur ou XMP.** Proposition : le moteur est la vérité vivante, le XMP en est une projection écrite par le moteur et un format de passage entre espaces et vers l'extérieur ; une modification externe du XMP devient une `Divergence` à arbitrer, pas une fusion silencieuse (openspaces interdit la synchronisation bidirectionnelle). Contredit le principe 1 de [01](01-expression-de-besoin.md) : à décider.
 - [ ] **Import** : une photo arrive dans l'univers et l'espace courant la référence aussitôt, ou l'import se fait toujours dans un espace choisi ?
-- [ ] **Perméabilité par défaut** : proposition, ouverte entre les espaces privés de la personne, fermée vers un espace partagé.
-- [ ] **Espaces imbriqués** (« Généalogie » > « Branche Pennec ») ou à plat, la structure interne relevant des contenants ?
-- [ ] **Univers global** (compte « Famille » commun) : dans cette spec, ou seulement l'univers local en préservant la possibilité ?
+- [ ] *Reporté (A9)* : perméabilité par défaut, espaces imbriqués ou à plat, univers global.
 - [ ] **Sélection** : un vrai contenant (nommable, qu'on peut garder comme album) ou un état de l'interface ? Proposition : un contenant éphémère, un par espace.
 - [ ] **Attributs propres à un espace** (certitude d'identification en « Généalogie », commentaires en « Famille ») : piste retenue, des traits greffés par la coupe « dans cet espace », dont les valeurs vivent dans l'espace qui les greffe. Stockage à préciser (attributs de l'objet rangés par espace, ou lien de participation porteur d'attributs).
 - [ ] **Sauvegarde de la base de l'univers** : des valeurs comme la date de naissance de Mamie n'existent dans aucun XMP. Sauvegarde automatique de la base, export portable des sujets (un fichier par personne, ou l'arbre), ou les deux ?
