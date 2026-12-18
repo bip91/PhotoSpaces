@@ -2,8 +2,8 @@
 
 Two databases:
 
-- the universe (data folder): objects, links, operations and their events.
-  The user's work: never lost.
+- the universe (data folder): the universe itself, its spaces, objects,
+  links, operations and their events. The user's work: never lost, backed up.
 - the cache (cache folder): projections of indexed trait fields, to sort and
   search. Disposable: ``rebuild_projections`` makes it again.
 
@@ -11,19 +11,25 @@ Two identities per object: a UUID, global (sharing, sync, XMP), stored once;
 and an integer key ``n``, local to this universe, never reused, used by every
 reference (links, tree, journal, projections). The API speaks UUIDs only.
 
-Every write happens inside an ``operation`` (one name, one author), which
-records one event per change. Undo replays an operation's events backwards,
-as a new operation: the journal only grows. The current state is in
-``object.attributes``; a past version is the journal read back (no full copy
-per version): creations and links record only their key, deletions record
-the whole state, updates what changed.
+Two kinds of structure between objects, kept apart:
 
-Spike: the API and the schema are what is being tested, not a final design.
+- ``parent`` is prototype delegation, for the subject tree only (Mamie
+  inherits the role Personne from « Personnes »);
+- the link ``holds`` is composition: the universe holds its spaces, a space
+  its containers.
+
+Every write happens inside an ``operation`` (a name, an author, the kind of
+author), which records one event per change. Undo replays an operation's
+events backwards, as a new operation: the journal only grows. The current
+state is in ``object.attributes``; a past version is the journal read back:
+creations and links record only their key, deletions the whole state,
+updates what changed.
 """
 
 from __future__ import annotations
 
 import json
+import socket
 import sqlite3
 import uuid
 from collections.abc import Iterable, Iterator
@@ -34,7 +40,13 @@ from pathlib import Path
 
 from .model import Provenance, Schema, SchemaError
 
+SCHEMA_VERSION = 1
+
 UNIVERSE_SCHEMA = """
+CREATE TABLE IF NOT EXISTS meta (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS object (
     n INTEGER PRIMARY KEY AUTOINCREMENT,
     id BLOB NOT NULL UNIQUE,
@@ -58,6 +70,7 @@ CREATE TABLE IF NOT EXISTS operation (
     id INTEGER PRIMARY KEY,
     at TEXT NOT NULL,
     author TEXT NOT NULL,
+    author_kind TEXT NOT NULL,
     name TEXT NOT NULL,
     undoes INTEGER,
     undone_by INTEGER
@@ -76,6 +89,11 @@ CREATE INDEX IF NOT EXISTS event_target ON event(target);
 
 OPERATORS = {"=", "<", "<=", ">", ">=", "!=", "like"}
 LINK_KINDS = ("link", "unlink")
+# Who acts: a person, an agent (the assistant, through MCP), or the
+# application itself (creating the universe, taking up older data).
+AUTHOR_KINDS = ("human", "agent", "system")
+SYSTEM = "PhotoSpaces"
+HOLDS = "holds"
 
 
 class ConflictError(RuntimeError):
@@ -84,6 +102,10 @@ class ConflictError(RuntimeError):
 
 class EngineError(RuntimeError):
     pass
+
+
+class NewerUniverseError(EngineError):
+    """The universe was written by a newer version of the application."""
 
 
 @dataclass(frozen=True)
@@ -116,45 +138,83 @@ def new_id() -> str:
     return uuid.uuid4().hex
 
 
+def _raw(object_id: str) -> bytes:
+    try:
+        raw = bytes.fromhex(object_id)
+    except (TypeError, ValueError):
+        raise EngineError(f"not an object id: {object_id!r}") from None
+    if len(raw) != 16:
+        raise EngineError(f"not an object id: {object_id!r}")
+    return raw
+
+
 class Engine:
     def __init__(self, universe: Path, cache: Path, schema: Schema) -> None:
         self.schema = schema
+        self.universe_path = Path(universe)
         self.db = sqlite3.connect(universe, isolation_level=None)
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.execute("PRAGMA synchronous=NORMAL")
+        self._check_version()
+        self.db.executescript(UNIVERSE_SCHEMA)
+        self.db.execute("INSERT OR IGNORE INTO meta (key, value) VALUES ('schema_version', ?)",
+                        (str(SCHEMA_VERSION),))
         self.db.execute("ATTACH DATABASE ? AS cache", (str(cache),))
         self.db.execute("PRAGMA cache.journal_mode=WAL")
         self.db.execute("PRAGMA cache.synchronous=OFF")  # Disposable.
-        self.db.executescript(UNIVERSE_SCHEMA)
         self._create_projections()
         self._op: int | None = None
         self._subject_types = set(schema.subtypes("Subject"))
-        self._keys: dict[str, int] = {}  # UUID → n, filled as objects are met.
-        # The subject tree is small: kept in memory for prototype lookups.
-        self.subjects: dict[str, Obj] = {}
-        self.children: dict[str | None, set[str]] = {}
-        marks = ",".join("?" * len(self._subject_types))
-        for row in self.db.execute(
-                f"SELECT o.n, lower(hex(o.id)), o.type, nullif(lower(hex(p.id)), ''), o.attributes, o.rev "
-                f"FROM object o LEFT JOIN object p ON p.n = o.parent WHERE o.type IN ({marks})",
-                sorted(self._subject_types)):
-            self._keys[row[1]] = row[0]
-            self._remember(Obj(row[1], row[2], row[3], json.loads(row[4]), row[5]))
+        self._load_subjects()
+        self.universe, self.space = self._support_objects()
 
     def close(self) -> None:
+        """Write everything back into the database file; closing twice is harmless."""
+        if self.db is None:
+            return
+        self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         self.db.close()
+        self.db = None
+
+    def _check_version(self) -> None:
+        has_meta = self.db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'meta'").fetchone()
+        if not has_meta:
+            return
+        row = self.db.execute("SELECT value FROM meta WHERE key = 'schema_version'").fetchone()
+        if row is not None and int(row[0]) > SCHEMA_VERSION:
+            self.db.close()
+            raise NewerUniverseError(
+                f"universe schema {row[0]}, this version reads up to {SCHEMA_VERSION}")
+
+    # -- the universe and its space ---------------------------------------------
+
+    def _support_objects(self) -> tuple[str, str]:
+        """The universe (this computer) and its one space, the photo library,
+        created the first time. Further spaces come later (docs/05, A9)."""
+        universes = self.find("Universe")
+        if len(universes) > 1:
+            raise EngineError("a database holds exactly one universe")
+        if universes:
+            universe = universes[0]
+        else:
+            with self.operation("Création de l'univers", SYSTEM, "system"):
+                universe = self.create("Universe", {"name": socket.gethostname() or "Ce poste"})
+                space = self.create("PhotoLibrary", {"name": "Photothèque"})
+                self.link(HOLDS, universe, space)
+            return universe, space
+        spaces = [link.target for link in self.links(HOLDS, source=universe)
+                  if self.schema.is_a(self.get(link.target).type, "Space")]
+        if len(spaces) != 1:
+            raise EngineError(f"expected one space in the universe, found {len(spaces)}")
+        return universe, spaces[0]
 
     # -- identities ---------------------------------------------------------------
 
     def key(self, object_id: str) -> int | None:
         """The local key of an object, from its UUID."""
-        n = self._keys.get(object_id)
-        if n is None:
-            row = self.db.execute("SELECT n FROM object WHERE id = ?", (bytes.fromhex(object_id),)).fetchone()
-            if row is None:
-                return None
-            n = self._keys[object_id] = row[0]
-        return n
+        row = self.db.execute("SELECT n FROM object WHERE id = ?", (_raw(object_id),)).fetchone()
+        return row[0] if row else None
 
     def _key(self, object_id: str) -> int:
         n = self.key(object_id)
@@ -162,11 +222,11 @@ class Engine:
             raise EngineError(f"no object {object_id}")
         return n
 
-    def _uuid(self, n: int | None) -> str | None:
-        if n is None:
-            return None
+    def _uuid(self, n: int) -> str:
         row = self.db.execute("SELECT lower(hex(id)) FROM object WHERE n = ?", (n,)).fetchone()
-        return row[0] if row else None
+        if row is None:
+            raise EngineError(f"no object with key {n}")
+        return row[0]
 
     # -- projections --------------------------------------------------------------
 
@@ -186,7 +246,8 @@ class Engine:
                 self.db.execute(f"CREATE INDEX IF NOT EXISTS cache.p_{trait.name.lower()}_{f.name} "
                                 f"ON p_{trait.name.lower()}({f.name})")
 
-    def _project(self, attributes: dict | None, n: int, traits: Iterable[str]) -> None:
+    def _project(self, n: int, attributes: dict | None, traits: Iterable[str]) -> None:
+        """Keep the projection rows of one object; ``attributes`` None: it is gone."""
         for name in traits:
             trait = self.schema.traits[name]
             if not trait.indexed:
@@ -202,44 +263,46 @@ class Engine:
                                 (n, *values))
 
     def rebuild_projections(self) -> None:
-        """Make the disposable cache again from the universe."""
+        """Make the disposable cache again from the universe, through the same
+        code as every write."""
         self.db.execute("BEGIN")
-        for trait in self._projected_traits():
-            self.db.execute(f"DROP TABLE IF EXISTS {self._table(trait.name)}")
-        self._create_projections()
-        for trait in self._projected_traits():
-            columns = [f.name for f in trait.indexed]
-            types = [t for t in self.schema.types if trait.name in self.schema.type_traits(t)]
-            if types:  # Fields of a type's trait: one statement in SQLite.
-                extract = ", ".join(f"json_extract(attributes, '$.{c}')" for c in columns)
-                present = " OR ".join(f"json_extract(attributes, '$.{c}') IS NOT NULL" for c in columns)
-                self.db.execute(
-                    f"INSERT INTO {self._table(trait.name)} (n, {', '.join(columns)}) "
-                    f"SELECT n, {extract} FROM object WHERE type IN ({','.join('?' * len(types))}) "
-                    f"AND ({present})", types)
-        for obj in self.subjects.values():  # Role traits: from the tree.
-            self._project(obj.attributes, self._keys[obj.id], self.role_traits(obj.id))
-        self.db.execute("COMMIT")
+        try:
+            for trait in self._projected_traits():
+                self.db.execute(f"DROP TABLE IF EXISTS {self._table(trait.name)}")
+            self._create_projections()
+            rows = self.db.execute(
+                "SELECT o.n, o.type, nullif(lower(hex(p.id)), ''), o.attributes FROM object o "
+                "LEFT JOIN object p ON p.n = o.parent").fetchall()
+            for n, type_name, parent, attributes in rows:
+                self._project(n, json.loads(attributes), self._traits_for(type_name, parent))
+            self.db.execute("COMMIT")
+        except BaseException:
+            self.db.execute("ROLLBACK")
+            raise
 
     # -- operations ---------------------------------------------------------------
 
     @contextmanager
-    def operation(self, name: str, author: str, undoes: int | None = None) -> Iterator[int]:
+    def operation(self, name: str, author: str, author_kind: str = "human",
+                  undoes: int | None = None) -> Iterator[int]:
         """Every write happens in one: a transaction, a name, an author."""
         if self._op is not None:
             raise EngineError("operations do not nest")
+        if author_kind not in AUTHOR_KINDS:
+            raise EngineError(f"unknown author kind {author_kind!r}")
         self.db.execute("BEGIN")
-        snapshot = (dict(self.subjects), {k: set(v) for k, v in self.children.items()}, dict(self._keys))
+        tree = (dict(self.subjects), dict(self.subject_keys),
+                {k: set(v) for k, v in self.children.items()})
         try:
             cursor = self.db.execute(
-                "INSERT INTO operation (at, author, name, undoes) VALUES (?, ?, ?, ?)",
-                (datetime.now(UTC).isoformat(timespec="seconds"), author, name, undoes))
+                "INSERT INTO operation (at, author, author_kind, name, undoes) VALUES (?, ?, ?, ?, ?)",
+                (datetime.now(UTC).isoformat(timespec="seconds"), author, author_kind, name, undoes))
             self._op = cursor.lastrowid
             yield self._op
             self.db.execute("COMMIT")
         except BaseException:
             self.db.execute("ROLLBACK")
-            self.subjects, self.children, self._keys = snapshot
+            self.subjects, self.subject_keys, self.children = tree
             raise
         finally:
             self._op = None
@@ -250,22 +313,20 @@ class Engine:
         self.db.execute("INSERT INTO event (op, kind, target, before, after) VALUES (?, ?, ?, ?, ?)",
                         (self._op, kind, target, _dump(before), _dump(after)))
 
+    def last_operation(self) -> int:
+        return self.db.execute("SELECT coalesce(max(id), 0) FROM operation").fetchone()[0]
+
     # -- reading ------------------------------------------------------------------
 
     def get(self, object_id: str) -> Obj | None:
         if object_id in self.subjects:
             return self.subjects[object_id]
-        try:
-            raw = bytes.fromhex(object_id)
-        except ValueError:
-            return None
         row = self.db.execute(
-            "SELECT o.n, o.type, nullif(lower(hex(p.id)), ''), o.attributes, o.rev FROM object o "
-            "LEFT JOIN object p ON p.n = o.parent WHERE o.id = ?", (raw,)).fetchone()
+            "SELECT o.type, nullif(lower(hex(p.id)), ''), o.attributes, o.rev FROM object o "
+            "LEFT JOIN object p ON p.n = o.parent WHERE o.id = ?", (_raw(object_id),)).fetchone()
         if row is None:
             return None
-        self._keys[object_id] = row[0]
-        return Obj(object_id, row[1], row[2], json.loads(row[3]), row[4])
+        return Obj(object_id, row[0], row[1], json.loads(row[2]), row[3])
 
     def links(self, nature: str, source: str | None = None, target: str | None = None) -> list[Link]:
         sql = ("SELECT l.n, l.nature, lower(hex(s.id)), lower(hex(t.id)), l.attributes FROM link l "
@@ -280,25 +341,49 @@ class Engine:
         return [Link(r[0], r[1], r[2], r[3], _load(r[4]) or {}) for r in self.db.execute(sql, args)]
 
     # -- the subject tree (prototypes) ----------------------------------------------
+    # The tree is small (hundreds, a few thousand nodes) and every role and
+    # delegated attribute is resolved along it: it is kept in memory.
 
-    def _remember(self, obj: Obj) -> None:
+    def _load_subjects(self) -> None:
+        self.subjects: dict[str, Obj] = {}
+        self.subject_keys: dict[str, int] = {}
+        self.children: dict[str | None, set[str]] = {}
+        if not self._subject_types:
+            return
+        marks = ",".join("?" * len(self._subject_types))
+        for row in self.db.execute(
+                f"SELECT o.n, lower(hex(o.id)), o.type, nullif(lower(hex(p.id)), ''), o.attributes, o.rev "
+                f"FROM object o LEFT JOIN object p ON p.n = o.parent WHERE o.type IN ({marks})",
+                sorted(self._subject_types)):
+            self._remember(Obj(row[1], row[2], row[3], json.loads(row[4]), row[5]), row[0])
+
+    def _remember(self, obj: Obj, n: int) -> None:
         old = self.subjects.get(obj.id)
         if old is not None:
             self.children.get(old.parent, set()).discard(obj.id)
         self.subjects[obj.id] = obj
+        self.subject_keys[obj.id] = n
         self.children.setdefault(obj.parent, set()).add(obj.id)
 
     def _forget(self, object_id: str) -> None:
         old = self.subjects.pop(object_id, None)
+        self.subject_keys.pop(object_id, None)
         if old is not None:
             self.children.get(old.parent, set()).discard(object_id)
 
-    def ancestors(self, node_id: str) -> list[Obj]:
-        chain, parent = [], self.subjects[node_id].parent
-        while parent is not None:
-            chain.append(self.subjects[parent])
-            parent = self.subjects[parent].parent
+    def lineage(self, node_id: str | None) -> list[Obj]:
+        """The node and its ancestors, nearest first; [] for None."""
+        chain = []
+        while node_id is not None:
+            node = self.subjects.get(node_id)
+            if node is None:
+                raise EngineError(f"{node_id} is not a subject")
+            chain.append(node)
+            node_id = node.parent
         return chain
+
+    def ancestors(self, node_id: str) -> list[Obj]:
+        return self.lineage(node_id)[1:]
 
     def descendants(self, node_id: str) -> set[str]:
         found, stack = {node_id}, [node_id]
@@ -308,22 +393,26 @@ class Engine:
                 stack.append(child)
         return found
 
-    def roles(self, node_id: str) -> list[tuple[str, Obj]]:
-        """Roles a node gets from its ancestors (a role applies below the node
-        that carries it), nearest first, with the node that carries it."""
-        found = []
-        for ancestor in self.ancestors(node_id):
-            for role in ancestor.attributes.get("roles", []):
+    def roles_below(self, parent: str | None) -> list[tuple[str, Obj]]:
+        """Roles a child of ``parent`` gets: those carried by ``parent`` and its
+        ancestors (a role applies below the node that carries it), nearest
+        first, each with the node that carries it."""
+        found: list[tuple[str, Obj]] = []
+        for node in self.lineage(parent):
+            for role in node.attributes.get("roles", []):
                 if role not in [r for r, _ in found]:
-                    found.append((role, ancestor))
+                    found.append((role, node))
         return found
+
+    def roles(self, node_id: str) -> list[tuple[str, Obj]]:
+        return self.roles_below(self.subjects[node_id].parent)
 
     def role_traits(self, node_id: str) -> list[str]:
         return [self.schema.roles[r].node_trait for r, _ in self.roles(node_id)]
 
     def lookup(self, node_id: str, name: str):
         """An attribute, delegated along the prototype chain (Self)."""
-        for node in [self.subjects[node_id], *self.ancestors(node_id)]:
+        for node in self.lineage(node_id):
             if name in node.attributes:
                 return node.attributes[name]
         return None
@@ -353,16 +442,14 @@ class Engine:
     # -- writing ------------------------------------------------------------------
 
     def _traits_for(self, type_name: str, parent: str | None) -> list[str]:
+        """The traits an object has by its type and, for a subject, by the
+        roles of the nodes above it."""
         traits = self.schema.type_traits(type_name)
-        if type_name in self._subject_types and parent is not None:
-            if parent not in self.subjects:
-                raise SchemaError(f"unknown parent {parent}")
-            probe = Obj("", type_name, parent, {}, 0)
-            self.subjects[""] = probe  # Its roles are those of a child of ``parent``.
-            try:
-                traits += [t for t in self.role_traits("") if t not in traits]
-            finally:
-                del self.subjects[""]
+        if type_name in self._subject_types:
+            for role, _ in self.roles_below(parent):
+                node_trait = self.schema.roles[role].node_trait
+                if node_trait not in traits:
+                    traits.append(node_trait)
         return traits
 
     def create(self, type_name: str, attributes: dict | None = None, parent: str | None = None,
@@ -370,19 +457,20 @@ class Engine:
         attributes = {k: v for k, v in (attributes or {}).items() if v is not None}
         if parent is not None and type_name not in self._subject_types:
             raise SchemaError("only subjects have a parent")
+        if parent is not None and parent not in self.subjects:
+            raise SchemaError(f"unknown parent {parent}")
         traits = self._traits_for(type_name, parent)
         self.schema.validate(type_name, attributes, traits)
         object_id = object_id or new_id()
+        parent_key = self.subject_keys[parent] if parent is not None else None
         cursor = self.db.execute(
             "INSERT INTO object (n, id, type, parent, attributes, rev) VALUES (?, ?, ?, ?, ?, 1)",
-            (_key, bytes.fromhex(object_id), type_name,
-             self._key(parent) if parent is not None else None, _dump(attributes)))
+            (_key, _raw(object_id), type_name, parent_key, _dump(attributes)))
         n = cursor.lastrowid
-        self._keys[object_id] = n
         self._event("create", n)
-        self._project(attributes, n, traits)
+        self._project(n, attributes, traits)
         if type_name in self._subject_types:
-            self._remember(Obj(object_id, type_name, parent, attributes, 1))
+            self._remember(Obj(object_id, type_name, parent, attributes, 1), n)
         return object_id
 
     def update(self, object_id: str, changes: dict, expected_rev: int | None) -> int:
@@ -405,17 +493,22 @@ class Engine:
         self.db.execute("UPDATE object SET attributes = ?, rev = ? WHERE n = ?",
                         (_dump(attributes), obj.rev + 1, n))
         self._event("update", n, before, after)
-        self._project(attributes, n, traits)
+        self._project(n, attributes, traits)
         if obj.id in self.subjects:
-            self._remember(Obj(obj.id, obj.type, obj.parent, attributes, obj.rev + 1))
-            for child in self.descendants(obj.id) - {obj.id}:  # Roles may have changed below.
-                self._project(self.subjects[child].attributes, self._keys[child], self.role_traits(child))
+            self._remember(Obj(obj.id, obj.type, obj.parent, attributes, obj.rev + 1), n)
+            # A change of roles changes the traits of every node below.
+            for child in self.descendants(obj.id) - {obj.id}:
+                node = self.subjects[child]
+                self._project(self.subject_keys[child], node.attributes,
+                              self._traits_for(node.type, node.parent))
         return obj.rev + 1
 
     def delete(self, object_id: str) -> None:
         obj = self.get(object_id)
         if obj is None:
             return
+        if object_id in (self.universe, self.space):
+            raise EngineError("the universe and its space are not deleted")
         if self.children.get(object_id):
             raise EngineError("a subject with children cannot be deleted")
         n = self._key(object_id)
@@ -425,9 +518,8 @@ class Engine:
         self.db.execute("DELETE FROM object WHERE n = ?", (n,))
         self._event("delete", n, {"id": object_id, "type": obj.type, "parent": obj.parent,
                                   "attributes": obj.attributes})
-        self._project(None, n, traits)
+        self._project(n, None, traits)
         self._forget(object_id)
-        self._keys.pop(object_id, None)
 
     def link(self, nature: str, source: str, target: str, attributes: dict | None = None,
              _key: int | None = None) -> int:
@@ -448,7 +540,7 @@ class Engine:
 
     # -- undo ---------------------------------------------------------------------
 
-    def undo(self, op_id: int, author: str) -> int:
+    def undo(self, op_id: int, author: str, author_kind: str = "human") -> int:
         """Replay an operation backwards, as a new operation. Keys are never
         reused, so a deleted object or link comes back with the same ones."""
         row = self.db.execute("SELECT name, undone_by FROM operation WHERE id = ?", (op_id,)).fetchone()
@@ -458,7 +550,7 @@ class Engine:
             raise EngineError(f"operation {op_id} is already undone")
         events = self.db.execute("SELECT kind, target, before FROM event WHERE op = ? "
                                  "ORDER BY seq DESC", (op_id,)).fetchall()
-        with self.operation(f"Annuler : {row[0]}", author, undoes=op_id) as new_op:
+        with self.operation(f"Annuler : {row[0]}", author, author_kind, undoes=op_id) as new_op:
             for kind, target, before in events:
                 before = _load(before)
                 if kind == "create":
@@ -473,6 +565,8 @@ class Engine:
                 elif kind == "unlink":
                     self.link(before["nature"], before["source"], before["target"],
                               before["attributes"], _key=target)
+                else:
+                    raise EngineError(f"unknown event kind {kind!r}")
             self.db.execute("UPDATE operation SET undone_by = ? WHERE id = ?", (new_op, op_id))
         return new_op
 
@@ -490,10 +584,16 @@ class Engine:
 
     def find(self, type_name: str, where: Iterable[tuple[str, str, object]] = (),
              tagged: Iterable[str] = (), order: str | None = None, descending: bool = False,
-             limit: int | None = None) -> list[str]:
+             limit: int | None = None, space: str | None = None) -> list[str]:
         """Objects of a type (or a subtype). ``where``: ("Trait.field", op, value),
         on indexed fields; ``tagged``: subject nodes, each meaning « linked to
-        this node or below it » (AND between them)."""
+        this node or below it » (AND between them).
+
+        ``space``: where the search happens. With one space, every object of
+        the universe is in it; this is where permeability will filter when
+        there are several (docs/05, A9)."""
+        if space is not None and space != self.space:
+            raise EngineError(f"unknown space {space}")
         joins, clauses, args = [], [], []
         aliases: dict[str, str] = {}
 
@@ -517,7 +617,9 @@ class Engine:
             clauses.append(f"{column(path)} {op.upper()} ?")
             args.append(value)
         for node in tagged:
-            targets = sorted(self._keys[t] for t in self.descendants(node))
+            if node not in self.subjects:
+                raise EngineError(f"{node} is not a subject")
+            targets = sorted(self.subject_keys[t] for t in self.descendants(node))
             clauses.append(f"o.n IN (SELECT source FROM link WHERE target IN "
                            f"({','.join('?' * len(targets))}) AND nature = 'tagged')")
             args += targets

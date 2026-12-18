@@ -39,7 +39,6 @@ def random_day(start=date(1950, 1, 1), end=date(2026, 12, 1)) -> str:
 
 def build(engine: Engine, n_photos: int) -> dict:
     with engine.operation("Préparer l'univers", "bench"):
-        space = engine.create("Space", {"name": "Mes photos"})
         people = engine.create("Tag", {"name": "Personnes", "roles": ["Personne"]})
         family = engine.create("Tag", {"name": "Famille"}, parent=people)
         friends = engine.create("Tag", {"name": "Amis"}, parent=people)
@@ -65,8 +64,7 @@ def build(engine: Engine, n_photos: int) -> dict:
                 file = engine.create("File", {"path": f"/photos/{i // 500}/IMG_{i:06}.jpg",
                                               "fingerprint": f"{random.getrandbits(128):032x}",
                                               "size": random.randint(1_000_000, 8_000_000)})
-                engine.link("represents", file, photo)
-                engine.link("participates", space, photo)
+                engine.link("represents", file, photo)  # Participation in the space: implicit (A9).
                 for subject in random.sample(subjects, 2):
                     engine.link("tagged", photo, subject)
     return dict(family=family, persons=persons, regions=regions, places_root=places_root)
@@ -85,7 +83,7 @@ def main() -> None:
     folder = Path(args.folder or tempfile.mkdtemp(prefix="photospaces-bench-"))
     folder.mkdir(parents=True, exist_ok=True)
     universe, cache = folder / "universe.db", folder / "cache.db"
-    for p in list(folder.glob("universe.db*")) + list(folder.glob("cache.db*")):
+    for p in list(folder.glob("universe.db*")) + list(folder.glob("cache.db*")):  # noqa: E501
         p.unlink()
 
     print(f"Dossier : {folder}\n\nConstruction ({args.photos} photos)")

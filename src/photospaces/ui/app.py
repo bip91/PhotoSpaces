@@ -8,10 +8,12 @@ from pathlib import Path
 
 def main(argv: list[str] | None = None) -> int:
     from PySide6.QtCore import QLocale, QSettings
-    from PySide6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication, QMessageBox
 
     from photospaces.core import CollectionStore, EditStore, Index, Library, ThumbnailCache
     from photospaces.core.collections import default_data_dir
+    from photospaces.core.thumbnails import default_cache_dir
+    from photospaces.engine import NewerUniverseError, default_backup_policy, open_universe
 
     from . import style
     from .gcguard import MainThreadGarbageCollector
@@ -29,9 +31,19 @@ def main(argv: list[str] | None = None) -> int:
     settings = QSettings()
     apply_font_size(int(settings.value("font_size", DEFAULT_FONT_SIZE)))
 
-    index = Index()
     data_dir = default_data_dir()
-    library = Library(index=index, collections=CollectionStore(data_dir), edits=EditStore(data_dir))
+    try:
+        engine = open_universe(data_dir, default_cache_dir())
+    except NewerUniverseError:
+        QMessageBox.critical(None, "Photothèque",
+                             "Cette photothèque a été enregistrée par une version plus récente "
+                             "du logiciel. Installez cette version pour l'ouvrir.")
+        return 1
+    backup_policy = default_backup_policy(data_dir)
+    _backup(engine, backup_policy)
+    index = Index()
+    library = Library(index=index, collections=CollectionStore(data_dir), edits=EditStore(data_dir),
+                      engine=engine)
     window = MainWindow(library, ThumbnailCache())
     geometry = settings.value("window/geometry")
     if geometry is not None:
@@ -48,6 +60,21 @@ def main(argv: list[str] | None = None) -> int:
         return app.exec()
     finally:
         index.close()
+        _backup(engine, backup_policy)
+        engine.close()
+
+
+def _backup(engine, policy) -> None:
+    """A failed backup must not stop the application, nor go unnoticed."""
+    from PySide6.QtWidgets import QMessageBox
+
+    from photospaces.engine import BackupError, maybe_backup
+
+    try:
+        maybe_backup(engine, policy)
+    except (BackupError, OSError) as error:
+        QMessageBox.warning(None, "Photothèque",
+                            f"La sauvegarde de la photothèque n'a pas pu être faite :\n{error}")
 
 
 if __name__ == "__main__":

@@ -31,7 +31,10 @@ def photo_schema() -> Schema:
         ObjectType("Tag", "Subject"),
         ObjectType("Container", None, ("Named",)),
         ObjectType("Album", "Container"),
-        ObjectType("Space", None, ("Named",)),  # An activity: « Famille », « Généalogie ».
+        # The universe is this computer; it holds the spaces, each an activity.
+        ObjectType("Universe", None, ("Named",)),
+        ObjectType("Space", None, ("Named",)),
+        ObjectType("PhotoLibrary", "Space"),  # « Photothèque »: the first kind of space.
         # Roles carried by subject nodes.
         Role("Personne", "Person", "Depicts"),
         Role("Lieu", "Place", "Located"),
