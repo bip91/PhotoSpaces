@@ -50,3 +50,26 @@ def test_undo_trash_and_selection(app, tmp_path):
     trash_dir = [k for k in snapshot_tree(tmp_path) if k not in before]
     assert all(k.startswith(".photospaces-trash") for k in trash_dir)
     assert {k: v for k, v in snapshot_tree(tmp_path).items() if k in before} == before
+
+
+def test_undo_star_through_the_engine_journal(app, tmp_path):
+    a = make_photo(tmp_path / "a.jpg")
+    library = Library()
+    library.open_folder(tmp_path)
+    controller = Controller(library)
+    repaints = []
+    controller.marks_changed.connect(lambda: repaints.append(1))
+
+    controller.set_favorite([a], True)
+    controller.set_favorite([a], True)  # Nothing changes: nothing to undo.
+    assert controller.undo_stack.count() == 1
+    controller.undo_stack.undo()
+    assert not library.is_favorite(a)
+    controller.undo_stack.redo()
+    assert library.is_favorite(a)
+    controller.undo_stack.undo()
+    assert not library.is_favorite(a) and len(repaints) == 4
+    # The journal only grows: import, mark, undo, redo (undo of the undo), undo.
+    names = [n for n, *_ in library.engine.history(library.get(a).id)][1:]
+    assert names == ["★ Préférées", "Annuler : ★ Préférées", "Refaire : ★ Préférées",
+                     "Annuler : ★ Préférées"]

@@ -8,7 +8,10 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 
-from photospaces.engine import Engine, forget, known_files, memory_universe, register, volume_for
+from photospaces.engine import (
+    Engine, current_author, forget, known_files, memory_universe, register, volume_for,
+)
+from photospaces.engine.engine import SYSTEM
 
 from .elements import Element, Kind, make_element
 from .collections import CollectionStore
@@ -18,6 +21,9 @@ from .paths import relative_to, within
 from .scan import iter_files
 from .selection import Selection
 from .trash import Trash, TrashEntry, TrashError
+
+
+FAVORITE = 5  # ★ of the POC: the top rating.
 
 
 @dataclass
@@ -46,7 +52,6 @@ class Library:
         self._elements: dict[Path, Element] = {}
         self._trashes: dict[Path, Trash] = {}
         self._pending_dates: set[Path] = set()
-        self.favorites: set[Path] = set()
         # Albums and rules; in memory only unless given a store with a folder.
         self.collections = collections if collections is not None else CollectionStore()
         # Edit recipes; the originals are never modified.
@@ -55,6 +60,7 @@ class Library:
         # plan). Without one, a universe in memory: one code path everywhere.
         self.engine = engine if engine is not None else memory_universe()
         self._volumes: dict[Path, str] = {}  # Opened folder → its volume.
+        self.author = current_author()  # Who the person's operations are by.
 
     # -- folders ------------------------------------------------------------
 
@@ -86,9 +92,9 @@ class Library:
                 self._elements[element.path] = element
                 if not date_read:
                     self._pending_dates.add(element.path)
-            self.favorites |= self.index.load_favorites(root)
         self._volumes[root] = volume_for(self.engine, root)
         self._identify(root)
+        self._take_up_poc_favorites(root)
         return root
 
     def refresh(
@@ -150,8 +156,6 @@ class Library:
             del self._elements[path]
         self._pending_dates.difference_update(gone)
         self.selection.uncheck(gone)
-        inside = within(root)
-        self.favorites = {p for p in self.favorites if not inside(p)}
 
     # -- identities (engine) ------------------------------------------------
     # Every file of an opened folder is represented by an element of the
@@ -185,6 +189,25 @@ class Library:
             forget(self.engine, volume, vanished)
         self._identify(root)
 
+    def ensure_identities(self, paths: Iterable[Path]) -> None:
+        """Register now the given files that have no identity yet: a mark set
+        while the folder is still being registered must not be lost."""
+        by_root: dict[Path, list[Path]] = {}
+        for path in paths:
+            element = self._elements.get(path)
+            if element is not None and element.id is None:
+                by_root.setdefault(element.root, []).append(path)
+        for root, pending in by_root.items():
+            self._register(root, pending)
+
+    def _register(self, root: Path, paths: list[Path]) -> None:
+        """One operation: the files get their elements in the universe."""
+        relative = relative_to(root)
+        created = register(self.engine, self._volumes[root],
+                           [(relative(p), self._elements[p].kind.value) for p in paths])
+        for path in paths:
+            self._elements[path] = replace(self._elements[path], id=created[relative(path)])
+
     def pending_identities(self, root: Path) -> list[Path]:
         """Files of the folder without an identity yet."""
         return sorted(p for p, e in self._elements.items() if e.root == root and e.id is None)
@@ -192,13 +215,8 @@ class Library:
     def register_identities(self, root: Path, limit: int | None = None) -> int:
         """Register up to ``limit`` new files (one operation); how many were."""
         pending = self.pending_identities(root)[:limit]
-        if not pending:
-            return 0
-        relative = relative_to(root)
-        created = register(self.engine, self._volumes[root],
-                           [(relative(p), self._elements[p].kind.value) for p in pending])
-        for path in pending:
-            self._elements[path] = replace(self._elements[path], id=created[relative(path)])
+        if pending:
+            self._register(root, pending)
         return len(pending)
 
     def root_of(self, path: Path) -> Path | None:
@@ -242,26 +260,52 @@ class Library:
             self.index.set_dates(recorded)
         return updated
 
-    # -- marks --------------------------------------------------------------
+    # -- marks (engine) -----------------------------------------------------
+    # ★ is the top rating of the element (trait Rateable, xmp:Rating 5): it
+    # belongs to the element, so it follows it through the trash, a restart,
+    # a change of the file's content (docs/05, migration step 2).
+
+    def rating(self, path: Path) -> int | None:
+        element = self._elements.get(path)
+        if element is None or element.id is None:
+            return None
+        obj = self.engine.get(element.id)
+        return obj.attributes.get("rating") if obj is not None else None
 
     def is_favorite(self, path: Path) -> bool:
-        return path in self.favorites
+        return self.rating(path) == FAVORITE
 
-    def set_favorite(self, paths: Iterable[Path], favorite: bool) -> None:
-        """The ★ mark. Kept through trash and restore."""
-        by_root: dict[Path, list[Path]] = {}
-        for path in paths:
-            root = self.root_of(path)
-            if root is None:
-                continue
-            by_root.setdefault(root, []).append(path)
-            if favorite:
-                self.favorites.add(path)
-            else:
-                self.favorites.discard(path)
-        if self.index is not None:
-            for root, items in by_root.items():
-                self.index.set_favorites(root, items, favorite)
+    def set_favorite(self, paths: Iterable[Path], favorite: bool) -> int | None:
+        """Mark or unmark ★, as one operation of the person. Returns the
+        operation (for undo), or None when nothing changed."""
+        paths = [p for p in paths if p in self._elements]
+        self.ensure_identities(paths)
+        rating = FAVORITE if favorite else None
+        changes = [self._elements[p].id for p in paths if self.rating(p) != rating]
+        if not changes:
+            return None
+        name = "★ Préférées" if favorite else "Retrait des ★"
+        with self.engine.operation(name, self.author) as op:
+            for element in changes:
+                obj = self.engine.get(element)
+                self.engine.update(element, {"rating": rating}, expected_rev=obj.rev)
+        return op
+
+    def _take_up_poc_favorites(self, root: Path) -> None:
+        """The POC kept ★ in the index (a cache). Taken up once per folder by
+        a system operation; the index is not read for them again, nor erased."""
+        key = f"poc_favorites_taken:{root}"
+        if self.index is None or self.engine.meta(key):
+            return
+        paths = [p for p in self.index.load_favorites(root) if p in self._elements]
+        self.ensure_identities(paths)
+        todo = [self._elements[p].id for p in paths if self.rating(p) != FAVORITE]
+        if todo:
+            with self.engine.operation(f"Reprise des ★ du POC : {root.name}", SYSTEM, "system"):
+                for element in todo:
+                    obj = self.engine.get(element)
+                    self.engine.update(element, {"rating": FAVORITE}, expected_rev=obj.rev)
+        self.engine.set_meta(key, "done")
 
     # -- trash --------------------------------------------------------------
 

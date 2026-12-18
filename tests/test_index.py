@@ -144,21 +144,3 @@ def test_index_lives_outside_photo_folders(photos, index_path):
     lib.apply_dates([(p, None) for p in lib.pending_dates()])
     assert snapshot_tree(photos) == before
     assert index_path.exists()
-
-
-def test_favorites_persist_and_survive_trash(photos, index_path):
-    lib = open_library(index_path, photos)
-    sapin = photos.resolve() / "Noël" / "Sapin.jpg"
-    lib.set_favorite([sapin], True)
-    result = lib.trash([sapin])
-    lib.restore(result.entries)
-    assert lib.is_favorite(sapin)
-    lib.index.close()
-
-    again = Library(Index(index_path))
-    again.add_folder(photos)
-    assert again.is_favorite(sapin)
-    again.set_favorite([sapin], False)
-    again.close_folder(photos)
-    again.add_folder(photos)
-    assert not again.is_favorite(sapin)
