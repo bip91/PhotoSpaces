@@ -11,7 +11,9 @@ values, each with the number of elements it would keep among those shown:
 - a leading « - » turns every suggestion into an exclusion.
 
 Facets live in ``FACETS``: a new kind of filter (people, places, albums…)
-is one more entry there, and appears in the suggestions by itself.
+is one more entry there, and appears in the suggestions by itself. Each is
+declared by a trait (docs/05): it is offered only if some element shown
+carries it (core/traits.py).
 
 Built once per list of elements, then each keystroke costs a few
 milliseconds on 10 000 elements.
@@ -31,6 +33,7 @@ from .search import (
     _KIND_WORDS, CollectionCriterion, Criterion, DateCriterion, ExtensionCriterion,
     FolderCriterion, KindCriterion, NameCriterion, NotCriterion, _fold, parse_term,
 )
+from .traits import APPLICATION
 
 MAX_PER_FACET = 4  # Free text: values shown per facet.
 MAX_VALUES = 50  # One facet chosen: values listed.
@@ -59,6 +62,7 @@ class Facet:
     values: Callable[[Suggester], list[Suggestion]] = lambda s: []
     free: Callable[[Suggester, str], Suggestion | None] | None = None
     in_free_text: bool = True  # Its values are offered for free text.
+    trait: str = APPLICATION  # The trait that declares it.
 
 
 def _value_text(suggestion: Suggestion) -> str:
@@ -99,21 +103,24 @@ def _name_free(s: Suggester, text: str) -> Suggestion | None:
 
 
 FACETS: list[Facet] = [
-    Facet("Dossier", ("dossier", "dossiers", "repertoire"), _folder_values),
-    Facet("Année", ("annee", "annees", "an", "date"), _year_values),
-    Facet("Mois", ("mois",), _month_values),
-    Facet("Type", ("type", "types", "format", "extension"), _type_values),
+    Facet("Dossier", ("dossier", "dossiers", "repertoire"), _folder_values, trait="Stored"),
+    Facet("Année", ("annee", "annees", "an", "date"), _year_values, trait="Datable"),
+    Facet("Mois", ("mois",), _month_values, trait="Datable"),
+    Facet("Type", ("type", "types", "format", "extension"), _type_values, trait="Stored"),
     Facet("Collection", ("collection", "collections", "album", "albums", "regle", "regles"),
-          _collection_values),
-    Facet("Nom", ("nom", "fichier"), free=_name_free, in_free_text=False),
+          _collection_values, trait="Member"),
+    Facet("Nom", ("nom", "fichier"), free=_name_free, in_free_text=False, trait="Stored"),
 ]
 
 
 class Suggester:
     def __init__(self, elements: list[Element],
-                 collections: list[CollectionCriterion] = ()) -> None:
-        """``collections``: criteria already bound to their photos."""
+                 collections: list[CollectionCriterion] = (),
+                 traits: frozenset[str] | None = None) -> None:
+        """``collections``: criteria already bound to their photos; ``traits``:
+        those of the elements (traits.element_traits), None for all."""
         self.elements = elements
+        self.facet_list = [f for f in FACETS if traits is None or f.trait in traits]
         self.collections = list(collections)
         self.names = [n.lower() if n.isascii() else _fold(n) for n in (e.name for e in elements)]
         self.kinds = Counter(e.kind for e in elements)
@@ -148,7 +155,7 @@ class Suggester:
         """The facets (whose name or a word starts with ``prefix``)."""
         folded = _fold(prefix)
         found = []
-        for facet in FACETS:
+        for facet in self.facet_list:
             if folded and not any(w.startswith(folded) for w in (_fold(facet.name),) + facet.words):
                 continue
             count = len(self.values(facet))
@@ -174,7 +181,7 @@ class Suggester:
         return found
 
     def _readings(self, term: str) -> list[Suggestion]:
-        facet, rest = _split_facet(term)
+        facet, rest = _split_facet(term, self.facet_list)
         if facet is not None:
             return self._complete(facet, rest)
         folded = _fold(term)
@@ -186,7 +193,7 @@ class Suggester:
         for word, kind in _KIND_WORDS.items():  # « vid » → Vidéos, before other values.
             if len(folded) >= 2 and word.startswith(folded) and self.kinds[kind]:
                 found.append(Suggestion(KindCriterion(kind), self.kinds[kind]))
-        for facet in FACETS:
+        for facet in self.facet_list:
             if facet.in_free_text:
                 matching = [v for v in self.values(facet) if folded in _value_text(v)]
                 found += matching[:MAX_PER_FACET]
@@ -206,12 +213,12 @@ def _values_word(count: int) -> str:
     return f"{count} valeur" if count <= 1 else f"{count} valeurs"
 
 
-def _split_facet(term: str) -> tuple[Facet | None, str]:
+def _split_facet(term: str, facets: list[Facet]) -> tuple[Facet | None, str]:
     """« Dossier : vac », « dossier:vac » → (Dossier, « vac »)."""
     m = re.match(r"\s*([^:]+?)\s*:\s*(.*)$", term)
     if m:
         word = _fold(m[1])
-        for facet in FACETS:
+        for facet in facets:
             if word == _fold(facet.name) or word in facet.words:
                 return facet, m[2]
     return None, term

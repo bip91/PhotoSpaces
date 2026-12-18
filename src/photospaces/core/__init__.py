@@ -17,6 +17,7 @@ from .search import (
     parse_term,
 )
 from .selection import Selection
+from . import traits
 from .thumbnails import ThumbnailCache
 from .trash import Trash, TrashEntry, TrashError
 from .views import (
@@ -37,5 +38,5 @@ __all__ = [
     "NameCriterion", "NotCriterion", "Query", "Recipe", "Resize",
     "RecentSource", "RefreshResult", "Selection", "ThumbnailCache", "Trash", "TrashEntry",
     "TrashError", "TrashResult", "TrashSource", "View", "group_by_day", "kind_for",
-    "parse_term",
+    "parse_term", "traits",
 ]

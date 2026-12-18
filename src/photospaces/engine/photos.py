@@ -29,9 +29,19 @@ def photo_schema() -> Schema:
         Trait("Place", (Field("latitude", "real"), Field("longitude", "real")),
               verbs=("Voir sur la carte",)),
         Trait("Located", verbs=("Voir sur la carte",)),
+        # Step 7: what the interface offers is declared by traits (core/traits.py
+        # gives each verb, filter and edit operation its trait).
+        Trait("Previewable", verbs=("Voir en grand",)),
+        Trait("Trashable", verbs=("Mettre à la corbeille",)),
+        Trait("Member", verbs=("Ajouter à un album", "Retirer de l'album")),
+        Trait("Locatable", (Field("latitude", "real"), Field("longitude", "real"))),
+        Trait("Checklist", verbs=("Tout cocher", "Inverser", "Tout décocher")),
+        Trait("Bin", verbs=("Tout remettre en place", "Vider la corbeille")),
+        Trait("Volumes", verbs=("Ouvrir un dossier",)),
+        Trait("Collecting", verbs=("Enregistrer la recherche",)),
         # Types.
-        ObjectType("Element"),
-        ObjectType("Media", "Element", ("Datable", "Rateable")),
+        ObjectType("Element", None, ("Previewable", "Trashable", "Member")),
+        ObjectType("Media", "Element", ("Datable", "Rateable", "Locatable")),
         ObjectType("Photo", "Media", ("Editable",)),
         ObjectType("Video", "Media"),
         ObjectType("Document", "Element"),
@@ -43,16 +53,16 @@ def photo_schema() -> Schema:
         ObjectType("Container", None, ("Named",)),
         ObjectType("Album", "Container"),
         ObjectType("SavedSearch", "Container", ("Searching",)),
-        ObjectType("Trash", "Container"),
+        ObjectType("Trash", "Container", ("Bin",)),
         # The space's standard containers (step 6): what the left column lists.
         ObjectType("Everything", "Container"),
-        ObjectType("Selection", "Container"),
+        ObjectType("Selection", "Container", ("Checklist",)),
         ObjectType("Recent", "Container", ("Recency",)),
         # The universe is the person's, the same from all their devices; it
         # holds the spaces, each oriented to an activity (docs/05, A11).
         ObjectType("Universe", None, ("Named",)),
         ObjectType("Space", None, ("Named",)),
-        ObjectType("PhotoLibrary", "Space"),  # « Photothèque »: the first kind of space.
+        ObjectType("PhotoLibrary", "Space", ("Volumes", "Collecting")),  # « Photothèque »: the first kind of space.
         # Roles carried by subject nodes.
         Role("Personne", "Person", "Depicts"),
         Role("Lieu", "Place", "Located"),

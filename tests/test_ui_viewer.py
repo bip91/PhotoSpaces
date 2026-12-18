@@ -124,3 +124,12 @@ def test_infos_tell_the_edit(viewer):
     controller.edit([paths[0]], lambda r: r.with_operation(Resize(1024)), "essai")
     big.show_panel("info")
     assert "Taille : réduite à 1 024 × 768 pixels" in big.info_panel.labels
+
+
+def test_infos_lists_the_traits_of_the_photo(viewer):
+    big, _, _ = viewer
+    big.panel_buttons["info"].click()
+    labels = big.info_panel.labels
+    assert "Préférée ★ : c'est une photo ou une vidéo" in labels
+    assert "Retouches : c'est une photo" in labels
+    assert "Fichier sur le disque : son fichier" in labels
