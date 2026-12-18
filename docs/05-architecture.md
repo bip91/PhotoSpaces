@@ -169,7 +169,22 @@ Un tag classe. S'il est placé sous un nœud porteur de rôle, il apporte aussi 
 | Identité | celle de l'objet | la sienne, liée par `derived_from` |
 | Contenu | attributs | une recette (paramètres) appliquée à l'original ; un fichier seulement à l'export |
 
-Un espace peut montrer une variante plutôt que l'original : « Généalogie » garde l'original intact, « Famille » montre la version restaurée. L'original n'est jamais modifié. Les retouches du POC (rangées par chemin dans `edits.json`) deviennent des variantes.
+Un espace peut montrer une variante plutôt que l'original : « Généalogie » garde l'original intact, « Famille » montre la version restaurée. L'original n'est jamais modifié.
+
+### Les retouches : quatre étages
+
+| Étage | Ce que c'est | Où ça vit | Nature |
+| --- | --- | --- | --- |
+| Original | le fichier, représenté par l'élément | volume | jamais modifié |
+| Recette | la chaîne de transformation en vigueur, ordonnée | univers (attribut) | ce qu'on applique |
+| Journal | l'histoire de la recette : qui l'a changée, quand, comment | univers (opérations) | ce qu'on annule ou consulte |
+| Résultat | les pixels de l'original passés par la recette | cache | reproductible, jetable |
+
+- **Arbre de transformations** : dupliquer crée une variante, autre élément lié par `derived_from` avec sa propre recette ; une variante de variante fait un arbre, chaque nœud avec son journal.
+- **Reproductibilité** : la clé d'un résultat est l'empreinte de l'original, la recette et la version de l'algorithme de chaque opération (une autre version de Pillow peut changer les pixels). Sans cette clé, pas de cache de résultats.
+- **Export = matérialisation** : un résultat envoyé ou enregistré ailleurs devient un vrai fichier, hors de l'univers ; ce n'est plus du cache. À trancher : l'univers garde-t-il la trace (tel original, telle recette, telle date, vers qui), utile pour « ce que j'ai déjà envoyé à la famille » ?
+
+**Décision (18/12/2026) : tout le système de retouche est à reprendre.** L'étape 4 a seulement mis la recette du POC dans l'univers (attribut `recipe` du trait `Editable` de la photo, sans variante) pour finir la migration. La reprise devra trancher : la recette sur l'élément lui-même ou toujours dans une variante ; l'arbre des variantes et ce qu'un espace montre ; la version des opérations et la clé du cache de résultats ; les vignettes (la grille montre encore l'original, seule la vue en grand applique la recette) ; l'export et sa trace ; l'ordre des opérations et leur catalogue au-delà de `Resize`.
 
 ## Liens
 
@@ -358,7 +373,42 @@ Hors de ce plan : la projection XMP et les divergences (lot 1, avec le test alle
 
 #### À faire, hors étapes
 
+- [ ] **Vignettes des photos retouchées** : la grille montre l'original ; le cache des vignettes devra tenir compte de la recette (même clé que les résultats). Avec la reprise des retouches.
 - [ ] **Fichier renommé ou déplacé hors de l'application** : aujourd'hui il reçoit une nouvelle identité, et l'élément d'origine, s'il est gardé parce que l'utilisateur y a travaillé, reste sans fichier. À reprendre avec les empreintes (lot 1) : retrouver l'élément, et savoir montrer un élément dont le fichier est introuvable.
+
+### Effets externes (modèle de l'étape 5, à valider)
+
+Jusqu'ici, une opération ne change que l'univers : tout tient dans une transaction SQLite, et l'annulation rejoue le journal. Mettre à la corbeille **déplace un fichier** : un effet hors de la base, que SQLite ne peut ni annuler ni rendre atomique avec la transaction. C'est la seule écriture permise dans les fichiers de l'utilisateur ; elle doit être aussi sûre que le reste.
+
+**Un effet est déclaré, vérifiable, réversible ou explicitement irréversible.**
+
+| | |
+| --- | --- |
+| Déclaration | un événement de kind `effect` dans l'opération : son type (`trash_move`, `trash_restore`, `trash_destroy`), ses paramètres (volume, chemin relatif d'origine, entrée de corbeille), son état (`pending`, `done`, `failed`) |
+| Exécution | par un gestionnaire d'effet enregistré par type, fourni par `core` au moteur au démarrage (le moteur ne connaît pas les fichiers et n'importe jamais `core`) : `apply`, `compensate`, `check` |
+| Vérifiable | `check` dit, en regardant le disque, si l'effet est fait, pas fait, ou dans un état inattendu (fichier ni à l'origine ni dans la corbeille) |
+| Réversible | `compensate` défait l'effet (remettre le fichier) ; l'annulation de l'opération l'appelle avant de rejouer les événements de la base |
+| Irréversible | `trash_destroy` (Vider la corbeille) n'a pas de compensation : l'opération est marquée irréversible, l'annulation la refuse, l'interface vide la pile d'annulation après confirmation (comme aujourd'hui) |
+
+**Ordre : intention d'abord, sur le principe d'un journal d'écriture anticipée.**
+
+1. Transaction 1 : l'opération et ses effets sont écrits à l'état `pending`.
+2. Les effets sont exécutés sur le disque, un par un.
+3. Transaction 2 : les événements de la base (lien vers la corbeille, retrait de la sélection…) et l'état `done` (ou `failed`) de chaque effet.
+
+Si l'application s'arrête entre 1 et 3 (coupure de courant, plantage), un effet `pending` est retrouvé au démarrage : `check` dit s'il a eu lieu ; on termine l'opération ou on l'abandonne, sans deviner. Une opération partielle (9 fichiers déplacés sur 10, le dixième en lecture seule) ne garde que ce qui a réussi ; les échecs sont rapportés, comme aujourd'hui.
+
+**Annulation** : compensation des effets en ordre inverse, puis événements de la base, en une nouvelle opération qui suit les mêmes trois temps. Si la compensation est impossible (volume débranché, un autre fichier a pris la place), l'annulation échoue proprement : rien n'est changé, la raison est dite à l'utilisateur.
+
+**La corbeille dans l'univers.**
+
+- « Dans la corbeille » devient un lien `in_trash` de l'élément vers le contenant `Trash` de l'espace (une corbeille logique par espace), porteur de la date et de l'entrée physique.
+- Le rangement physique ne change pas : dossier caché à la racine de chaque volume, géré par `core/trash.py`, avec son manifeste. Le manifeste devient la **projection physique** de la corbeille, sur le disque de l'utilisateur, utile si l'univers est perdu ; un écart entre les deux est une divergence signalée, jamais corrigée en silence.
+- L'élément garde son identité, ses ★, ses albums, sa recette pendant son séjour dans la corbeille.
+- Vider la corbeille détruit les fichiers et supprime les éléments et leurs liens dans la même opération (l'événement `delete` garde leur état complet dans le journal, pour l'histoire ; le fichier, lui, est perdu).
+- L'interface : `TrashCommand` et `RestoreCommand` disparaissent au profit d'`EngineCommand`, qui apprend à remettre aussi l'état de séance (la sélection d'avant le geste), puisque la sélection n'est pas dans l'univers.
+
+**À valider avant de coder** : l'intention d'abord (plutôt que l'effet d'abord, plus simple mais qui peut laisser un fichier déplacé sans trace dans l'univers) ; le manifeste gardé comme projection ; vider la corbeille supprime les éléments (plutôt que les garder sans fichier) ; une corbeille logique par espace.
 
 ## Points de conception qu'elle fait apparaître
 
