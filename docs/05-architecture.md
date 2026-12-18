@@ -218,7 +218,7 @@ Repris d'openspaces, adapté au poste :
 3. **L'annulation se déduit du journal** : la pile d'annulation de l'interface rejoue les événements à l'envers, au lieu d'une commande écrite pour chaque fonction.
 4. **Écriture optimiste** : chaque mise à jour porte la version lue ; en cas de conflit, refus.
 5. **Les attributs sont validés par le type** à chaque écriture.
-6. **Rien n'est écrit dans les fichiers de l'utilisateur**, sauf le déplacement vers la corbeille et, plus tard, la projection XMP avec test aller-retour.
+6. **L'original n'est jamais modifié.** Pendant la phase de test sur des photothèques réelles, rien n'est écrit dans les dossiers de photos, sauf le déplacement vers la corbeille. Le produit y écrira la projection XMP (fichiers `.xmp`, selon la politique du volume), une fois le test aller-retour en place.
 
 Ce qui n'est pas le travail de l'utilisateur reste un **cache jetable** à part : miniatures, index des fichiers, aperçus, vecteurs. On peut l'effacer sans rien perdre.
 

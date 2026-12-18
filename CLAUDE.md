@@ -13,7 +13,7 @@ Python 3.12 + PySide6 (Qt Widgets), Linux (GNOME, KDE) et Windows 11.
 
 ## Règles absolues
 
-- **Ne JAMAIS modifier les fichiers de l'utilisateur.** Seule exception : les déplacer vers la corbeille interne restaurable. Toute autre écriture se fait dans le cache utilisateur, ou dans le dossier de données de l'application pour ce qui est le travail de l'utilisateur et ne doit pas se perdre (collections ; décidé le 2026-12-13). Jamais dans les dossiers de photos.
+- **Ne JAMAIS modifier les fichiers de l'utilisateur.** Seule exception : les déplacer vers la corbeille interne restaurable. Toute autre écriture se fait dans le cache utilisateur, ou dans le dossier de données de l'application pour ce qui est le travail de l'utilisateur et ne doit pas se perdre (collections ; décidé le 2026-12-13). Jamais dans les dossiers de photos. Cette dernière interdiction est une règle de la phase actuelle, pas du produit : on teste sur de vraies photothèques, avec du volume (précisé le 2026-12-18). Le produit écrira dans les dossiers de photos (fichiers `.xmp`, selon la politique du volume), une fois le test aller-retour en place ; l'original, lui, n'est jamais modifié.
 - **Seul « Vider la corbeille » détruit**, toujours avec confirmation.
 - Aucune écriture dans les fichiers de l'utilisateur sans test aller-retour automatique.
 
