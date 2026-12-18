@@ -41,6 +41,7 @@ def photo_schema() -> Schema:
         ObjectType("Container", None, ("Named",)),
         ObjectType("Album", "Container"),
         ObjectType("SavedSearch", "Container", ("Searching",)),
+        ObjectType("Trash", "Container"),
         # The universe is the person's, the same from all their devices; it
         # holds the spaces, each oriented to an activity (docs/05, A11).
         ObjectType("Universe", None, ("Named",)),

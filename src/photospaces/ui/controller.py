@@ -62,60 +62,35 @@ class SelectionCommand(_AppliedCommand):
         self.controller.selection_changed.emit()
 
 
-class TrashCommand(_AppliedCommand):
-    def __init__(self, controller: Controller, entries: list[TrashEntry], selection_before) -> None:
-        super().__init__(f"Corbeille ({plural(len(entries), 'élément')})")
-        self.controller = controller
-        self.entries = entries
-        self.paths = [e.original for e in entries]
-        self.selection_before = selection_before
-
-    def do(self) -> None:
-        self.entries = self.controller.library.trash(self.paths).entries
-        self.controller.content_changed.emit()
-
-    def undo(self) -> None:
-        lib = self.controller.library
-        lib.restore(self.entries)
-        lib.selection.restore(self.selection_before)
-        self.controller.content_changed.emit()
-
-
-class RestoreCommand(_AppliedCommand):
-    def __init__(self, controller: Controller, paths: list[Path]) -> None:
-        super().__init__(f"Restauration ({plural(len(paths), 'élément')})")
-        self.controller, self.paths = controller, paths
-        self.entries: list[TrashEntry] = []
-
-    def do(self) -> None:
-        self.controller.library.restore(self.entries)
-        self.controller.content_changed.emit()
-
-    def undo(self) -> None:
-        self.entries = self.controller.library.trash(self.paths).entries
-        self.controller.content_changed.emit()
-
-
 class EngineCommand(_AppliedCommand):
     """An operation of the engine on the undo stack. Undo and redo replay
-    the engine's journal (docs/05): a migrated feature needs no command of
-    its own. ``changed``: the signal that tells the window what to repaint."""
+    the engine's journal (docs/05), external effects included (files moved
+    back): a migrated feature needs no command of its own. ``changed``: the
+    signal that tells the window what to repaint. ``selection_before``: the
+    session's selection, not in the universe, put back on undo."""
 
-    def __init__(self, controller: Controller, operation: int, text: str, changed) -> None:
+    def __init__(self, controller: Controller, operation: int, text: str, changed,
+                 selection_before=None) -> None:
         super().__init__(text)
         self.controller, self.operation, self.changed = controller, operation, changed
+        self.selection_before = selection_before
         self.undone_by: int | None = None
 
     def undo(self) -> None:
         lib = self.controller.library
-        self.undone_by = lib.engine.undo(self.operation, lib.author, name=f"Annuler : {self.text()}")
+        self.undone_by = lib.undo_operation(self.operation, f"Annuler : {self.text()}")
+        if self.selection_before is not None:
+            lib.selection.restore(self.selection_before)
+            self.controller.selection_changed.emit()
         self.changed.emit()
 
     def do(self) -> None:
         # Redo is the undo of the undo: a new operation, the journal only grows.
         lib = self.controller.library
-        self.operation = lib.engine.undo(self.undone_by, lib.author, name=f"Refaire : {self.text()}")
+        self.operation = lib.undo_operation(self.undone_by, f"Refaire : {self.text()}")
         self.undone_by = None
+        if self.selection_before is not None:
+            self.controller.selection_changed.emit()
         self.changed.emit()
 
 
@@ -188,18 +163,22 @@ class Controller(QObject):
     def trash(self, paths: Iterable[Path]) -> TrashResult:
         before = self.library.selection.snapshot()
         result = self.library.trash(list(paths))
-        if result.entries:
-            self.undo_stack.push(TrashCommand(self, result.entries, before))
+        if result.operation is not None:
+            self.undo_stack.push(EngineCommand(self, result.operation,
+                                               f"Corbeille ({plural(len(result.entries), 'élément')})",
+                                               self.content_changed, before))
             self.content_changed.emit()
             self.selection_changed.emit()
         return result
 
     def restore(self, entries: list[TrashEntry]) -> list[Path]:
-        paths = self.library.restore(entries)
-        if paths:
-            self.undo_stack.push(RestoreCommand(self, paths))
+        result = self.library.restore_entries(entries)
+        if result.operation is not None:
+            self.undo_stack.push(EngineCommand(self, result.operation,
+                                               f"Restauration ({plural(len(result.paths), 'élément')})",
+                                               self.content_changed))
             self.content_changed.emit()
-        return paths
+        return result.paths
 
     def set_favorite(self, paths: Iterable[Path], favorite: bool) -> None:
         operation = self.library.set_favorite(list(paths), favorite)
