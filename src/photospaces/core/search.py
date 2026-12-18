@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import calendar
 import re
-import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import date
@@ -18,6 +17,7 @@ from enum import StrEnum
 from pathlib import Path
 
 from .elements import Element, Kind
+from .folding import fold
 from .paths import is_within
 
 
@@ -37,19 +37,20 @@ MONTHS_FR = (
 KIND_LABELS_FR = {Kind.PHOTO: "Photos", Kind.VIDEO: "Vidéos", Kind.OTHER: "Autres fichiers"}
 
 
-def _fold(text: str) -> str:
-    """Lower case, without accents."""
-    decomposed = unicodedata.normalize("NFKD", text.casefold())
-    return "".join(c for c in decomposed if not unicodedata.combining(c))
+_fold = fold  # Kept for the modules that use it.
 
 
 @dataclass(frozen=True, slots=True)
 class NameCriterion:
     text: str
+    folded: str = field(init=False, repr=False, compare=False)
     family = Family.NAME
 
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "folded", fold(self.text))
+
     def matches(self, element: Element) -> bool:
-        return _fold(self.text) in _fold(element.name)
+        return self.folded in element.folded_name
 
     @property
     def label(self) -> str:
@@ -65,7 +66,7 @@ class DateCriterion:
     family = Family.DATE
 
     def matches(self, element: Element) -> bool:
-        return self.start <= element.date.date() <= self.end
+        return self.start.toordinal() <= element.day <= self.end.toordinal()
 
     @property
     def label(self) -> str:
@@ -157,7 +158,7 @@ class ExtensionCriterion:
     family = Family.KIND
 
     def matches(self, element: Element) -> bool:
-        return extension_of(element) == self.extension
+        return element.extension == self.extension
 
     @property
     def label(self) -> str:
@@ -166,7 +167,7 @@ class ExtensionCriterion:
 
 def extension_of(element: Element) -> str:
     """The extension the user sees (the name, not the trash's stored path)."""
-    return Path(element.name).suffix.lower()
+    return element.extension
 
 
 Criterion = (NameCriterion | DateCriterion | FolderCriterion | KindCriterion
@@ -202,14 +203,37 @@ class Query:
         return Query(tuple(bound(c) for c in self.criteria))
 
     def matches(self, element: Element) -> bool:
-        families: dict[Family, bool] = {}
+        return self.predicate()(element)
+
+    def predicate(self) -> Callable[[Element], bool]:
+        """The query made into one test, to run on many elements: the
+        criteria are grouped by family once, not for each element (AND
+        between families, OR within one, an exclusion removes)."""
+        families: dict[Family, list] = {}
+        excluded = []
         for criterion in self.criteria:
             if isinstance(criterion, NotCriterion):
-                if criterion.matches(element):
+                excluded.append(criterion.inner.matches)
+            else:
+                families.setdefault(criterion.family, []).append(criterion.matches)
+        groups = list(families.values())
+        if not groups and not excluded:
+            return lambda element: True
+        if len(groups) == 1 and len(groups[0]) == 1 and not excluded:
+            return groups[0][0]  # One criterion (a rule, often): its own test, no wrapper.
+
+        def test(element: Element) -> bool:
+            for group in groups:
+                for matches in group:
+                    if matches(element):
+                        break
+                else:
                     return False
-                continue
-            families[criterion.family] = families.get(criterion.family, False) or criterion.matches(element)
-        return all(families.values())
+            for matches in excluded:
+                if matches(element):
+                    return False
+            return True
+        return test
 
 
 _KIND_WORDS = {

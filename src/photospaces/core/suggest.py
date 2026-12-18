@@ -26,6 +26,8 @@ import re
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date
+from operator import attrgetter
 from pathlib import Path
 
 from .elements import Element, Kind
@@ -42,7 +44,7 @@ MAX_VALUES = 50  # One facet chosen: values listed.
 @dataclass(frozen=True, slots=True)
 class Suggestion:
     criterion: Criterion | None  # None: a facet to complete (see ``fill``).
-    count: int  # Elements matched; for a facet, its number of values.
+    count: int | None  # Elements matched (None: not counted, a rule); for a facet, its number of values.
     detail: str = ""  # Shown after the label, e.g. the parent of a folder.
     fill: str = ""  # A facet: the text to put in the field, « Dossier : ».
     label: str = ""
@@ -91,10 +93,13 @@ def _type_values(s: Suggester) -> list[Suggestion]:
 
 
 def _collection_values(s: Suggester) -> list[Suggestion]:
-    """Albums and rules holding some of the photos shown, fullest first."""
+    """Albums holding some of the photos shown, fullest first, then the rules,
+    not counted: a rule's count is a whole search, made when it is chosen."""
     paths = {e.path for e in s.elements}
-    found = [Suggestion(c, len(c.members & paths)) for c in s.collections]
-    return sorted((f for f in found if f.count), key=lambda f: (-f.count, f.criterion.name.lower()))
+    albums = [Suggestion(c, len(c.members & paths)) for c in s.collections if c.is_album]
+    albums = sorted((a for a in albums if a.count), key=lambda a: (-a.count, a.criterion.name.lower()))
+    rules = sorted((c for c in s.collections if not c.is_album), key=lambda c: c.name.lower())
+    return albums + [Suggestion(c, None) for c in rules]
 
 
 def _name_free(s: Suggester, text: str) -> Suggestion | None:
@@ -117,21 +122,28 @@ class Suggester:
     def __init__(self, elements: list[Element],
                  collections: list[CollectionCriterion] = (),
                  traits: frozenset[str] | None = None) -> None:
-        """``collections``: criteria already bound to their photos; ``traits``:
+        """``collections``: album criteria bound to their photos, rule criteria
+        (not bound: not counted); ``traits``:
         those of the elements (traits.element_traits), None for all."""
         self.elements = elements
         self.facet_list = [f for f in FACETS if traits is None or f.trait in traits]
         self.collections = list(collections)
-        self.names = [n.lower() if n.isascii() else _fold(n) for n in (e.name for e in elements)]
-        self.kinds = Counter(e.kind for e in elements)
-        self.extensions = Counter(os.path.splitext(e.name)[1].lower() for e in elements)
+        # One pass per field, reading what each element already holds
+        # (Element's worked-out fields); dates are counted by day, then the
+        # few distinct days are carried to their month and year.
+        self.names = list(map(attrgetter("folded_name"), elements))
+        self.kinds = Counter(map(attrgetter("kind"), elements))
+        self.extensions = Counter(map(attrgetter("extension"), elements))
         self.extensions.pop("", None)
-        dates = [e.date for e in elements]
-        self.years = Counter(d.year for d in dates)
-        self.months = Counter((d.year, d.month) for d in dates)
+        self.years: Counter[int] = Counter()
+        self.months: Counter[tuple[int, int]] = Counter()
+        for day, n in Counter(map(attrgetter("day"), elements)).items():
+            d = date.fromordinal(day)
+            self.years[d.year] += n
+            self.months[(d.year, d.month)] += n
         # Count per direct folder (by text: cheap), then carry up to the root
         # over the few distinct folders only.
-        direct = Counter((os.path.dirname(str(e.path)), e.root) for e in elements)
+        direct = Counter(zip(map(attrgetter("folder_text"), elements), map(attrgetter("root"), elements)))
         self.folders: Counter[Path] = Counter()
         for (folder_text, root), n in direct.items():
             folder = Path(folder_text)

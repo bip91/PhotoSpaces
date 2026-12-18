@@ -7,10 +7,12 @@ photo, video or other. Non-image files are never hidden.
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
+
+from .folding import fold
 
 
 class Kind(StrEnum):
@@ -52,6 +54,10 @@ class Element:
     ``path`` is where the file currently is; ``name`` is what the user sees
     (it differs from ``path.name`` for a file stored in the trash). ``id`` is
     the element's identity in the universe (engine), None until registered.
+
+    The last fields are worked out once, when the element is made (``replace``
+    makes them again): a search over 50 000 elements reads them instead of
+    recomputing them for each element (tools/bench_search.py).
     """
 
     path: Path
@@ -63,11 +69,26 @@ class Element:
     added: float
     taken_at: datetime | None = None
     id: str | None = None
+    # Worked out from the fields above.
+    date: datetime = field(init=False, repr=False, compare=False)  # Capture date, else modification.
+    day: int = field(init=False, repr=False, compare=False)  # ``date``'s ordinal day.
+    sort_key: tuple[float, str] = field(init=False, repr=False, compare=False)  # By date, then name.
+    folded_name: str = field(init=False, repr=False, compare=False)  # ``fold(name)``.
+    extension: str = field(init=False, repr=False, compare=False)  # Of ``name``, lower case, with its dot.
+    folder_text: str = field(init=False, repr=False, compare=False)  # ``str(folder)``.
 
-    @property
-    def date(self) -> datetime:
-        """Capture date when known, modification date otherwise."""
-        return self.taken_at or datetime.fromtimestamp(self.mtime)
+    def __post_init__(self) -> None:
+        moment = self.taken_at or datetime.fromtimestamp(self.mtime)
+        day = moment.toordinal()
+        seconds = day * 86400 + moment.hour * 3600 + moment.minute * 60 + moment.second \
+            + moment.microsecond / 1e6
+        _set = object.__setattr__
+        _set(self, "date", moment)
+        _set(self, "day", day)
+        _set(self, "sort_key", (seconds, self.name))
+        _set(self, "folded_name", fold(self.name))
+        _set(self, "extension", os.path.splitext(self.name)[1].lower())
+        _set(self, "folder_text", os.path.dirname(str(self.path)))
 
     @property
     def folder(self) -> Path:

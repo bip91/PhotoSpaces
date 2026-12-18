@@ -15,6 +15,7 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from operator import attrgetter
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -53,7 +54,7 @@ class Entry:
     key: str
     label: str
     source: Source
-    count: int
+    count: int | None  # None: not counted (a rule: its photos are looked for when chosen).
     sort: str = ""
     icon: str | None = None  # A name the interface knows how to draw.
     tooltip: str = ""
@@ -145,16 +146,24 @@ def _collection(library: Library, obj: Obj) -> list[Entry]:
         return []
     source = CollectionSource(collection.id, collection.name)
     album = collection.is_album
-    return [Entry(source.key, collection.name, source, len(list(source.elements(library))),
+    # A rule is not counted here: its count is a whole search, and the column
+    # is rebuilt after every change (10 rules over 50 000 photos: 0,2 s). Its
+    # photos are looked for when it is chosen (decided 2026-12-19).
+    count = len(library.elements_of(collection.members)) if album else None
+    return [Entry(source.key, collection.name, source, count,
                   sort=collection.name.casefold(), icon="album" if album else "rule",
-                  tooltip="Album" if album else "Règle : se remplit toute seule",
+                  tooltip="Album" if album else
+                  "Règle : se remplit toute seule. Choisissez-la pour voir ses photos.",
                   verbs=("rename", "delete"))]
 
 
 def folder_tree(library: Library) -> tuple[dict[Path, int], dict[Path, set[Path]]]:
     """Elements per folder (subfolders included) and subfolders of each folder,
     in one pass over the elements: the column is rebuilt often."""
-    direct = Counter(e.folder for e in library.elements())
+    # By text first (Element.folder_text): one Path per distinct folder, not
+    # per element (50 000 elements: 0,6 s → a few ms, tools/bench_search.py).
+    by_text = Counter(map(attrgetter("folder_text"), library.elements()))
+    direct = {Path(text): n for text, n in by_text.items()}
     counts: dict[Path, int] = {}
     children: dict[Path, set[Path]] = {}
     for root in library.roots:
