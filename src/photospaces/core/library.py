@@ -9,21 +9,23 @@ from datetime import datetime
 from pathlib import Path
 
 from photospaces.engine import (
-    Engine, current_author, forget, known_files, memory_universe, register, volume_for,
+    EffectError, Engine, current_author, forget, known_files, memory_universe, register, volume_for,
 )
-from photospaces.engine.engine import SYSTEM
+from photospaces.engine.engine import HOLDS, SYSTEM
 
-from .elements import Element, Kind, make_element
+from .elements import Element, Kind, kind_for, make_element
 from .collections import CollectionKind, CollectionStore, read_poc_collections
 from .edits import EditStore, read_poc_edits
 from .index import Index
 from .paths import relative_to, within
-from .scan import iter_files
+from .scan import TRASH_DIR_NAME, iter_files
 from .selection import Selection
 from .trash import Trash, TrashEntry, TrashError
+from .trash_effects import TRASH_DESTROY, TRASH_MOVE, TrashDestroy, TrashMove
 
 
 FAVORITE = 5  # ★ of the POC: the top rating.
+IN_TRASH = "in_trash"  # Element → the space's Trash, while its file is in a trash folder.
 
 
 @dataclass
@@ -37,6 +39,13 @@ class RefreshResult:
 class TrashResult:
     entries: list[TrashEntry] = field(default_factory=list)
     failed: list[tuple[Path, str]] = field(default_factory=list)
+    operation: int | None = None  # For undo; None if nothing moved.
+
+
+@dataclass
+class RestoreResult:
+    paths: list[Path] = field(default_factory=list)
+    operation: int | None = None
 
 
 class Library:
@@ -63,6 +72,10 @@ class Library:
         # The POC's data folder: what it kept there is taken up once.
         self._poc_data = poc_data
         self._take_up_poc_collections()
+        # The trash moves files: external effects of the engine's operations.
+        self.engine.register_effect(TRASH_MOVE, TrashMove(self))
+        self.engine.register_effect(TRASH_DESTROY, TrashDestroy(self))
+        self.trash_divergences: list[str] = []  # Universe and trash manifests disagree.
 
     # -- folders ------------------------------------------------------------
 
@@ -95,6 +108,8 @@ class Library:
                 if not date_read:
                     self._pending_dates.add(element.path)
         self._volumes[root] = volume_for(self.engine, root)
+        self.engine.recover()  # Effects interrupted on this volume, now that it is here.
+        self._take_up_trash(root)
         self._identify(root)
         self._take_up_poc_favorites(root)
         return root
@@ -187,7 +202,8 @@ class Library:
         volume = self._volumes[root]
         relative = relative_to(root)
         present = {relative(p) for p in seen}
-        present |= {relative(e.original) for e in self._trashes[root].entries()}
+        trash_prefix = TRASH_DIR_NAME + "/"
+        present |= {p for p in known_files(self.engine, volume) if p.startswith(trash_prefix)}
         vanished = [p for p in known_files(self.engine, volume) if p not in present]
         if vanished:
             forget(self.engine, volume, vanished)
@@ -369,56 +385,242 @@ class Library:
 
     # -- trash --------------------------------------------------------------
 
+    # The trash (docs/05, « Effets externes », migration step 5): moving a
+    # file is an external effect of an operation; « in the trash » is a link
+    # to the space's Trash; the element keeps its identity, ★, albums and
+    # recipe. Its File says where the file physically is (in the trash
+    # folder); the link keeps where it came from.
+
+    def trash_of(self, root: Path) -> Trash:
+        return self._trashes[root]
+
+    def _trash_container(self) -> str:
+        """The space's Trash, created the first time (inside an operation)."""
+        for link in self.engine.links(HOLDS, source=self.engine.space):
+            if self.engine.get(link.target).type == "Trash":
+                return link.target
+        trash = self.engine.create("Trash", {"name": "Corbeille"})
+        self.engine.link(HOLDS, self.engine.space, trash)
+        return trash
+
+    def _in_trash(self) -> list[tuple[int, str, dict]]:
+        """(link, element, attributes) of everything in the trash, every volume."""
+        return [(link.id, link.source, link.attributes) for link in self.engine.links(IN_TRASH)]
+
+    def _trash_entry(self, root: Path, attributes: dict) -> TrashEntry:
+        return TrashEntry(attributes["entry"], root.joinpath(*attributes["path"].split("/")),
+                          self._trashes[root].folder / attributes["stored"],
+                          datetime.fromisoformat(attributes["trashed_at"]))
+
+    def _root_of_volume(self, volume: str) -> Path | None:
+        return next((r for r, v in self._volumes.items() if v == volume), None)
+
+    def _move_file_record(self, files: dict, from_path: str, to_path: str) -> None:
+        """``files``: ``known_files`` of the volume, read once per operation."""
+        file = files[from_path].file
+        obj = self.engine.get(file)
+        self.engine.update(file, {"path": to_path}, expected_rev=obj.rev)
+
     def trash(self, paths: Iterable[Path]) -> TrashResult:
-        """Move files to their root's trash. They leave every view but the trash,
-        and the selection."""
+        """Move files to their volume's trash, as one operation. They leave
+        every view but the trash, and the selection."""
         result = TrashResult()
+        items = []
         for path in paths:
             root = self.root_of(path)
-            if root is None:
+            if root is None or path not in self._elements:
                 result.failed.append((path, "hors des dossiers ouverts"))
+            else:
+                items.append((path, root))
+        if not items:
+            return result
+        self.ensure_identities([p for p, _ in items])
+        effects = [(TRASH_MOVE, "apply", {"volume": self._volumes[root], "path": relative_to(root)(path)})
+                   for path, root in items]
+
+        def record(done) -> None:
+            trash = self._trash_container()
+            files = {v: known_files(self.engine, v) for v in {o.result["volume"] for o in done}}
+            for outcome in done:
+                path, root = items[outcome.index]
+                moved = outcome.result
+                self.engine.link(IN_TRASH, self._elements[path].id, trash, moved)
+                self._move_file_record(files[moved["volume"]], moved["path"],
+                                       f"{TRASH_DIR_NAME}/{moved['stored']}")
+
+        operation, outcomes = self.engine.perform("Mettre à la corbeille", self.author, "human",
+                                                  effects, record)
+        for outcome in outcomes:
+            path, root = items[outcome.index]
+            if not outcome.ok:
+                result.failed.append((path, outcome.reason))
                 continue
-            try:
-                entry = self._trashes[root].put(path)
-            except TrashError as error:
-                result.failed.append((path, str(error)))
-                continue
-            self._elements.pop(entry.original, None)
-            self._pending_dates.discard(entry.original)
-            self.selection.set_checked(entry.original, False)
-            result.entries.append(entry)
-        if self.index is not None and result.entries:
-            self.index.remove(e.original for e in result.entries)
+            result.entries.append(self._trash_entry(root, outcome.result))
+            self._elements.pop(path, None)
+            self._pending_dates.discard(path)
+            self.selection.set_checked(path, False)
+        if result.entries:
+            result.operation = operation
+            if self.index is not None:
+                self.index.remove(e.original for e in result.entries)
         return result
 
     def restore(self, entries: Iterable[TrashEntry]) -> list[Path]:
-        restored = []
-        for entry in entries:
-            root = self.root_of(entry.original)
-            if root is None:
-                raise TrashError(f"{entry.original} n'est plus dans un dossier ouvert")
-            path = self._trashes[root].restore(entry.id)
+        return self.restore_entries(entries).paths
+
+    def restore_entries(self, entries: Iterable[TrashEntry]) -> RestoreResult:
+        """Put files back where they were, as one operation, all or nothing
+        (never over an existing file)."""
+        wanted = {e.id for e in entries}
+        found = [(link, element, attributes) for link, element, attributes in self._in_trash()
+                 if attributes["entry"] in wanted]
+        if len(found) != len(wanted):
+            raise TrashError("Élément de corbeille inconnu de la photothèque")
+        if not found:
+            return RestoreResult()
+        effects = [(TRASH_MOVE, "compensate", attributes) for _, _, attributes in found]
+
+        def record(done) -> None:
+            files = {v: known_files(self.engine, v) for v in {a["volume"] for _, _, a in found}}
+            for outcome in done:
+                link, _, attributes = found[outcome.index]
+                self.engine.unlink(link)
+                self._move_file_record(files[attributes["volume"]],
+                                       f"{TRASH_DIR_NAME}/{attributes['stored']}", attributes["path"])
+
+        try:
+            operation, _ = self.engine.perform("Restaurer", self.author, "human", effects, record,
+                                               all_or_nothing=True)
+        except EffectError as error:
+            raise TrashError(str(error)) from error
+        paths = []
+        for _, _, attributes in found:
+            root = self._root_of_volume(attributes["volume"])
+            path = self._trash_entry(root, attributes).original
             self._elements[path] = make_element(path, root)
-            self._identify(root)  # The universe kept its identity.
-            element = self._elements[path]
-            if self.index is not None:
-                self.index.upsert([element])
-            restored.append(path)
-        return restored
+            paths.append(path)
+        for root in {self._root_of_volume(a["volume"]) for _, _, a in found}:
+            self._identify(root)  # The universe kept their identity.
+        if self.index is not None:
+            self.index.upsert([self._elements[p] for p in paths])
+        return RestoreResult(paths, operation)
 
     def trashed(self) -> list[tuple[TrashEntry, Element]]:
-        """Trash content, as elements pointing at the stored files."""
+        """Trash content of the volumes that are here, as elements pointing
+        at the stored files."""
         items = []
-        for root, trash in self._trashes.items():
-            for entry in trash.entries():
-                if entry.stored.exists():
-                    element = make_element(entry.stored, root, name=entry.original.name)
-                    items.append((entry, element))
+        for _, element_id, attributes in self._in_trash():
+            root = self._root_of_volume(attributes["volume"])
+            if root is None:
+                continue
+            entry = self._trash_entry(root, attributes)
+            if entry.stored.exists():
+                element = replace(make_element(entry.stored, root, name=entry.original.name), id=element_id)
+                items.append((entry, element))
         return items
 
     def trash_count(self) -> int:
-        return sum(len(trash) for trash in self._trashes.values())
+        return sum(1 for _, _, a in self._in_trash() if self._root_of_volume(a["volume"]) is not None)
 
     def empty_trash(self) -> int:
-        """« Vider la corbeille »: destructive. The UI must confirm first."""
-        return sum(trash.empty() for trash in self._trashes.values())
+        """« Vider la corbeille »: destructive, irreversible. The UI must
+        confirm first. The files are destroyed; their elements and links go
+        too (the journal keeps their last state, for history). What is in
+        the trash of a volume that is not here stays."""
+        found = [(link, element, a) for link, element, a in self._in_trash()
+                 if self._root_of_volume(a["volume"]) is not None]
+        if not found:
+            return 0
+        effects = [(TRASH_DESTROY, "apply", {"volume": a["volume"], "entry": a["entry"]})
+                   for _, _, a in found]
+
+        def record(done) -> None:
+            files = {v: known_files(self.engine, v) for v in {a["volume"] for _, _, a in found}}
+            for outcome in done:
+                _, element, attributes = found[outcome.index]
+                self._destroy_element(element, files[attributes["volume"]][
+                    f"{TRASH_DIR_NAME}/{attributes['stored']}"].file)
+
+        _, outcomes = self.engine.perform("Vider la corbeille", self.author, "human", effects, record)
+        return sum(1 for o in outcomes if o.ok)
+
+    def _destroy_element(self, element: str, file: str) -> None:
+        keys = [self.engine.key(element), self.engine.key(file)]
+        for (link,) in self.engine.db.execute(
+                "SELECT n FROM link WHERE source IN (?, ?) OR target IN (?, ?)", (*keys, *keys)).fetchall():
+            self.engine.unlink(link)
+        self.engine.delete(file)
+        self.engine.delete(element)
+
+    def undo_operation(self, operation: int, name: str) -> int:
+        """Undo (or redo, by undoing an undo) an operation of the engine, then
+        bring the session in line: files may have moved."""
+        new = self.engine.undo(operation, self.author, name=name)
+        if self.engine.effects(new):
+            for root in self.roots:
+                self._resync(root)
+        return new
+
+    def _resync(self, root: Path) -> None:
+        """After files moved by an undo: elements whose file went to the trash
+        leave, those whose file came back return."""
+        volume = self._volumes[root]
+        trashed = {element for _, element, a in self._in_trash() if a["volume"] == volume}
+        gone = [p for p, e in self._elements.items() if e.root == root and e.id in trashed]
+        for path in gone:
+            del self._elements[path]
+        self._pending_dates.difference_update(gone)
+        self.selection.uncheck(gone)
+        back = []
+        for relative, known in known_files(self.engine, volume).items():
+            path = root.joinpath(*relative.split("/"))
+            if (not relative.startswith(TRASH_DIR_NAME + "/") and path not in self._elements
+                    and known.element not in trashed and path.is_file()):
+                self._elements[path] = replace(make_element(path, root), id=known.element)
+                back.append(self._elements[path])
+        if self.index is not None:
+            if gone:
+                self.index.remove(gone)
+            if back:
+                self.index.upsert(back)
+
+    def _take_up_trash(self, root: Path) -> None:
+        """Files already in the folder's trash (before migration step 5, or
+        put there by another version) get their element and their link, by a
+        system operation. A link whose file is not in the trash is a
+        divergence: reported, never corrected in silence."""
+        volume = self._volumes[root]
+        trash = self._trashes[root]
+        try:
+            entries = [e for e in trash.entries() if e.stored.exists()]
+        except TrashError as error:
+            self.trash_divergences.append(f"{root.name} : {error}")
+            return
+        linked = {a["entry"] for _, _, a in self._in_trash() if a["volume"] == volume}
+        missing = [e for e in entries if e.id not in linked]
+        on_disk = {e.id for e in entries}
+        for _, _, a in self._in_trash():
+            if a["volume"] == volume and a["entry"] not in on_disk:
+                self.trash_divergences.append(f"{root.name} : {a['path']} n'est plus dans la corbeille")
+        if not missing:
+            return
+        relative = relative_to(root)
+        known = known_files(self.engine, volume)
+        new = [e for e in missing if relative(e.original) not in known]
+        if new:
+            register(self.engine, volume, [(f"{TRASH_DIR_NAME}/{e.stored.name}", kind_for(e.original).value)
+                                           for e in new])
+            known = known_files(self.engine, volume)
+        with self.engine.operation(f"Reprise de la corbeille : {root.name}", SYSTEM, "system"):
+            container = self._trash_container()
+            for entry in missing:
+                original = relative(entry.original)
+                stored = f"{TRASH_DIR_NAME}/{entry.stored.name}"
+                if original in known:
+                    element = known[original].element
+                    self._move_file_record(known, original, stored)
+                else:
+                    element = known[stored].element
+                self.engine.link(IN_TRASH, element, container, {
+                    "volume": volume, "path": original, "entry": entry.id, "stored": entry.stored.name,
+                    "trashed_at": entry.trashed_at.isoformat()})

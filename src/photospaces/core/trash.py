@@ -97,8 +97,11 @@ class Trash:
     def __len__(self) -> int:
         return len(self._read())
 
-    def put(self, path: Path) -> TrashEntry:
-        """Move a file of this root into the trash."""
+    def put(self, path: Path, entry_id: str | None = None,
+            trashed_at: datetime | None = None) -> TrashEntry:
+        """Move a file of this root into the trash. ``entry_id`` and
+        ``trashed_at``: those of an earlier stay, when the move is redone,
+        so that what the universe recorded stays true."""
         path = Path(path)
         absolute = Path(os.path.abspath(path))
         if not absolute.is_relative_to(self.root):
@@ -115,12 +118,14 @@ class Trash:
             raise TrashError(f"Impossible de créer la corbeille : {error}") from error
         _hide_on_windows(self.folder)
 
-        entry_id = uuid.uuid4().hex
+        entry_id = entry_id or uuid.uuid4().hex
+        if entry_id in entries:
+            raise TrashError(f"Élément de corbeille déjà présent : {entry_id}")
         stored_name = entry_id + absolute.suffix
         record = {
             "original": absolute.relative_to(self.root).as_posix(),
             "stored": stored_name,
-            "trashed_at": datetime.now().isoformat(timespec="seconds"),
+            "trashed_at": (trashed_at or datetime.now()).isoformat(timespec="seconds"),
         }
         stored = self.folder / stored_name
         try:
@@ -151,6 +156,31 @@ class Trash:
         del entries[entry_id]
         self._write(entries)
         return entry.original
+
+    def find(self, original: Path) -> TrashEntry | None:
+        """The latest entry that came from ``original``, if any."""
+        found = [e for e in self.entries() if e.original == Path(original)]
+        return max(found, key=lambda e: e.trashed_at) if found else None
+
+    def destroy(self, entry_id: str) -> None:
+        """Destroy one stored file: only « Vider la corbeille » calls this."""
+        entries = self._read()
+        if entry_id not in entries:
+            raise TrashError(f"Élément de corbeille inconnu : {entry_id}")
+        entry = self._entry(entry_id, entries[entry_id])
+        try:
+            entry.stored.unlink(missing_ok=True)
+        except OSError as error:
+            raise TrashError(f"Impossible de détruire {entry.original.name} : {error}") from error
+        del entries[entry_id]
+        if entries:
+            self._write(entries)
+        else:
+            self._manifest.unlink(missing_ok=True)
+            try:
+                self.folder.rmdir()
+            except OSError:
+                pass  # Something unknown is in there: leave it alone.
 
     def empty(self) -> int:
         """« Vider la corbeille »: the only destructive operation. Returns the count."""

@@ -32,15 +32,16 @@ import getpass
 import json
 import sqlite3
 import uuid
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from typing import Protocol
 from datetime import UTC, datetime
 from pathlib import Path
 
 from .model import Provenance, Schema, SchemaError
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2  # 2: external effects.
 
 UNIVERSE_SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (
@@ -85,6 +86,19 @@ CREATE TABLE IF NOT EXISTS event (
 );
 CREATE INDEX IF NOT EXISTS event_op ON event(op);
 CREATE INDEX IF NOT EXISTS event_target ON event(target);
+-- External effects of operations (a file moved): intention, then outcome.
+CREATE TABLE IF NOT EXISTS effect (
+    n INTEGER PRIMARY KEY AUTOINCREMENT,
+    op INTEGER NOT NULL,
+    type TEXT NOT NULL,
+    action TEXT NOT NULL,
+    input TEXT NOT NULL,
+    result TEXT,
+    state TEXT NOT NULL,
+    reason TEXT
+);
+CREATE INDEX IF NOT EXISTS effect_op ON effect(op);
+CREATE INDEX IF NOT EXISTS effect_state ON effect(state);
 -- Local to this device, outside the objects: where each volume is mounted.
 CREATE TABLE IF NOT EXISTS local_mount (
     path TEXT PRIMARY KEY,
@@ -107,6 +121,46 @@ class ConflictError(RuntimeError):
 
 class EngineError(RuntimeError):
     pass
+
+
+class EffectError(EngineError):
+    """An external effect could not be done; the message is for the user."""
+
+
+class IrreversibleError(EngineError):
+    """The operation had an effect that cannot be undone (files destroyed)."""
+
+
+OPPOSITE = {"apply": "compensate", "compensate": "apply"}
+
+
+class EffectHandler(Protocol):
+    """How the application does, undoes and checks one type of effect. The
+    input of an undo is the result of the doing, and the other way round."""
+
+    reversible: bool
+
+    def apply(self, data: dict) -> dict: ...
+
+    def compensate(self, data: dict) -> dict: ...
+
+    def check(self, action: str, data: dict) -> dict | None:
+        """Did the action happen? Its result if so, None if not; raises
+        EffectError if the outside is in an unexpected state."""
+
+    def ready(self, data: dict) -> bool:
+        """Can the effect be checked now (its disk is there)?"""
+
+
+@dataclass(frozen=True)
+class Outcome:
+    index: int  # In the list of effects asked.
+    result: dict | None
+    reason: str | None
+
+    @property
+    def ok(self) -> bool:
+        return self.reason is None
 
 
 class NewerUniverseError(EngineError):
@@ -172,13 +226,17 @@ class Engine:
         self.db.execute("PRAGMA synchronous=NORMAL")
         self._check_version()
         self.db.executescript(UNIVERSE_SCHEMA)
-        self.db.execute("INSERT OR IGNORE INTO meta (key, value) VALUES ('schema_version', ?)",
+        # Additive upgrades (new tables): the version only moves forward.
+        self.db.execute("INSERT INTO meta (key, value) VALUES ('schema_version', ?) "
+                        "ON CONFLICT(key) DO UPDATE SET value = excluded.value "
+                        "WHERE CAST(value AS INTEGER) < CAST(excluded.value AS INTEGER)",
                         (str(SCHEMA_VERSION),))
         self.db.execute("ATTACH DATABASE ? AS cache", (str(cache),))
         self.db.execute("PRAGMA cache.journal_mode=WAL")
         self.db.execute("PRAGMA cache.synchronous=OFF")  # Disposable.
         self._create_projections()
         self._op: int | None = None
+        self._handlers: dict[str, EffectHandler] = {}
         self._subject_types = set(schema.subtypes("Subject"))
         self._load_subjects()
         self.universe, self.space = self._support_objects()
@@ -301,19 +359,31 @@ class Engine:
     def operation(self, name: str, author: str, author_kind: str = "human",
                   undoes: int | None = None) -> Iterator[int]:
         """Every write happens in one: a transaction, a name, an author."""
-        if self._op is not None:
-            raise EngineError("operations do not nest")
         if author_kind not in AUTHOR_KINDS:
             raise EngineError(f"unknown author kind {author_kind!r}")
-        self.db.execute("BEGIN")
-        tree = (dict(self.subjects), dict(self.subject_keys),
-                {k: set(v) for k, v in self.children.items()})
-        try:
+        with self._transaction():
             cursor = self.db.execute(
                 "INSERT INTO operation (at, author, author_kind, name, undoes) VALUES (?, ?, ?, ?, ?)",
                 (datetime.now(UTC).isoformat(timespec="seconds"), author, author_kind, name, undoes))
             self._op = cursor.lastrowid
             yield self._op
+
+    @contextmanager
+    def _resume(self, op_id: int) -> Iterator[int]:
+        """A second transaction of an operation with external effects."""
+        with self._transaction():
+            self._op = op_id
+            yield op_id
+
+    @contextmanager
+    def _transaction(self) -> Iterator[None]:
+        if self._op is not None:
+            raise EngineError("operations do not nest")
+        self.db.execute("BEGIN")
+        tree = (dict(self.subjects), dict(self.subject_keys),
+                {k: set(v) for k, v in self.children.items()})
+        try:
+            yield
             self.db.execute("COMMIT")
         except BaseException:
             self.db.execute("ROLLBACK")
@@ -569,33 +639,159 @@ class Engine:
     def undo(self, op_id: int, author: str, author_kind: str = "human", name: str | None = None) -> int:
         """Replay an operation backwards, as a new operation (``name``, by
         default « Annuler : … »). Keys are never reused, so a deleted object
-        or link comes back with the same ones."""
+        or link comes back with the same ones. External effects are undone
+        first, all or nothing: if one cannot be, nothing changes."""
         row = self.db.execute("SELECT name, undone_by FROM operation WHERE id = ?", (op_id,)).fetchone()
         if row is None:
             raise EngineError(f"no operation {op_id}")
         if row[1] is not None:
             raise EngineError(f"operation {op_id} is already undone")
+        name = name or f"Annuler : {row[0]}"
+        effects = self.db.execute("SELECT type, action, result FROM effect WHERE op = ? AND state = 'done' "
+                                  "ORDER BY n DESC", (op_id,)).fetchall()
+
+        def replay() -> None:
+            self._replay_backwards(op_id)
+            self.db.execute("UPDATE operation SET undone_by = ? WHERE id = ?", (self._op, op_id))
+
+        if not effects:
+            with self.operation(name, author, author_kind, undoes=op_id) as new_op:
+                replay()
+            return new_op
+        inverse = []
+        for type_name, action, result in effects:
+            handler = self._handlers.get(type_name)
+            if handler is None:
+                raise EngineError(f"no handler for the effect {type_name!r}")
+            if not handler.reversible:
+                raise IrreversibleError(f"« {row[0]} » ne s'annule pas")
+            inverse.append((type_name, OPPOSITE[action], _load(result)))
+        new_op, _ = self.perform(name, author, author_kind, inverse, lambda done: replay(),
+                                 undoes=op_id, all_or_nothing=True)
+        return new_op
+
+    def _replay_backwards(self, op_id: int) -> None:
         events = self.db.execute("SELECT kind, target, before FROM event WHERE op = ? "
                                  "ORDER BY seq DESC", (op_id,)).fetchall()
-        with self.operation(name or f"Annuler : {row[0]}", author, author_kind, undoes=op_id) as new_op:
-            for kind, target, before in events:
-                before = _load(before)
-                if kind == "create":
-                    self.delete(self._uuid(target))
-                elif kind == "delete":
-                    self.create(before["type"], before["attributes"], before["parent"],
-                                object_id=before["id"], _key=target)
-                elif kind == "update":
-                    self.update(self._uuid(target), before, expected_rev=None)
-                elif kind == "link":
-                    self.unlink(target)
-                elif kind == "unlink":
-                    self.link(before["nature"], before["source"], before["target"],
-                              before["attributes"], _key=target)
-                else:
-                    raise EngineError(f"unknown event kind {kind!r}")
-            self.db.execute("UPDATE operation SET undone_by = ? WHERE id = ?", (new_op, op_id))
-        return new_op
+        for kind, target, before in events:
+            before = _load(before)
+            if kind == "create":
+                self.delete(self._uuid(target))
+            elif kind == "delete":
+                self.create(before["type"], before["attributes"], before["parent"],
+                            object_id=before["id"], _key=target)
+            elif kind == "update":
+                self.update(self._uuid(target), before, expected_rev=None)
+            elif kind == "link":
+                self.unlink(target)
+            elif kind == "unlink":
+                self.link(before["nature"], before["source"], before["target"],
+                          before["attributes"], _key=target)
+            else:
+                raise EngineError(f"unknown event kind {kind!r}")
+
+    # -- external effects (docs/05, « Effets externes ») ---------------------------------
+    # An operation may change something outside the universe (move a file).
+    # Intention first: the effects are written as pending, then done on the
+    # outside, then the operation's events and the effects' outcome are
+    # written. An effect still pending at start-up is found by ``recover``.
+
+    def register_effect(self, type_name: str, handler: EffectHandler) -> None:
+        """The application tells the engine how to do, undo and check an
+        effect: the engine knows nothing of files."""
+        self._handlers[type_name] = handler
+
+    def perform(self, name: str, author: str, author_kind: str,
+                effects: list[tuple[str, str, dict]], record: Callable[[list[Outcome]], None], *,
+                undoes: int | None = None, all_or_nothing: bool = False) -> tuple[int, list[Outcome]]:
+        """One operation with external effects, each (type, action, input).
+        ``record(done)`` writes the operation's events for the effects that
+        were done. Partial success is kept, unless ``all_or_nothing``: then a
+        failure puts back what was done and raises ``EffectError``."""
+        for type_name, action, _ in effects:
+            if type_name not in self._handlers:
+                raise EngineError(f"no handler for the effect {type_name!r}")
+            if action not in OPPOSITE:
+                raise EngineError(f"unknown action {action!r}")
+        # 1. The intention.
+        with self.operation(name, author, author_kind, undoes=undoes) as op:
+            keys = [self.db.execute(
+                "INSERT INTO effect (op, type, action, input, state) VALUES (?, ?, ?, ?, 'pending')",
+                (op, type_name, action, _dump(data))).lastrowid for type_name, action, data in effects]
+        # 2. The outside.
+        outcomes = []
+        for index, (type_name, action, data) in enumerate(effects):
+            handler = self._handlers[type_name]
+            try:
+                result = handler.apply(data) if action == "apply" else handler.compensate(data)
+            except EffectError as error:
+                outcomes.append(Outcome(index, None, str(error)))
+                if all_or_nothing:
+                    break
+            else:
+                outcomes.append(Outcome(index, result, None))
+        failed = [o for o in outcomes if not o.ok]
+        if all_or_nothing and failed:
+            self._put_back(effects, keys, outcomes, failed[0].reason)
+            raise EffectError(failed[0].reason)
+        # 3. The outcome.
+        try:
+            with self._resume(op):
+                record([o for o in outcomes if o.ok])
+                for o in outcomes:
+                    self.db.execute("UPDATE effect SET state = ?, result = ?, reason = ? WHERE n = ?",
+                                    ("done" if o.ok else "failed", _dump(o.result), o.reason, keys[o.index]))
+        except BaseException:
+            self._put_back(effects, keys, outcomes, "la base a refusé le changement")
+            raise
+        return op, outcomes
+
+    def _put_back(self, effects, keys, outcomes, reason: str) -> None:
+        """Undo on the outside what was done, newest first; nothing stays."""
+        for o in reversed(outcomes):
+            type_name, action, _ = effects[o.index]
+            state = "failed"
+            if o.ok:
+                state = "abandoned"
+                handler = self._handlers[type_name]
+                try:
+                    handler.compensate(o.result) if action == "apply" else handler.apply(o.result)
+                except EffectError as error:
+                    state, reason = "failed", f"{reason} ; remise en état impossible : {error}"
+            self.db.execute("UPDATE effect SET state = ?, result = ?, reason = ? WHERE n = ?",
+                            (state, _dump(o.result), o.reason or reason, keys[o.index]))
+        done = {keys[o.index] for o in outcomes}
+        for key in keys:
+            if key not in done:
+                self.db.execute("UPDATE effect SET state = 'abandoned', reason = ? WHERE n = ?", (reason, key))
+
+    def recover(self) -> int:
+        """Effects left pending by an interruption: the operation's events
+        were never written, so what happened outside is put back. An effect
+        whose handler is not ready (a disk not plugged in) waits. Returns how
+        many were settled."""
+        settled = 0
+        for key, type_name, action, data in self.db.execute(
+                "SELECT n, type, action, input FROM effect WHERE state = 'pending' ORDER BY n DESC").fetchall():
+            handler = self._handlers.get(type_name)
+            data = _load(data)
+            if handler is None or not handler.ready(data):
+                continue
+            state, reason = "abandoned", "interrompu ; remis en l'état"
+            try:
+                result = handler.check(action, data)
+                if result is not None:
+                    handler.compensate(result) if action == "apply" else handler.apply(result)
+            except EffectError as error:
+                state, reason = "failed", f"interrompu ; état inattendu : {error}"
+            self.db.execute("UPDATE effect SET state = ?, reason = ? WHERE n = ?", (state, reason, key))
+            settled += 1
+        return settled
+
+    def effects(self, op_id: int) -> list[tuple[str, str, str, str | None]]:
+        """(type, action, state, reason) of an operation's effects, in order."""
+        return self.db.execute("SELECT type, action, state, reason FROM effect WHERE op = ? ORDER BY n",
+                               (op_id,)).fetchall()
 
     def history(self, object_id: str) -> list[tuple]:
         """(operation name, author, at, kind, before, after), oldest first."""
