@@ -336,7 +336,11 @@ L'ordre suit les dépendances : tout se range par l'identité (1) ; le pont d'an
 
 Hors de ce plan : la projection XMP et les divergences (lot 1, avec le test aller-retour), les empreintes, les espaces multiples, l'arbre des sujets dans l'interface (tags, personnes).
 
-### Points de conception qu'elle fait apparaître
+#### À faire, hors étapes
+
+- [ ] **Fichier renommé ou déplacé hors de l'application** : aujourd'hui il reçoit une nouvelle identité, et l'élément d'origine, s'il est gardé parce que l'utilisateur y a travaillé, reste sans fichier. À reprendre avec les empreintes (lot 1) : retrouver l'élément, et savoir montrer un élément dont le fichier est introuvable.
+
+## Points de conception qu'elle fait apparaître
 
 - **Effets externes** (étape 5) : une opération qui déplace un fichier n'est pas transactionnelle avec la base. Ordre retenu à préciser : effet d'abord, puis écriture dans le moteur, ou l'inverse avec reprise au démarrage.
 - **Fils d'exécution** : une connexion SQLite par fil. Le moteur écrit sur le fil principal, par lots (comme les dates EXIF aujourd'hui) ; les lectures lourdes peuvent avoir leur propre connexion.
@@ -353,6 +357,7 @@ Hors de ce plan : la projection XMP et les divergences (lot 1, avec le test alle
   - *contexte d'activité* : le téléphone pour prendre et montrer, le PC pour trier et retoucher ; il croise alors l'espace.
 
   Sans maître dans le nuage, chaque appareil est un pair qui détient une réplique, et l'univers n'existe que comme la convergence de ces répliques : la réplication porte sur les opérations du journal, les conflits deviennent des divergences. D'ici là, aucune couture n'engage la réponse : le chemin d'un fichier se rattache à un volume (pas à un appareil), et où ce volume est monté reste une donnée locale, hors des objets.
+- [ ] **Points d'accès (endpoints).** À travers le volume apparaît une notion de point d'accès, au sens général : ce par quoi un appareil atteint un volume, avec sa configuration propre. Probablement une hiérarchie d'objets à part : dossier local, disque amovible, partage réseau (SMB, NFS), NAS, service en ligne, téléphone ; chacun avec ce qu'il faut pour s'y connecter (chemin, identifiants, disponibilité, lecture seule). Lié au statut de l'appareil : la configuration d'un point d'accès est en partie propre à l'appareil. Aujourd'hui, son embryon est la table locale `local_mount` (volume → chemin).
 - [ ] **Destination des sauvegardes** : provisoirement dans le dossier de données, donc sur le même disque (arbitrage du 18/12/2026) ; ne protège pas d'une panne du disque. À choisir : autre disque, NAS, service en ligne en option (chiffré, jamais obligatoire), réglé une fois par la personne qui installe. Avec, en complément, un export lisible des sujets et des albums.
 - [ ] **Évolution des schémas** : un numéro de version par trait et une migration à la lecture ?
 
