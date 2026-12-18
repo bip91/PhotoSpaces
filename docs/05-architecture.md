@@ -293,19 +293,51 @@ Premier essai, avec des UUID en texte partout et l'état complet dans chaque év
 
 Ce que la maquette ne couvre pas encore : les méta-objets (types et traits sont déclarés dans le code), les espaces et la perméabilité, les variantes, la grille qui affiche aussi le nom et la miniature (une jointure de plus), l'évolution des schémas des traits, les empreintes des fichiers.
 
-## Ce qui change dans le POC
+## Plan de migration du POC
+
+### Ce qui change
 
 | POC | Cible |
 | --- | --- |
-| `Element` identifié par son chemin | `Photo` (UUID) + `File` (empreinte) |
+| `Element` identifié par son chemin | `Photo` (UUID) + `File` (chemin, plus tard empreinte) |
 | `Kind` photo / vidéo / autre | hiérarchie de types |
 | `AllSource`, `FolderSource`… et cas particuliers de la colonne | `Container` et ses sous-types |
 | `ACTIONS`, `FACETS`, `OPERATIONS` | verbes, filtres et opérations déclarés par les traits |
-| ★ dans l'index, collections et retouches en JSON | base de l'univers, un seul chemin d'écriture |
+| ★ dans l'index (cache), collections et retouches en JSON | base de l'univers, un seul chemin d'écriture |
 | commandes Qt d'annulation par fonction | annulation tirée du journal |
-| `Recipe` par chemin | variante `derived_from` avec sa recette |
+| `Recipe` par chemin | trait `Editable` (recette courante), puis variantes `derived_from` |
 
-Ce qui se garde : la séparation `core/` sans Qt, la lecture en deux temps (index puis disque), les miniatures en arrière-plan, la corbeille interne, les tests de non-écriture.
+Ce qui se garde : la séparation `core/` et `engine/` sans Qt, la lecture en deux temps (index puis disque), l'index des fichiers comme cache, les miniatures en arrière-plan, la corbeille interne, les tests de non-écriture.
+
+### Règles de la migration
+
+- **L'application marche à chaque étape**, `pytest` vert à chaque commit. On remplace par l'intérieur : `Library` reste la façade de l'interface pendant la migration, et délègue au moteur ce qui a migré.
+- **Une donnée de l'utilisateur ne migre qu'une fois**, par une opération attribuée (« Reprise des ★ du POC »), visible dans l'historique. L'ancien stockage n'est plus lu ensuite, et n'est jamais effacé par l'application.
+- **La sauvegarde de la base de l'univers existe avant la première donnée** (décision A10).
+
+### Étapes
+
+| # | Étape | Contenu | Ce qui la valide |
+| --- | --- | --- | --- |
+| 0 | Moteur en service | `engine/` quitte le statut de maquette : base de l'univers dans le dossier de données, cache à part ; objets support `Universe` et `Space` créés au premier lancement ; version du schéma ; sauvegarde automatique (API de sauvegarde SQLite, plusieurs générations) | tests du moteur ; une base effacée se restaure depuis la sauvegarde |
+| 1 | Identité des photos | à l'ouverture d'un dossier, chaque fichier nouveau devient un `Photo` (ou `Video`, `Document`) + un `File` lié par `represents`, en lots d'une opération « Import » ; `Element` gagne `id` (UUID) ; la sélection, la grille et la vue en grand passent du chemin à l'identifiant ; `Kind` se déduit du type | 10 000 photos ouvertes sans ralentissement visible ; un fichier renommé dans l'application garde son identité |
+| 2 | ★ et pont d'annulation | ★ devient `Rateable.rating` (5) ; reprise des ★ de l'index ; une commande Qt unique, `EngineCommand`, porte un numéro d'opération et appelle `engine.undo` : les fonctions migrées n'ont plus de commande à elles | ★, Annuler, Refaire ; historique d'une photo attribué |
+| 3 | Collections | albums → `Album` + liens `contains` (ordre en attribut du lien) ; règles → `SavedSearch` (requête en attribut) ; rattachés à l'espace ; reprise de `collections.json` | tests des collections repassés sur le moteur |
+| 4 | Retouches | la recette devient l'attribut du trait `Editable` de la photo ; reprise de `edits.json` ; les variantes viendront avec les espaces multiples | vue en grand inchangée pour l'utilisateur |
+| 5 | Corbeille | « dans la corbeille » devient un lien vers le contenant `Trash` ; le déplacement du fichier reste fait par `core/trash.py` ; une opération du moteur peut désormais porter un **effet externe** (déplacer un fichier) et sa compensation, rejouée à l'annulation | aller-retour corbeille, annulation comprise, sans écriture hors corbeille |
+| 6 | Contenants | les sources (`AllSource`, `FolderSource`, `RecentSource`, `CheckedSource`, `TrashSource`, `CollectionSource`) deviennent des types `Container` avec leur méthode « membres » ; la colonne de gauche et l'étiquette de vue se construisent depuis les contenants de l'espace | colonne identique ; un nouveau contenant apparaît sans code d'interface |
+| 7 | Traits | `ACTIONS`, `FACETS` et `OPERATIONS` sont déclarés par les traits ; « Que faire ? », les suggestions et le panneau Infos (avec la provenance des traits) se construisent depuis les traits des objets choisis | ajouter un trait suffit à faire apparaître ses verbes et ses filtres |
+| 8 | Recherche | les critères de recherche se compilent vers `engine.find` et les projections, quand le filtrage en mémoire ne suffit plus | 50 000 photos : recherche sous 100 ms |
+
+L'ordre suit les dépendances : tout se range par l'identité (1) ; le pont d'annulation se prouve sur la donnée la plus simple (2) avant les collections (3) et les retouches (4) ; la corbeille (5) introduit les effets externes ; les contenants (6) et les traits (7) touchent surtout l'interface, une fois les données en place.
+
+Hors de ce plan : la projection XMP et les divergences (lot 1, avec le test aller-retour), les empreintes, les espaces multiples, l'arbre des sujets dans l'interface (tags, personnes).
+
+### Points de conception qu'elle fait apparaître
+
+- **Effets externes** (étape 5) : une opération qui déplace un fichier n'est pas transactionnelle avec la base. Ordre retenu à préciser : effet d'abord, puis écriture dans le moteur, ou l'inverse avec reprise au démarrage.
+- **Fils d'exécution** : une connexion SQLite par fil. Le moteur écrit sur le fil principal, par lots (comme les dates EXIF aujourd'hui) ; les lectures lourdes peuvent avoir leur propre connexion.
+- **La sélection et le journal** : la sélection n'est pas le travail de l'utilisateur ; elle reste hors du journal, dans la pile d'annulation de l'interface, à côté des `EngineCommand`. À revoir si elle devient un contenant qu'on garde.
 
 ## À trancher
 
