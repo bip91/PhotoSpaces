@@ -8,14 +8,16 @@ Le POC fait tourner la maquette validée sur de vrais dossiers de photos du post
 
 | Inclus | Exclus pour l'instant |
 | --- | --- |
-| Ouvrir un ou plusieurs dossiers (lecture seule) | Base de données persistante (index en mémoire, cache de miniatures seulement) |
-| Colonne des vues : Photos cochées, Derniers ajouts, Dossiers, Corbeille | Écriture XMP, tags, albums, règles |
+| Ouvrir un ou plusieurs dossiers (lecture seule) | Projection XMP (le moteur fait foi, voir [Architecture](05-architecture.md)) |
+| Colonne des vues : Photos cochées, Derniers ajouts, Dossiers, Corbeille | Tags et arbre des sujets dans l'interface |
 | Grille de vignettes regroupée par jour, pastilles rondes, barre translucide sur la photo courante | IA (visages, recherche par contenu, suggestions) |
 | Sélection par coches, persistante d'une vue à l'autre ; Tout cocher, Inverser, Tout décocher | Retouche |
 | Vue en grand 1 · 2 · 4 avec Cocher, ★, Corbeille | Réplication, volumes amovibles, carte |
 | Corbeille interne avec restauration ; « Vider » confirmé | Import depuis une carte |
 | Barre de recherche à étiquettes : nom de fichier, date, dossier, type | Ligne de saisie en langage naturel, MCP |
 | Bouton Annuler visible et Ctrl-Z, y compris pour la sélection | Installeur Windows |
+
+Écarts décidés depuis : index SQLite comme cache des fichiers (13/12/2026) ; albums, règles et retouche simple ajoutés pour éprouver l'ergonomie ; moteur d'objets et base de l'univers en service, avec sauvegarde automatique (étape 0 de la migration, 18/12/2026, voir [Architecture](05-architecture.md)).
 
 ## Architecture
 

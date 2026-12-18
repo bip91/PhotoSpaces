@@ -42,6 +42,16 @@ Python 3.12 + PySide6 (Qt Widgets), Linux (GNOME, KDE) et Windows 11.
 - Dans les boucles sur tous les éléments, tester l'appartenance à un dossier avec `paths.within(folder)` (comparaison de chaînes), jamais `Path.is_relative_to` : sur 10 000 éléments il coûte des secondes.
 - Les dates EXIF manquantes se lisent en arrière-plan : `pending_dates`, `exif.read_capture_date` dans un thread de travail, puis `apply_dates` par lots sur le thread principal (une transaction par appel).
 
+## État de `engine/` (moteur d'objets, docs/05)
+
+- Sans Qt et sans `core` (le cœur s'appuiera dessus). Seul chemin d'écriture : tout se fait dans `engine.operation(nom, auteur, author_kind)` (« human », « agent », « system »), qui journalise un événement par changement ; `engine.undo(op)` rejoue à l'envers, en nouvelle opération.
+- `open_universe(data_dir, cache_dir)` : base de l'univers (`universe.sqlite`, travail de l'utilisateur) et cache de projections jetable (`universe-cache.sqlite`). Au premier lancement, objets support `Universe` (le poste) et un seul `Space` de type `PhotoLibrary`, liés par `holds` (composition) ; `parent` est réservé à l'héritage par prototype de l'arbre des sujets.
+- Deux identités : UUID global (l'API ne parle qu'en UUID), clé entière locale `n` jamais réutilisée pour toutes les références.
+- Sauvegarde (`engine/backup.py`) : copie SQLite vérifiée, plusieurs générations, à l'ouverture et à la fermeture de l'application si elle est due et si l'univers a changé ; `restore` garde la base remplacée. Une sauvegarde ratée avertit sans bloquer.
+- Pas d'optimisation hasardeuse : un seul chemin de code par règle (les projections se reconstruisent par la fonction qui les écrit), pas de cache sans nécessité mesurée.
+- `tools/bench_engine.py` mesure le moteur sur 50 000 photos synthétiques.
+- La migration du POC vers le moteur suit le plan de docs/05 ; `Library.engine` est en place, rien n'y est encore délégué.
+
 ## Tests
 
 `pytest` depuis la racine. `tests/conftest.py` fournit `make_photo` (JPEG avec date EXIF), `snapshot_tree` (contenu et dates de tout un dossier, fichiers cachés compris) et les fixtures `photos` et `read_only`.

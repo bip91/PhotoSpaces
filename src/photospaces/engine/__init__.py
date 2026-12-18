@@ -1,11 +1,39 @@
-"""Object engine spike (docs/05-architecture.md): types, traits, roles,
-objects and links on SQLite, one write path, a journal. Must never import Qt."""
+"""The object engine (docs/05-architecture.md): types, traits, roles,
+objects and links on SQLite, one write path, a journal, backups.
+Must never import Qt, nor ``photospaces.core`` (core will build on it)."""
 
-from .engine import ConflictError, Engine, EngineError, Link, Obj
+from __future__ import annotations
+
+from pathlib import Path
+
+from .backup import BackupError, BackupPolicy, backup_now, backups, maybe_backup, restore
+from .engine import (
+    SCHEMA_VERSION, ConflictError, Engine, EngineError, Link, NewerUniverseError, Obj,
+)
 from .model import Field, ObjectType, Provenance, Role, Schema, SchemaError, Trait
 from .photos import photo_schema
 
+UNIVERSE_FILE = "universe.sqlite"
+CACHE_FILE = "universe-cache.sqlite"
+BACKUP_FOLDER = "backups"
+
+
+def open_universe(data_dir: Path, cache_dir: Path, schema: Schema | None = None) -> Engine:
+    """The universe of this computer: its database in the data folder (the
+    user's work), its projections in the cache folder (disposable)."""
+    data_dir, cache_dir = Path(data_dir), Path(cache_dir)
+    data_dir.mkdir(parents=True, exist_ok=True)
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    return Engine(data_dir / UNIVERSE_FILE, cache_dir / CACHE_FILE, schema or photo_schema())
+
+
+def default_backup_policy(data_dir: Path) -> BackupPolicy:
+    return BackupPolicy(Path(data_dir) / BACKUP_FOLDER)
+
+
 __all__ = [
-    "ConflictError", "Engine", "EngineError", "Field", "Link", "Obj", "ObjectType", "Provenance",
-    "Role", "Schema", "SchemaError", "Trait", "photo_schema",
+    "BACKUP_FOLDER", "CACHE_FILE", "SCHEMA_VERSION", "UNIVERSE_FILE", "BackupError", "BackupPolicy",
+    "ConflictError", "Engine", "EngineError", "Field", "Link", "NewerUniverseError", "Obj",
+    "ObjectType", "Provenance", "Role", "Schema", "SchemaError", "Trait", "backup_now", "backups",
+    "default_backup_policy", "maybe_backup", "open_universe", "photo_schema", "restore",
 ]

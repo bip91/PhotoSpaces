@@ -37,7 +37,7 @@ class Library:
 
     def __init__(self, index: Index | None = None,
                  collections: CollectionStore | None = None,
-                 edits: EditStore | None = None) -> None:
+                 edits: EditStore | None = None, engine=None) -> None:
         self.roots: list[Path] = []
         self.selection = Selection()
         self.index = index
@@ -49,6 +49,9 @@ class Library:
         self.collections = collections if collections is not None else CollectionStore()
         # Edit recipes; the originals are never modified.
         self.edits = edits if edits is not None else EditStore()
+        # The object engine (docs/05): in service, taking over step by step
+        # (migration plan). None: tests and trials without a universe.
+        self.engine = engine
 
     # -- folders ------------------------------------------------------------
 
