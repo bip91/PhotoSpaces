@@ -270,7 +270,7 @@ class GridDelegate(QStyledItemDelegate):
             if not is_decodable(element.path) or self.view.loader.is_failed(element.path):
                 self._paint_file_card(painter, photo, element)
 
-        if element.path in self.view.favorites():
+        if self.view.is_favorite(element.path):
             pill = QRectF(photo.left() + 6, photo.bottom() - 32, 30, 26)
             if current:
                 pill.moveTop(photo.top() + 6)
@@ -343,7 +343,7 @@ class GridDelegate(QStyledItemDelegate):
             side = 20
             icon = QRectF(icon.center().x() - side / 2, icon.center().y() - side / 2, side, side)
             if kind is Button.STAR:
-                icons.star(painter, icon, QColor(style.STAR), element.path in self.view.favorites())
+                icons.star(painter, icon, QColor(style.STAR), self.view.is_favorite(element.path))
             elif kind is Button.TRASH:
                 icons.trash(painter, icon, white)
             elif kind is Button.LARGE:
@@ -390,12 +390,12 @@ class GridView(QListView):
     apply_selection = Signal(object, str, object)
     day_clicked = Signal(object)  # Row of the header.
 
-    def __init__(self, loader, selection_getter, favorites_getter, parent=None) -> None:
+    def __init__(self, loader, selection_getter, is_favorite, parent=None) -> None:
         super().__init__(parent)
         self.setObjectName("grid")
         self.loader = loader
         self.selection = selection_getter
-        self.favorites = favorites_getter
+        self.is_favorite = is_favorite  # path → bool, asked when a tile is painted.
         self.trash_mode = False
         self._current_on_press = QModelIndex()
         self._swallow_release = False

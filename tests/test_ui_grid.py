@@ -43,7 +43,7 @@ def grid(app, tmp_path):
     library.open_folder(tmp_path / "photos")
     controller = Controller(library)
     loader = ThumbnailLoader(ThumbnailCache(tmp_path / "cache"))
-    view = GridView(loader, lambda: library.selection, lambda: library.favorites)
+    view = GridView(loader, lambda: library.selection, library.is_favorite)
     model = GridModel(view)  # The view outlives its model otherwise, and Qt crashes.
     view.setModel(model)
     model.set_elements(View(AllSource()).elements(library))

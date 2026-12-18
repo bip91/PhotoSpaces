@@ -95,20 +95,27 @@ class RestoreCommand(_AppliedCommand):
         self.controller.content_changed.emit()
 
 
-class FavoriteCommand(_AppliedCommand):
-    def __init__(self, controller: Controller, paths: list[Path], favorite: bool, previous: set[Path]) -> None:
-        super().__init__("★ Préférées" if favorite else "Retrait des ★")
-        self.controller, self.paths, self.favorite, self.previous = controller, paths, favorite, previous
+class EngineCommand(_AppliedCommand):
+    """An operation of the engine on the undo stack. Undo and redo replay
+    the engine's journal (docs/05): a migrated feature needs no command of
+    its own. ``changed``: the signal that tells the window what to repaint."""
 
-    def do(self) -> None:
-        self.controller.library.set_favorite(self.paths, self.favorite)
-        self.controller.marks_changed.emit()
+    def __init__(self, controller: Controller, operation: int, text: str, changed) -> None:
+        super().__init__(text)
+        self.controller, self.operation, self.changed = controller, operation, changed
+        self.undone_by: int | None = None
 
     def undo(self) -> None:
         lib = self.controller.library
-        lib.set_favorite([p for p in self.paths if p in self.previous], True)
-        lib.set_favorite([p for p in self.paths if p not in self.previous], False)
-        self.controller.marks_changed.emit()
+        self.undone_by = lib.engine.undo(self.operation, lib.author, name=f"Annuler : {self.text()}")
+        self.changed.emit()
+
+    def do(self) -> None:
+        # Redo is the undo of the undo: a new operation, the journal only grows.
+        lib = self.controller.library
+        self.operation = lib.engine.undo(self.undone_by, lib.author, name=f"Refaire : {self.text()}")
+        self.undone_by = None
+        self.changed.emit()
 
 
 class CollectionCommand(_AppliedCommand):
@@ -227,10 +234,11 @@ class Controller(QObject):
         return paths
 
     def set_favorite(self, paths: Iterable[Path], favorite: bool) -> None:
-        paths = list(paths)
-        previous = {p for p in paths if self.library.is_favorite(p)}
-        self.library.set_favorite(paths, favorite)
-        self.undo_stack.push(FavoriteCommand(self, paths, favorite, previous))
+        operation = self.library.set_favorite(list(paths), favorite)
+        if operation is None:
+            return  # Nothing changed: nothing to undo.
+        self.undo_stack.push(EngineCommand(self, operation, "★ Préférées" if favorite else "Retrait des ★",
+                                           self.marks_changed))
         self.marks_changed.emit()
 
     # -- collections ----------------------------------------------------------

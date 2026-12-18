@@ -143,9 +143,10 @@ def new_id() -> str:
     return uuid.uuid4().hex
 
 
-def _person_name() -> str:
-    """A first name for the universe: the person's account name. Renamed by
-    the person later; the device is not part of it (docs/05, A11)."""
+def current_author() -> str:
+    """The person at the keyboard: their account name, until persons exist
+    in the universe. Also the universe's first name, renamed later; the
+    device is not part of it (docs/05, A11)."""
     try:
         return getpass.getuser() or "Mon univers"
     except (KeyError, OSError):
@@ -213,7 +214,7 @@ class Engine:
             universe = universes[0]
         else:
             with self.operation("Création de l'univers", SYSTEM, "system"):
-                universe = self.create("Universe", {"name": _person_name()})
+                universe = self.create("Universe", {"name": current_author()})
                 space = self.create("PhotoLibrary", {"name": "Photothèque"})
                 self.link(HOLDS, universe, space)
             return universe, space
@@ -326,6 +327,17 @@ class Engine:
             raise EngineError("a write must happen inside an operation")
         self.db.execute("INSERT INTO event (op, kind, target, before, after) VALUES (?, ?, ?, ?, ?)",
                         (self._op, kind, target, _dump(before), _dump(after)))
+
+    # -- local bookkeeping ----------------------------------------------------------
+    # Not the user's work, not objects: what this database has already done
+    # (schema version, data taken up from the POC).
+
+    def meta(self, key: str) -> str | None:
+        row = self.db.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+        return row[0] if row else None
+
+    def set_meta(self, key: str, value: str) -> None:
+        self.db.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", (key, value))
 
     def last_operation(self) -> int:
         return self.db.execute("SELECT coalesce(max(id), 0) FROM operation").fetchone()[0]
@@ -554,9 +566,10 @@ class Engine:
 
     # -- undo ---------------------------------------------------------------------
 
-    def undo(self, op_id: int, author: str, author_kind: str = "human") -> int:
-        """Replay an operation backwards, as a new operation. Keys are never
-        reused, so a deleted object or link comes back with the same ones."""
+    def undo(self, op_id: int, author: str, author_kind: str = "human", name: str | None = None) -> int:
+        """Replay an operation backwards, as a new operation (``name``, by
+        default « Annuler : … »). Keys are never reused, so a deleted object
+        or link comes back with the same ones."""
         row = self.db.execute("SELECT name, undone_by FROM operation WHERE id = ?", (op_id,)).fetchone()
         if row is None:
             raise EngineError(f"no operation {op_id}")
@@ -564,7 +577,7 @@ class Engine:
             raise EngineError(f"operation {op_id} is already undone")
         events = self.db.execute("SELECT kind, target, before FROM event WHERE op = ? "
                                  "ORDER BY seq DESC", (op_id,)).fetchall()
-        with self.operation(f"Annuler : {row[0]}", author, author_kind, undoes=op_id) as new_op:
+        with self.operation(name or f"Annuler : {row[0]}", author, author_kind, undoes=op_id) as new_op:
             for kind, target, before in events:
                 before = _load(before)
                 if kind == "create":

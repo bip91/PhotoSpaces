@@ -8,7 +8,7 @@ from pathlib import Path
 
 from .backup import BackupError, BackupPolicy, backup_now, backups, maybe_backup, restore
 from .engine import (
-    SCHEMA_VERSION, ConflictError, Engine, EngineError, Link, NewerUniverseError, Obj,
+    SCHEMA_VERSION, ConflictError, Engine, EngineError, Link, NewerUniverseError, Obj, current_author,
 )
 from .media import Known, forget, known_files, mount_of, register, volume_for
 from .model import Field, ObjectType, Provenance, Role, Schema, SchemaError, Trait
@@ -41,6 +41,6 @@ __all__ = [
     "BACKUP_FOLDER", "CACHE_FILE", "SCHEMA_VERSION", "UNIVERSE_FILE", "BackupError", "BackupPolicy",
     "ConflictError", "Engine", "EngineError", "Field", "Known", "Link", "NewerUniverseError", "Obj",
     "ObjectType", "Provenance", "Role", "Schema", "SchemaError", "Trait", "backup_now", "backups",
-    "default_backup_policy", "forget", "known_files", "maybe_backup", "memory_universe",
+    "current_author", "default_backup_policy", "forget", "known_files", "maybe_backup", "memory_universe",
     "mount_of", "open_universe", "photo_schema", "register", "restore", "volume_for",
 ]

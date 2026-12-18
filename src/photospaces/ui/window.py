@@ -132,8 +132,7 @@ class MainWindow(QMainWindow):
         self.stack = QStackedWidget()
         self.empty = self._make_empty_page()
         self.stack.addWidget(self.empty)
-        self.grid = GridView(self.loader, lambda: self.library.selection,
-                             lambda: self.library.favorites)
+        self.grid = GridView(self.loader, lambda: self.library.selection, self.library.is_favorite)
         self.model = GridModel(self.grid)  # Destroyed after the view, never before.
         self.grid.setModel(self.model)
         self.stack.addWidget(self.grid)
