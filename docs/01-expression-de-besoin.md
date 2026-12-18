@@ -34,8 +34,8 @@ Critères mesurables à fixer en phase de cadrage : temps pour trier 300 photos,
 
 ## Principes structurants
 
-1. **Les fichiers et leur XMP sont la vérité.** La base de données est la copie de travail : rapide, elle porte aussi les données dérivées (miniatures, empreintes, vecteurs). La synchronisation base → XMP est une politique réglable par volume : immédiate, différée par lots, manuelle, ou désactivée (support en lecture seule, disque d'un tiers). Les modifications externes du XMP sont détectées et relues, ou signalées en conflit.
-2. **L'original n'est jamais modifié.** Les annotations vont dans un fichier XMP à côté de la photo, nommé `IMG_1234.jpg.xmp` pour éviter les collisions entre un JPEG et un RAW de même nom.
+1. **Le moteur fait foi ; le XMP est sa projection durable** (décidé le 18/12/2026, remplace « les fichiers et leur XMP sont la vérité » ; voir [Architecture](05-architecture.md)). Toute modification passe par le moteur et sa base, l'univers. Le moteur écrit le XMP selon une politique réglable par volume : immédiate, différée par lots, manuelle, ou désactivée (support en lecture seule, disque d'un tiers). Le XMP est le format d'échange avec les autres logiciels et les autres univers, et l'assurance de ce qui touche la photo : il porte assez (notes, tags, visages, dates, retouches, identifiant) pour reconstruire la base. Une modification externe du XMP est détectée et signalée comme divergence à arbitrer, jamais fusionnée en silence. En contrepartie, la base de l'univers est sauvegardée automatiquement.
+2. **L'original n'est jamais modifié.** La projection des annotations va dans un fichier XMP à côté de la photo, nommé `IMG_1234.jpg.xmp` pour éviter les collisions entre un JPEG et un RAW de même nom.
 3. **Le XMP n'est intégré dans le fichier qu'à la sortie** (export, partage, tirage), filtré selon la règle de portée. L'intégration dans les originaux JPEG reste une option volontaire.
 4. **Espaces de noms standards d'abord** : `xmp:Rating`, `xmp:Label`, `dc:subject`, `lr:hierarchicalSubject`, MWG Regions pour les visages, IPTC Extension pour les lieux. Un espace de noms propre au projet uniquement pour ce que les normes ne couvrent pas. L'interopérabilité avec digiKam et Lightroom en découle sans couplage entre logiciels.
 5. **Chacun reste maître de ses photos.** Une photo partagée n'est jamais fusionnée avec la photothèque du destinataire.
@@ -88,7 +88,7 @@ Critères mesurables à fixer en phase de cadrage : temps pour trier 300 photos,
 
 - Un index par volume, à sa racine (base SQLite et cache des miniatures) : un disque reste lisible seul, branché sur un autre poste.
 - Un index agrégé sur le PC, qui reprend les index de volume et garde les miniatures des disques absents.
-- Les deux sont jetables : la vérité est dans le XMP.
+- Les deux sont jetables : la vérité est dans la base de l'univers, et le XMP permet de la reconstruire pour ce qui touche les photos.
 
 **Réplication = requête enregistrée + destination.** Un seul mécanisme couvre trois usages :
 

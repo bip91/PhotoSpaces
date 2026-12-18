@@ -20,6 +20,7 @@ Le modèle reprend les concepts d'openspaces (`~/src/openspaces`, `docs/spec.md`
 | A6 | Une photo peut avoir des variantes associées (original, restaurée, recadrée), liées entre elles | 17/12/2026 |
 | A7 | Un trait est une unité de comportement transverse ; un aspect est un trait greffé par une coupe ; un type est la coupe implicite « mes instances » | 17/12/2026 |
 | A9 | Une seule Photothèque pour commencer : deux objets support, `Universe` (le poste, le PC, comme le bureau dans openspaces) et un `Space` unique ; on décide au fur et à mesure sur lequel poser chaque attribut, méthode ou trait. Espaces multiples, perméabilité et univers global seront réifiés plus tard. D'ici là, seules les coutures sont posées (voir « Un seul espace d'abord ») | 18/12/2026 |
+| A10 | Le moteur fait foi ; le XMP est sa projection durable et le format d'échange. En contrepartie : sauvegarde automatique de la base de l'univers, projection XMP suffisante pour reconstruire la base, divergences arbitrées (voir « Vérité et projection XMP ») | 18/12/2026 |
 | A8 | Les tags porteurs de rôles sont des objets : un nœud joue le rôle de classe pour ce qui est en dessous (prototypes), une feuille comme « Mamie » est une instance persistée | 17/12/2026 |
 
 ## Glossaire
@@ -222,6 +223,28 @@ Repris d'openspaces, adapté au poste :
 
 Ce qui n'est pas le travail de l'utilisateur reste un **cache jetable** à part : miniatures, index des fichiers, aperçus, vecteurs. On peut l'effacer sans rien perdre.
 
+## Vérité et projection XMP
+
+Décision A10. La base de l'univers fait foi ; le XMP en est la projection, écrite par le moteur selon la politique du volume (immédiate, par lots, manuelle, désactivée).
+
+| Sujet | Conséquence |
+| --- | --- |
+| Ce qui n'appartient à aucune photo (personnes, rôles, albums, règles, espace, univers) | dans la base seulement ; sauvegarde et export lisible (arbre des sujets, albums) |
+| Journal, annulation, attribution | intacts : le XMP est réécrit après coup |
+| Supports en lecture seule, volumes débranchés, NAS lents | tout fonctionne ; la projection attend ou reste désactivée |
+| Autres logiciels (digiKam, Lightroom) | lisent la projection ; ce qu'ils changent revient comme `Divergence` |
+| Deux PC sur les mêmes photos | deux univers ; le XMP est leur format d'échange, un changement de l'autre PC est une divergence |
+| PC perdu ou réinstallé | restauration de la sauvegarde ; à défaut, reconstruction depuis les XMP pour ce qui touche les photos |
+
+Ce que la décision impose :
+
+1. **Sauvegarde automatique de la base de l'univers** : copies régulières, plusieurs générations, vers un emplacement choisi une fois pour toutes par la personne qui installe. Elle doit exister avant que la base ne contienne le travail de l'utilisateur.
+2. **Projection reconstructible** : notes, tags (chemin complet, `lr:hierarchicalSubject`), visages (MWG Regions), dates corrigées, recette de retouche et identifiant UUID de la photo. Rouvrir les dossiers d'une base perdue retrouve chaque photo et son identité.
+3. **Divergences** : une vue sobre, qui n'apparaît que s'il y a quelque chose à trancher (« digiKam a changé la note de 12 photos : garder la sienne ou la nôtre ? »).
+4. **Lecture de l'existant** : un dossier qui a déjà des XMP est importé par une opération attribuée, visible dans l'historique et annulable.
+
+Écriture dans les dossiers de photos : l'original n'est jamais modifié. Pendant la phase de test sur des photothèques réelles, aucune écriture dans les dossiers de photos (sauf la corbeille). Dans le produit, création de fichiers `.xmp` seulement si la politique du volume l'autorise, désactivée par défaut, jamais par-dessus le `.xmp` d'un autre logiciel sans arbitrage, jamais sans test aller-retour.
+
 ## Stockage (SQLite) : vérifié par une maquette
 
 Deux bases distinctes :
@@ -286,8 +309,6 @@ Ce qui se garde : la séparation `core/` sans Qt, la lecture en deux temps (inde
 
 ## À trancher
 
-- [ ] **Vérité : moteur ou XMP.** Proposition : le moteur est la vérité vivante, le XMP en est une projection écrite par le moteur et un format de passage entre espaces et vers l'extérieur ; une modification externe du XMP devient une `Divergence` à arbitrer, pas une fusion silencieuse (openspaces interdit la synchronisation bidirectionnelle). Contredit le principe 1 de [01](01-expression-de-besoin.md) : à décider.
-- [ ] **Import** : une photo arrive dans l'univers et l'espace courant la référence aussitôt, ou l'import se fait toujours dans un espace choisi ?
 - [ ] *Reporté (A9)* : perméabilité par défaut, espaces imbriqués ou à plat, univers global.
 - [ ] **Sélection** : un vrai contenant (nommable, qu'on peut garder comme album) ou un état de l'interface ? Proposition : un contenant éphémère, un par espace.
 - [ ] **Attributs propres à un espace** (certitude d'identification en « Généalogie », commentaires en « Famille ») : piste retenue, des traits greffés par la coupe « dans cet espace », dont les valeurs vivent dans l'espace qui les greffe. Stockage à préciser (attributs de l'objet rangés par espace, ou lien de participation porteur d'attributs).
