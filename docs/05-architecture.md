@@ -22,32 +22,12 @@ Le modèle reprend les concepts d'openspaces (`~/src/openspaces`, `docs/spec.md`
 | A9 | Une seule Photothèque pour commencer : deux objets support, `Universe` (l'univers de la personne, voir A11) et un `Space` unique ; on décide au fur et à mesure sur lequel poser chaque attribut, méthode ou trait. Espaces multiples, perméabilité et univers global seront réifiés plus tard. D'ici là, seules les coutures sont posées (voir « Un seul espace d'abord ») | 18/12/2026 |
 | A10 | Le moteur fait foi ; le XMP est sa projection durable et le format d'échange. En contrepartie : sauvegarde automatique de la base de l'univers, projection XMP suffisante pour reconstruire la base, divergences arbitrées (voir « Vérité et projection XMP ») | 18/12/2026 |
 | A11 | L'univers est celui de **la personne**, pas du poste : on le retrouve depuis n'importe quel appareil, comme un compte iCloud ou Google. Le poste n'était que le support de départ d'openspaces. Les univers globaux sont les univers de partage (famille, association). Le statut de l'appareil reste à creuser | 18/12/2026 |
-| A12 | Les faits sont à l'univers, une seule fois : un objet, un lien (« Marie est sur P ») n'appartient à aucun espace. Un espace **tient** des objets (`holds`) ou les **voit** par perméabilité ; ce qui est propre à son activité devient un objet de l'espace (événement, citation, album) qui pointe vers ceux de l'univers. Le contexte d'un changement (depuis quel espace) est noté dans l'opération, pas dans le lien. La perméabilité est toujours un filtre explicite, jamais une fuite par défaut, entre deux espaces d'un même univers. Entre deux univers, rien ne passe directement : seulement à travers un **prisme**, un espace défini et filtré de l'univers d'origine, qui exporte (ou permet d'exporter) des objets vers l'univers partagé ; c'est là le point de sécurité. Le mode de partage entre univers reste à définir (voir « Faits, espaces, perméabilité ») | 18/12/2026 |
+| A12 | Les faits sont à l'univers, une seule fois : un objet, un lien (« Marie est sur P ») n'appartient à aucun espace. Un espace **tient** des objets (`holds`) ou les **voit** par perméabilité ; ce qui est propre à son activité devient un objet de l'espace (événement, citation, album) qui pointe vers ceux de l'univers. Le contexte d'un changement (depuis quel espace) est noté dans l'opération, pas dans le lien. La perméabilité est toujours un filtre explicite, jamais une fuite par défaut, entre deux espaces d'un même univers. Entre deux univers, rien ne passe directement : seulement à travers un **espace pare-feu** (nom à trancher, voir le glossaire), un espace défini et filtré de l'univers d'origine, qui exporte (ou permet d'exporter) des objets vers l'univers partagé ; c'est là le point de sécurité. Le mode de partage entre univers reste à définir (voir « Faits, espaces, perméabilité ») | 18/12/2026 |
 | A8 | Les tags porteurs de rôles sont des objets : un nœud joue le rôle de classe pour ce qui est en dessous (prototypes), une feuille comme « Mamie » est une instance persistée | 17/12/2026 |
 
 ## Glossaire
 
-Les identifiants de code reprennent ceux d'openspaces quand le concept existe.
-
-| Concept | Code | openspaces | Remarque |
-| --- | --- | --- | --- |
-| Univers | `Universe` | univers local | l'univers de la personne : ses espaces, types, identités, préférences ; le même depuis tous ses appareils |
-| Univers global | — | univers global | univers de partage (famille, association) ; on y verse des objets à travers un prisme, jamais directement |
-| Prisme | — | — (à proposer) | espace filtré d'un univers par lequel des objets sortent vers un univers partagé ; seule voie entre deux univers |
-| Espace | `Space` | `Space` | une activité, partageable selon des modalités ; typé (ici : Photothèque) |
-| Perméabilité | `Permeability` | — (à proposer) | ce qui passe d'un espace à un autre, et dans quel sens |
-| Contenant | `Container` | `Dossier` | contient des objets, sert de cible, porte ses verbes |
-| Objet | `Object` | `Object` | identité UUID stable, jamais réutilisée |
-| Type | `ObjectType` | `ObjectType` | attributs, parent unique, traits |
-| Trait | `Trait` | traits | comportement sans état : attributs, verbes, filtres, vues |
-| Version | `Version` | `Version` | état complet des attributs d'un objet, attribué |
-| Variante | `derived object` | objet dérivé | autre objet, dérivé d'un original par une recette |
-| Lien | `Link` | `Link` | relation typée entre objets |
-| Opération | `Operation` | `Operation` | verbe, humain ou assistant |
-| Événement | `Event` | `Event` | journal des modifications ; base de l'annulation |
-| Divergence | `Divergence` | `Divergence` | écart signalé, jamais corrigé en silence |
-| Fichier | `File` | `Blob` (proche) | fichier physique : volume, chemin, empreinte, type MIME |
-| Volume | `Volume` | — | disque, carte, partage réseau ; souvent débranché |
+Le vocabulaire est dans [00-glossaire.md](00-glossaire.md), seule référence pour les documents et le code.
 
 ## Les couches
 
@@ -242,11 +222,11 @@ Photothèque                         Généalogie
 Deux frontières, de nature différente :
 
 - **entre deux espaces d'un même univers : la perméabilité.** Un filtre souple, c'est la même personne ; il sert à relier les activités (Généalogie voit les photos de Photothèque qui représentent ses individus).
-- **entre deux univers : le prisme.** Rien ne passe d'un univers à un autre directement, ni par perméabilité. Le passage se fait à travers un espace défini et filtré de l'univers d'origine (le prisme), qui exporte, ou permet d'exporter, des objets vers l'univers partagé (famille, association). Ce qui sort est déclaré (types, attributs, liens) ; le reste ne sort pas. C'est le point de sécurité de l'architecture.
+- **entre deux univers : l'espace pare-feu.** Rien ne passe d'un univers à un autre directement, ni par perméabilité. Le passage se fait à travers un espace défini et filtré de l'univers d'origine (l'espace pare-feu), qui exporte, ou permet d'exporter, des objets vers l'univers partagé (famille, association). Ce qui sort est déclaré (types, attributs, liens) ; le reste ne sort pas. C'est le point de sécurité de l'architecture.
 
 Le mode de partage entre univers reste à définir, plus tard : copie exportée ou référence, une fois ou suivie, contribution en retour, retrait, identité des objets de part et d'autre.
 
-Point dur : un lien posé dans un espace privé (Marie identifiée sur une photo privée) ne doit pas sortir du seul fait que ses deux bouts sortent. La règle : un lien ne passe une frontière (perméabilité ou prisme) que si le filtre le laisse passer, comme un objet.
+Point dur : un lien posé dans un espace privé (Marie identifiée sur une photo privée) ne doit pas sortir du seul fait que ses deux bouts sortent. La règle : un lien ne passe une frontière (perméabilité ou espace pare-feu) que si le filtre le laisse passer, comme un objet.
 
 ## Le moteur
 
@@ -385,7 +365,7 @@ Hors de ce plan : la projection XMP et les divergences (lot 1, avec le test alle
 ## À trancher
 
 - [ ] *Reporté (A9)* : perméabilité par défaut, espaces imbriqués ou à plat, univers global.
-- [ ] **Mode de partage entre univers** (A12, pour plus tard) : à travers le prisme, copie exportée ou référence, une fois ou suivie, contribution en retour, retrait d'un objet partagé, identité des objets de part et d'autre.
+- [ ] **Mode de partage entre univers** (A12, pour plus tard) : à travers l'espace pare-feu, copie exportée ou référence, une fois ou suivie, contribution en retour, retrait d'un objet partagé, identité des objets de part et d'autre.
 - [ ] **Sélection** : un vrai contenant (nommable, qu'on peut garder comme album) ou un état de l'interface ? Proposition : un contenant éphémère, un par espace.
 - [ ] **Attributs propres à un espace** (certitude d'identification en « Généalogie », commentaires en « Famille ») : piste retenue, des traits greffés par la coupe « dans cet espace », dont les valeurs vivent dans l'espace qui les greffe. Stockage à préciser (attributs de l'objet rangés par espace, ou lien de participation porteur d'attributs).
 - [ ] **Statut de l'appareil** (A11). L'univers est celui de la personne ; l'espace oriente une activité ; l'appareil se tient entre les deux, peu transparent. Trois lectures possibles, non exclusives :
@@ -404,7 +384,7 @@ Ce que la photothèque oblige à résoudre, et qui vaut pour openspaces :
 
 1. **Un objet partagé entre plusieurs espaces** : identité dans l'univers, participation par lien.
 2. **Des espaces typés** (Photothèque) qui apportent leurs types, contenants et vues par défaut.
-3. **La perméabilité** comme objet de frontière, filtrant par type et par attribut : rejoint l'orientation sécurité d'openspaces (filtrage par objet ou par attribut au partage). Deux frontières : la perméabilité entre espaces d'un même univers ; entre univers, seulement un prisme (un espace filtré de l'univers d'origine qui exporte vers l'univers partagé) ; les liens filtrés comme les objets (A12). Mode de partage entre univers à définir.
+3. **La perméabilité** comme objet de frontière, filtrant par type et par attribut : rejoint l'orientation sécurité d'openspaces (filtrage par objet ou par attribut au partage). Deux frontières : la perméabilité entre espaces d'un même univers ; entre univers, seulement un espace pare-feu (un espace filtré de l'univers d'origine qui exporte vers l'univers partagé) ; les liens filtrés comme les objets (A12). Mode de partage entre univers à définir.
 4. **Les variantes** : un objet dérivé par recette, choisi par espace.
 5. **La couche physique** (volume, fichier, empreinte) sous l'univers, jamais exposée à un espace partagé.
 6. **Trait et aspect réunis** : un aspect est un trait greffé par une coupe ; l'Aspect d'openspaces en est le cas « une seule réaction ».
