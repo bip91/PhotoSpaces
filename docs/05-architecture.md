@@ -344,7 +344,7 @@ Hors de ce plan : la projection XMP et les divergences (lot 1, avec le test alle
 - [ ] *Reporté (A9)* : perméabilité par défaut, espaces imbriqués ou à plat, univers global.
 - [ ] **Sélection** : un vrai contenant (nommable, qu'on peut garder comme album) ou un état de l'interface ? Proposition : un contenant éphémère, un par espace.
 - [ ] **Attributs propres à un espace** (certitude d'identification en « Généalogie », commentaires en « Famille ») : piste retenue, des traits greffés par la coupe « dans cet espace », dont les valeurs vivent dans l'espace qui les greffe. Stockage à préciser (attributs de l'objet rangés par espace, ou lien de participation porteur d'attributs).
-- [ ] **Sauvegarde de la base de l'univers** : des valeurs comme la date de naissance de Mamie n'existent dans aucun XMP. Sauvegarde automatique de la base, export portable des sujets (un fichier par personne, ou l'arbre), ou les deux ?
+- [ ] **Destination des sauvegardes** : provisoirement dans le dossier de données, donc sur le même disque (arbitrage du 18/12/2026) ; ne protège pas d'une panne du disque. À choisir : autre disque, NAS, service en ligne en option (chiffré, jamais obligatoire), réglé une fois par la personne qui installe. Avec, en complément, un export lisible des sujets et des albums.
 - [ ] **Évolution des schémas** : un numéro de version par trait et une migration à la lecture ?
 
 ## À remonter vers openspaces
