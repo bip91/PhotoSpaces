@@ -19,8 +19,8 @@ BACKUP_FOLDER = "backups"
 
 
 def open_universe(data_dir: Path, cache_dir: Path, schema: Schema | None = None) -> Engine:
-    """The universe of this computer: its database in the data folder (the
-    user's work), its projections in the cache folder (disposable)."""
+    """The person's universe as seen from here: its database in the data
+    folder (the user's work), its projections in the cache folder (disposable)."""
     data_dir, cache_dir = Path(data_dir), Path(cache_dir)
     data_dir.mkdir(parents=True, exist_ok=True)
     cache_dir.mkdir(parents=True, exist_ok=True)

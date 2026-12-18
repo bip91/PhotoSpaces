@@ -19,8 +19,9 @@ Le modèle reprend les concepts d'openspaces (`~/src/openspaces`, `docs/spec.md`
 | A5 | Stockage SQLite sur le poste, pour l'instant | 17/12/2026 |
 | A6 | Une photo peut avoir des variantes associées (original, restaurée, recadrée), liées entre elles | 17/12/2026 |
 | A7 | Un trait est une unité de comportement transverse ; un aspect est un trait greffé par une coupe ; un type est la coupe implicite « mes instances » | 17/12/2026 |
-| A9 | Une seule Photothèque pour commencer : deux objets support, `Universe` (le poste, le PC, comme le bureau dans openspaces) et un `Space` unique ; on décide au fur et à mesure sur lequel poser chaque attribut, méthode ou trait. Espaces multiples, perméabilité et univers global seront réifiés plus tard. D'ici là, seules les coutures sont posées (voir « Un seul espace d'abord ») | 18/12/2026 |
+| A9 | Une seule Photothèque pour commencer : deux objets support, `Universe` (l'univers de la personne, voir A11) et un `Space` unique ; on décide au fur et à mesure sur lequel poser chaque attribut, méthode ou trait. Espaces multiples, perméabilité et univers global seront réifiés plus tard. D'ici là, seules les coutures sont posées (voir « Un seul espace d'abord ») | 18/12/2026 |
 | A10 | Le moteur fait foi ; le XMP est sa projection durable et le format d'échange. En contrepartie : sauvegarde automatique de la base de l'univers, projection XMP suffisante pour reconstruire la base, divergences arbitrées (voir « Vérité et projection XMP ») | 18/12/2026 |
+| A11 | L'univers est celui de **la personne**, pas du poste : on le retrouve depuis n'importe quel appareil, comme un compte iCloud ou Google. Le poste n'était que le support de départ d'openspaces. Les univers globaux sont les univers de partage (famille, association). Le statut de l'appareil reste à creuser | 18/12/2026 |
 | A8 | Les tags porteurs de rôles sont des objets : un nœud joue le rôle de classe pour ce qui est en dessous (prototypes), une feuille comme « Mamie » est une instance persistée | 17/12/2026 |
 
 ## Glossaire
@@ -29,7 +30,8 @@ Les identifiants de code reprennent ceux d'openspaces quand le concept existe.
 
 | Concept | Code | openspaces | Remarque |
 | --- | --- | --- | --- |
-| Univers | `Universe` | univers local | la personne sur son poste : ses espaces, types, identités, préférences |
+| Univers | `Universe` | univers local | l'univers de la personne : ses espaces, types, identités, préférences ; le même depuis tous ses appareils |
+| Univers global | — | univers global | univers de partage (famille, association), dont les espaces sont partagés entre plusieurs personnes |
 | Espace | `Space` | `Space` | une activité, partageable selon des modalités ; typé (ici : Photothèque) |
 | Perméabilité | `Permeability` | — (à proposer) | ce qui passe d'un espace à un autre, et dans quel sens |
 | Contenant | `Container` | `Dossier` | contient des objets, sert de cible, porte ses verbes |
@@ -48,7 +50,7 @@ Les identifiants de code reprennent ceux d'openspaces quand le concept existe.
 ## Les couches
 
 ```
-Univers (la personne, le poste)
+Univers (la personne)
 ├── identités partagées par tous ses espaces : personnes, lieux
 ├── couche physique : volumes, fichiers, empreintes (jamais visible d'un espace partagé)
 ├── règles de perméabilité entre espaces
@@ -70,7 +72,7 @@ Décision A9 : la première version n'a qu'un espace, la Photothèque. On ne con
 
 | Couture | Aujourd'hui | Plus tard |
 | --- | --- | --- |
-| Objets support | un objet `Universe` (le poste : une base, ses volumes connus, ses préférences, ses identités comme les personnes) et un objet `Space` « Photothèque » qu'il contient ; les contenants (albums, recherches enregistrées, sélection, corbeille) sont rattachés à l'espace | plusieurs `Space` dans l'univers ; plus tard, rattachement à des univers globaux |
+| Objets support | un objet `Universe` (la personne : ses volumes connus, ses préférences, ses identités comme les personnes) et un objet `Space` « Photothèque » qu'il contient ; les contenants (albums, recherches enregistrées, sélection, corbeille) sont rattachés à l'espace | plusieurs `Space` dans l'univers ; plus tard, rattachement à des univers globaux |
 | Identité des objets | dans l'univers (la base), jamais rattachée à un espace : aucune colonne « espace » sur les objets | inchangé |
 | Participation | implicite : tout objet de l'univers est dans la Photothèque | des liens `participates`, créés par une migration (une requête) |
 | Lecture | les services du moteur reçoivent l'espace courant en paramètre, même s'il n'y en a qu'un | la perméabilité s'y branche comme filtre, en un seul endroit |
@@ -233,7 +235,8 @@ Décision A10. La base de l'univers fait foi ; le XMP en est la projection, écr
 | Journal, annulation, attribution | intacts : le XMP est réécrit après coup |
 | Supports en lecture seule, volumes débranchés, NAS lents | tout fonctionne ; la projection attend ou reste désactivée |
 | Autres logiciels (digiKam, Lightroom) | lisent la projection ; ce qu'ils changent revient comme `Divergence` |
-| Deux PC sur les mêmes photos | deux univers ; le XMP est leur format d'échange, un changement de l'autre PC est une divergence |
+| Deux personnes sur les mêmes photos (NAS familial) | deux univers ; le XMP est leur format d'échange, un changement venu de l'autre est une divergence |
+| Une personne sur deux appareils | un seul univers, vu depuis chacun (statut de l'appareil à creuser) ; d'ici là, un seul appareil |
 | PC perdu ou réinstallé | restauration de la sauvegarde ; à défaut, reconstruction depuis les XMP pour ce qui touche les photos |
 
 Ce que la décision impose :
@@ -344,6 +347,12 @@ Hors de ce plan : la projection XMP et les divergences (lot 1, avec le test alle
 - [ ] *Reporté (A9)* : perméabilité par défaut, espaces imbriqués ou à plat, univers global.
 - [ ] **Sélection** : un vrai contenant (nommable, qu'on peut garder comme album) ou un état de l'interface ? Proposition : un contenant éphémère, un par espace.
 - [ ] **Attributs propres à un espace** (certitude d'identification en « Généalogie », commentaires en « Famille ») : piste retenue, des traits greffés par la coupe « dans cet espace », dont les valeurs vivent dans l'espace qui les greffe. Stockage à préciser (attributs de l'objet rangés par espace, ou lien de participation porteur d'attributs).
+- [ ] **Statut de l'appareil** (A11). L'univers est celui de la personne ; l'espace oriente une activité ; l'appareil se tient entre les deux, peu transparent. Trois lectures possibles, non exclusives :
+  - *infrastructure* : une réplique de l'univers et un cache, invisible pour l'utilisateur (modèle iCloud, avec un maître dans le nuage) ;
+  - *ancrage physique* : là où les volumes sont branchés, donc où se trouvent réellement les originaux ; sans maître dans le nuage, l'utilisateur doit le voir (« ce disque est branché sur le PC du salon ») ;
+  - *contexte d'activité* : le téléphone pour prendre et montrer, le PC pour trier et retoucher ; il croise alors l'espace.
+
+  Sans maître dans le nuage, chaque appareil est un pair qui détient une réplique, et l'univers n'existe que comme la convergence de ces répliques : la réplication porte sur les opérations du journal, les conflits deviennent des divergences. D'ici là, aucune couture n'engage la réponse : le chemin d'un fichier se rattache à un volume (pas à un appareil), et où ce volume est monté reste une donnée locale, hors des objets.
 - [ ] **Destination des sauvegardes** : provisoirement dans le dossier de données, donc sur le même disque (arbitrage du 18/12/2026) ; ne protège pas d'une panne du disque. À choisir : autre disque, NAS, service en ligne en option (chiffré, jamais obligatoire), réglé une fois par la personne qui installe. Avec, en complément, un export lisible des sujets et des albums.
 - [ ] **Évolution des schémas** : un numéro de version par trait et une migration à la lecture ?
 
@@ -358,3 +367,4 @@ Ce que la photothèque oblige à résoudre, et qui vaut pour openspaces :
 5. **La couche physique** (volume, fichier, empreinte) sous l'univers, jamais exposée à un espace partagé.
 6. **Trait et aspect réunis** : un aspect est un trait greffé par une coupe ; l'Aspect d'openspaces en est le cas « une seule réaction ».
 7. **Version sans copie complète** : état courant + journal des différences, mesuré sur 300 000 événements ; deux identités (UUID global, clé locale).
+8. **L'univers est celui de la personne**, pas du poste (le poste était le support de départ) ; l'appareil est une notion à définir, surtout sans maître dans le nuage.
