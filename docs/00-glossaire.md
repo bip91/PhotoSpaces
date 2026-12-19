@@ -1,6 +1,6 @@
 # Glossaire
 
-Seule référence du vocabulaire de PhotoSpaces : les autres documents et le code s'y conforment. Révisé le 18/12/2026.
+Seule référence du vocabulaire de PhotoSpaces : les autres documents et le code s'y conforment. Révisé le 19/12/2026.
 
 - **Code** : l'identifiant dans le code (anglais) ; « — » si le concept n'est pas encore construit.
 - **openspaces** : le terme correspondant dans `~/src/openspaces` (docs/spec.md, CLAUDE.md) ; « à proposer » s'il n'y existe pas ; les écarts sont listés en fin de document.
@@ -55,6 +55,17 @@ Seule référence du vocabulaire de PhotoSpaces : les autres documents et le cod
 | Corbeille | `Trash` | — | « Corbeille » | dossier caché par dossier ouvert, restaurable ; seul « Vider la corbeille » détruit |
 | Vue | `View` | vue | — | une source et un filtre : ce que montre la grille |
 
+## Chercher et regrouper (A14, à valider)
+
+| Terme | Code | openspaces | Interface | Définition |
+|---|---|---|---|---|
+| Attribut | — (`Field` d'un trait) | attribut | le nom du filtre (« Date », « Note ») | champ déclaré par un trait ; un élément additionne ceux de ses traits et de son fichier |
+| Type de données ⚠ | — | à proposer | — | la gestion d'un attribut : opérateurs, saisie, libellés, valeurs et comptes, niveaux, regroupement, tri (Date, Chemin, Échelle, Énumération, Texte, Lien) |
+| Condition | `Criterion` (à renommer) | à proposer | une étiquette de la barre | un attribut, un opérateur, une valeur (« Note : au moins ★★ ») |
+| Expression ⚠ | `Query` (à remplacer) | `query` (`filter`/`exclude`) | la recherche | arbre de conditions : ET, OU, Sauf, parenthèses ; la barre d'étiquettes en est la forme canonique |
+| Niveau | — | à proposer | « Année », « Mois », « Jour » | degré d'un attribut hiérarchique (date, chemin, sujet) |
+| Regroupement | `group_by_day` (à généraliser) | exploration par attribut | « Regrouper par » | partage d'une vue par les valeurs d'un attribut à un niveau ; chaque groupe est une condition |
+
 ## Le physique
 
 | Terme | Code | openspaces | Interface | Définition |
@@ -90,6 +101,7 @@ Seule référence du vocabulaire de PhotoSpaces : les autres documents et le cod
 5. **Version** : openspaces garde une copie complète par version ; nous gardons l'état courant et le journal des différences.
 6. **Trait** : openspaces ne précise pas où vivent les valeurs ; chez nous, dans l'objet (ou dans le nœud porteur d'un rôle).
 7. **Opération** : openspaces distingue humain et IA ; nous ajoutons `system` (l'application elle-même : import, reprise).
+8. **Expression** : openspaces reprend la syntaxe `filter`/`exclude` de l'ORM Django pour le dossier dynamique, et a une exploration par attribut à part. Nous en faisons un seul arbre de conditions sur des attributs déclarés par les traits, qui sert aussi au regroupement et aux frontières (perméabilité, calques). À remonter.
 
 ## Termes à trancher (⚠)
 
@@ -98,3 +110,4 @@ Seule référence du vocabulaire de PhotoSpaces : les autres documents et le cod
 - **Variante** : mot de l'interface (« version retouchée », « copie retouchée »).
 - **Sélection** : état de séance ou contenant éphémère.
 - **Version** : garder le mot pour l'état d'un objet à une date, calculé depuis le journal ?
+- **Type de données** (ou « gestion ») et **Expression** (ou « requête ») : les mots du langage de critères (A14).

@@ -24,6 +24,7 @@ Le modèle reprend les concepts d'openspaces (`~/src/openspaces`, `docs/spec.md`
 | A11 | L'univers est celui de **la personne**, pas du poste : on le retrouve depuis n'importe quel appareil, comme un compte iCloud ou Google. Le poste n'était que le support de départ d'openspaces. Les univers globaux sont les univers de partage (famille, association). Le statut de l'appareil reste à creuser | 18/12/2026 |
 | A12 | Les faits sont à l'univers, une seule fois : un objet, un lien (« Marie est sur P ») n'appartient à aucun espace. Un espace **tient** des objets (`holds`) ou les **voit** par perméabilité ; ce qui est propre à son activité devient un objet de l'espace (événement, citation, album) qui pointe vers ceux de l'univers. Le contexte d'un changement (depuis quel espace) est noté dans l'opération, pas dans le lien. La perméabilité est toujours un filtre explicite, jamais une fuite par défaut, entre deux espaces d'un même univers. Entre deux univers, rien ne passe directement : seulement par une **frontière**, le lien entre les deux univers, portée pour chaque espace partagé par un calque de sortie (ce que je montre, vérifié à l'export) et un calque d'entrée (ce que j'accepte) ; c'est là le point de sécurité. Le mode de partage entre univers reste à définir (voir « Faits, espaces, perméabilité ») | 18/12/2026 |
 | A13 | Un affichage (grille, bande, liste…) est porté par la vue et demande ; l'aperçu est fourni par l'élément (trait `Previewable`, un décodeur par type) et ne donne que le contenu, jamais la mise en page. Voir « Affichages et aperçus » (à valider) | 19/12/2026 |
+| A14 | Un seul langage de critères sur les attributs : une expression (conditions, ET, OU, Sauf, parenthèses) sur des attributs déclarés par les traits, chacun géré selon son type de données. Il sert la barre de recherche, les règles, le regroupement de la grille, et demain la perméabilité et les calques. Voir « Critères : un langage sur les attributs » (à valider) | 19/12/2026 |
 | A8 | Les tags porteurs de rôles sont des objets : un nœud joue le rôle de classe pour ce qui est en dessous (prototypes), une feuille comme « Mamie » est une instance persistée | 17/12/2026 |
 
 ## Glossaire
@@ -226,6 +227,41 @@ Un espace peut montrer une variante plutôt que l'original : « Généalogie » 
 | `stored_on` | File → Volume | le fichier est sur ce volume, à un chemin relatif |
 
 Une filiation généalogique (« Marie est la fille de… ») est un lien d'un espace Généalogie, jamais le `parent` de l'arbre des sujets.
+
+## Critères : un langage sur les attributs (A14, à valider)
+
+Constat (19/12/2026) : une même chose, la date, est décrite à cinq endroits tenus d'accord à la main : le critère et sa famille (filtrer, combiner, enregistrer), `parse_term` (reconnaître « juillet 2024 »), les facettes « Année » et « Mois » (proposer, compter), `group_by_day` (regrouper la grille), le titre et le « Tout cocher » d'un jour. Ce n'est pas une collection de critères mais une hiérarchie d'objets à trois niveaux.
+
+**1. L'expression : le mécanisme général.** Un arbre : la feuille est une *condition* (un attribut, un opérateur, une valeur) ; les nœuds sont ET (« + »), OU, Sauf (« - ») ; les parenthèses sont l'imbrication. Il peut gagner en complexité sans changer de nature. La barre d'étiquettes en est la forme canonique (ET entre attributs, OU dans un même attribut, exclusions) et reste l'interface par défaut ; la syntaxe avec + - ( ) viendra pour l'utilisateur avancé. L'expression s'enregistre (une règle), se lie à la bibliothèque (ce qui vit dans l'univers : note, collection, sujets) et s'évalue en un seul sens : le moteur fait foi ; ce qui est recopié dans l'`Element` (date, dossier, nom) n'est qu'une projection pour aller vite, et un test vérifie que les deux répondent pareil.
+
+**2. La gestion, une par type de données.** Peu nombreuses, elles portent les opérateurs, la saisie (« 2024 », « juillet 2024 », « .heic »), les libellés, les valeurs présentes et leurs comptes (les suggestions), les niveaux, le regroupement et le tri :
+
+| Type de données | Opérateurs | Niveaux, regroupement | Exemples |
+|---|---|---|---|
+| Date | dans, avant, après, entre | année > mois > jour | prise de vue, naissance |
+| Chemin | dans (sous-arbre) | arborescence | dossier |
+| Échelle | au moins, exactement | par valeur | note |
+| Énumération | est | par valeur | type de fichier |
+| Texte | contient | — | nom |
+| Lien | est lié à (descendants compris) | arbre des sujets ; plusieurs valeurs | album, étiquette, personne, lieu |
+| Géo (plus tard) | près de, dans une zone | | coordonnées |
+
+« Année » et « Mois » ne sont plus deux filtres mais deux niveaux d'une date.
+
+**3. Les attributs, portés par les traits.** Un attribut est un champ d'un trait du schéma (`Rateable.rating`, `Datable.taken_at`), avec son type de données, son libellé et ses mots ; il est offert là où son trait est en jeu (`traits.in_play`), et un élément additionne les attributs de ses traits et de son fichier. Ajouter un champ à un trait le rend filtrable, proposé et regroupable, sans code d'interface. Le moteur parle déjà cette langue (`find` : « Trait.champ », opérateur, valeur).
+
+**Le regroupement** est le partage d'une vue selon les valeurs d'un attribut, à un niveau de sa gestion : la grille par jour, c'est la date au niveau du jour. Chaque groupe est une condition : son titre est son libellé, son « Tout cocher » coche ce qui y répond, un clic sur le titre peut en faire une étiquette de recherche (« regroupement = filtre sur étiquette », piste du 19/12/2026). La zone Affichage pourra offrir « Regrouper par » sans code propre à chacun.
+
+**La même expression aux frontières.** La perméabilité déclare « les types, attributs et traits qui passent », le calque de sortie « ce que je montre » : c'est la même expression, plus une projection (les attributs qui passent : GPS non, note jamais). Un seul langage, déclaré par les traits, sert donc à quatre échelles : la recherche d'une personne âgée, la règle qu'elle garde, l'affichage de la grille, le filtre de sécurité d'un partage. Conséquence de visibilité : ce qui va sortir par un calque se montre comme le résultat d'une recherche, avant l'envoi. Les liens se filtrent comme les objets (A12) : le type Lien est une condition comme une autre. C'est l'articulation à remonter vers openspaces, qui a validé séparément le dossier dynamique (`query` en `filter`/`exclude`) et l'exploration par attribut (type → attribut → valeur).
+
+À trancher :
+
+- [ ] Les types du schéma sont des types de stockage (la note est un `int`, le chemin un `text`) : le champ déclare plutôt son type de données au sens de sa gestion (`stars`, `path`, `date`…), le stockage s'en déduit.
+- [ ] Les attributs qui ne sont pas des champs : le type de fichier (le type de l'objet), le dossier (chemin relatif et volume), les albums et les sujets (des liens) : déclarés comme attributs dérivés ou liens.
+- [ ] Le regroupement sur un attribut à plusieurs valeurs (album, personne) : une photo dans deux groupes, alors que la grille suppose qu'elle n'y est qu'une fois. D'abord les attributs à valeur unique.
+- [ ] Les mots, au glossaire (⚠).
+
+Étapes proposées, sans travail de performance (on mesure, on optimise en fin d'étape) : E1, l'arbre d'expression remplace `Query`, les familles et `NotCriterion`, même comportement de la barre, règles enregistrées relues ; E2, les gestions par type de données et les attributs déclarés au schéma, les critères deviennent des conditions, les suggestions et la saisie en découlent ; E3, le regroupement de la grille passe par la date au niveau du jour, chaque groupe porte sa condition.
 
 ## Perméabilité
 
@@ -465,7 +501,7 @@ Appris en construisant :
 
 ## Pistes notées le 19/12/2026 (comparaison avec Picasa)
 
-- **Regroupements** : pas d'en-têtes d'événement à remplir à la main ; un regroupement est un filtre sur étiquette (lieu, personnes, événement… sont des étiquettes). Le jour reste le regroupement par défaut de la grille.
+- **Regroupements** : pas d'en-têtes d'événement à remplir à la main ; un regroupement est un filtre sur étiquette (lieu, personnes, événement… sont des étiquettes). Le jour reste le regroupement par défaut de la grille. Développé par A14 : un regroupement est un attribut à un niveau de sa gestion, chaque groupe une condition.
 - **Zone « Affichage »** (à la place de A−/A+ seuls) : taille du texte, taille des vignettes, et choix de l'affichage (grille, bande, liste… : registre `DISPLAYS`, A13). A−/A+ ne fait aujourd'hui grossir que le texte, la mise en page ne suit pas.
 - **Notes** (décidé le 19/12/2026) : de 0 à 3 étoiles ; chaque clic sur l'étoile d'une vignette en ajoute une, après 3 on revient à 0 ; un filtre par note. Le trait `Rateable.rating` le porte déjà (la ★ actuelle est `rating` = 5, à reprendre).
 - **L'agent ménagère** : la gestion des dossiers (surveillance, nouveaux fichiers, vérifications) sera une fonction d'arrière-plan à bas bruit, qui en réunira bien d'autres ; on ne la voit pas. Pour plus tard.
@@ -487,3 +523,4 @@ Ce que la photothèque oblige à résoudre, et qui vaut pour openspaces :
 7. **Version sans copie complète** : état courant + journal des différences, mesuré sur 300 000 événements ; deux identités (UUID global, clé locale).
 8. **L'univers est celui de la personne**, pas du poste (le poste était le support de départ) ; l'appareil est une notion à définir, surtout sans maître dans le nuage.
 9. **Les faits sont à l'univers, l'activité à l'espace** (A12) : un espace tient ou voit, il ne possède pas ; ce qui lui est propre est un objet à lui ; le contexte d'un changement est dans l'opération.
+10. **Un seul langage de critères** (A14) : une expression sur des attributs déclarés par les traits, gérés par type de données, sert la recherche, les règles (le dossier dynamique), le regroupement d'un affichage (l'exploration par attribut) et les frontières (perméabilité, calques de sortie, avec une projection des attributs). Le filtre de sécurité d'un partage se montre alors comme une recherche.
