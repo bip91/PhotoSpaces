@@ -223,6 +223,15 @@ class Controller(QObject):
         name = self.library.collections.get(collection_id).name
         self._collection_change(change, f"Garder le diaporama de « {name} »")
 
+    def set_caption(self, collection_id: str, path: Path, caption: str) -> None:
+        """A photo's words in an album (on the link: another album may say otherwise)."""
+        store = self.library.collections
+        ids = self.library.ids_of([path])
+        if not ids:
+            return
+        change = store.set_caption(collection_id, ids[0], caption)
+        self._collection_change(change, f"Légende dans « {store.get(collection_id).name} »")
+
     def rename_collection(self, collection_id: str, name: str) -> None:
         change = self.library.collections.rename(collection_id, name)
         self._collection_change(change, f"Renommer « {name.strip()} »")

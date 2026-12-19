@@ -58,6 +58,7 @@ class Viewer(QObject):
         self.presentation = BigView(elements, template, start)
         self.title_text = title
         self.collection_id = collection_id
+        self._read_captions()
         self.changed.emit()
         self.shownChanged.emit()
 
@@ -82,7 +83,17 @@ class Viewer(QObject):
             return
         self.presentation.update(e for e in (self.library.get(x.path) for x in self.presentation.order)
                                  if e is not None)
+        self._read_captions()
         self.changed.emit()
+
+    def album(self):
+        """The album shown, if it is one: its photos can have their words."""
+        c = self.library.collections.get(self.collection_id) if self.collection_id else None
+        return c if c is not None and c.is_album else None
+
+    def _read_captions(self) -> None:
+        album = self.album()
+        self.presentation.captions = self.library.collections.captions(album.id) if album else {}
 
     def marks_changed(self) -> None:
         if self.presentation is not None:
@@ -144,6 +155,7 @@ class Viewer(QObject):
                     "checkable": self.page.grid.checks,
                     "stars": self.library.stars(path),
                     "current": len(page.elements) > 1 and element == current,
+                    "caption": p.captions.get(element.id, ""),
                 })
             found.append(item)
         return found
@@ -214,10 +226,27 @@ class Viewer(QObject):
             return []
         _, out, edit_out = self._row(element, self.library.stars(element.path), width)
         items = [menus.item("Retoucher…", lambda: self._edit(element.path))] if edit_out else []
+        album = self.album()
+        if album is not None:  # Its words in this album.
+            items.insert(0, menus.item("Légende…", lambda: self.caption(str(element.path))))
         target = Target((element.path,), one=True)
         items += [actions._line(s, target=target)
                   for s in actions.photo_suggester(element).for_photo(out)]
         return items
+
+    @Slot(str)
+    def caption(self, path: str) -> None:
+        """Write the photo's caption in the album shown."""
+        album, element = self.album(), self.library.get(Path(path))
+        if album is None or element is None:
+            return
+        before = self.presentation.captions.get(element.id, "")
+        page = self.page
+        page.questions.question(
+            "name", "Légende", f"Ce que dit cette photo dans « {album.name} » :", "",
+            "Garder", "Ne rien faire", before,
+            lambda ok, text: page.controller.set_caption(album.id, element.path, text)
+            if ok and text.strip() != before else None)
 
     @Slot(str, str)
     def trigger(self, key: str, path: str) -> None:

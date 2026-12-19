@@ -209,6 +209,8 @@ Chaque dérivé déclare les traits qu'il demande à ses éléments (`Previewabl
 
 **Décision (19/12/2026) : un diaporama gardé est un album.** Pas de type ni de mot de plus : un album (ou une règle) porte la manière de le montrer, par le trait `Presented` (la présentation, `slideshow` ; ses secondes ; son regroupement, `Datable.taken_at/month`). « Garder » dans le diaporama l'enregistre dans la collection qu'il joue, ou crée un album avec ses photos ; « Diaporama » sous la colonne la rejoue telle qu'elle a été gardée. Une collection n'a donc qu'une présentation gardée pour l'instant ; un livre (V4) posera la question d'en garder plusieurs, ce qui ramènerait aux objets `Slideshow`, `Book` ci-dessus.
 
+**Décision (19/12/2026) : un album est un objet qui peut avoir plusieurs vues.** Son diaporama, son livre, chacun avec ses réglages, sans objet de plus ; `Presented` n'en garde qu'une jusqu'au livre (V4b), qui le fera passer à une par présentation. **La légende d'une photo est sur le lien album → photo** (`contains`, attribut `caption`) : la même photo dit autre chose dans un autre album. Le moteur modifie les attributs d'un lien par `update_link` (événement `relink`, annulable).
+
 **La sortie passe par la frontière.** Exporter un diaporama ou un livre, c'est faire sortir des éléments : la même expression et la même projection d'attributs que le calque de sortie (A12, A14 ; pas de GPS, pas de note), montrées comme un aperçu avant l'envoi. C'est le `render_view(objet, gabarit, calque)` d'openspaces : un objet, un gabarit, un calque. Articulation à remonter : le gabarit d'openspaces rend **un objet** ; ici il rend **une suite d'objets**, paginée.
 
 **Dans le code** (sans Qt dans `core/`, comme le reste) : `core/viewers.py` (la suite, `Template` et ses cadres, `Presentation` et ses dérivés, au registre `VIEWERS` : chacun son trait demandé, ses réglages, ses pages) ; la page QML ne fait que dessiner des pages composées par Python (`MainPage` pour l'écran principal, une `ViewerPage` pour la vue en grand), comme pour la grille.
@@ -221,7 +223,9 @@ Chaque dérivé déclare les traits qu'il demande à ses éléments (`Previewabl
 | V2 ✓ | (fait le 19/12/2026, d'après la maquette `Zoom`) Le premier dérivé, Parcours → Vue en grand, en QML, à la place de `ui/viewer.py` : 1, 2, 4 = gabarits ; barre de chaque cadre par les traits ; Cocher, note, Corbeille ; panneau Infos. Retoucher attend la reprise des retouches (décidée le 18/12/2026), voir V2b |
 | V2b | Parcours → Retouche, quand la reprise des retouches sera faite : la page d'édition sur la même suite, panneaux par les opérations des traits, avant / après |
 | V3 ✓ | (fait le 19/12/2026) Défilement → Diaporama : ne redéfinit qu'avancer (au temps) et l'habillage (plein écran, fondu, cartons de chapitre par le regroupement de la grille) ; V3b : un diaporama gardé est un album (trait `Presented`) |
-| V4 | Gabarits à textes (légende par un attribut, titre de groupe), gabarits de la personne dans l'univers ; Composition → album mis en page, livre (type `Book`, légendes sur un lien) |
+| V4a ✓ | (fait le 19/12/2026) Cadres de texte dans les gabarits (`TextFrame` : la légende d'un élément de la page, le titre du chapitre ; `Presentation.text`) ; légendes sur le lien, écrites dans la vue en grand d'un album (« Légende… », un clic sur la légende), dites par le diaporama (gabarit « captioned ») |
+| V4b | Composition → album mis en page, livre ; un album garde plusieurs vues |
+| V4c | Gabarits de la personne dans l'univers |
 | V5 | Les dérivés de Composition : PDF, Impression, Page Web, par le calque de sortie |
 
 À trancher :

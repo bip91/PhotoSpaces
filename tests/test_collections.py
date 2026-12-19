@@ -297,3 +297,23 @@ def test_every_kind_of_criterion_is_saved_and_read_back():
     unsaved = {k.__name__ for k in kinds(Expression) if not k.saved_as}
     assert unsaved == {"Condition", "_Combination", "Bound"}
     assert criterion_to_dict(NameCriterion("x")) == {"name": "x"}  # The format of saved rules is kept.
+
+
+def test_a_caption_is_on_the_link_and_is_undone(lib, photos):
+    sapin, clip = lib.ids_of(files(photos, "Noël/Sapin.jpg", "Noël/clip.mp4"))
+    store = lib.collections
+    noel = store.create_album("Noël", [sapin, clip]).id
+    other = store.create_album("Sapins", [sapin]).id
+    op = store.set_caption(noel, sapin, "  Le sapin de mamie ").operation
+    assert store.captions(noel) == {sapin: "Le sapin de mamie"}
+    assert store.captions(other) == {}  # The same photo says nothing elsewhere.
+    assert store.set_caption(noel, sapin, "Le sapin de mamie").operation is None
+    assert store.set_caption(other, clip, "pas dans l'album").operation is None
+    store.set_caption(noel, sapin, "Le sapin")
+    assert store.captions(noel) == {sapin: "Le sapin"}
+    store.set_caption(noel, sapin, "")  # Taken away.
+    assert store.captions(noel) == {}
+    assert store.get(noel).members == (sapin, clip)  # The order is untouched.
+    lib.engine.undo(lib.engine.last_operation(), "test")
+    assert store.captions(noel) == {sapin: "Le sapin"}
+    assert op is not None

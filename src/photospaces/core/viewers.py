@@ -52,6 +52,17 @@ class PreviewFrame(Frame):
 
 
 @dataclass(frozen=True)
+class TextFrame(Frame):
+    """Says something on the page, over or beside the previews: ``says``
+    « caption », the caption of the page's element number ``of`` (its words
+    in the album shown); « chapter », the chapter's title. It takes no
+    element: with nothing to say, it is not drawn."""
+
+    says: str = "caption"
+    of: int = 0
+
+
+@dataclass(frozen=True)
 class Template:
     """A page of frames; it fills itself with the elements that come."""
 
@@ -69,7 +80,9 @@ class Template:
         found, coming = [], iter(elements)
         for frame in self.frames:
             found.append((frame, next(coming, None) if frame.takes_element else None))
-        return found
+        # A caption is about an element of the page: it is filled with it.
+        return [(f, elements[f.of] if isinstance(f, TextFrame) and f.says == "caption"
+                 and f.of < len(elements) else e) for f, e in found]
 
 
 def _grid(columns: int, rows: int) -> tuple[Frame, ...]:
@@ -81,6 +94,8 @@ TEMPLATES: dict[str, Template] = {t.key: t for t in (
     Template("one", "1", _grid(1, 1)),
     Template("two", "2", _grid(2, 1)),  # Side by side: to compare.
     Template("four", "4", _grid(2, 2)),
+    # One photo, its caption over its foot (the slideshow).
+    Template("captioned", "1", (PreviewFrame(0, 0, 1, 1), TextFrame(0.1, 0.86, 0.8, 0.1))),
 )}
 
 
@@ -130,6 +145,7 @@ class Presentation:
                  start: Path | None = None, grouping=None) -> None:
         """``elements``: the sequence, in its order; ``start``: the element
         to show first; ``grouping``: what cuts it into chapters."""
+        self.captions: dict[str, str] = {}  # Element id → its words, in the album shown.
         self.order = list(elements)  # As given: where to go when one leaves.
         self.elements = list(self.order)  # Those still there.
         self.grouping = grouping
@@ -138,6 +154,14 @@ class Presentation:
         self._chapters = None
         if start is not None:
             self.go_to(start)
+
+    def text(self, frame: TextFrame, element: Element | None, page: Page) -> str:
+        """What a text frame says on ``page`` ("" : nothing, not drawn)."""
+        if frame.says == "caption":
+            return self.captions.get(element.id, "") if element is not None else ""
+        if frame.says == "chapter":
+            return page.chapter.title if page.chapter is not None else ""
+        return ""
 
     def _template(self, template) -> Template:
         if isinstance(template, Template):
@@ -382,6 +406,7 @@ class Slideshow(Scroll):
     key = "slideshow"
     label = "Diaporama"
     action = "slideshow"
+    templates = ("captioned",)  # Its caption, if the album gives it one.
 
 
 def offered(traits: frozenset[str] | None) -> list[type[Presentation]]:
@@ -390,4 +415,4 @@ def offered(traits: frozenset[str] | None) -> list[type[Presentation]]:
 
 
 __all__ = ["BigView", "Browse", "Frame", "Page", "Presentation", "PreviewFrame", "Scroll",
-           "Slideshow", "TEMPLATES", "Template", "VIEWERS", "offered"]
+           "Slideshow", "TEMPLATES", "Template", "TextFrame", "VIEWERS", "offered"]

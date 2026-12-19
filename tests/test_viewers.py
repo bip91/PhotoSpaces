@@ -126,3 +126,18 @@ def test_the_slideshow_moves_on_and_opens_each_chapter_with_its_title():
     assert step() == "Mardi 2 juillet 2024"
     assert names(Slideshow(SEQUENCE).page()) == ["p00.jpg"]  # No grouping: no card.
     assert offered(frozenset({"Previewable"})) == [BigView, Slideshow]
+
+
+def test_a_text_frame_says_the_caption_of_its_element():
+    from dataclasses import replace
+    from photospaces.core.viewers import Slideshow, TextFrame
+    elements = [replace(e, id=f"id{i}") for i, e in enumerate(SEQUENCE[:3])]
+    show = Slideshow(elements, grouping=None)
+    show.captions = {"id1": "À la plage"}
+    page = show.page()
+    texts = [show.text(f, e, page) for f, e in page.frames if isinstance(f, TextFrame)]
+    assert texts == [""]  # The first one says nothing.
+    show.next()
+    page = show.page()
+    assert [show.text(f, e, page) for f, e in page.frames if isinstance(f, TextFrame)] == ["À la plage"]
+    assert show.template.per_page == 1  # A text frame takes no element.
