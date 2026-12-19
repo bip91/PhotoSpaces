@@ -13,7 +13,7 @@ from photospaces.engine import Engine, current_author
 from photospaces.engine.engine import HOLDS
 
 from .collections import Change
-from .viewers import TEMPLATES, PageLayout, Template
+from .viewers import BOOK_LAYOUTS, TEMPLATES, PageLayout, Template
 
 TYPE = "PageTemplate"
 
@@ -46,6 +46,13 @@ class LayoutStore:
 
     def get(self, template_id: str) -> OwnTemplate | None:
         return next((t for t in self if t.id == template_id), None)
+
+    def layout(self, key: str) -> PageLayout | None:
+        """The choices of a template: one of the book's, or the person's."""
+        if key in BOOK_LAYOUTS:
+            return BOOK_LAYOUTS[key][1]
+        own = self.get(key)
+        return own.layout if own is not None else None
 
     def template(self, key: str) -> Template | None:
         """A template by its key: one of the application's, or the person's."""

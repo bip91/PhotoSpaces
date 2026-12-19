@@ -12,7 +12,7 @@ from PySide6.QtCore import Property, QObject, QSettings, Signal, Slot
 
 from photospaces.core.attributes import grouping_of
 from photospaces.core.elements import is_decodable
-from photospaces.core.viewers import TEMPLATES, Book, TextFrame
+from photospaces.core.viewers import BOOK_LAYOUTS, PATTERNS, Book, PageLayout, Template, TextFrame
 from photospaces.ui.text import number, plural
 
 
@@ -30,6 +30,12 @@ class BookView(QObject):
         self.title_text = ""
         self.collection_id: str | None = None  # The album or rule laid out, if any.
         self._kept = ""
+        # The page's choices (core/viewers.PageLayout), and the template they
+        # are, if one (its key: the book's, the person's; "": its own).
+        self.key = Book.templates[0]
+        self.layout = PageLayout("2-rows")
+        self._panel = False  # « Mise en page »: the side panel.
+        page.controller.layouts_changed.connect(self._layouts_changed)
 
     # -- opening and closing -----------------------------------------------------
 
@@ -44,13 +50,19 @@ class BookView(QObject):
         collection = self.library.collections.get(collection_id) if collection_id else None
         kept = collection.view(Book.key) if collection is not None else None
         grouping = self.page.grid.grouping
-        template = str(self.settings.value("book/template", Book.templates[0]))
+        key = str(self.settings.value("book/template", Book.templates[0]))
+        choices = self.settings.value("book/layout")
         if kept:
             grouping = grouping_of(kept["grouping"]) if kept.get("grouping") else None
-            template = kept.get("template") or template
-        if template not in Book.templates:
-            template = Book.templates[0]
-        self.book = Book(elements, template, start, grouping=grouping)
+            key, choices = kept.get("template", ""), kept.get("layout")
+        layouts = self.library.layouts
+        if layouts.layout(key) is not None:  # A template by its name (the book's, the person's).
+            self.key, self.layout = key, layouts.layout(key)
+        elif isinstance(choices, dict):  # A page of its own, not named.
+            self.key, self.layout = "", PageLayout.from_dict(choices)
+        else:
+            self.key, self.layout = Book.templates[0], layouts.layout(Book.templates[0])
+        self.book = Book(elements, self._template(), start, grouping=grouping)
         self.collection_id = collection.id if collection is not None else None
         self.title_text = title
         self._kept = ""
@@ -145,14 +157,116 @@ class BookView(QObject):
     def canOn(self) -> bool:
         return self.book is not None and self.book.can_go_on()
 
-    @Property("QVariantList", constant=True)
+    # -- « Mise en page »: the page's choices, as in a photo collage ---------------------
+
+    def _template(self) -> Template:
+        own = self.library.layouts.get(self.key)
+        label = own.name if own is not None else BOOK_LAYOUTS.get(self.key, ("Ma page",))[0]
+        return self.layout.template(self.key or "mine", label)
+
+    def _apply(self) -> None:
+        """The choices made: the book laid out again, kept for next time."""
+        self.settings.setValue("book/template", self.key)
+        self.settings.setValue("book/layout", self.layout.to_dict())
+        if self.book is not None:
+            self.book.set_template(self._template())
+        self._kept = ""
+        self.changed.emit()
+
+    def _layouts_changed(self) -> None:
+        """A template of the person kept, renamed, deleted (or undone)."""
+        if self.library.layouts.layout(self.key) != self.layout:
+            self.key = self._named()  # Deleted: its choices stay, a page of its own (or back: undone).
+        if self.book is not None:
+            self.book.set_template(self._template())
+        self.changed.emit()
+
+    @Property(bool, notify=changed)
+    def panel(self) -> bool:
+        return self._panel
+
+    @Slot()
+    def togglePanel(self) -> None:
+        self._panel = not self._panel
+        self.changed.emit()
+
+    @Property("QVariantList", notify=changed)
     def templates(self):
-        return [{"key": k, "label": TEMPLATES[k].label} for k in sorted(
-            Book.templates, key=lambda k: TEMPLATES[k].per_page)]
+        """The book's templates, then the person's; the one chosen."""
+        found = [{"key": k, "label": f"{label} photo{'s' if label != '1' else ''} par page",
+                  "own": False, "chosen": k == self.key} for k, (label, _) in BOOK_LAYOUTS.items()]
+        found += [{"key": t.id, "label": t.name, "own": True, "chosen": t.id == self.key}
+                  for t in self.library.layouts]
+        return found
 
     @Property(str, notify=changed)
     def template(self) -> str:
-        return self.book.template.key if self.book is not None else ""
+        return self.key
+
+    @Property(str, notify=changed)
+    def templateName(self) -> str:
+        """« 2 photos par page », « Vacances », « Ma page » (not kept yet)."""
+        return next((t["label"] for t in self.templates if t["chosen"]), "Ma page (pas encore gardée)")
+
+    @Property("QVariantList", constant=True)
+    def patterns(self):
+        """The gallery: each pattern drawn small, its cells only."""
+        return [{"key": key, "cells": [{"x": f.x, "y": f.y, "w": f.w, "h": f.h} for f in PageLayout(
+            key, captions=False, titles=False, margin="narrow").frames()]} for key in PATTERNS]
+
+    @Property("QVariantMap", notify=changed)
+    def choices(self):
+        return self.layout.to_dict()
+
+    @Slot(str, "QVariant")
+    def choose(self, name: str, value) -> None:
+        """One choice changed (« pattern », « fill », « spacing », « margin »,
+        « captions », « titles »): the template it makes now, by name if it
+        is one."""
+        self.layout = PageLayout.from_dict({**self.layout.to_dict(), name: value})
+        self.key = self._named()
+        self._apply()
+
+    def _named(self) -> str:
+        """The template these choices are (the one chosen first), "" if none."""
+        layouts = self.library.layouts
+        if layouts.layout(self.key) == self.layout:
+            return self.key
+        return next((k for k in [*BOOK_LAYOUTS, *(t.id for t in layouts)]
+                     if layouts.layout(k) == self.layout), "")
+
+    @Slot(str)
+    def chooseTemplate(self, key: str) -> None:
+        layout = self.library.layouts.layout(key)
+        if layout is not None:
+            self.key, self.layout = key, layout
+            self._apply()
+
+    @Slot()
+    def keepTemplate(self) -> None:
+        """« Garder ce gabarit… »: these choices, named, among the templates."""
+        page = self.page
+
+        def keep(name: str) -> None:
+            self.key = page.controller.create_layout(name, self.layout)
+            self._apply()
+        page.questions.name("Garder ce gabarit", "Nom du gabarit :", "", "Garder", keep)
+
+    @Slot(str)
+    def renameTemplate(self, key: str) -> None:
+        own, page = self.library.layouts.get(key), self.page
+        if own is not None:
+            page.questions.name("Renommer le gabarit", "Nouveau nom :", own.name, "Renommer",
+                                lambda name: page.controller.rename_layout(key, name))
+
+    @Slot(str)
+    def deleteTemplate(self, key: str) -> None:
+        own, page = self.library.layouts.get(key), self.page
+        if own is not None:
+            page.questions.confirm(
+                "Supprimer le gabarit", f"Supprimer le gabarit « {own.name} » ?",
+                "Les livres qui l'utilisent gardent leur mise en page.", "Supprimer", "Garder",
+                lambda: page.controller.delete_layout(key))
 
     @Property(bool, notify=changed)
     def captionable(self) -> bool:
@@ -175,10 +289,7 @@ class BookView(QObject):
 
     @Slot(str)
     def setTemplate(self, key: str) -> None:
-        if self.book is not None and key in Book.templates:
-            self.book.set_template(key)
-            self.settings.setValue("book/template", key)
-            self.changed.emit()
+        self.chooseTemplate(key)
 
     @Slot(str)
     def caption(self, path: str) -> None:
@@ -200,7 +311,7 @@ class BookView(QObject):
         book = self.book
         if book is not None:
             self.page.outputs.start(key, [e.path for e in book.elements], self.title_text,
-                                    self.collection_id, book.template.key, book.grouping)
+                                    self.collection_id, book.template, book.grouping)
 
     # -- keeping it: a view of an album (decided 2026-12-19) ------------------------------
 
@@ -220,7 +331,7 @@ class BookView(QObject):
         book = self.book
         if book is None:
             return
-        settings = {"template": book.template.key,
+        settings = {"template": self.key, "layout": self.layout.to_dict(),
                     "grouping": book.grouping.key if book.grouping is not None else ""}
         collection = self.library.collections.get(self.collection_id) if self.collection_id else None
         if collection is not None:
