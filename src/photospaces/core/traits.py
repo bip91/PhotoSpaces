@@ -2,7 +2,7 @@
 
 A trait is what an object can do: the interface offers a verb, a search
 filter or an edit operation only where some object in play carries the
-trait that declares it. Each ``ActionSpec`` (core/actions.py), ``Facet``
+trait that declares it. Each ``ActionSpec`` (core/actions.py), searchable attribute (core/attributes.py)
 (core/suggest.py) and edit operation (core/edits.py) names its trait; a new
 trait in the schema, with its declarations, is all it takes for its verbs and
 filters to appear, and only on the objects that have it.

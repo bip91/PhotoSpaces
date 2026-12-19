@@ -25,9 +25,24 @@ class SchemaError(ValueError):
 
 @dataclass(frozen=True)
 class Field:
+    """A field of a trait. ``kind`` is how it is stored; ``data``, if set,
+    makes it an attribute one can search, group and be offered values of
+    (core/attributes.py: the handling of its data type), named ``label``
+    and asked for by ``words``. An attribute that is not ``stored`` (a
+    folder, what an analysis finds) is declared but never written to the
+    universe: its value comes from elsewhere (docs/05, A14)."""
+
     name: str
     kind: str = "text"
     indexed: bool = False  # Kept in a projection table, to sort and filter on.
+    data: str = ""  # Its data type (« date », « stars »…): a searchable attribute.
+    label: str = ""  # Its name in the interface (« Note »).
+    words: tuple[str, ...] = ()  # What one may type to ask for it (folded).
+    stored: bool = True
+
+    def __post_init__(self) -> None:
+        if self.indexed and not self.stored:
+            raise SchemaError(f"{self.name}: a field that is not stored cannot be indexed")
 
     def check(self, value) -> None:
         if value is None:
@@ -124,4 +139,6 @@ class Schema:
         for key, value in attributes.items():
             if key not in fields:
                 raise SchemaError(f"{type_name} has no attribute {key!r}")
+            if not fields[key].stored:
+                raise SchemaError(f"{type_name}.{key} is not stored in the universe")
             fields[key].check(value)

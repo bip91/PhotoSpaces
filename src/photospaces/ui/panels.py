@@ -16,7 +16,7 @@ from photospaces.core import (
     Kind, KindCriterion, Library, Query, View, parse_term,
 )
 from photospaces.core.containers import Entry, column
-from photospaces.core.search import KIND_LABELS_FR, ExtensionCriterion
+from photospaces.core.search import KIND_LABELS_FR
 
 from . import icons, style
 from .actionline import ActionLine
@@ -395,15 +395,17 @@ class SearchBar(QFrame):
         menu = self.kind_menu
         menu.clear()
         suggester = self._suggester()
-        for kind in Kind:
-            count = f"  ({number(suggester.kinds[kind])})" if suggester else ""
-            menu.addAction(KIND_LABELS_FR[kind] + count,
-                           lambda k=kind: self.add(KindCriterion(k)))
-        if suggester and suggester.extension_counts():
-            menu.addSection("Par extension")
-            for extension, n in suggester.extension_counts():
-                menu.addAction(f"{extension}  ({number(n)})",
-                               lambda e=extension: self.add(ExtensionCriterion(e)))
+        if suggester is None:
+            for kind in Kind:
+                menu.addAction(KIND_LABELS_FR[kind], lambda k=kind: self.add(KindCriterion(k)))
+            return
+        group = ""
+        for value in suggester.values_of("Stored.type"):  # Kinds, then extensions.
+            if value.group != group:
+                group = value.group
+                menu.addSection(group)
+            menu.addAction(f"{value.text.split(' : ', 1)[-1]}  ({number(value.count)})",
+                           lambda c=value.criterion: self.add(c))
 
     def add(self, criterion) -> None:
         if self._popup is not None:
@@ -421,7 +423,7 @@ class SearchBar(QFrame):
         self._rebuild_tags()
 
     def _tag(self, text: str, family: str, tooltip: str, on_remove) -> QPushButton:
-        background, colour = style.FAMILY_COLOURS[family]
+        background, colour = style.FAMILY_COLOURS.get(family, style.FAMILY_COLOURS["text"])
         tag = QPushButton(f"{text}  ×")
         tag.setToolTip(tooltip)
         tag.setAccessibleName(f"Retirer {text}")

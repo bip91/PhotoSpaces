@@ -1,0 +1,358 @@
+"""Attributes and the handling of their data types (docs/05, A14).
+
+An attribute is a field of a trait that declares a data type (``Field.data``
+in the schema, engine/photos.py): « Datable.taken_at » is a date,
+« Rateable.rating » stars. Its data type is handled here, once for every
+attribute of that type: what one may type (« juillet 2024 »), its levels
+(a date: year, month), its values among some elements with their counts
+(the suggestions), how its tag is drawn. A new field with a known data
+type is searchable and offered by itself; a new data type is one more
+entry in ``DATA_TYPES``.
+
+The values are counted when first asked, reading what each element
+already holds (Element's worked-out fields, a projection of its file), or
+what the library tells (ratings, collections).
+"""
+
+from __future__ import annotations
+
+import re
+from collections import Counter
+from dataclasses import dataclass
+from datetime import date
+from functools import cache
+from operator import attrgetter
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from .elements import Kind
+from .folding import fold
+from .search import (
+    MONTHS_FR, CollectionCriterion, Condition, DateCriterion, ExtensionCriterion, Expression,
+    FolderCriterion, KindCriterion, NameCriterion, RatingCriterion,
+)
+
+if TYPE_CHECKING:
+    from photospaces.engine.model import Schema
+
+    from .suggest import Suggester
+
+
+_KIND_WORDS = {
+    "photo": Kind.PHOTO, "photos": Kind.PHOTO, "image": Kind.PHOTO, "images": Kind.PHOTO,
+    "video": Kind.VIDEO, "videos": Kind.VIDEO,
+    "autre": Kind.OTHER, "autres": Kind.OTHER, "document": Kind.OTHER, "documents": Kind.OTHER,
+}
+_MONTH_WORDS = {fold(name): index + 1 for index, name in enumerate(MONTHS_FR)}
+
+
+@dataclass(frozen=True, slots=True)
+class Suggestion:
+    criterion: Condition | None  # None: a filter to complete (see ``fill``).
+    count: int | None  # Elements matched (None: not counted, a rule); for a filter, its number of values.
+    detail: str = ""  # Shown after the label, e.g. the parent of a folder.
+    fill: str = ""  # A filter: the text to put in the field, « Dossier : ».
+    label: str = ""
+    group: str = ""  # A heading its value goes under in a menu (« Par extension »).
+
+    @property
+    def text(self) -> str:
+        return self.label or (self.criterion.label if self.criterion else "")
+
+
+@dataclass(frozen=True)
+class Level:
+    """A degree of an attribute that one may filter on by itself: a date
+    has its year and its month; most attributes have one level."""
+
+    name: str  # « Année »: the filter's name in the suggestions.
+    words: tuple[str, ...]
+    key: str = ""  # What the data type knows it by (« year »).
+
+
+class DataType:
+    """The handling of one data type, for every attribute of that type."""
+
+    name = ""
+    rank = 5  # Its place in the suggestions: most useful first.
+    in_free_text = True  # Its values are offered for any typed text.
+    also_a_name = True  # A text it reads may also be a file name.
+
+    def levels(self, attribute: Attribute) -> tuple[Level, ...]:
+        return (Level(attribute.label, attribute.words),)
+
+    def values(self, s: Suggester, level: Level) -> list[Suggestion]:
+        """Its values among the elements shown, most useful first."""
+        return []
+
+    def parse(self, text: str) -> Condition | None:
+        """A typed text read as a value of this type (« 2024 », « .heic »)."""
+        return None
+
+    def free(self, s: Suggester, text: str) -> Suggestion | None:
+        """Any text as a value (a name): None if the type takes no free text."""
+        return None
+
+    def hints(self, s: Suggester, folded: str) -> list[Suggestion]:
+        """Values whose words start with what is typed (« vid » → Vidéos)."""
+        return []
+
+
+class DateType(DataType):
+    name = "date"
+    rank = 1
+    also_a_name = False
+
+    def levels(self, attribute: Attribute) -> tuple[Level, ...]:
+        return (Level("Année", ("annee", "annees", "an", "date"), "year"),
+                Level("Mois", ("mois",), "month"))
+
+    def values(self, s: Suggester, level: Level) -> list[Suggestion]:
+        years, months = s.counted("date", _count_dates)
+        if level.key == "year":
+            return [Suggestion(DateCriterion.year(y), n) for y, n in sorted(years.items(), reverse=True)]
+        return [Suggestion(DateCriterion.month(y, m), n) for (y, m), n in sorted(months.items(), reverse=True)]
+
+    def parse(self, text: str) -> Condition | None:
+        term, folded = text.strip(), fold(text.strip())
+        try:
+            if m := re.fullmatch(r"(\d{4})", term):
+                return DateCriterion.year(int(m[1]))
+            if m := re.fullmatch(r"(\d{4})-(\d{1,2})", term):
+                return DateCriterion.month(int(m[1]), int(m[2]))
+            if m := re.fullmatch(r"(\d{1,2})/(\d{4})", term):
+                return DateCriterion.month(int(m[2]), int(m[1]))
+            if m := re.fullmatch(r"(\d{4})-(\d{1,2})-(\d{1,2})", term):
+                return DateCriterion.day(date(int(m[1]), int(m[2]), int(m[3])))
+            if m := re.fullmatch(r"(\d{1,2})/(\d{1,2})/(\d{4})", term):
+                return DateCriterion.day(date(int(m[3]), int(m[2]), int(m[1])))
+            if (m := re.fullmatch(r"(\w+)\s+(\d{4})", folded)) and m[1] in _MONTH_WORDS:
+                return DateCriterion.month(int(m[2]), _MONTH_WORDS[m[1]])
+        except ValueError:
+            pass  # Not a valid date.
+        return None
+
+
+def _count_dates(s: Suggester):
+    """By day (cheap), then the few distinct days carried to month and year."""
+    years: Counter[int] = Counter()
+    months: Counter[tuple[int, int]] = Counter()
+    for day, n in Counter(map(attrgetter("day"), s.elements)).items():
+        d = date.fromordinal(day)
+        years[d.year] += n
+        months[(d.year, d.month)] += n
+    return years, months
+
+
+class PathType(DataType):
+    name = "path"
+    rank = 0
+
+    def values(self, s: Suggester, level: Level) -> list[Suggestion]:
+        folders = s.counted("path", _count_folders)
+        ordered = sorted(folders, key=lambda f: (-folders[f], f.name.lower()))
+        return [Suggestion(FolderCriterion(f), folders[f], detail=f.parent.name) for f in ordered]
+
+
+def _count_folders(s: Suggester) -> Counter[Path]:
+    """Per direct folder (by text: cheap), then carried up to the root over
+    the few distinct folders only."""
+    direct = Counter(zip(map(attrgetter("folder_text"), s.elements), map(attrgetter("root"), s.elements)))
+    folders: Counter[Path] = Counter()
+    for (folder_text, root), n in direct.items():
+        folder = Path(folder_text)
+        while True:
+            folders[folder] += n
+            if folder == root or folder.parent == folder:
+                break
+            folder = folder.parent
+    return folders
+
+
+class FileType(DataType):
+    """The type of a file: its kind (Photos, Vidéos…), then its extension."""
+
+    name = "filetype"
+    rank = 2
+
+    def values(self, s: Suggester, level: Level) -> list[Suggestion]:
+        kinds, extensions = s.counted("filetype", _count_types)
+        return ([Suggestion(KindCriterion(k), kinds[k]) for k in Kind if kinds[k]]
+                + [Suggestion(ExtensionCriterion(e), n, group="Par extension")
+                   for e, n in extensions.most_common()])
+
+    def parse(self, text: str) -> Condition | None:
+        folded = fold(text.strip())
+        if folded in _KIND_WORDS:
+            return KindCriterion(_KIND_WORDS[folded])
+        if re.fullmatch(r"\.[a-z0-9]{1,6}", folded):  # « .heic »
+            return ExtensionCriterion(folded)
+        return None
+
+    def hints(self, s: Suggester, folded: str) -> list[Suggestion]:
+        kinds, _ = s.counted("filetype", _count_types)
+        return [Suggestion(KindCriterion(kind), kinds[kind]) for word, kind in _KIND_WORDS.items()
+                if len(folded) >= 2 and word.startswith(folded) and kinds[kind]]
+
+
+def _count_types(s: Suggester):
+    kinds = Counter(map(attrgetter("kind"), s.elements))
+    extensions = Counter(map(attrgetter("extension"), s.elements))
+    extensions.pop("", None)
+    return kinds, extensions
+
+
+class CollectionType(DataType):
+    name = "collection"
+    rank = 3
+
+    def values(self, s: Suggester, level: Level) -> list[Suggestion]:
+        """Albums holding some of the photos shown, fullest first, then the
+        rules, not counted: a rule's count is a whole search, made when it
+        is chosen."""
+        paths = s.paths()
+        albums = [Suggestion(c, len(c.members & paths)) for c in s.collections if c.is_album]
+        albums = sorted((a for a in albums if a.count), key=lambda a: (-a.count, a.criterion.name.lower()))
+        rules = sorted((c for c in s.collections if not c.is_album), key=lambda c: c.name.lower())
+        return albums + [Suggestion(c, None) for c in rules]
+
+
+class StarsType(DataType):
+    name = "stars"
+    rank = 4
+    in_free_text = False
+
+    def values(self, s: Suggester, level: Level) -> list[Suggestion]:
+        """At least ★, ★★, ★★★, among the photos shown (one search each)."""
+        if s.rated is None:
+            return []
+        paths = s.paths()
+        found = []
+        for stars in (1, 2, 3):
+            members = s.rated(stars)
+            count = len(members & paths)
+            if count:
+                found.append(Suggestion(RatingCriterion(stars, members), count))
+        return found
+
+
+class TextType(DataType):
+    name = "text"
+    rank = 9
+    in_free_text = False
+
+    def parse(self, text: str) -> Condition | None:
+        return NameCriterion(text.strip()) if text.strip() else None
+
+    def free(self, s: Suggester, text: str) -> Suggestion | None:
+        if not text:
+            return None
+        folded = fold(text)
+        names = s.counted("text", lambda s: list(map(attrgetter("folded_name"), s.elements)))
+        return Suggestion(NameCriterion(text), sum(1 for n in names if folded in n))
+
+
+DATA_TYPES: dict[str, DataType] = {
+    t.name: t for t in (DateType(), PathType(), FileType(), CollectionType(), StarsType(), TextType())
+}
+
+
+@dataclass(frozen=True)
+class Attribute:
+    """A searchable field of a trait (``Field.data`` set)."""
+
+    trait: str
+    field: str
+    label: str
+    words: tuple[str, ...]
+    data: DataType
+
+    @property
+    def key(self) -> str:
+        return f"{self.trait}.{self.field}"
+
+
+@dataclass(frozen=True)
+class Filter:
+    """What the suggestions offer: an attribute at one of its levels
+    (« Année », « Mois » of the date; « Note »)."""
+
+    attribute: Attribute
+    level: Level
+
+    @property
+    def name(self) -> str:
+        return self.level.name
+
+    @property
+    def words(self) -> tuple[str, ...]:
+        return self.level.words
+
+    @property
+    def trait(self) -> str:
+        return self.attribute.trait
+
+    @property
+    def data(self) -> DataType:
+        return self.attribute.data
+
+    def values(self, s: Suggester) -> list[Suggestion]:
+        return self.attribute.data.values(s, self.level)
+
+    def free(self, s: Suggester, text: str) -> Suggestion | None:
+        return self.attribute.data.free(s, text)
+
+    @property
+    def takes_free_text(self) -> bool:
+        return type(self.attribute.data).free is not DataType.free
+
+
+def attributes(schema: Schema) -> list[Attribute]:
+    """The searchable attributes the schema declares, in its order."""
+    found = []
+    for trait in schema.traits.values():
+        for f in trait.fields:
+            if f.data in DATA_TYPES:
+                found.append(Attribute(trait.name, f.name, f.label or f.name, f.words, DATA_TYPES[f.data]))
+    return found
+
+
+def filters(schema: Schema, traits: frozenset[str] | None = None) -> list[Filter]:
+    """What the suggestions offer, most useful first: each level of each
+    attribute whose trait is in play (None: all)."""
+    found = [Filter(a, level) for a in attributes(schema) if traits is None or a.trait in traits
+             for level in a.data.levels(a)]
+    return sorted(found, key=lambda f: f.data.rank)  # Stable: the schema's order within a rank.
+
+
+@cache
+def photo_attributes() -> tuple[Attribute, ...]:
+    """The attributes of the photo library's schema (one kind of space so far)."""
+    from photospaces.engine.photos import photo_schema
+    return tuple(attributes(photo_schema()))
+
+
+def read(text: str) -> Condition | None:
+    """A typed text as a condition: the first data type that reads it, the
+    most specific first (a date, a type), a name otherwise."""
+    for attribute in sorted(photo_attributes(), key=lambda a: a.data.rank):
+        found = attribute.data.parse(text)
+        if found is not None:
+            return found
+    return None
+
+
+def parse_term(text: str) -> Expression | None:
+    """What the user typed, as a tag: a condition, or « -… » its exclusion."""
+    term = text.strip()
+    if not term:
+        return None
+    if term.startswith("-"):  # « -lzn »: everything but that.
+        inner = parse_term(term[1:])
+        return inner.negated() if inner is not None else None
+    return read(term)
+
+
+__all__ = ["Attribute", "DATA_TYPES", "DataType", "Filter", "Level", "Suggestion", "attributes",
+           "filters", "parse_term", "photo_attributes", "read"]
+

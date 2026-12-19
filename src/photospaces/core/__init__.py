@@ -18,8 +18,8 @@ from .search import (
     Not,
     RatingCriterion,
     Query,
-    parse_term,
 )
+from .attributes import parse_term
 from .selection import Selection
 from . import previews, traits
 from .thumbnails import ThumbnailCache

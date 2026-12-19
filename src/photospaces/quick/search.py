@@ -7,11 +7,10 @@ from __future__ import annotations
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from photospaces.core import (
-    AllSource, CollectionCriterion, CollectionSource, KindCriterion, Query, View,
+    AllSource, CollectionCriterion, CollectionSource, Query, View,
 )
 from photospaces.core import traits
-from photospaces.core.elements import Kind
-from photospaces.core.search import KIND_LABELS_FR, ExtensionCriterion, parse_term
+from photospaces.core.attributes import parse_term
 from photospaces.core.suggest import Suggester
 from photospaces.core.views import collection_members
 from photospaces.ui import style
@@ -51,7 +50,7 @@ class Search(QObject):
                          "tooltip": "Retirer : chercher dans toutes les photos"})
         for i, criterion in enumerate(page.query.criteria):
             background, colour = style.FAMILY_COLOURS.get(criterion.tag_style,
-                                                          style.FAMILY_COLOURS["name"])
+                                                          style.FAMILY_COLOURS["text"])
             tags.append({"index": i, "label": criterion.label, "background": background,
                          "colour": colour, "tooltip": "Retirer ce critère"})
         return tags
@@ -108,7 +107,8 @@ class Search(QObject):
             ]
             elements = self.page.grid.elements
             self._suggester = Suggester(elements, collections,
-                                        traits.element_traits(library, elements), library.rated)
+                                        traits.element_traits(library, elements), library.rated,
+                                        library.engine.schema)
         return self._suggester
 
     def add(self, criterion) -> None:
@@ -145,15 +145,13 @@ class Search(QObject):
     def typeMenu(self):
         menus, suggester = self.page.menus, self.suggester()
         menus.start()
-        items = [menus.item(f"{KIND_LABELS_FR[kind]}  ({number(suggester.kinds[kind])})",
-                            lambda k=kind: self.add(KindCriterion(k)))
-                 for kind in Kind]
-        extensions = suggester.extension_counts()
-        if extensions:
-            items.append(menus.heading("Par extension"))
-            items += [menus.item(f"{extension}  ({number(n)})",
-                                 lambda e=extension: self.add(ExtensionCriterion(e)))
-                      for extension, n in extensions]
+        items, group = [], ""
+        for value in suggester.values_of("Stored.type"):  # Kinds, then extensions.
+            if value.group != group:
+                group = value.group
+                items.append(menus.heading(group))
+            items.append(menus.item(f"{value.text.split(' : ', 1)[-1]}  ({number(value.count)})",
+                                    lambda c=value.criterion: self.add(c)))
         return items
 
     @Slot()

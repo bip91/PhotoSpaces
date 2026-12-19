@@ -3,7 +3,9 @@
 from photospaces.core import Library, traits
 from photospaces.core.actions import ACTIONS, ActionContext, ActionSpec, ActionSuggester
 from photospaces.core.edits import OPERATIONS, operations_of
-from photospaces.core.suggest import FACETS, Facet, Suggester, Suggestion
+from photospaces.core.attributes import DATA_TYPES, DataType, attributes
+from photospaces.core.suggest import Suggester, Suggestion
+from photospaces.engine.model import Field
 from photospaces.core.search import NameCriterion
 from photospaces.core.views import AllSource, TrashSource
 from photospaces.engine import ObjectType, Trait, memory_universe, photo_schema
@@ -26,13 +28,14 @@ def offered(lib, elements, checked=1):
 
 
 def facets(lib, elements):
-    found = Suggester(elements, traits=traits.element_traits(lib, elements)).suggest("")
+    found = Suggester(elements, traits=traits.element_traits(lib, elements),
+                      schema=lib.engine.schema).suggest("")
     return [s.text for s in found]
 
 
 def test_every_declaration_names_a_trait_of_the_schema():
     schema = photo_schema()
-    for trait in [a.trait for a in ACTIONS] + [f.trait for f in FACETS] + \
+    for trait in [a.trait for a in ACTIONS] + [a.trait for a in attributes(schema)] + \
             [op.trait for op in OPERATIONS.values()]:
         assert trait == traits.APPLICATION or trait in schema.traits
 
@@ -82,14 +85,19 @@ def test_adding_a_trait_is_enough_for_its_verbs_and_filters(photos, monkeypatch)
     """A new trait on photos, with a verb and a filter that name it: they
     appear for photos, and not for a document."""
     schema = photo_schema().add(
-        Trait("Printable"),
+        Trait("Printable", (Field("size", data="print", label="Tirage", words=("tirage",),
+                                  stored=False),)),
         ObjectType("Photo", "Media", ("Editable", "Printable")),
     )
     verb = ActionSpec("print", "Imprimer", "Sortir", ("tirage",), trait="Printable")
-    facet = Facet("Tirage", ("tirage",), trait="Printable",
-                  values=lambda s: [Suggestion(NameCriterion("x"), 1, label="Tirage : 10×15")])
+
+    class PrintType(DataType):
+        name = "print"
+
+        def values(self, s, level):
+            return [Suggestion(NameCriterion("x"), 1, label="Tirage : 10×15")]
     monkeypatch.setattr("photospaces.core.actions.ACTIONS", ACTIONS + [verb])
-    monkeypatch.setattr("photospaces.core.suggest.FACETS", FACETS + [facet])
+    monkeypatch.setitem(DATA_TYPES, "print", PrintType())
     lib = library(photos, schema)
     photo = named(lib, photos, "Noël/Sapin.jpg")
     document = named(lib, photos, "Noël/menu.pdf")
