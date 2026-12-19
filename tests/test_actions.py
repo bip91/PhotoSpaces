@@ -69,9 +69,9 @@ def test_history_keeps_each_once_most_recent_first():
 
 
 def test_a_new_action_appears_by_itself(monkeypatch):
-    spec = ActionSpec("print", "Imprimer", "Sortir", ("tirage",))
+    spec = ActionSpec("print_proof", "Tirage d'épreuve", "Sortir", ("epreuve",))
     monkeypatch.setattr("photospaces.core.actions.ACTIONS", ACTIONS + [spec])
-    assert first("tira", checked=1).text == "Imprimer"
+    assert first("epreu", checked=1).text == "Tirage d'épreuve"
 
 
 class FakeHost:

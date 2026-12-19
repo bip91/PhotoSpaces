@@ -226,7 +226,7 @@ Chaque dérivé déclare les traits qu'il demande à ses éléments (`Previewabl
 | V4a ✓ | (fait le 19/12/2026) Cadres de texte dans les gabarits (`TextFrame` : la légende d'un élément de la page, le titre du chapitre ; `Presentation.text`) ; légendes sur le lien, écrites dans la vue en grand d'un album (« Légende… », un clic sur la légende), dites par le diaporama (gabarit « captioned ») |
 | V4b ✓ | (fait le 19/12/2026) Composition (doubles pages, une page neuve par chapitre, son titre en tête de sa première page) → Livre (gabarits « book-one », « book-two », « book-four », photos et légendes) ; un album garde plusieurs vues |
 | V4c | Gabarits de la personne dans l'univers |
-| V5 | Les dérivés de Composition : PDF, Impression, Page Web, par le calque de sortie |
+| V5 ✓ | (fait le 19/12/2026) Les dérivés de Composition (`core/outputs.py`) : PDF (Pillow, page par page, A4 à 150 dpi), Impression (QPrinter, pages peintes dans un fil de travail), Page Web (un dossier : `index.html`, photos réencodées sans métadonnées, chapitres, légendes). Tout passe par un calque de sortie (`OutputLayer` : une expression, quels éléments ; une projection, quels attributs ; le premier, « Partage », laisse sortir les légendes et les titres, jamais le lieu, la note ni l'appareil), montré avant l'écriture avec ce qui reste de côté. Écrit dans « Sorties » du dossier de données, jamais à côté des photos, jamais par-dessus un fichier. Cible : 20 à 30 pages ; mesuré : 30 pages de 60 photos de 12 Mpx en 6,3 s (aplats, à remesurer sur de vraies photos) |
 
 À trancher :
 

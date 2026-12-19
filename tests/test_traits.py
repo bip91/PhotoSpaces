@@ -89,7 +89,7 @@ def test_adding_a_trait_is_enough_for_its_verbs_and_filters(photos, monkeypatch)
                                   stored=False),)),
         ObjectType("Photo", "Media", ("Editable", "Printable")),
     )
-    verb = ActionSpec("print", "Imprimer", "Sortir", ("tirage",), trait="Printable")
+    verb = ActionSpec("print_proof", "Tirage d'épreuve", "Sortir", ("tirage",), trait="Printable")
 
     class PrintType(DataType):
         name = "print"
@@ -101,7 +101,7 @@ def test_adding_a_trait_is_enough_for_its_verbs_and_filters(photos, monkeypatch)
     lib = library(photos, schema)
     photo = named(lib, photos, "Noël/Sapin.jpg")
     document = named(lib, photos, "Noël/menu.pdf")
-    assert "print" in offered(lib, photo) and "print" not in offered(lib, document)
+    assert "print_proof" in offered(lib, photo) and "print_proof" not in offered(lib, document)
     assert "Tirage : …" in facets(lib, photo) and "Tirage : …" not in facets(lib, document)
 
 

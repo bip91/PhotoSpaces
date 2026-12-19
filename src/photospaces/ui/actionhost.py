@@ -60,6 +60,12 @@ class WindowHost:
         else:
             self.window.open_checked_large()
 
+    def output(self, output: str, paths: Sequence[Path]) -> None:
+        """Only in the QML page, like the book."""
+        QMessageBox.information(self.window, "Sortie",
+                                "Ceci est dans la nouvelle présentation de la photothèque "
+                                "(commande « photospaces »).")
+
     def present(self, presentation: str, paths: Sequence[Path]) -> None:
         """Only in the QML page (« photospaces »): the Widgets one has neither
         the slideshow nor the book."""
