@@ -69,7 +69,7 @@ class PageHost:
         if one:
             self.page.open_large(paths[0])
         elif paths:
-            self.page._show_big(list(paths), None, "Photos cochées")
+            self.page.viewer.open(list(paths), None, "Photos cochées")
 
     def open_externally(self, path: Path) -> None:
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))

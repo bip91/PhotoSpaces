@@ -43,6 +43,8 @@ def load(page: MainPage, keys: ThumbKeys, cache: ThumbnailCache, synthetic: bool
     engine = QQmlApplicationEngine()
     engine.addImageProvider("thumb", Thumbnails(keys, cache, synthetic))
     engine.addImageProvider("icon", Icons())
+    page.large_images.synthetic = synthetic
+    engine.addImageProvider("large", page.large_images)
     context = engine.rootContext()
     context.setContextProperty("page", page)
     context.setContextProperty("colours", {

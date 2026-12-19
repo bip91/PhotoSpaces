@@ -1,4 +1,4 @@
-"""Images for the QML page: thumbnails and the bar's icons."""
+"""Images for the QML page: thumbnails, photos shown large, the bar's icons."""
 
 from __future__ import annotations
 
@@ -55,6 +55,56 @@ class Thumbnails(QQuickImageProvider):
         else:
             thumb = self.cache.get(path)
             image = QImage(str(thumb)) if thumb else QImage()
+        if size is not None:
+            size.setWidth(image.width())
+            size.setHeight(image.height())
+        return image
+
+
+LARGE_SIDE = 2400  # A photo shown large, at most, when the frame's size is not said.
+
+
+class LargeImages(QQuickImageProvider):
+    """Photos as shown in the big view: upright, with their recipe
+    (core/edits.render), at the size the frame asks. « image://large/<n>/<v> »:
+    ``n`` the file's number (ThumbKeys), ``v`` its recipe's, so a new recipe
+    is a new address. The recipe is read on the main thread (``address``):
+    the universe is not read from Qt's loading threads."""
+
+    def __init__(self, keys: ThumbKeys, synthetic: bool = False) -> None:
+        super().__init__(QQuickImageProvider.ImageType.Image,
+                         QQuickImageProvider.Flag.ForceAsynchronousImageLoading)
+        self.keys = keys
+        self.synthetic = synthetic
+        self._recipes: dict[int, object] = {}
+
+    def address(self, path: Path, recipe) -> str:
+        n = self.keys(path)
+        self._recipes[n] = recipe
+        return f"image://large/{n}/{hash(recipe) & 0xFFFFFF:x}"
+
+    def requestImage(self, id_, size, requested):
+        from photospaces.core.edits import Recipe, render
+        try:
+            n = int(id_.split("/")[0])
+            path = self.keys.paths[n]
+        except (ValueError, IndexError):
+            return QImage()
+        side = max(requested.width(), requested.height()) if requested is not None else 0
+        side = side if side > 0 else LARGE_SIDE
+        if self.synthetic:
+            image = QImage(side * 4 // 3, side, QImage.Format.Format_RGB32)
+            digest = hashlib.md5(str(path).encode()).digest()
+            image.fill(QColor.fromHsv(digest[0] * 360 // 256, 40 + digest[1] % 50,
+                                      150 + digest[2] % 70))
+        else:
+            rendered = render(path, side, self._recipes.get(n, Recipe()))
+            if rendered is None:
+                image = QImage()
+            else:
+                picture, _ = rendered
+                image = QImage(picture.tobytes(), picture.width, picture.height, 3 * picture.width,
+                               QImage.Format.Format_RGB888).copy()
         if size is not None:
             size.setWidth(image.width())
             size.setHeight(image.height())

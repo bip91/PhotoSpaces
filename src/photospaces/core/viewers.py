@@ -118,6 +118,7 @@ class Presentation:
     trait = "Previewable"  # What it asks of the elements: offered where it is in play.
     templates: tuple[str, ...] = ("one",)  # Those it offers, the first by default.
     breaks_at_chapters = False
+    action = ""  # The verb that opens it (core/actions): pointless on its own pages.
 
     def __init_subclass__(cls, **kwargs) -> None:
         super().__init_subclass__(**kwargs)
@@ -312,6 +313,7 @@ class BigView(Browse):
     key = "large"
     label = "Voir en grand"
     templates = ("one", "two", "four")
+    action = "large"
 
 
 def offered(traits: frozenset[str] | None) -> list[type[Presentation]]:

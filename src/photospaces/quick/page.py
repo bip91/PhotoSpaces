@@ -31,7 +31,8 @@ from .display import Display
 from .grid import GridModel
 from .menus import Menus
 from .progress import Progress
-from .providers import ThumbKeys
+from .providers import LargeImages, ThumbKeys
+from .viewer import Viewer
 from .questions import Questions
 from .search import Search
 from .suggestions import Suggestions
@@ -53,6 +54,7 @@ class MainPage(QObject):
         self.settings = settings if settings is not None else QSettings()
         self.controller = Controller(library, self)
         self.keys = keys or ThumbKeys()
+        self.large_images = LargeImages(self.keys)
         self.grid = GridModel(lambda: self.library.selection, library.stars, self.keys, self)
         self.view = View(AllSource())
         self.query = Query()
@@ -69,6 +71,7 @@ class MainPage(QObject):
         self._search = Search(self)
         self._checks = Checks(self)
         self._actions = Actions(self)
+        self._viewer = Viewer(self, self.large_images)
         self._connect()
         self.set_view(self.view)
 
@@ -78,6 +81,7 @@ class MainPage(QObject):
         c.content_changed.connect(self._content_changed)
         c.marks_changed.connect(self._marks_changed)
         c.analysed.connect(self._analysed)
+        c.edits_changed.connect(lambda: self._viewer.marks_changed())  # A new recipe, a new image.
         c.collections_changed.connect(self._collections_changed)
         c.progress.connect(self._progress.set)
         c.undo_stack.canUndoChanged.connect(self.undoChanged)
@@ -93,6 +97,7 @@ class MainPage(QObject):
 
     display = Property(QObject, lambda self: self._display, constant=True)
     column = Property(QObject, lambda self: self._column, constant=True)
+    viewer = Property(QObject, lambda self: self._viewer, constant=True)
     search = Property(QObject, lambda self: self._search, constant=True)
     checks = Property(QObject, lambda self: self._checks, constant=True)
     actions = Property(QObject, lambda self: self._actions, constant=True)
@@ -202,13 +207,13 @@ class MainPage(QObject):
     def save_folders(self) -> None:
         self.settings.setValue("folders", [str(r) for r in self.library.roots])
 
-    # -- seeing large (still the Widgets viewer, until its QML turn) ------------------
+    # -- seeing large: in this window (quick/viewer.py); the Widgets view only to edit --
 
     def open_large(self, path: Path) -> None:
         if self.trash_mode:
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
             return
-        self._show_big([e.path for e in self.grid.elements], path, self.view.label, per_page=1)
+        self._viewer.open([e.path for e in self.grid.elements], path, self.view.label, "one")
 
     def _show_big(self, paths: list[Path], start: Path | None, title: str,
                   per_page: int | None = None) -> None:
@@ -225,6 +230,7 @@ class MainPage(QObject):
     def _big_closed(self, big) -> None:
         if big.first is not None:  # Come back on the last photo seen.
             self.grid.set_current(self.grid.index_of(big.first))
+            self._viewer.go_to(big.first)
         self.big_view = None
         big.deleteLater()
 
@@ -253,12 +259,14 @@ class MainPage(QObject):
         # « Photos cochées » keeps what was unchecked until it is opened again:
         # nothing disappears under the user's hand, and a click puts it back.
         self.grid.marks_changed()
+        self._viewer.marks_changed()
         self._column.rebuild()
         self.stateChanged.emit()
 
     def _content_changed(self) -> None:
         self.refresh()
         self._column.rebuild()
+        self._viewer.update()
 
     def _analyse(self, elements) -> None:
         """The attributes the search uses that are worked out from the files
@@ -279,6 +287,7 @@ class MainPage(QObject):
         return self.query.expression.attributes() | self.view.source.attributes(self.library)
 
     def _marks_changed(self) -> None:
+        self._viewer.marks_changed()
         if self.query.follows_marks or self.view.source.follows_marks(self.library):
             self.refresh()  # « Note : au moins ★★ »: a photo may come in or go.
         else:
