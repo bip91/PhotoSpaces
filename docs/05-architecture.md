@@ -25,7 +25,7 @@ Le modèle reprend les concepts d'openspaces (`~/src/openspaces`, `docs/spec.md`
 | A12 | Les faits sont à l'univers, une seule fois : un objet, un lien (« Marie est sur P ») n'appartient à aucun espace. Un espace **tient** des objets (`holds`) ou les **voit** par perméabilité ; ce qui est propre à son activité devient un objet de l'espace (événement, citation, album) qui pointe vers ceux de l'univers. Le contexte d'un changement (depuis quel espace) est noté dans l'opération, pas dans le lien. La perméabilité est toujours un filtre explicite, jamais une fuite par défaut, entre deux espaces d'un même univers. Entre deux univers, rien ne passe directement : seulement par une **frontière**, le lien entre les deux univers, portée pour chaque espace partagé par un calque de sortie (ce que je montre, vérifié à l'export) et un calque d'entrée (ce que j'accepte) ; c'est là le point de sécurité. Le mode de partage entre univers reste à définir (voir « Faits, espaces, perméabilité ») | 18/12/2026 |
 | A13 | Un affichage (grille, bande, liste…) est porté par la vue et demande ; l'aperçu est fourni par l'élément (trait `Previewable`, un décodeur par type) et ne donne que le contenu, jamais la mise en page. Voir « Affichages et aperçus » (à valider) | 19/12/2026 |
 | A14 | Un seul langage de critères sur les attributs : une expression (conditions, ET, OU, Sauf, parenthèses) sur des attributs déclarés par les traits, chacun géré selon son type de données. Il sert la barre de recherche, les règles, le regroupement de la grille, et demain la perméabilité et les calques. Voir « Critères : un langage sur les attributs » (à valider) | 19/12/2026 |
-| A15 | Vue en grand, diaporama, album mis en page, livre et sorties sont un même mécanisme en trois objets : une **suite** (une vue ou les cochées, son ordre et ses groupes), un **gabarit** (une page à cadres : aperçus, textes par attribut, titres de groupe) et une **présentation** (interactive, passive, fixe). Les verbes d'une page viennent des traits de ses éléments ; une sortie passe par le calque de sortie. Voir « Visualiseurs et gabarits » (à valider) | 19/12/2026 |
+| A15 | Vue en grand, diaporama, album mis en page, livre et sorties sont un même mécanisme en trois objets : une **suite** (une vue ou les cochées, son ordre et ses groupes), un **gabarit** (une page à cadres : aperçus, textes par attribut, titres de groupe) et une **présentation**, générique, dont dérivent Parcours (vue en grand), Défilement (diaporama) et Composition (impression, livre, PDF, Web) ; un diaporama ou un livre gardé est un objet de l'univers. Les verbes d'une page viennent des traits de ses éléments ; une sortie passe par le calque de sortie. Voir « Visualiseurs et gabarits » (à valider) | 19/12/2026 |
 | A8 | Les tags porteurs de rôles sont des objets : un nœud joue le rôle de classe pour ce qui est en dessous (prototypes), une feuille comme « Mamie » est une instance persistée | 17/12/2026 |
 
 ## Glossaire
@@ -183,25 +183,40 @@ Constat (19/12/2026) : la vue en grand (1, 2 ou 4 photos), le diaporama, l'album
 
 Le gabarit se remplit seul, page après page, depuis la suite (les cadres d'aperçu prennent les éléments suivants ; il peut préférer un cadre en hauteur pour une photo en hauteur). Les boutons 1, 2, 4 de la vue en grand ne sont alors que trois gabarits simples : « Une », « Deux côte à côte », « Quatre » ; une planche contact est un gabarit à beaucoup de cadres, une page de livre un gabarit avec textes. Les gabarits de base sont dans le code (un registre `TEMPLATES`, comme `DISPLAYS`) ; ceux que la personne règle ou crée sont son travail, donc des objets de l'univers (un méta-objet se versionne et se partage comme le reste, openspaces).
 
-**3. La présentation : sur quoi et comment on avance.** Écran interactif (la vue en grand : on avance aux flèches, chaque page porte les verbes de ses éléments), écran passif (le diaporama : on avance au temps, sans commandes, plein écran, une transition), sortie fixe (PDF, impression, page Web : toutes les pages d'un coup). La présentation ne connaît ni les éléments ni la mise en page : elle reçoit des pages composées.
+**3. La présentation : une hiérarchie, du générique aux dérivés.** Une présentation générique (`Presentation`) porte ce que toutes font : une suite et un gabarit, les pages qu'ils composent, la position, aller à une page, au chapitre suivant (un groupe), préparer les aperçus des pages voisines. Elle ne connaît ni les éléments ni la mise en page : elle reçoit des pages composées. Les autres en dérivent, sur plusieurs niveaux quand des fonctions sont communes (piste « Visualiseurs » du 19/12/2026) :
+
+```
+Presentation (générique : suite + gabarit → pages, position, chapitres)
+├── Parcours        interactif : on avance aux flèches, chaque cadre porte les verbes de son élément, panneaux par trait
+│   └── Vue en grand    1 · 2 · 4 ; Comparer (deux d'une rafale), Page par page (PDF) selon les traits
+├── Défilement      passif : on avance au temps, plein écran, sans commandes
+│   └── Diaporama       durée, transition, cartons de chapitre ; plus tard musique
+└── Composition     fixe : toutes les pages d'un coup, à une taille physique
+    ├── Impression      format du papier, marges
+    │   └── Livre photo     couverture, pages en vis-à-vis, export pour un imprimeur
+    ├── PDF
+    └── Page Web        par le calque de sortie
+```
+
+Chaque dérivé déclare les traits qu'il demande à ses éléments (`Previewable` pour tous ; `Playable` pour lire une vidéo, `Paged` pour un PDF) et n'est offert que là où ils sont en jeu, comme les actions et les filtres ; il ajoute ses réglages (durée, format du papier) et ne redéfinit que ce qui change (avancer, rendre). Un nouveau visualiseur est un dérivé de plus, au registre ; les gabarits suivent la même idée (un gabarit générique à cadres, des dérivés : cadres fixes « Une, Deux, Quatre », rangées justifiées comme la grille pour une planche contact, page à textes).
 
 **Les verbes viennent des traits, comme partout.** Dans une page interactive, chaque cadre porte la barre de son élément, construite comme celle d'une vignette (`ActionSpec.bar`, la place disponible décide de ce qui tient : la même règle que la vignette étroite) ; les panneaux Infos et Retoucher sont des sections par trait (déjà le cas pour Infos). Les visualiseurs offerts dépendent des traits en jeu, comme les actions et les filtres : un PDF offre « page par page », une vidéo « lecture », une rafale « comparer ».
 
-**Ce qui se garde.** Un album mis en page ou un livre, c'est une collection (la suite) + un gabarit + les retouches de mise en page que la personne a faites (une photo changée de cadre, un texte) : du travail de la personne, donc dans l'univers. Proposition : un trait greffé sur l'album (`Arranged` : gabarit, pages forcées) plutôt qu'un nouveau type de contenant ; la **légende d'une photo dans un album** est un attribut du lien `contains` (la même photo a une autre légende dans un autre album), ce qui rejoint le point « lien de participation porteur d'attributs » à trancher.
+**Ce qui se garde : une présentation est aussi un objet.** Comme pour les contenants (un type au schéma, une manière de faire dans le code), chaque dérivé qui mérite d'être gardé est un type de l'univers : un diaporama, un livre, un album mis en page sont des objets (`Slideshow`, `Book` sous un type `Presentation`) qui pointent vers leur suite (un album, une règle) et gardent leur gabarit, leurs réglages et ce que la personne a forcé à la main (une photo changée de cadre, un texte) : son travail, donc dans l'univers ; la vue en grand, elle, ne se garde pas. Un même album peut ainsi avoir un diaporama et un livre. La **légende d'une photo** se range sur un lien porteur d'attributs : sur le lien `contains` de l'album si elle vaut partout où l'album est montré, sur un lien de la présentation si elle n'est propre qu'au livre ; c'est le point « lien de participation porteur d'attributs » à trancher.
 
 **La sortie passe par la frontière.** Exporter un diaporama ou un livre, c'est faire sortir des éléments : la même expression et la même projection d'attributs que le calque de sortie (A12, A14 ; pas de GPS, pas de note), montrées comme un aperçu avant l'envoi. C'est le `render_view(objet, gabarit, calque)` d'openspaces : un objet, un gabarit, un calque. Articulation à remonter : le gabarit d'openspaces rend **un objet** ; ici il rend **une suite d'objets**, paginée.
 
-**Dans le code** (sans Qt dans `core/`, comme le reste) : `core/viewers.py` (la suite et sa position, `Template` et ses cadres, `paginate(suite, gabarit)` → pages, chaque page des cadres remplis) ; la page QML ne fait que dessiner des pages composées par Python (`MainPage` pour l'écran principal, une `ViewerPage` pour la vue en grand), comme pour la grille.
+**Dans le code** (sans Qt dans `core/`, comme le reste) : `core/viewers.py` (la suite, `Template` et ses cadres, `Presentation` et ses dérivés, au registre `VIEWERS` : chacun son trait demandé, ses réglages, ses pages) ; la page QML ne fait que dessiner des pages composées par Python (`MainPage` pour l'écran principal, une `ViewerPage` pour la vue en grand), comme pour la grille.
 
 Étapes proposées (on mesure, on n'optimise qu'en fin d'étape) :
 
 | Étape | Contenu |
 |---|---|
-| V1 | `core/viewers.py` : suite (depuis une vue ou les cochées, avec ses groupes), gabarits de base « Une », « Deux », « Quatre », pagination ; tests sans Qt |
-| V2 | La vue en grand en QML sur V1, à la place de `ui/viewer.py` : 1, 2, 4 = gabarits ; barre de chaque cadre par les traits ; Cocher, note, Corbeille ; panneau Infos. Retoucher attend la reprise des retouches (décidée le 18/12/2026) |
-| V3 | Le diaporama : la même suite et les mêmes gabarits, présentation passive (temps, plein écran, une transition, cartons de chapitre par le regroupement) |
-| V4 | Gabarits à textes (légende par un attribut, titre de groupe), gabarits de la personne dans l'univers, album mis en page (trait `Arranged`, légendes sur le lien) |
-| V5 | Sorties fixes (PDF, impression, page Web) par le calque de sortie |
+| V1 | `core/viewers.py` : la présentation générique (suite depuis une vue ou les cochées, avec ses groupes ; gabarit générique et ses dérivés « Une », « Deux », « Quatre » ; pages, position, chapitres) et le registre des visualiseurs ; tests sans Qt |
+| V2 | Le premier dérivé, Parcours → Vue en grand, en QML, à la place de `ui/viewer.py` : 1, 2, 4 = gabarits ; barre de chaque cadre par les traits ; Cocher, note, Corbeille ; panneau Infos. Retoucher attend la reprise des retouches (décidée le 18/12/2026) |
+| V3 | Défilement → Diaporama : ne redéfinit qu'avancer (au temps) et l'habillage (plein écran, transition, cartons de chapitre) ; le type `Slideshow` dans l'univers pour en garder un |
+| V4 | Gabarits à textes (légende par un attribut, titre de groupe), gabarits de la personne dans l'univers ; Composition → album mis en page, livre (type `Book`, légendes sur un lien) |
+| V5 | Les dérivés de Composition : PDF, Impression, Page Web, par le calque de sortie |
 
 À trancher :
 
