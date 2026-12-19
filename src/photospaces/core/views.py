@@ -49,6 +49,7 @@ class BaseSource:
     the defaults; each source changes what differs."""
 
     in_trash = False  # Its elements are in the trash.
+    of_library = False  # It gives elements of the library itself: sorted by their rank.
     collection_id: str | None = None  # The collection it shows, if any.
     container = "Everything"  # The type of the container it shows (engine/photos.py).
 
@@ -89,6 +90,8 @@ class AllSource(BaseSource):
     def empty_text(self, library: Library) -> str:
         return "Les dossiers ouverts ne contiennent aucun fichier."
 
+    of_library = True
+
     def elements(self, library: Library) -> Iterable[Element]:
         return library.elements()
 
@@ -126,6 +129,8 @@ class RecentSource(BaseSource):
     def as_rule(self, library: Library, query: Query) -> tuple[str, Query] | None:
         return "recent", query
 
+    of_library = True
+
     def elements(self, library: Library) -> Iterable[Element]:
         limit = time.time() - self.days * 86400
         return [e for e in library.elements() if e.added >= limit]
@@ -152,6 +157,8 @@ class FolderSource(BaseSource):
     @property
     def key(self) -> str:
         return f"folder:{self.folder}"
+
+    of_library = True
 
     def elements(self, library: Library) -> Iterable[Element]:
         if self.recursive:
@@ -280,7 +287,10 @@ class View:
             found = [e for e in self.source.elements(library) if matches(e)]
         else:
             found = list(self.source.elements(library))
-        found.sort(key=_by_date, reverse=self.newest_first)
+        # The library's own elements sort by their rank (an integer, the same
+        # order); others by ``sort_key``.
+        key = library.date_rank() if self.source.of_library else _by_date
+        found.sort(key=key, reverse=self.newest_first)
         return found
 
 
