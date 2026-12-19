@@ -767,9 +767,9 @@ def test_a_caption_is_written_in_the_big_view_and_said_in_the_slideshow(page):
 
 # -- the book (quick/book.py, docs/05 A15 V4b) -------------------------------------------
 
-
 def test_the_book_lays_out_the_view_and_is_kept_as_a_view_of_its_album(page):
     from photospaces.core.attributes import grouping
+    from photospaces.core.viewers import PageLayout
     lib, book = page.library, page.book
     page.actions.item("book").trigger()  # Nothing checked: the whole view, two photos a page.
     assert book.shown and book.template == "book-two"
@@ -787,7 +787,8 @@ def test_the_book_lays_out_the_view_and_is_kept_as_a_view_of_its_album(page):
     token, *_ = page.asked[-1]
     page.questions.answer(token, True, "Le livre de l'été")
     album = next(c for c in lib.collections if c.name == "Le livre de l'été")
-    assert album.views == {"book": {"template": "book-four", "grouping": "Datable.taken_at/day"}}
+    assert album.views == {"book": {"template": "book-four", "layout": PageLayout("4-grid").to_dict(),
+                                    "grouping": "Datable.taken_at/day"}}
     assert book.kept == "Gardé dans « Le livre de l'été »" and book.captionable
     path = page.grid.elements[0].path
     book.caption(str(path))  # A click on a photo: its words in the album.
@@ -887,3 +888,32 @@ def test_the_current_photo_stays_even_when_its_element_was_made_again(page):
     assert grid.current == 3 and grid.element(3) is remade[3]
     grid.set_elements(remade[:2], kept)  # Gone: the first one.
     assert grid.current == 0
+
+
+def test_the_person_makes_a_page_of_their_own_keeps_it_and_finds_it_again(page):
+    lib, book = page.library, page.book
+    page.actions.item("book").trigger()
+    book.choose("pattern", "1+2")  # One wide photo, two under it.
+    assert book.template == "" and book.templateName.startswith("Ma page")
+    assert book.book.template.per_page == 3  # (A chapter may fill it less.)
+    book.choose("fill", True)
+    assert all(f["fill"] for f in book.pages[0]["frames"] if f["kind"] == "photo")
+    book.keepTemplate()
+    token, *_ = page.asked[-1]
+    page.questions.answer(token, True, "Vacances")
+    own = next(iter(lib.layouts))
+    assert book.template == own.id and book.templateName == "Vacances"
+    assert [t["label"] for t in book.templates if t["own"]] == ["Vacances"]
+    book.chooseTemplate("book-two")
+    book.choose("pattern", "1+2")
+    book.choose("fill", True)  # The same choices: the template they are.
+    assert book.template == own.id
+    book.close()
+    page.actions.item("book").trigger()  # Next time: the last page chosen.
+    assert book.template == own.id
+    book.deleteTemplate(own.id)
+    token, *_ = page.asked[-1]
+    page.questions.answer(token, True, "")
+    assert list(lib.layouts) == [] and book.template == "" and book.choices["pattern"] == "1+2"
+    page.controller.undo_stack.undo()
+    assert book.template == own.id

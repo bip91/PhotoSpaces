@@ -53,42 +53,13 @@ Rectangle {
                           font.pixelSize: page.display.fontSize; font.weight: Font.Bold }
                     Txt { text: page.book.where; color: colours.dark_muted; Layout.fillWidth: true
                           elide: Text.ElideRight }
-                    Row {
-                        spacing: 8
-                        Txt { text: "Photos par page"; color: colours.dark_muted; anchors.verticalCenter: parent.verticalCenter }
-                        Rectangle {  // 1 · 2 · 4, side by side.
-                            width: choices.width + 2; height: 36
-                            radius: 8; color: "transparent"
-                            border.color: bookView.edge
-                            clip: true
-                            Row {
-                                id: choices
-                                x: 1; y: 1
-                                Repeater {
-                                    model: page.book.templates
-                                    AbstractButton {
-                                        required property var modelData
-                                        width: 44; height: 34
-                                        focusPolicy: Qt.NoFocus
-                                        hoverEnabled: true
-                                        readonly property bool chosen: modelData.key === page.book.template
-                                        ToolTip.visible: hovered
-                                        ToolTip.text: modelData.label === "1" ? "Une photo par page"
-                                                      : modelData.label + " photos par page"
-                                        ToolTip.delay: 600
-                                        background: Rectangle { color: parent.chosen ? colours.dark_text : "transparent" }
-                                        contentItem: Txt {
-                                            text: modelData.label
-                                            horizontalAlignment: Text.AlignHCenter
-                                            color: parent.chosen ? colours.dark_bg : colours.dark_text
-                                            font.pixelSize: page.display.fontSize - 1
-                                            font.weight: parent.chosen ? Font.Bold : Font.Normal
-                                        }
-                                        onClicked: page.book.setTemplate(modelData.key)
-                                    }
-                                }
-                            }
-                        }
+                    CardButton {
+                        text: "Mise en page"
+                        fill: page.book.panel ? colours.dark_text : "transparent"
+                        ink: page.book.panel ? colours.dark_bg : colours.dark_text
+                        edgeColour: bookView.edge
+                        tip: "Choisir la disposition des pages, et la garder comme gabarit"
+                        onClicked: page.book.togglePanel()
                     }
                     Row {
                         spacing: 8
@@ -116,6 +87,10 @@ Rectangle {
                 }
             }
 
+            RowLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: 0
             // -- the arrows and the spread -------------------------------------------
             RowLayout {
                 Layout.fillWidth: true
@@ -229,6 +204,14 @@ Rectangle {
                     tip: "Pages suivantes (→)"
                     onClicked: page.book.next()
                 }
+            }
+            LayoutPanel {
+                visible: page.book.panel
+                Layout.preferredWidth: 340
+                Layout.fillHeight: true
+                edge: bookView.edge
+                line: bookView.line
+            }
             }
 
             // -- the band across the bottom --------------------------------------------

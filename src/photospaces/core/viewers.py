@@ -169,6 +169,13 @@ class PageLayout:
         return layout
 
 
+# The book's own templates: what the person starts from.
+BOOK_LAYOUTS: dict[str, tuple[str, PageLayout]] = {
+    "book-one": ("1", PageLayout("1")),
+    "book-two": ("2", PageLayout("2-rows")),
+    "book-four": ("4", PageLayout("4-grid")),
+}
+
 TEMPLATES: dict[str, Template] = {t.key: t for t in (
     Template("one", "1", _grid(1, 1)),
     Template("two", "2", _grid(2, 1)),  # Side by side: to compare.
@@ -176,9 +183,7 @@ TEMPLATES: dict[str, Template] = {t.key: t for t in (
     # One photo, its caption over its foot (the slideshow).
     Template("captioned", "1", (PreviewFrame(0, 0, 1, 1), TextFrame(0.1, 0.86, 0.8, 0.1))),
     # A book's pages, by the same choices a person makes (PageLayout).
-    PageLayout("1").template("book-one", "1"),
-    PageLayout("2-rows").template("book-two", "2"),
-    PageLayout("4-grid").template("book-four", "4"),
+    *(layout.template(key, label) for key, (label, layout) in BOOK_LAYOUTS.items()),
 )}
 
 
@@ -558,5 +563,5 @@ def offered(traits: frozenset[str] | None) -> list[type[Presentation]]:
     return [v for v in VIEWERS.values() if traits is None or v.trait in traits]
 
 
-__all__ = ["BigView", "Book", "Browse", "Composition", "PATTERNS", "PageLayout", "Frame", "Page", "Presentation", "PreviewFrame", "Scroll",
+__all__ = ["BigView", "Book", "Browse", "Composition", "BOOK_LAYOUTS", "PATTERNS", "PageLayout", "Frame", "Page", "Presentation", "PreviewFrame", "Scroll",
            "Slideshow", "TEMPLATES", "Template", "TextFrame", "VIEWERS", "offered"]

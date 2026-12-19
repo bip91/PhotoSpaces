@@ -82,8 +82,14 @@ class OutputsView(QObject):
         elements = [e for e in (self.library.get(p) for p in paths) if e is not None]
         collection = self.library.collections.get(collection_id) if collection_id else None
         kept = collection.view("book") if collection is not None else None
-        if template is None:
-            template = (kept or {}).get("template") or str(self.page.settings.value("book/template", "book-two"))
+        if template is None:  # The album's kept book, else the last page chosen.
+            source = kept or {"template": self.page.settings.value("book/template", "book-two"),
+                              "layout": self.page.settings.value("book/layout")}
+            template = self.library.layouts.template(str(source.get("template") or ""))
+            if template is None and isinstance(source.get("layout"), dict):
+                from photospaces.core.viewers import PageLayout
+                template = PageLayout.from_dict(source["layout"]).template("mine", "Ma page")
+            template = template or "book-two"
         if grouping is ...:  # Not given (None: no chapters).
             from photospaces.core.attributes import grouping_of
             grouping = grouping_of(kept["grouping"]) if kept and kept.get("grouping") else (

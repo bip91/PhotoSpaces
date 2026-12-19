@@ -100,6 +100,7 @@ class Controller(QObject):
     content_changed = Signal()  # Elements added, removed, or their dates changed.
     marks_changed = Signal()
     collections_changed = Signal()
+    layouts_changed = Signal()  # The person's page templates.
     edits_changed = Signal()
     # Any wait: text ("" when nothing is going on), done, total (0: unknown).
     progress = Signal(str, int, int)
@@ -197,6 +198,26 @@ class Controller(QObject):
         self.set_stars(paths, STARS if favorite else 0)
 
     # -- collections ----------------------------------------------------------
+
+    # -- the person's page templates (core/layouts) ------------------------------
+
+    def _layout_change(self, change: Change, text: str) -> None:
+        if change.operation is None:
+            return
+        self.undo_stack.push(EngineCommand(self, change.operation, text, self.layouts_changed))
+        self.layouts_changed.emit()
+
+    def create_layout(self, name: str, layout) -> str:
+        change = self.library.layouts.create(name, layout)
+        self._layout_change(change, f"Nouveau gabarit « {name.strip()} »")
+        return change.id
+
+    def rename_layout(self, template_id: str, name: str) -> None:
+        self._layout_change(self.library.layouts.rename(template_id, name), f"Renommer « {name.strip()} »")
+
+    def delete_layout(self, template_id: str) -> None:
+        name = self.library.layouts.get(template_id).name
+        self._layout_change(self.library.layouts.delete(template_id), f"Supprimer le gabarit « {name} »")
 
     def _collection_change(self, change: Change, text: str) -> None:
         if change.operation is None:
