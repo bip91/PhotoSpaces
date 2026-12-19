@@ -164,6 +164,9 @@ ApplicationWindow {
         onVisibleChanged: visible ? forceActiveFocus() : grid.forceActiveFocus()
     }
 
+    // -- the slideshow: a window of its own, full screen --------------------------
+    Slideshow { }
+
     // -- questions, folders, keys -----------------------------------------------
     AskDialog { id: ask }
     Connections {

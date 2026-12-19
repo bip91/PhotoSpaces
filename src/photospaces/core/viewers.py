@@ -96,6 +96,7 @@ class Page:
     elements: tuple[Element, ...]
     frames: tuple[tuple[Frame, Element | None], ...]
     chapter: object | None = None  # core/attributes.Group
+    card: bool = False  # The title card of its chapter, before its first photos.
 
     @property
     def end(self) -> int:
@@ -316,10 +317,77 @@ class BigView(Browse):
     action = "large"
 
 
+class Scroll(Presentation):
+    """Passive: one moves with time (``seconds`` a page), without commands;
+    each chapter opens with its title card (« Juillet 2024 »), pages never
+    mix two chapters."""
+
+    breaks_at_chapters = True
+    title_cards = True
+    durations: tuple[int, ...] = (3, 5, 8, 12)  # Seconds a page, to choose from.
+
+    def __init__(self, *args, seconds: int = 5, **kwargs) -> None:
+        self.card = False
+        self.seconds = seconds
+        super().__init__(*args, **kwargs)
+        self.card = self._opens_chapter(self.position)
+
+    def _opens_chapter(self, i: int) -> bool:
+        return self.title_cards and i in self._chapter_starts()
+
+    def page(self) -> Page | None:
+        if not self.elements:
+            return None
+        if self.card:
+            return Page(self.position, (), (), self.chapter_at(self.position), card=True)
+        return super().page()
+
+    def go(self, i: int) -> None:
+        """From a photo chosen: that photo, not its chapter's card."""
+        super().go(i)
+        self.card = False
+
+    def can_go_on(self) -> bool:
+        return bool(self.elements) and (self.card or super().can_go_on())
+
+    def next(self) -> None:
+        if self.card:
+            self.card = False
+        elif self.can_go_on():
+            self.position = super().page().end
+            self.card = self._opens_chapter(self.position)
+
+    def previous(self) -> None:
+        """Back one page: a chapter's first page goes back to its card, a
+        card to the last page of the chapter before."""
+        if self.card:
+            if self.position > 0:
+                Presentation.go(self, self.position - 1)
+                self.card = False
+        elif self._opens_chapter(self.position):
+            self.card = True
+        elif self.can_go_back():
+            Presentation.go(self, self.position - 1)
+
+    def ahead(self) -> list[Element]:
+        """The photos of the next page (after a card: the page it opens)."""
+        if self.card:
+            return list(super().page().elements)
+        return super().ahead()
+
+
+class Slideshow(Scroll):
+    """« Diaporama »: one photo at a time, full screen."""
+
+    key = "slideshow"
+    label = "Diaporama"
+    action = "slideshow"
+
+
 def offered(traits: frozenset[str] | None) -> list[type[Presentation]]:
     """The presentations whose trait is in play (None: all)."""
     return [v for v in VIEWERS.values() if traits is None or v.trait in traits]
 
 
-__all__ = ["BigView", "Browse", "Frame", "Page", "Presentation", "PreviewFrame", "TEMPLATES",
-           "Template", "VIEWERS", "offered"]
+__all__ = ["BigView", "Browse", "Frame", "Page", "Presentation", "PreviewFrame", "Scroll",
+           "Slideshow", "TEMPLATES", "Template", "VIEWERS", "offered"]

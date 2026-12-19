@@ -71,6 +71,13 @@ class PageHost:
         elif paths:
             self.page.viewer.open(list(paths), None, "Photos cochées")
 
+    def slideshow(self, paths: Sequence[Path]) -> None:
+        page = self.page
+        if paths:
+            page.slideshow.open(list(paths), None, "Photos cochées")
+        else:
+            page.slideshow.open([e.path for e in page.grid.elements], None, page.view.label)
+
     def open_externally(self, path: Path) -> None:
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
 

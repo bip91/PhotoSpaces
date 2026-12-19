@@ -276,6 +276,13 @@ class Viewer(QObject):
         if path is not None:
             self.trigger("trash", str(path))
 
+    @Slot()
+    def slideshow(self) -> None:
+        """« Diaporama » from here: the same photos, from the current one."""
+        p = self.presentation
+        if p is not None:
+            self.page.slideshow.open([e.path for e in p.elements], self._current_path(), self.title_text)
+
     @Slot(str)
     def edit(self, path: str) -> None:
         """« Retoucher » under a photo."""

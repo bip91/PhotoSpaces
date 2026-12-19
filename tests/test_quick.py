@@ -331,6 +331,14 @@ def test_the_qml_page_loads_without_a_warning(page, tmp_path):
         page.viewer.setTemplate("four")
         for _ in range(20):
             app.processEvents()
+        page.viewer.slideshow()  # Full screen, its own window.
+        for _ in range(20):
+            app.processEvents()
+        page.slideshow.next()
+        page.slideshow.toggle()
+        for _ in range(10):
+            app.processEvents()
+        page.slideshow.close()
         page.viewer.togglePanel("info")
         page.viewer.close()
         for _ in range(10):
@@ -646,3 +654,44 @@ def test_the_checked_photos_are_seen_large_with_the_last_template(page):
     page.actions.item("large").trigger()
     assert page.viewer.title == "Photos cochées" and page.viewer.template == "four"
     assert len([f for f in page.viewer.frames if not f["empty"]]) == 3
+
+
+
+# -- the slideshow (quick/slideshow.py, docs/05 A15) -------------------------------------
+
+
+def test_the_slideshow_shows_the_view_with_a_card_for_each_day(page):
+    s = page.slideshow
+    page.actions.item("slideshow").trigger()  # Nothing checked: the whole view.
+    assert s.shown and s.playing and s.card == page.grid.days[0].title
+    assert s.cardDetail == "2 photos" and s.image == "" and s.ahead.startswith("image://large/")
+    assert s.timer.isActive() and s.timer.interval() == 3000  # A card: time to read it.
+    s._tick()
+    assert s.card == "" and s.image.startswith("image://large/") and s.where == "Toutes les photos · 1 sur 8"
+    assert s.timer.interval() == 5000
+    s.setSeconds(8)
+    assert s.timer.interval() == 8000 and page.settings.value("slideshow/seconds") == 8
+    s.toggle()  # Pause.
+    assert not s.playing and not s.timer.isActive()
+    while s.show.can_go_on():
+        s.next()
+    s.toggle()
+    s._tick()  # The end: it stays on the last photo.
+    assert s.ended and not s.playing and s.where.endswith("8 sur 8")
+    s.toggle()  # Again, from the start.
+    assert s.playing and s.card == page.grid.days[0].title
+    s.close()
+    assert not s.shown and not s.timer.isActive()
+
+
+def test_the_slideshow_of_the_checked_photos_and_from_the_big_view(page):
+    for i in (0, 1, 5):
+        page.grid.mark(i)
+    page.actions.item("slideshow").trigger()
+    assert page.slideshow.where == "Photos cochées · 1 sur 3"
+    page.slideshow.close()
+    page.open_large(page.grid.elements[4].path)
+    page.viewer.slideshow()  # From the current photo, not its day's card.
+    assert page.slideshow.card == "" and page.slideshow.where.endswith("5 sur 8")
+    page.slideshow.close()
+    assert page.viewer.shown  # Back to where it started.

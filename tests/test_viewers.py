@@ -88,7 +88,7 @@ def test_a_photo_that_leaves_gives_its_place_to_the_next_one():
 
 def test_each_presentation_is_offered_where_its_trait_is_in_play():
     assert VIEWERS["large"] is BigView and BigView.label == "Voir en grand"
-    assert offered(frozenset({"Previewable"})) == [BigView]
+    assert BigView in offered(frozenset({"Previewable"}))
     assert offered(frozenset({"Checkable"})) == []
 
     class Reading(BigView):  # A new one: one more entry, nothing else.
@@ -99,3 +99,30 @@ def test_each_presentation_is_offered_where_its_trait_is_in_play():
     finally:
         del VIEWERS["reading"]
     assert isinstance(TEMPLATES["one"].frames[0], PreviewFrame)
+
+
+def test_the_slideshow_moves_on_and_opens_each_chapter_with_its_title():
+    from photospaces.core.viewers import Slideshow
+    show = Slideshow(SEQUENCE, grouping=by_day(), seconds=8)
+    assert show.seconds == 8 and VIEWERS["slideshow"] is Slideshow
+
+    def step():
+        page = show.page()
+        return page.chapter.title if page.card else names(page)[0]
+    seen = [step()]
+    while show.can_go_on():
+        show.next()
+        seen.append(step())
+    assert seen == ["Lundi 1 juillet 2024", "p00.jpg", "p01.jpg", "p02.jpg", "p03.jpg", "p04.jpg",
+                    "Mardi 2 juillet 2024", "p05.jpg", "p06.jpg", "p07.jpg"]
+    show.go_to(Path("/p/p05.jpg"))  # A photo chosen: the photo, not its card.
+    assert step() == "p05.jpg"
+    show.previous()
+    assert step() == "Mardi 2 juillet 2024"  # Back: the chapter's card...
+    show.previous()
+    assert step() == "p04.jpg"  # ...then the chapter before.
+    show.next()
+    assert show.ahead() == [SEQUENCE[5]]  # On a card: the photo it opens, read ahead.
+    assert step() == "Mardi 2 juillet 2024"
+    assert names(Slideshow(SEQUENCE).page()) == ["p00.jpg"]  # No grouping: no card.
+    assert offered(frozenset({"Previewable"})) == [BigView, Slideshow]

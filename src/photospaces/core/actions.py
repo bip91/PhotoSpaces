@@ -105,6 +105,7 @@ class Host(Protocol):
     def restore(self, paths: Sequence[Path] | None) -> None: ...  # None: everything.
     def empty_trash(self) -> None: ...
     def show_large(self, paths: Sequence[Path], one: bool) -> None: ...  # one: among its view.
+    def slideshow(self, paths: Sequence[Path]) -> None: ...  # None checked: the view.
     def open_externally(self, path: Path) -> None: ...  # With the system's usual application.
     def show_folder(self, path: Path) -> None: ...
     def check_days(self, paths: Sequence[Path]) -> None: ...  # The photos of their days.
@@ -202,6 +203,11 @@ ACTIONS: list[ActionSpec] = [
                run=lambda h, t, a: h.show_large(t.paths, t.one),
                word="En grand", icon="large", tip="Voir les photos cochées en grand", bar="right",
                bar_icon="expand", bar_order=2),
+    ActionSpec("slideshow", "Diaporama", "Voir", ("defiler", "projection", "montrer", "plein", "ecran"),
+               needs_checked=False, trait="Previewable",
+               run=lambda h, t, a: h.slideshow(t.paths),
+               tip="Montrer en plein écran, une photo après l'autre : les photos cochées, "
+                   "ou toutes celles de la vue"),
     ActionSpec("show_checked", "Voir les photos cochées", "Voir", ("afficher", "selection"),
                needs_checked=False, trait="Checkable",
                run=lambda h, t, a: h.show_checked()),
