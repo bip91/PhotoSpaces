@@ -11,7 +11,7 @@ import QtQuick.Controls
 Item {
     id: tile
     objectName: "tile-" + t.i
-    property var t  // i, w, h, name, image, thumb, ext, checked, stars, current
+    property var t  // i, w, h, name, image, thumb, ext, checked, checkable, stars, current
     signal focusGrid()
     signal menu(int i, Item anchor)
     width: t.w
@@ -87,31 +87,23 @@ Item {
         height: 40
         sourceComponent: Item {
             Rectangle { anchors.fill: parent; color: "#AA141414" }  // The mask rounds its corners.
+            // Its own verbs, by its traits (quick/actions.py: bar): in the
+            // trash, put back and see; else the trash, the stars, see large.
+            readonly property var buttons: page.actions.bar(t.i, t.stars)
             Row {
                 anchors.left: parent.left; anchors.leftMargin: 2
                 anchors.verticalCenter: parent.verticalCenter
-                BarButton {
-                    glyph: page.trashMode ? "restore_arrow" : "trash"
-                    tip: page.trashMode ? "Remettre à sa place" : "Mettre à la corbeille"
-                    onClicked: page.actions.item(page.trashMode ? "restore" : "trash").triggerOn(t.i)
+                Repeater {
+                    model: parent.parent.buttons.filter(b => b.side === "left")
+                    BarButton { verb: modelData }
                 }
             }
             Row {
                 anchors.right: parent.right; anchors.rightMargin: 2
                 anchors.verticalCenter: parent.verticalCenter
-                BarButton {
-                    visible: !page.trashMode
-                    glyph: t.stars > 0 ? "star" : "star_outline"; colour: colours.star
-                    tip: (t.stars > 0 ? "★".repeat(t.stars) + " — " : "Pas encore notée — ")
-                         + page.actions.item("more_stars").tip
-                    onClicked: page.actions.item("more_stars").triggerOn(t.i)
-                }
-                BarButton { glyph: "expand"; tip: "Voir en grand"; onClicked: page.actions.item("large").triggerOn(t.i) }
-                BarButton {
-                    id: more
-                    visible: !page.trashMode
-                    glyph: "dots"; tip: "Autres actions sur cette photo"
-                    onClicked: tile.menu(t.i, more)
+                Repeater {
+                    model: parent.parent.buttons.filter(b => b.side === "right")
+                    BarButton { verb: modelData }
                 }
             }
         }
@@ -130,13 +122,13 @@ Item {
         anchors.fill: parent
         radius: 8
         color: "transparent"
-        visible: t.checked && !page.trashMode
+        visible: t.checked && t.checkable
         border.width: 3
         border.color: colours.accent
     }
     Rectangle {  // Current: a thin dark frame, for the keyboard.
         anchors.fill: parent
-        anchors.margins: t.checked && !page.trashMode ? 3 : 0
+        anchors.margins: t.checked && t.checkable ? 3 : 0
         radius: 8
         color: "transparent"
         visible: t.current
@@ -163,7 +155,7 @@ Item {
     // The round mark: one click checks or unchecks.
     Rectangle {
         objectName: "mark-" + t.i
-        visible: !page.trashMode
+        visible: t.checkable
         anchors.top: parent.top; anchors.right: parent.right
         anchors.margins: 8
         width: 28; height: 28; radius: 14
@@ -187,11 +179,15 @@ Item {
         }
     }
 
+    // A button of the bar: an action of this photo ({key, icon, tint, tip});
+    // without a key, « … », its menu.
     component BarButton: AbstractButton {
         id: bb
-        property string glyph
-        property string colour: "white"
-        property string tip
+        property var verb
+        readonly property string glyph: verb.icon
+        readonly property string colour: verb.tint ? colours[verb.tint] : "white"
+        readonly property string tip: verb.tip
+        onClicked: verb.key ? page.actions.item(verb.key).triggerOn(t.i) : tile.menu(t.i, bb)
         width: 36; height: 36
         hoverEnabled: true
         focusPolicy: Qt.NoFocus

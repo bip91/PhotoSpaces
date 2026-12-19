@@ -114,7 +114,7 @@ class MainPage(QObject):
 
     def set_view(self, view: View) -> None:
         self.view = view
-        self.grid.trash_mode = self.trash_mode
+        self.grid.checks = not self.trash_mode  # The checks do not reach into the trash.
         self.refresh(keep_position=False)
         self._column.rebuild()
         self.searchChanged.emit()

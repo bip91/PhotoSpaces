@@ -35,7 +35,9 @@ class ActionContext:
     """What the actions depend on, at the moment of typing."""
 
     checked: int = 0
-    trash_mode: bool = False
+    # The checks reach the photos shown: not in the trash, where nothing is
+    # checked. Without them, what acts on the checked photos is not offered.
+    checks: bool = True
     albums: tuple[tuple[str, str], ...] = ()  # (id, name)
     current_album: tuple[str, str] | None = None  # The album shown, if any.
     can_save_search: bool = False
@@ -126,7 +128,6 @@ class ActionSpec:
     group: str  # Menu section: « Voir », « Ranger »…
     words: tuple[str, ...] = ()  # Other words that find it (folded).
     needs_checked: bool = True
-    where: str = "photos"  # "photos" (not in the trash), "trash", "any"
     # Its choices: (argument, label) pairs; « Ajouter à « {name} » ».
     values: Callable[[ActionContext], list[tuple[str, str]]] | None = None
     # A free argument: what the typed words become (« Nouvel album « Été » »).
@@ -145,6 +146,19 @@ class ActionSpec:
     # Where it is offered: « line » (« Que faire ? », « Autres », the history)
     # and « photo » (the « … » menu of one photo).
     menus: tuple[str, ...] = ("line",)
+    # Its place in a photo's own bar, if it has one: « left » or « right »,
+    # then ``bar_order``; shown where the photo carries its trait. There, its
+    # icon if not ``icon``, or made from the photo's state (``{"stars": 2}``),
+    # and its own colour, a name of the charter (« star »), if it has one.
+    bar: str = ""
+    bar_order: int = 0
+    bar_icon: str | Callable[[dict], str] = ""
+    tint: str = ""
+
+    def icon_in_bar(self, state: dict) -> str:
+        if callable(self.bar_icon):
+            return self.bar_icon(state)
+        return self.bar_icon or self.icon
 
     def vocabulary(self) -> tuple[str, ...]:
         return tuple(_tokens(self.name)) + self.words
@@ -178,16 +192,19 @@ ACTIONS: list[ActionSpec] = [
     ActionSpec("large", "Voir en grand", "Voir", ("afficher", "ouvrir", "agrandir", "regarder"),
                trait="Previewable",
                run=lambda h, t, a: h.show_large(t.paths, t.one),
-               word="En grand", icon="large", tip="Voir les photos cochées en grand"),
+               word="En grand", icon="large", tip="Voir les photos cochées en grand", bar="right",
+               bar_icon="expand", bar_order=2),
     ActionSpec("show_checked", "Voir les photos cochées", "Voir", ("afficher", "selection"),
-               needs_checked=False, where="any", trait="Checklist",
+               needs_checked=False, trait="Checkable",
                run=lambda h, t, a: h.show_checked()),
     ActionSpec("rate", "Noter…", "Ranger",
                ("note", "etoile", "etoiles", "prefere", "favori", "favoris", "aime", "coeur"),
                trait="Rateable", values=_ratings, run=lambda h, t, a: h.set_stars(t.paths, int(a)),
                word="Noter", icon="favorite", tip="Donner de 0 à 3 étoiles aux photos cochées"),
     # The star of a photo's bar: one more each click, after three back to none.
-    ActionSpec("more_stars", "Une étoile de plus", "Ranger", menus=(), trait="Rateable",
+    ActionSpec("more_stars", "Une étoile de plus", "Ranger", menus=(), trait="Rateable", bar="right",
+               bar_order=1,
+               bar_icon=lambda state: "star" if state.get("stars") else "star_outline", tint="star",
                run=lambda h, t, a: h.more_stars(t.paths), icon="favorite",
                tip="Un clic : une étoile de plus ; après trois, plus d'étoile"),
     ActionSpec("album_add", "Ajouter à un album…", "Ranger", ("mettre", "ranger", "album"),
@@ -207,33 +224,38 @@ ACTIONS: list[ActionSpec] = [
                word="Retirer", icon="album_remove", menus=("line", "photo"),
                tip="Retirer de cet album : les photos restent partout ailleurs, intactes"),
     ActionSpec("save_search", "Enregistrer la recherche…", "Ranger",
-               ("regle", "garder", "memoriser", "sauver"), needs_checked=False, where="any",
+               ("regle", "garder", "memoriser", "sauver"), needs_checked=False,
                available=lambda c: c.can_save_search, trait="Collecting",
                run=lambda h, t, a: h.save_search()),
     ActionSpec("check_all", "Tout cocher", "Cocher", ("selectionner", "tout"), needs_checked=False,
-               trait="Checklist",
+               trait="Checkable",
                run=lambda h, t, a: h.check_all(),
                word="Tout cocher", icon="check_all", tip="Cocher toutes les photos affichées"),
     ActionSpec("invert", "Inverser les coches", "Cocher", ("cocher", "inverse"),
-               needs_checked=False, trait="Checklist",
+               needs_checked=False, trait="Checkable",
                run=lambda h, t, a: h.invert(),
                word="Inverser", icon="invert", tip="Cocher celles qui ne le sont pas, décocher les autres"),
     ActionSpec("clear", "Tout décocher", "Cocher", ("deselectionner", "aucune", "rien"),
-               trait="Checklist",
+               trait="Checkable",
                run=lambda h, t, a: h.clear_checks(),
                word="Tout décocher", icon="uncheck_all", tip="Ne plus rien cocher, nulle part"),
     ActionSpec("trash", "Mettre à la corbeille", "Corbeille",
                ("supprimer", "effacer", "jeter", "poubelle", "detruire"), trait="Trashable",
                run=lambda h, t, a: h.trash(t.paths),
-               word="Corbeille", icon="trash", tip="Mettre les photos cochées à la corbeille (récupérables)"),
-    ActionSpec("restore", "Tout remettre en place", "Corbeille",
-               ("restaurer", "recuperer", "corbeille"), needs_checked=False, where="trash", trait="Bin",
-               run=lambda h, t, a: h.restore(t.paths if t.one else None),
+               word="Corbeille", icon="trash", tip="Mettre les photos cochées à la corbeille (récupérables)",
+               bar="left"),
+    ActionSpec("restore", "Remettre en place", "Corbeille", ("restaurer", "recuperer"),
+               menus=("photo",), trait="Restorable", needs_checked=False,
+               run=lambda h, t, a: h.restore(t.paths), icon="restore_arrow",
+               tip="Remettre à sa place", bar="left"),
+    ActionSpec("restore_all", "Tout remettre en place", "Corbeille",
+               ("restaurer", "recuperer", "corbeille"), needs_checked=False, trait="Bin",
+               run=lambda h, t, a: h.restore(None),
                word="Tout remettre", icon="restore_arrow",
                tip="Remettre en place tout ce qui est dans la corbeille",
                blocked=lambda c: "" if c.trash_count else "la corbeille est vide"),
     ActionSpec("empty_trash", "Vider la corbeille…", "Corbeille",
-               ("supprimer", "detruire", "definitivement"), needs_checked=False, where="trash",
+               ("supprimer", "detruire", "definitivement"), needs_checked=False,
                trait="Bin",
                run=lambda h, t, a: h.empty_trash(),
                blocked=lambda c: "" if c.trash_count else "la corbeille est vide",
@@ -243,25 +265,25 @@ ACTIONS: list[ActionSpec] = [
                                "Vider la corbeille", "Ne pas vider"),
                word="Vider…", icon="trash", tip="Vider la corbeille : détruit définitivement, après confirmation"),
     ActionSpec("open_folder", "Ouvrir un dossier…", "Autres",
-               ("ajouter", "importer", "dossier"), needs_checked=False, where="any", trait="Volumes",
+               ("ajouter", "importer", "dossier"), needs_checked=False, trait="Volumes",
                run=lambda h, t, a: h.choose_folder()),
     ActionSpec("undo", "Annuler la dernière action", "Autres", ("defaire", "retour", "oups"),
-               needs_checked=False, where="any", available=lambda c: c.can_undo,
+               needs_checked=False, available=lambda c: c.can_undo,
                run=lambda h, t, a: h.undo(), remembered=False),
     ActionSpec("bigger", "Agrandir le texte", "Affichage", ("plus", "gros", "police", "taille"),
-               needs_checked=False, where="any",
+               needs_checked=False,
                run=lambda h, t, a: h.change_font_size(1)),
     ActionSpec("smaller", "Réduire le texte", "Affichage", ("moins", "petit", "police", "taille"),
-               needs_checked=False, where="any",
+               needs_checked=False,
                run=lambda h, t, a: h.change_font_size(-1)),
     # The « … » menu of one photo.
     ActionSpec("open_with", "Ouvrir avec l'application habituelle", "Autres", needs_checked=False,
-               where="any", menus=("photo",), run=lambda h, t, a: h.open_externally(t.paths[0])),
-    ActionSpec("show_folder", "Montrer le dossier", "Autres", needs_checked=False, where="any",
+               menus=("photo",), run=lambda h, t, a: h.open_externally(t.paths[0])),
+    ActionSpec("show_folder", "Montrer le dossier", "Autres", needs_checked=False,
                menus=("photo",), run=lambda h, t, a: h.show_folder(t.paths[0])),
     ActionSpec("check_day", "Cocher toute la journée", "Cocher", needs_checked=False,
-               menus=("photo",), trait="Checklist", run=lambda h, t, a: h.check_days(t.paths)),
-    ActionSpec("info", "Informations…", "Autres", needs_checked=False, where="any",
+               menus=("photo",), trait="Checkable", run=lambda h, t, a: h.check_days(t.paths)),
+    ActionSpec("info", "Informations…", "Autres", needs_checked=False,
                menus=("photo",), run=lambda h, t, a: h.show_info(t.paths[0])),
 ]
 
@@ -295,17 +317,26 @@ class ActionSuggester:
         self.history = list(history)
 
     def relevant(self, spec: ActionSpec, menu: str = "line") -> bool:
-        """Shown at all here: the trash's actions in the trash, the others elsewhere."""
+        """Offered here: an object in play carries its trait. On the checked
+        photos (``menu`` « line »), only where there are checks; on one photo
+        (« photo », « bar »), that photo is the target."""
         c = self.context
-        if menu not in spec.menus:
+        if menu == "bar":
+            if not spec.bar:
+                return False
+        elif menu not in spec.menus:
             return False
         if c.traits is not None and spec.trait not in c.traits:
             return False
-        if spec.where == "trash" and not c.trash_mode:
-            return False
-        if spec.where == "photos" and c.trash_mode:
+        if menu == "line" and spec.needs_checked and not c.checks:
             return False
         return spec.available(c)
+
+    def for_bar(self) -> tuple[list[ActionSpec], list[ActionSpec]]:
+        """A photo's own bar (its traits are the context's): left, right."""
+        found = sorted((spec for spec in ACTIONS if self.relevant(spec, "bar")),
+                       key=lambda spec: spec.bar_order)
+        return [s for s in found if s.bar == "left"], [s for s in found if s.bar == "right"]
 
     def blocked(self, spec: ActionSpec) -> str:
         """Why ``spec`` cannot be done on the checked photos now ("" if it can)."""

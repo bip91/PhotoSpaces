@@ -35,12 +35,17 @@ def photo_schema() -> Schema:
         Trait("Trashable", verbs=("Mettre à la corbeille",)),
         Trait("Member", verbs=("Ajouter à un album", "Retirer de l'album")),
         Trait("Locatable", (Field("latitude", "real"), Field("longitude", "real"))),
-        Trait("Checklist", verbs=("Tout cocher", "Inverser", "Tout décocher")),
+        Trait("Checklist"),  # The checked photos, as a container.
+        Trait("Checkable", verbs=("Cocher", "Tout cocher", "Inverser", "Tout décocher",
+                                  "Voir les photos cochées")),
+        # A state, not a type's: an element in the trash can only be put back
+        # (or seen); its other traits wait until then (core/traits.IN_TRASH).
+        Trait("Restorable", verbs=("Remettre en place",)),
         Trait("Bin", verbs=("Tout remettre en place", "Vider la corbeille")),
         Trait("Volumes", verbs=("Ouvrir un dossier",)),
         Trait("Collecting", verbs=("Enregistrer la recherche",)),
         # Types.
-        ObjectType("Element", None, ("Previewable", "Trashable", "Member")),
+        ObjectType("Element", None, ("Previewable", "Trashable", "Member", "Checkable")),
         ObjectType("Media", "Element", ("Datable", "Rateable", "Locatable")),
         ObjectType("Photo", "Media", ("Editable",)),
         ObjectType("Video", "Media"),

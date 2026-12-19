@@ -81,7 +81,7 @@ class GridModel(QAbstractListModel):
         self.selection = selection  # () -> Selection
         self.stars = stars  # path -> 0 to 3
         self.thumb_key = thumb_key  # path -> int, for the thumbnails' provider
-        self.trash_mode = False
+        self.checks = True  # The checks reach the photos shown (not in the trash).
         self.elements: list[Element] = []
         self.days: list[Day] = []
         self.rows: list[Row] = []
@@ -220,7 +220,8 @@ class GridModel(QAbstractListModel):
         return {"i": i, "w": w, "h": h, "name": e.name, "image": image,
                 "thumb": self.thumb_key(e.path) if image else -1,
                 "ext": e.extension.lstrip(".").upper() or "?",
-                "checked": e.path in self.selection(), "stars": self.stars(e.path),
+                "checked": e.path in self.selection(), "checkable": self.checks,
+                "stars": self.stars(e.path),
                 "current": i == self.current}
 
     # -- the current photo ------------------------------------------------------
@@ -298,7 +299,7 @@ class GridModel(QAbstractListModel):
     @Slot(int)
     def mark(self, i: int) -> None:
         """The round mark: checks or unchecks this photo."""
-        if 0 <= i < len(self.elements) and not self.trash_mode:
+        if 0 <= i < len(self.elements) and self.checks:
             self._toggle(i)
 
     @Slot(int, int)
@@ -306,7 +307,7 @@ class GridModel(QAbstractListModel):
         if not 0 <= i < len(self.elements):
             return
         self.set_current(i)
-        if self.trash_mode:
+        if not self.checks:
             return
         if modifiers & SHIFT:
             self._apply_range(i, None)
@@ -330,7 +331,7 @@ class GridModel(QAbstractListModel):
             if new < 0:
                 return True
             self.set_current(new)
-            if shift and not self.trash_mode:
+            if shift and self.checks:
                 if not self._sweeping:
                     self._sweeping = True
                     self._gesture += 1
@@ -344,7 +345,7 @@ class GridModel(QAbstractListModel):
         if key in (K.Key_Return, K.Key_Enter):
             self.open_large.emit(element.path)
             return True
-        if self.trash_mode:
+        if not self.checks:
             return False
         if key == K.Key_Space:
             self._toggle(self.current)
@@ -362,6 +363,6 @@ class GridModel(QAbstractListModel):
     @Slot()
     def selectAll(self) -> None:
         """Ctrl-A: the whole view is checked, the other checks stay."""
-        if not self.trash_mode:
+        if self.checks:
             paths = frozenset(e.path for e in self.elements)
             self.apply_selection.emit(self.selection().snapshot() | paths, "Tout cocher", None)
