@@ -1,0 +1,101 @@
+"""Presentations (core/viewers.py, docs/05 A15): a sequence, a template, and
+the way one moves through the pages; the big view derives from the
+generic one and redefines only what changes."""
+
+from datetime import datetime
+from pathlib import Path
+
+from photospaces.core.attributes import by_day
+from photospaces.core.elements import Element, Kind
+from photospaces.core.viewers import (
+    TEMPLATES, VIEWERS, BigView, Presentation, PreviewFrame, Template, offered,
+)
+
+
+def photo(n: int, day: int = 1) -> Element:
+    name = f"p{n:02}.jpg"
+    return Element(Path("/p") / name, Path("/p"), name, Kind.PHOTO, 1, 0.0, 0.0,
+                   datetime(2024, 7, day, 12, 0, 59 - n))
+
+
+def names(page) -> list[str]:
+    return [e.name for e in page.elements]
+
+
+SEQUENCE = [photo(n, 1) for n in range(5)] + [photo(n, 2) for n in range(5, 8)]  # Two days.
+
+
+def test_the_templates_of_the_big_view_are_pages_of_frames():
+    assert [TEMPLATES[k].per_page for k in BigView.templates] == [1, 2, 4]
+    two = TEMPLATES["two"]
+    assert [(f.x, f.w) for f in two.frames] == [(0, 0.5), (0.5, 0.5)]  # Side by side.
+    # The last page: the frames left are empty, not dropped.
+    assert [e for _, e in TEMPLATES["four"].fill(SEQUENCE[:3])][3] is None
+
+
+def test_the_generic_presentation_cuts_pages_from_the_start():
+    shown = Presentation(SEQUENCE, Template("three", "3", TEMPLATES["four"].frames[:3]))
+    assert [names(p) for p in shown.pages()] == [
+        ["p00.jpg", "p01.jpg", "p02.jpg"], ["p03.jpg", "p04.jpg", "p05.jpg"], ["p06.jpg", "p07.jpg"]]
+    shown.go_to(Path("/p/p04.jpg"))  # The page that holds it.
+    assert names(shown.page()) == ["p03.jpg", "p04.jpg", "p05.jpg"] and shown.where() == (4, 6, 8)
+    assert names(Presentation(SEQUENCE).page()) == ["p00.jpg"]  # Its first template.
+
+
+def test_a_presentation_may_start_a_page_at_each_chapter():
+    class Book(Presentation):  # What Composition will do (V4): not registered.
+        breaks_at_chapters = True
+
+    book = Book(SEQUENCE, "four", grouping=by_day())
+    assert [names(p) for p in book.pages()] == [
+        ["p00.jpg", "p01.jpg", "p02.jpg", "p03.jpg"], ["p04.jpg"], ["p05.jpg", "p06.jpg", "p07.jpg"]]
+    assert [p.chapter.title for p in book.pages()] == [
+        "Lundi 1 juillet 2024", "Lundi 1 juillet 2024", "Mardi 2 juillet 2024"]
+    book.next_chapter()
+    assert book.where() == (6, 8, 8)
+    book.previous_chapter()
+    assert book.where() == (1, 4, 8)
+    assert Book not in VIEWERS.values()  # No key: a step, not a viewer offered.
+
+
+def test_the_big_view_starts_its_page_at_the_photo_chosen():
+    big = BigView(SEQUENCE, "two", start=Path("/p/p03.jpg"))
+    assert names(big.page()) == ["p03.jpg", "p04.jpg"]  # Not cut from the start.
+    big.set_template("four")  # The same photo stays first.
+    assert names(big.page()) == ["p03.jpg", "p04.jpg", "p05.jpg", "p06.jpg"]
+    assert big.ahead() == [SEQUENCE[7]]  # The next page, read ahead.
+    big.next()
+    assert names(big.page()) == ["p07.jpg"] and not big.can_go_on()
+    big.previous()
+    assert names(big.page()) == ["p03.jpg", "p04.jpg", "p05.jpg", "p06.jpg"]
+    assert big.current_element().name == "p06.jpg"  # Coming back: the last one is current.
+    big.choose(Path("/p/p04.jpg"))
+    assert big.current_element().name == "p04.jpg"
+
+
+def test_a_photo_that_leaves_gives_its_place_to_the_next_one():
+    big = BigView(SEQUENCE, "two", start=Path("/p/p03.jpg"))
+    big.update([e for e in SEQUENCE if e.name != "p03.jpg"])  # To the trash.
+    assert names(big.page()) == ["p04.jpg", "p05.jpg"]
+    big.update(SEQUENCE)  # Undone: it comes back, the page stays.
+    assert names(big.page()) == ["p04.jpg", "p05.jpg"]
+    big.go_to(Path("/p/p07.jpg"))
+    big.update(SEQUENCE[:-1])  # The last one leaves: the one before.
+    assert names(big.page()) == ["p06.jpg"]
+    big.update([])
+    assert big.page() is None and big.where() == (0, 0, 0) and not big.can_go_on()
+
+
+def test_each_presentation_is_offered_where_its_trait_is_in_play():
+    assert VIEWERS["large"] is BigView and BigView.label == "Voir en grand"
+    assert offered(frozenset({"Previewable"})) == [BigView]
+    assert offered(frozenset({"Checkable"})) == []
+
+    class Reading(BigView):  # A new one: one more entry, nothing else.
+        key = "reading"
+        trait = "Paged"
+    try:
+        assert offered(frozenset({"Paged"})) == [Reading]
+    finally:
+        del VIEWERS["reading"]
+    assert isinstance(TEMPLATES["one"].frames[0], PreviewFrame)
