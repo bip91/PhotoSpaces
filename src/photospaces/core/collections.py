@@ -206,6 +206,32 @@ class CollectionStore:
                 position += 1
                 self.engine.link(CONTAINS, album, member, {"position": position})
 
+    # -- captions: on the link album → element, so the same photo can say
+    # something else in another album (decided 2026-12-19, A15 V4).
+
+    def captions(self, album: str) -> dict[str, str]:
+        """Element id → its caption in this album: one query."""
+        rows = self.engine.db.execute(
+            "SELECT lower(hex(t.id)), json_extract(l.attributes, '$.caption') FROM link l "
+            "JOIN object t ON t.n = l.target WHERE l.nature = ? AND l.source = ? "
+            "AND json_extract(l.attributes, '$.caption') IS NOT NULL",
+            (CONTAINS, self.engine.key(album)))
+        return dict(rows.fetchall())
+
+    def set_caption(self, album: str, member: str, caption: str) -> Change:
+        """The caption of a photo in an album ("" takes it away)."""
+        key = self.engine.key(member)
+        row = self.engine.db.execute(
+            "SELECT n FROM link WHERE nature = ? AND source = ? AND target = ?",
+            (CONTAINS, self.engine.key(album), key)).fetchone() if key is not None else None
+        caption = caption.strip()
+        if row is None or self.captions(album).get(member, "") == caption:
+            return Change(album, None)
+        name = self.engine.get(album).attributes.get("name", "")
+        with self.engine.operation(f"Légende dans « {name} »", self.author) as op:
+            self.engine.update_link(row[0], {"caption": caption or None})
+        return Change(album, op)
+
     def remove(self, collection_id: str, members: Iterable[str]) -> Change:
         """Take elements out of an album: they stay everywhere else."""
         keys = [k for k in map(self.engine.key, set(members)) if k is not None]

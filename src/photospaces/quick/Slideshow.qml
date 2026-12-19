@@ -62,6 +62,31 @@ Window {
             sourceSize: a.sourceSize
         }
 
+        // The page's words (its caption in the album), over the photo's foot:
+        // the text frame of the template « captioned » (core/viewers).
+        Rectangle {
+            anchors.horizontalCenter: parent.horizontalCenter
+            // Over the photo's foot; above the commands while they show.
+            y: Math.min(parent.height * 0.86, controls.visible ? controls.y - height - 16 : parent.height)
+            Behavior on y { NumberAnimation { duration: 300 } }
+            width: Math.min(parent.width * 0.8, said.implicitWidth + 40)
+            height: said.implicitHeight + 20
+            radius: 10
+            color: "#A0000000"
+            opacity: s.caption !== "" ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: 500 } }
+            Text {
+                id: said
+                anchors.centerIn: parent
+                width: Math.min(implicitWidth, show.width * 0.8 - 40)
+                text: s.caption
+                color: "white"
+                wrapMode: Text.Wrap
+                horizontalAlignment: Text.AlignHCenter
+                font.family: "Inter"; font.pixelSize: 28
+            }
+        }
+
         // A chapter's card: its title, how many photos.
         Column {
             anchors.centerIn: parent

@@ -107,7 +107,7 @@ CREATE TABLE IF NOT EXISTS local_mount (
 """
 
 OPERATORS = {"=", "<", "<=", ">", ">=", "!=", "like"}
-LINK_KINDS = ("link", "unlink")
+LINK_KINDS = ("link", "unlink", "relink")  # Events whose target is a link, not an object.
 # Who acts: a person, an agent (the assistant, through MCP), or the
 # application itself (creating the universe, taking up older data).
 AUTHOR_KINDS = ("human", "agent", "system")
@@ -625,6 +625,19 @@ class Engine:
         self._event("link", cursor.lastrowid)
         return cursor.lastrowid
 
+    def update_link(self, link_id: int, changes: dict) -> None:
+        """Change attributes a link carries (a caption on « contains »): a
+        value None takes the attribute away."""
+        row = self.db.execute("SELECT attributes FROM link WHERE n = ?", (link_id,)).fetchone()
+        if row is None:
+            raise EngineError(f"no link {link_id}")
+        before = _load(row[0]) or {}
+        after = {k: v for k, v in {**before, **changes}.items() if v is not None}
+        if after == before:
+            return
+        self.db.execute("UPDATE link SET attributes = ? WHERE n = ?", (_dump(after or None), link_id))
+        self._event("relink", link_id, before, after)
+
     def unlink(self, link_id: int) -> None:
         row = self.db.execute("SELECT nature, source, target, attributes FROM link WHERE n = ?",
                               (link_id,)).fetchone()
@@ -687,6 +700,10 @@ class Engine:
             elif kind == "unlink":
                 self.link(before["nature"], before["source"], before["target"],
                           before["attributes"], _key=target)
+            elif kind == "relink":
+                now = _load(self.db.execute("SELECT attributes FROM link WHERE n = ?",
+                                            (target,)).fetchone()[0]) or {}
+                self.update_link(target, {**{k: None for k in now}, **before})
             else:
                 raise EngineError(f"unknown event kind {kind!r}")
 
@@ -800,7 +817,7 @@ class Engine:
             return []
         return [(r[0], r[1], r[2], r[3], _load(r[4]), _load(r[5])) for r in self.db.execute(
             "SELECT o.name, o.author, o.at, e.kind, e.before, e.after FROM event e "
-            "JOIN operation o ON o.id = e.op WHERE e.target = ? AND e.kind NOT IN (?, ?) "
+            "JOIN operation o ON o.id = e.op WHERE e.target = ? AND e.kind NOT IN (?, ?, ?) "
             "ORDER BY e.seq", (n, *LINK_KINDS))]
 
     # -- search -------------------------------------------------------------------

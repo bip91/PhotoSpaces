@@ -11,7 +11,7 @@ from PySide6.QtCore import Property, QObject, QSettings, QTimer, Signal, Slot
 
 from photospaces.core.attributes import grouping_of
 from photospaces.core.elements import is_decodable
-from photospaces.core.viewers import Slideshow
+from photospaces.core.viewers import Slideshow, TextFrame
 from photospaces.ui.text import number, plural
 
 CARD_SECONDS = 3  # A chapter's title card: long enough to read it.
@@ -55,6 +55,7 @@ class SlideshowView(QObject):
             seconds = collection.seconds or seconds
         self.show = Slideshow(elements, start=start, grouping=grouping, seconds=seconds)
         self.collection_id = collection.id if collection is not None else None
+        self._read_captions()
         self._kept = ""
         self.title_text = title
         self._ended = False
@@ -81,6 +82,7 @@ class SlideshowView(QObject):
         if self.show is not None:
             self.show.update(e for e in (self.library.get(x.path) for x in self.show.order)
                              if e is not None)
+            self._read_captions()
             self.changed.emit()
 
     # -- time ---------------------------------------------------------------------------
@@ -207,6 +209,19 @@ class SlideshowView(QObject):
         if page is None or page.card or not page.elements:
             return ""
         return self._address(page.elements[0])
+
+    def _read_captions(self) -> None:
+        c = self.library.collections.get(self.collection_id) if self.collection_id else None
+        self.show.captions = self.library.collections.captions(c.id) if c is not None and c.is_album else {}
+
+    @Property(str, notify=changed)
+    def caption(self) -> str:
+        """What the page's text frames say (the photo's caption in its album)."""
+        page = self.show.page() if self.show is not None else None
+        if page is None or page.card:
+            return ""
+        return " ".join(t for t in (self.show.text(f, e, page) for f, e in page.frames
+                                    if isinstance(f, TextFrame)) if t)
 
     @Property(str, notify=changed)
     def name(self) -> str:

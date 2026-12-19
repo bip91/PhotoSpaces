@@ -188,7 +188,7 @@ Rectangle {
 
                             Item {  // The photo, whole.
                                 anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
-                                anchors.bottom: buttons.top; anchors.bottomMargin: 12
+                                anchors.bottom: words.top; anchors.bottomMargin: words.visible ? 8 : 0
                                 Image {
                                     id: picture
                                     anchors.fill: parent
@@ -224,6 +224,22 @@ Rectangle {
                                     anchors.fill: parent
                                     onClicked: { page.viewer.choose(f.path); big.forceActiveFocus() }
                                 }
+                            }
+
+                            Txt {  // Its caption in the album shown: a click writes it.
+                                id: words
+                                anchors.left: parent.left; anchors.right: parent.right
+                                anchors.bottom: buttons.top; anchors.bottomMargin: visible ? 10 : 12
+                                visible: !f.empty && (f.caption || "") !== ""
+                                height: visible ? implicitHeight : 0
+                                text: f.caption || ""
+                                color: colours.dark_text
+                                font.italic: true
+                                wrapMode: Text.Wrap
+                                maximumLineCount: 2
+                                elide: Text.ElideRight
+                                horizontalAlignment: Text.AlignHCenter
+                                MouseArea { anchors.fill: parent; onClicked: page.viewer.caption(f.path) }
                             }
 
                             // Its buttons, as Python lays them out for this width

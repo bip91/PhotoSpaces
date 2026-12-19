@@ -316,6 +316,8 @@ class MainPage(QObject):
             self.searchChanged.emit()
             self.refresh()
         self._column.rebuild()
+        self._viewer.update()  # Its captions.
+        self._slideshow.update()
         self.stateChanged.emit()
 
     # -- the end -------------------------------------------------------------------------

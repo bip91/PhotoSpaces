@@ -728,3 +728,30 @@ def test_a_slideshow_kept_is_an_album_and_plays_again_as_kept(page):
     page.undo()
     assert lib.collections.get(album.id).seconds == 8
     s.close()
+
+
+def test_a_caption_is_written_in_the_big_view_and_said_in_the_slideshow(page):
+    lib = page.library
+    paths = [e.path for e in page.grid.elements[:3]]
+    album = page.controller.create_album("Été", paths)
+    page.column.choose(next(k for k in page.column.entries if k.endswith(album.id)))
+    page.open_large(paths[1])
+    menu = page.viewer.menu(str(paths[1]), 700)
+    assert menu[0]["text"] == "Légende…"
+    page.menus.run(menu[0]["id"])
+    token, kind, *_ = page.asked[-1]
+    page.questions.answer(token, True, "Le phare")
+    frame = next(f for f in page.viewer.frames if f["path"] == str(paths[1]))
+    assert frame["caption"] == "Le phare"
+    page.undo()
+    assert next(f for f in page.viewer.frames if f["path"] == str(paths[1]))["caption"] == ""
+    page.redo()
+    page.viewer.slideshow()  # From the current photo: its caption under it.
+    assert page.slideshow.caption == "Le phare"
+    page.slideshow.next()
+    assert page.slideshow.caption == ""
+    page.slideshow.close()
+    page.viewer.close()
+    page.column.choose("all")  # Not an album: no caption to write.
+    page.open_large(paths[1])
+    assert page.viewer.menu(str(paths[1]), 700)[0]["text"] != "Légende…"
