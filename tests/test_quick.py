@@ -52,8 +52,8 @@ def page(app, root, tmp_path):
     page = MainPage(library, settings=settings)
     page.grid.set_width(3 * 240 + 2 * 12)  # Three 4:3 tiles a row at most.
     questions = []
-    page.ask.connect(lambda *args: questions.append(args))
-    page.questions = questions
+    page.questions.ask.connect(lambda *args: questions.append(args))
+    page.asked = questions
     yield page
     page.stop()
 
@@ -115,7 +115,7 @@ def test_up_and_down_go_to_the_nearest_photo_of_the_next_row_across_days(page):
 
 def test_ctrl_a_checks_the_view_and_keeps_the_other_checks(page, root):
     page.controller.check_all([root / "Noël" / "n0.jpg"])
-    page.chooseView(next(k for k in page._entries if "Vacances" in k))
+    page.column.choose(next(k for k in page.column.entries if "Vacances" in k))
     page.grid.selectAll()
     assert names(page) == ["n0.jpg"] + [f"v{i}.jpg" for i in range(6)]
 
@@ -135,7 +135,7 @@ def test_the_mark_checks_and_nothing_is_checked_in_the_trash(page):
     page.grid.mark(0)
     assert len(page.library.selection) == 1
     page.actions.item("trash").triggerOn(1)
-    page.chooseView("trash")
+    page.column.choose("trash")
     page.grid.mark(0)
     page.grid.key(K.Key_Space, 0)
     assert len(page.library.selection) == 1
@@ -143,70 +143,70 @@ def test_the_mark_checks_and_nothing_is_checked_in_the_trash(page):
 
 def test_a_day_header_checks_then_unchecks_its_day(page):
     day = next(r for r, row in enumerate(page.grid.rows) if row.kind == "day")
-    page.toggleDay(day)
+    page.checks.toggleDay(day)
     count = len(page.library.selection)
     assert count in (2, 6)
-    page.toggleDay(day)
+    page.checks.toggleDay(day)
     assert len(page.library.selection) == 0
 
 
 # -- views and search ------------------------------------------------------------------
 
 def test_the_view_is_the_first_tag_and_its_cross_shows_everything(page):
-    folder = next(k for k in page._entries if k.endswith("Vacances"))
-    page.chooseView(folder)
-    assert page.tags[0]["label"] == "Dossier : Vacances"
-    assert len(page.grid.elements) == 6 and page.folderChosen is False
-    page.searchEnter("v1")
-    assert [t["label"] for t in page.tags][1].endswith("v1")
-    page.removeTag(-1)  # All photos, the criterion kept.
-    assert page.tags[0]["index"] == 0 and len(page.grid.elements) == 1
-    page.clearSearch()
-    assert page.tags == [] and len(page.grid.elements) == 8
+    folder = next(k for k in page.column.entries if k.endswith("Vacances"))
+    page.column.choose(folder)
+    assert page.search.tags[0]["label"] == "Dossier : Vacances"
+    assert len(page.grid.elements) == 6 and page.column.folderChosen is False
+    page.search.enter("v1")
+    assert [t["label"] for t in page.search.tags][1].endswith("v1")
+    page.search.removeTag(-1)  # All photos, the criterion kept.
+    assert page.search.tags[0]["index"] == 0 and len(page.grid.elements) == 1
+    page.search.clear()
+    assert page.search.tags == [] and len(page.grid.elements) == 8
 
 
 def test_typing_suggests_and_a_kind_of_filter_fills_the_field(page):
-    page.searchTyped("", True)
-    assert page.suggestionsFor == "search"
-    facet = next(i for i, s in enumerate(page._suggestions) if s.criterion is None)
-    text = page.chooseSuggestion(facet)
-    assert text.endswith(": ") and page.suggestionsFor == "search"
-    value = next(i for i, s in enumerate(page._suggestions) if s.criterion is not None)
-    assert page.chooseSuggestion(value) == ""
-    assert page.suggestionsFor == "" and len(page.query.criteria) == 1
+    page.search.typed("", True)
+    assert page.suggestions.mode == "search"
+    facet = next(i for i, s in enumerate(page.suggestions.items) if s.criterion is None)
+    text = page.suggestions.choose(facet)
+    assert text.endswith(": ") and page.suggestions.mode == "search"
+    value = next(i for i, s in enumerate(page.suggestions.items) if s.criterion is not None)
+    assert page.suggestions.choose(value) == ""
+    assert page.suggestions.mode == "" and len(page.query.criteria) == 1
 
 
 def test_the_type_menu_filters(page):
-    items = page.typeMenu()
+    items = page.search.typeMenu()
     photos = next(item for item in items if item["text"].startswith("Photos"))
-    page.runMenuItem(photos["id"])
-    assert page.tags[-1]["label"] == "Type : Photos"
+    page.menus.run(photos["id"])
+    assert page.search.tags[-1]["label"] == "Type : Photos"
 
 
 def test_a_search_saved_becomes_a_rule(page):
-    page.searchEnter("v1")
-    page.saveSearch()
-    token, kind = page.questions[-1][:2]
+    page.search.enter("v1")
+    page.search.save()
+    token, kind = page.asked[-1][:2]
     assert kind == "name"
-    page.answer(token, True, "Une seule")
-    assert page.view.label == "Une seule" and page.tags[0]["label"] == "Règle : Une seule"
+    page.questions.answer(token, True, "Une seule")
+    assert page.view.label == "Une seule" and page.search.tags[0]["label"] == "Règle : Une seule"
     assert len(page.grid.elements) == 1
-    assert any(line["label"] == "Une seule" for line in page.column)
+    assert any(line["label"] == "Une seule" for line in page.column.lines)
 
 
 # -- actions -------------------------------------------------------------------------------
 
 def test_a_new_album_asks_its_name_and_repeat_adds_to_it(page):
     page.grid.mark(0)
-    items = page.albumMenu()
-    page.runMenuItem(items[0]["id"])  # « Nouvel album avec ces photos… »
-    token = page.questions[-1][0]
-    page.answer(token, True, "Été")
+    items = page.actions.albumMenu()
+    page.menus.run(items[0]["id"])  # « Nouvel album avec ces photos… »
+    token = page.asked[-1][0]
+    page.questions.answer(token, True, "Été")
     album = page.library.collections.albums()[0]
     assert album.name == "Été" and len(album.members) == 1
-    assert page.repeatText == "Répéter : Ajouter à « Été »"
+    assert page.actions.repeatText == "Répéter : Ajouter à « Été »"
     page.grid.mark(1)
-    page.repeat()
+    page.actions.repeat()
     assert len(page.library.collections.albums()[0].members) == 2
     page.undo()
     page.undo()
@@ -215,17 +215,17 @@ def test_a_new_album_asks_its_name_and_repeat_adds_to_it(page):
 
 def test_the_action_line_runs_what_is_chosen(page):
     page.grid.mark(0)
-    page.actionTyped("préf", False)
-    assert page.suggestionsFor == "action"
-    first = page.suggestions[0]
+    page.actions.typed("préf", False)
+    assert page.suggestions.mode == "action"
+    first = page.suggestions.lines[0]
     assert first["enabled"]
-    page.chooseSuggestion(0)
+    page.suggestions.choose(0)
     assert page.library.is_favorite(page.grid.elements[0].path)
-    assert page.allFavorite
+    assert page.checks.allFavorite
 
 
 def test_every_action_of_the_menu_is_offered_by_theme(page):
-    items = page.allActionsMenu()
+    items = page.actions.allMenu()
     assert any(i["heading"] for i in items)
     assert any(not i["enabled"] and "(" in i["text"] for i in items)  # Greyed, with its reason.
 
@@ -233,38 +233,38 @@ def test_every_action_of_the_menu_is_offered_by_theme(page):
 def test_emptying_the_trash_asks_first_and_no_keeps_everything(page, root):
     page.actions.item("trash").triggerOn(0)
     before = snapshot_tree(root)
-    page.chooseView("trash")
+    page.column.choose("trash")
     page.actions.item("empty_trash").trigger()
-    token, kind = page.questions[-1][:2]
+    token, kind = page.asked[-1][:2]
     assert kind == "confirm"
-    page.answer(token, False, "")
-    assert snapshot_tree(root) == before and page.trashCount == 1
+    page.questions.answer(token, False, "")
+    assert snapshot_tree(root) == before and page.checks.trashCount == 1
     page.actions.item("empty_trash").trigger()
-    page.answer(page.questions[-1][0], True, "")
-    assert page.trashCount == 0
+    page.questions.answer(page.asked[-1][0], True, "")
+    assert page.checks.trashCount == 0
 
 
 def test_a_photo_trashed_from_the_bar_comes_back_from_the_trash(page, root):
     page.actions.item("trash").triggerOn(index(page, "n0.jpg"))
     assert not (root / "Noël" / "n0.jpg").exists()
-    page.chooseView("trash")
-    assert page.trashMode and page.checkedText == "1 élément dans la corbeille"
+    page.column.choose("trash")
+    assert page.trashMode and page.checks.text == "1 élément dans la corbeille"
     page.actions.item("restore").triggerOn(0)
     assert (root / "Noël" / "n0.jpg").exists()
 
 
 def test_the_bar_counts_the_checks_outside_the_view(page):
     page.grid.mark(index(page, "n0.jpg"))
-    page.chooseView(next(k for k in page._entries if k.endswith("Vacances")))
-    assert page.checkedText == "1 photo cochée"
-    assert page.outsideText == "dont 1 hors de cette vue"
+    page.column.choose(next(k for k in page.column.entries if k.endswith("Vacances")))
+    assert page.checks.text == "1 photo cochée"
+    assert page.checks.outsideText == "dont 1 hors de cette vue"
 
 
 def test_text_size_steps_and_stays(page):
-    size = page.fontSize
-    page.changeFontSize(1)
-    assert page.fontSize > size
-    assert int(page.settings.value("font_size")) == page.fontSize
+    size = page.display.fontSize
+    page.display.changeFontSize(1)
+    assert page.display.fontSize > size
+    assert int(page.settings.value("font_size")) == page.display.fontSize
 
 
 # -- the QML -----------------------------------------------------------------------------
@@ -288,8 +288,8 @@ def test_the_qml_page_loads_without_a_warning(page, tmp_path):
         for _ in range(20):
             app.processEvents()
         page.grid.press(0, 0)  # The current photo's bar, the menus' data.
-        page.chooseView("trash")
-        page.chooseView("all")
+        page.column.choose("trash")
+        page.column.choose("all")
         for _ in range(10):
             app.processEvents()
         engine.rootObjects()[0].close()
@@ -368,19 +368,19 @@ def test_seeing_large_opens_the_viewer_and_comes_back_on_the_last_photo(page):
 
 def test_the_photos_size_lays_the_rows_out_again_and_stays(page):
     rows = len(page.grid.rows)
-    page.setPhotoSize(400)
-    assert page.photoSize == 400 and len(page.grid.rows) > rows
+    page.display.setPhotoSize(400)
+    assert page.display.photoSize == 400 and len(page.grid.rows) > rows
     assert page.grid.row_height == 400
-    page.setPhotoSize(10_000)  # Clamped.
-    assert page.photoSize == page.photoSizeMax
-    page.stepPhotoSize(-1)
-    assert page.photoSize == page.photoSizeMax - 20
-    assert int(page.settings.value("display/photo_size")) == page.photoSize
+    page.display.setPhotoSize(10_000)  # Clamped.
+    assert page.display.photoSize == page.display.photoSizeMax
+    page.display.stepPhotoSize(-1)
+    assert page.display.photoSize == page.display.photoSizeMax - 20
+    assert int(page.settings.value("display/photo_size")) == page.display.photoSize
 
 
 def test_a_days_card_follows_the_text_size(page):
     header = page.grid.rows[0].height
-    page.changeFontSize(2)
+    page.display.changeFontSize(2)
     assert page.grid.rows[0].height > header
 
 
@@ -391,17 +391,17 @@ def test_a_button_is_given_an_action_that_knows_where_it_is_offered(page):
     assert item("trash").tip.endswith("cochez d'abord des photos")
     assert item("check_all").enabled and not item("restore").shown
     page.actions.item("trash").trigger()  # Refused: nothing checked, nothing trashed.
-    assert page.trashCount == 0
-    page.chooseView("trash")
+    assert page.checks.trashCount == 0
+    page.column.choose("trash")
     assert not item("trash").shown and item("restore").shown and item("empty_trash").shown
     assert not item("empty_trash").enabled and item("empty_trash").reason == "la corbeille est vide"
 
 
 def test_the_menu_of_one_photo_comes_from_the_actions(page):
-    texts = [i["text"] for i in page.tileMenu(0)]
+    texts = [i["text"] for i in page.actions.photoMenu(0)]
     assert texts == ["Ouvrir avec l'application habituelle", "Montrer le dossier",
                      "Cocher toute la journée", "Informations…"]
     page.actions.item("clear").trigger()
-    page.runMenuItem(page.tileMenu(0)[2]["id"])  # Cocher toute la journée.
+    page.menus.run(page.actions.photoMenu(0)[2]["id"])  # Cocher toute la journée.
     day = page.grid.element(0).day
     assert {e.path for e in page.grid.elements if e.day == day} <= set(page.library.selection)

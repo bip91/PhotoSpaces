@@ -16,7 +16,7 @@ Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
-            model: page.column
+            model: page.column.lines
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar {}
             delegate: ViewLine { width: ListView.view.width; data_: modelData }
@@ -24,7 +24,7 @@ Rectangle {
         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: colours.border }
         Item { Layout.preferredHeight: 4 }
         Repeater {
-            model: page.columnEnd
+            model: page.column.end
             delegate: ViewLine { Layout.fillWidth: true; data_: modelData }
         }
         Item { Layout.preferredHeight: 8 }
@@ -32,22 +32,22 @@ Rectangle {
         Btn {
             Layout.fillWidth: true
             Layout.bottomMargin: 6
-            visible: page.folderChosen
+            visible: page.column.folderChosen
             small: true
             text: "Retirer ce dossier de la liste"
             tip: "Le dossier et ses photos restent sur le disque, intacts."
-            onClicked: page.closeChosenFolder()
+            onClicked: page.column.closeChosenFolder()
         }
         RowLayout {
             Layout.fillWidth: true
             Layout.bottomMargin: 6
-            visible: page.collectionChosen
+            visible: page.column.collectionChosen
             spacing: 6
-            Btn { Layout.fillWidth: true; small: true; text: "Renommer…"; onClicked: page.renameChosen() }
+            Btn { Layout.fillWidth: true; small: true; text: "Renommer…"; onClicked: page.column.renameChosen() }
             Btn {
                 Layout.fillWidth: true; small: true; text: "Supprimer"
                 tip: "Supprime la collection seulement : ses photos restent en place."
-                onClicked: page.deleteChosen()
+                onClicked: page.column.deleteChosen()
             }
         }
         Btn {

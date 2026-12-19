@@ -1,5 +1,5 @@
 // A menu built by Python (page.*Menu()): headings, greyed lines with their
-// reason, indented lines. A click runs page.runMenuItem(id).
+// reason, indented lines. A click runs page.menus.run(id).
 import QtQuick
 import QtQuick.Controls
 
@@ -41,7 +41,7 @@ Popup {
                 anchors.leftMargin: modelData.indent ? 30 : 12
                 anchors.rightMargin: 12
                 text: modelData.text
-                font.pixelSize: modelData.heading ? page.fontSize - 4 : page.fontSize - 1
+                font.pixelSize: modelData.heading ? page.display.fontSize - 4 : page.display.fontSize - 1
                 font.weight: modelData.heading ? Font.Bold : Font.Normal
                 font.capitalization: modelData.heading ? Font.AllUppercase : Font.MixedCase
                 color: modelData.heading || !modelData.enabled ? colours.muted
@@ -53,7 +53,7 @@ Popup {
                 hoverEnabled: true
                 enabled: modelData.enabled
                 cursorShape: modelData.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                onClicked: { menu.close(); page.runMenuItem(modelData.id) }
+                onClicked: { menu.close(); page.menus.run(modelData.id) }
             }
         }
     }

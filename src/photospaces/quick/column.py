@@ -1,0 +1,147 @@
+"""The column of views: its lines (core/containers.column), the branches
+opened or closed, choosing a view, and the verbs of the chosen entry
+(remove a folder from the list, rename or delete a collection)."""
+
+from __future__ import annotations
+
+from PySide6.QtCore import Property, QObject, Signal, Slot
+
+from photospaces.core import AllSource, CollectionSource, FolderSource, View
+from photospaces.core.containers import column
+from photospaces.ui.text import number
+
+
+def _line(kind: str, label: str = "", **values) -> dict:
+    line = {"kind": kind, "key": "", "label": label, "depth": 0, "count": "", "icon": "",
+            "tooltip": "", "emphasis": False, "children": False, "open": False, "hint": ""}
+    line.update(values)
+    return line
+
+
+class Column(QObject):
+    changed = Signal()
+
+    def __init__(self, page) -> None:
+        super().__init__(page)
+        self.page = page
+        self._expanded: set[str] = set()
+        self._collapsed: set[str] = set()
+        self._lines: list[dict] = []
+        self._end: list[dict] = []
+        self.entries: dict = {}
+
+    def rebuild(self) -> None:
+        lines, end, entries = [], [], {}
+
+        def add(target, entry, depth):
+            entries[entry.key] = entry
+            open_ = bool(entry.children) and (
+                entry.key in self._expanded
+                or (entry.expanded and entry.key not in self._collapsed))
+            target.append(_line(
+                "entry", entry.label, key=entry.key, depth=depth,
+                count=number(entry.count) if entry.count is not None else "",
+                icon=entry.icon or "", tooltip=entry.tooltip, emphasis=entry.emphasis,
+                children=bool(entry.children), open=open_))
+            if open_:
+                for child in entry.children:
+                    add(target, child, depth + 1)
+
+        for section, section_entries in column(self.page.library):
+            target = end if section.key == "end" else lines
+            if section.label:
+                target.append(_line("section", section.label))
+                if not section_entries and section.empty_hint:
+                    hint = section.empty_hint.replace("« ", "« ").replace(" »", " »")
+                    target.append(_line("hint", hint, tooltip=section.hint_tooltip))
+            for entry in section_entries:
+                add(target, entry, 0)
+        self._lines, self._end, self.entries = lines, end, entries
+        self.changed.emit()
+
+    @Property("QVariantList", notify=changed)
+    def lines(self):
+        return self._lines
+
+    @Property("QVariantList", notify=changed)
+    def end(self):
+        return self._end
+
+    @Property(str, notify=changed)
+    def currentKey(self) -> str:
+        return self.page.view.source.key
+
+    def chosen(self):
+        return self.entries.get(self.page.view.source.key)
+
+    @Property(bool, notify=changed)
+    def folderChosen(self) -> bool:
+        entry = self.chosen()
+        return entry is not None and "close" in entry.verbs
+
+    @Property(bool, notify=changed)
+    def collectionChosen(self) -> bool:
+        entry = self.chosen()
+        return entry is not None and "rename" in entry.verbs
+
+    @Slot(str)
+    def choose(self, key: str) -> None:
+        entry = self.entries.get(key)
+        if entry is not None:
+            self.page.set_view(View(entry.source))
+
+    @Slot(str)
+    def toggleOpen(self, key: str) -> None:
+        line = next((l for l in self._lines if l["key"] == key), None)
+        if line is None:
+            return
+        if line["open"]:
+            self._expanded.discard(key)
+            self._collapsed.add(key)
+        else:
+            self._collapsed.discard(key)
+            self._expanded.add(key)
+        self.rebuild()
+
+    @Slot()
+    def closeChosenFolder(self) -> None:
+        entry = self.chosen()
+        if entry is None or not isinstance(entry.source, FolderSource):
+            return
+        root, page = entry.source.folder, self.page
+
+        def close() -> None:
+            page.controller.close_folder(root)
+            page.save_folders()
+            page.set_view(View(AllSource()))
+        page.questions.confirm("Retirer le dossier", f"Retirer « {root.name} » de la liste ?",
+                               "Le dossier et ses photos restent sur le disque, intacts. "
+                               "Vous pourrez l'ouvrir de nouveau plus tard.", "Retirer", "Garder",
+                               close)
+
+    def _chosen_collection(self):
+        entry = self.chosen()
+        if entry is not None and "rename" in entry.verbs and isinstance(entry.source, CollectionSource):
+            return self.page.library.collections.get(entry.source.collection_id)
+        return None
+
+    @Slot()
+    def renameChosen(self) -> None:
+        collection, page = self._chosen_collection(), self.page
+        if collection is None:
+            return
+        kind = "l'album" if collection.is_album else "la règle"
+        page.questions.name("Renommer", f"Nouveau nom de {kind} :", collection.name, "Renommer",
+                            lambda name: page.controller.rename_collection(collection.id, name)
+                            if name != collection.name else None)
+
+    @Slot()
+    def deleteChosen(self) -> None:
+        collection, page = self._chosen_collection(), self.page
+        if collection is None:
+            return
+        kind = "l'album" if collection.is_album else "la règle"
+        page.questions.confirm(
+            "Supprimer", f"Supprimer {kind} « {collection.name} » ?",
+            "Ses photos restent en place, intactes. « Annuler » en haut le remet si besoin.",
+            "Supprimer", "Garder", lambda: page.controller.delete_collection(collection.id))

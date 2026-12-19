@@ -7,9 +7,9 @@ Item {
     id: line
     property var data_
     readonly property bool isEntry: data_.kind === "entry"
-    readonly property bool chosen: isEntry && data_.key === page.currentKey
+    readonly property bool chosen: isEntry && data_.key === page.column.currentKey
 
-    readonly property int lineHeight: Math.max(36, page.fontSize * 2 + 4)
+    readonly property int lineHeight: Math.max(36, page.display.fontSize * 2 + 4)
     implicitHeight: data_.kind === "section" ? lineHeight + 4 : (data_.kind === "hint" ? hint.implicitHeight + 10 : lineHeight)
     height: implicitHeight
 
@@ -28,7 +28,7 @@ Item {
         enabled: line.isEntry
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onClicked: page.chooseView(data_.key)
+        onClicked: page.column.choose(data_.key)
         ToolTip.visible: containsMouse && data_.tooltip !== ""
         ToolTip.text: data_.tooltip
         ToolTip.delay: 800
@@ -43,7 +43,7 @@ Item {
         text: data_.label
         wrapMode: Text.WordWrap
         color: colours.muted
-        font.pixelSize: page.fontSize - 3
+        font.pixelSize: page.display.fontSize - 3
         font.italic: true
     }
 
@@ -67,7 +67,7 @@ Item {
                 anchors.fill: parent
                 enabled: data_.children
                 cursorShape: Qt.PointingHandCursor
-                onClicked: page.toggleOpen(data_.key)
+                onClicked: page.column.toggleOpen(data_.key)
             }
         }
         Rectangle {
@@ -88,7 +88,7 @@ Item {
             Layout.alignment: data_.kind === "section" ? Qt.AlignBottom : Qt.AlignVCenter
             Layout.bottomMargin: data_.kind === "section" ? 6 : 0
             text: data_.label
-            font.pixelSize: data_.kind === "section" ? 12 : page.fontSize - 1
+            font.pixelSize: data_.kind === "section" ? 12 : page.display.fontSize - 1
             font.weight: data_.kind === "section" ? Font.Bold
                          : (line.chosen || data_.emphasis ? Font.DemiBold : Font.Normal)
             font.capitalization: data_.kind === "section" ? Font.AllUppercase : Font.MixedCase
@@ -98,7 +98,7 @@ Item {
         }
         Txt {
             text: data_.count
-            font.pixelSize: page.fontSize - 3
+            font.pixelSize: page.display.fontSize - 3
             color: colours.muted
         }
     }

@@ -8,6 +8,8 @@ from pathlib import Path
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
 
+from photospaces.ui.text import number, plural, short_date
+
 
 class PageHost:
     def __init__(self, page) -> None:
@@ -37,10 +39,20 @@ class PageHost:
         self.controller.clear_selection()
 
     def trash(self, paths: Sequence[Path]) -> None:
-        self.page.trash(list(paths))
+        if not paths:
+            return
+        result = self.controller.trash(list(paths))
+        if result.failed:
+            lines = "\n".join(f"{p.name} : {why}" for p, why in result.failed[:10])
+            self.page.questions.tell("Corbeille", f"{plural(len(result.failed), 'fichier')} n'ont "
+                                     "pas pu être mis à la corbeille :", lines)
 
     def restore(self, paths: Sequence[Path] | None) -> None:
-        self.page.restore(None if paths is None else list(paths))
+        """Put back the given trash items (their stored paths), or all of them."""
+        entries = [entry for entry, element in self.page.library.trashed()
+                   if paths is None or element.path in paths]
+        if entries:
+            self.controller.restore(entries)
 
     def empty_trash(self) -> None:
         self.controller.empty_trash()
@@ -62,19 +74,29 @@ class PageHost:
         self.controller.check_all(e.path for e in self.page.grid.elements if e.day in days)
 
     def show_info(self, path: Path) -> None:
-        self.page.show_info(path)
+        element = self.page.library.get(path)
+        if element is None:
+            return
+        size = element.size / 1_000_000
+        size_text = f"{size:.1f} Mo".replace(".", ",") if size >= 0.1 else \
+            f"{number(element.size // 1000)} ko"
+        when = element.date
+        source = "date de prise de vue" if element.taken_at else "date du fichier"
+        self.page.questions.tell("Informations", element.name,
+                                 f"{short_date(when.date())} à {when:%H:%M} ({source})\n"
+                                 f"Taille : {size_text}\nDossier : {element.folder}")
 
     def show_checked(self) -> None:
         self.page.showChecked()
 
     def save_search(self) -> None:
-        self.page.saveSearch()
+        self.page.search.save()
 
     def choose_folder(self) -> None:
         self.page.askFolder()
 
     def change_font_size(self, step: int) -> None:
-        self.page.changeFontSize(step)
+        self.page.display.changeFontSize(step)
 
     def undo(self) -> None:
         self.controller.undo_stack.undo()

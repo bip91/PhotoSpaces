@@ -42,11 +42,11 @@ ListView {
                     anchors.fill: parent
                     anchors.leftMargin: 16; anchors.rightMargin: 8
                     spacing: 10
-                    Txt { text: row ? row.title : ""; font.pixelSize: page.fontSize; font.weight: Font.Bold }
+                    Txt { text: row ? row.title : ""; font.pixelSize: page.display.fontSize; font.weight: Font.Bold }
                     Txt {
                         text: row ? row.count : ""
                         color: colours.muted
-                        font.pixelSize: page.fontSize - 2
+                        font.pixelSize: page.display.fontSize - 2
                         Layout.fillWidth: true
                     }
                     Btn {
@@ -54,7 +54,7 @@ ListView {
                         small: true
                         text: row && row.dayChecked ? "Tout décocher" : "Tout cocher"
                         glyph: row && row.dayChecked ? "uncheck_all" : "check_all"
-                        onClicked: page.toggleDay(rowIndex)
+                        onClicked: page.checks.toggleDay(rowIndex)
                     }
                 }
             }
@@ -70,7 +70,7 @@ ListView {
                 delegate: Tile {
                     t: modelData
                     onFocusGrid: grid.forceActiveFocus()
-                    onMenu: (i, anchor) => tileMenu.show(page.tileMenu(i), anchor, false)
+                    onMenu: (i, anchor) => tileMenu.show(page.actions.photoMenu(i), anchor, false)
                 }
             }
         }
@@ -81,7 +81,7 @@ ListView {
     // Ctrl + wheel: bigger or smaller photos.
     WheelHandler {
         acceptedModifiers: Qt.ControlModifier
-        onWheel: (event) => page.stepPhotoSize(event.angleDelta.y > 0 ? 1 : -1)
+        onWheel: (event) => page.display.stepPhotoSize(event.angleDelta.y > 0 ? 1 : -1)
     }
 
     // -- keys: Python decides --------------------------------------------------
