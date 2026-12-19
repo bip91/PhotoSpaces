@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, replace
 from datetime import datetime
+from operator import attrgetter
 from pathlib import Path
 
 from photospaces.engine import (
@@ -53,41 +54,52 @@ class RestoreResult:
 
 
 class _Elements(dict):
-    """The elements by path; knows them by identity too, made again only
-    after a change (« Note », collections: 50 000 elements, 31 ms a time;
-    perf review, 2026-12-19)."""
+    """The elements by path; knows them by identity and in date order too,
+    made again only after a change (perf review, 2026-12-19)."""
 
     def __init__(self) -> None:
         super().__init__()
+        self._changed()
+
+    def _changed(self) -> None:
         self._by_id: dict[str, Element] | None = None
+        self._rank: Callable[[Element], int] | None = None
 
     def __setitem__(self, path, element) -> None:
         super().__setitem__(path, element)
-        self._by_id = None
+        self._changed()
 
     def __delitem__(self, path) -> None:
         super().__delitem__(path)
-        self._by_id = None
+        self._changed()
 
     def pop(self, *args):
-        self._by_id = None
+        self._changed()
         return super().pop(*args)
 
     def update(self, *args, **kwargs) -> None:
         super().update(*args, **kwargs)
-        self._by_id = None
+        self._changed()
 
     def clear(self) -> None:
         super().clear()
-        self._by_id = None
+        self._changed()
 
     def setdefault(self, *args):
-        self._by_id = None
+        self._changed()
         return super().setdefault(*args)
 
     def popitem(self):
-        self._by_id = None
+        self._changed()
         return super().popitem()
+
+    def date_rank(self) -> Callable[[Element], int]:
+        """Element (one of these) → its place by date, then name; made once
+        after a change. By identity of the object: no hashing of paths."""
+        if self._rank is None:
+            ranks = {id(e): k for k, e in enumerate(sorted(self.values(), key=attrgetter("sort_key")))}
+            self._rank = lambda element: ranks[id(element)]
+        return self._rank
 
     def by_id(self) -> dict[str, Element]:
         if self._by_id is None:
@@ -297,6 +309,14 @@ class Library:
 
     def elements(self) -> list[Element]:
         return list(self._elements.values())
+
+    def date_rank(self) -> Callable[[Element], int]:
+        """Each of its elements' place in date order (then by name), to sort
+        a view of them by an integer: 50 000 elements sort in 78 ms by
+        ``sort_key``, much less by rank. Walking them in date order instead
+        made every search twice as slow (the objects lie in memory in the
+        order they were made; perf review, 2026-12-19)."""
+        return self._elements.date_rank()
 
     def get(self, path: Path) -> Element | None:
         return self._elements.get(path)
