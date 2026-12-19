@@ -28,6 +28,11 @@ from photospaces.ui import icons
 
 from .host import PageHost
 
+BAR_BUTTON = 36  # A button of a photo's bar: its square (wider for several stars).
+BAR_ICON = 20  # Its icon's height.
+BAR_MARGIN = 2  # At each end of the bar.
+BAR_GAP = 24  # At least this much free between the trash and the other buttons.
+
 
 class ActionItem(QObject):
     changed = Signal()
@@ -320,24 +325,45 @@ class Actions(QObject):
         if element is None:
             return []
         target = Target((element.path,), one=True)
-        return [self._line(s, target=target) for s in self.photo_suggester(element).for_photo()]
+        suggester = self.photo_suggester(element)
+        _, left_out = self._fitted(suggester, self.page.library.stars(element.path),
+                                   self.page.grid.tile_width(i))
+        return [self._line(s, target=target) for s in suggester.for_photo(left_out)]
 
-    @Slot(int, int, result="QVariantList")
-    def bar(self, i: int, stars: int):
-        """The bar of photo ``i``: its own verbs, by its traits (in the trash:
-        put back, see), each {key, icon, tip, side}; then « … » if its menu
-        has something. ``stars``: so QML asks again when they change."""
+    @Slot(int, int, int, result="QVariantList")
+    def bar(self, i: int, stars: int, width: int):
+        """The bar of photo ``i``, ``width`` pixels wide: its own verbs, by
+        its traits (in the trash: put back, see), each {key, icon, aspect,
+        width, tint, tip, side, showsState}; then « … » if its menu has
+        something. ``stars``: so QML asks again when they change."""
         element = self.page.grid.element(i)
         if element is None:
             return []
         suggester = self.photo_suggester(element)
+        buttons, left_out = self._fitted(suggester, stars, width)
+        if left_out or suggester.for_photo():
+            buttons.append(self._button("", "dots", "", "Autres actions sur cette photo", "right"))
+        return buttons
+
+    @staticmethod
+    def _button(key: str, icon: str, tint: str, tip: str, side: str, shows_state=False) -> dict:
+        aspect = icons.aspect(icon)
+        return {"key": key, "icon": icon, "aspect": aspect, "tint": tint, "tip": tip, "side": side,
+                "width": max(BAR_BUTTON, round(BAR_ICON * aspect) + 16), "showsState": shows_state}
+
+    def _fitted(self, suggester, stars: int, width: int) -> tuple[list[dict], list[ActionSpec]]:
+        """The verbs of a photo's bar that fit in ``width``, and those left
+        for « … »: the trash, the gap that keeps it apart, and « … » always;
+        on the right, the last ones leave first (see large, then the stars)."""
         left, right = suggester.for_bar()
-        found = []
-        for side, specs in (("left", left), ("right", right)):
-            found += [{"key": spec.id, "icon": icon, "aspect": icons.aspect(icon),
-                       "tint": spec.tint, "tip": spec.tip or spec.name, "side": side}
-                      for spec in specs for icon in (spec.icon_in_bar({"stars": stars}),)]
-        if suggester.for_photo():
-            found.append({"key": "", "icon": "dots", "aspect": 1.0, "tint": "",
-                          "tip": "Autres actions sur cette photo", "side": "right"})
-        return found
+        state = {"stars": stars}
+
+        def buttons(specs, side):
+            return [self._button(s.id, s.icon_in_bar(state), s.tint, s.tip or s.name, side,
+                                 callable(s.bar_icon)) for s in specs]
+        shown, left_out = list(right), []
+        room = width - 2 * BAR_MARGIN - BAR_GAP - BAR_BUTTON  # Less the gap and « … ».
+        room -= sum(b["width"] for b in buttons(left, "left"))
+        while shown and sum(b["width"] for b in buttons(shown, "right")) > room:
+            left_out.insert(0, shown.pop())
+        return buttons(left, "left") + buttons(shown, "right"), left_out

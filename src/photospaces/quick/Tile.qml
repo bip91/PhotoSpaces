@@ -87,9 +87,10 @@ Item {
         height: 40
         sourceComponent: Item {
             Rectangle { anchors.fill: parent; color: "#AA141414" }  // The mask rounds its corners.
-            // Its own verbs, by its traits (quick/actions.py: bar): in the
-            // trash, put back and see; else the trash, the stars, see large.
-            readonly property var buttons: page.actions.bar(t.i, t.stars)
+            // Its own verbs, by its traits and its width (quick/actions.py:
+            // bar): in the trash, put back and see; else the trash, the stars,
+            // see large, as many as fit.
+            readonly property var buttons: tile.buttons
             Row {
                 anchors.left: parent.left; anchors.leftMargin: 2
                 anchors.verticalCenter: parent.verticalCenter
@@ -137,8 +138,11 @@ Item {
         opacity: 0.55
     }
 
-    Row {  // Its stars, 0 to 3 (the current photo's: on its bar's button).
-        visible: t.stars > 0 && !t.current
+    // The current photo's bar, asked of Python for it alone.
+    readonly property var buttons: t.current ? page.actions.bar(t.i, t.stars, t.w) : []
+
+    Row {  // Its stars, 0 to 3, unless its bar's button shows them.
+        visible: t.stars > 0 && !tile.buttons.some(b => b.showsState)
         anchors.left: parent.left; anchors.top: parent.top
         anchors.margins: 8
         spacing: 1
@@ -188,7 +192,7 @@ Item {
         readonly property string colour: verb.tint ? colours[verb.tint] : "white"
         readonly property string tip: verb.tip
         onClicked: verb.key ? page.actions.item(verb.key).triggerOn(t.i) : tile.menu(t.i, bb)
-        width: Math.max(36, 20 * verb.aspect + 16); height: 36  // Several stars: wider.
+        width: verb.width; height: 36  // Several stars: wider.
         hoverEnabled: true
         focusPolicy: Qt.NoFocus
         ToolTip.visible: hovered

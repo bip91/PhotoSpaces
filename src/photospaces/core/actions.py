@@ -154,6 +154,9 @@ class ActionSpec:
     bar_order: int = 0
     bar_icon: str | Callable[[dict], str] = ""
     tint: str = ""
+    # When the photo is too narrow for it, it leaves the bar for « … »: there
+    # this action stands for it, if it has one (the stars: « Noter… »).
+    instead: str = ""
 
     def icon_in_bar(self, state: dict) -> str:
         if callable(self.bar_icon):
@@ -205,7 +208,7 @@ ACTIONS: list[ActionSpec] = [
     # a click gives one more, after three back to none.
     ActionSpec("more_stars", "Une étoile de plus", "Ranger", menus=(), trait="Rateable", bar="right",
                bar_order=1,
-               bar_icon=lambda state: f"stars_{state.get('stars', 0)}", tint="star",
+               bar_icon=lambda state: f"stars_{state.get('stars', 0)}", tint="star", instead="rate",
                run=lambda h, t, a: h.more_stars(t.paths), icon="favorite",
                tip="Un clic : une étoile de plus ; après trois, plus d'étoile"),
     ActionSpec("album_add", "Ajouter à un album…", "Ranger", ("mettre", "ranger", "album"),
@@ -372,13 +375,14 @@ class ActionSuggester:
                 break
         return found
 
-    def for_photo(self) -> list[ActionSuggestion]:
+    def for_photo(self, left_bar: Sequence[ActionSpec] = ()) -> list[ActionSuggestion]:
         """The « … » menu of one photo: its own verbs, choices expanded; the
-        checks do not matter, the photo is the target."""
+        checks do not matter, the photo is the target. ``left_bar``: verbs
+        with no room on its bar, first (or what stands for them: ``instead``)."""
         found = []
-        for spec in ACTIONS:
-            if not self.relevant(spec, "photo"):
-                continue
+        specs = [find(s.instead) or s for s in left_bar]
+        specs += [s for s in ACTIONS if self.relevant(s, "photo") and s not in specs]
+        for spec in specs:
             choices = spec.values(self.context) if spec.values is not None else [("", spec.name)]
             found += [ActionSuggestion(Invocation(spec.id, arg, label), label, "", spec.id)
                       for arg, label in choices]
