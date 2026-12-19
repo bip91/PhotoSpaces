@@ -1,9 +1,10 @@
 """The application never writes in the user's files, except to move them to
 the internal trash. Thumbnails go to the cache folder only."""
 
+from photospaces.core.attributes import by_day
 from photospaces.core import (
     AllSource, CheckedSource, FolderSource, Library, Query, RecentSource,
-    ThumbnailCache, TrashSource, View, group_by_day, parse_term,
+    ThumbnailCache, TrashSource, View, parse_term,
 )
 from photospaces.core.scan import TRASH_DIR_NAME
 
@@ -16,7 +17,7 @@ def browse_everything(lib, photos, cache):
     for source in (AllSource(), CheckedSource(), RecentSource(), TrashSource(),
                    FolderSource(root / "Noël")):
         view = View(source, Query().add(parse_term("2024")))
-        group_by_day(view.elements(lib))
+        by_day().groups(view.elements(lib))
         for element in View(source).elements(lib):
             cache.get(element.path)
     lib.selection.check_all(e.path for e in lib.elements())

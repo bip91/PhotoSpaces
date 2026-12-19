@@ -25,11 +25,12 @@ from pathlib import Path
 from photospaces.core import (
     AllSource, CollectionCriterion, CollectionSource, DateCriterion, ExtensionCriterion,
     FolderCriterion, FolderSource, Kind, KindCriterion, Library, NameCriterion, Not,
-    Query, View, group_by_day, traits,
+    Query, View, traits,
 )
 from photospaces.core.containers import column
 from photospaces.core.displays import justify, tile_proportions
 from photospaces.core.suggest import Suggester
+from photospaces.core.attributes import by_day as day_grouping
 from photospaces.core.search import RatingCriterion
 from photospaces.core.views import collection_members
 
@@ -135,7 +136,8 @@ def main() -> None:
     timed("Vue Toutes + Note : au moins ★★", search(AllSource(), RatingCriterion(2)))
 
     print("\n   grille justifiée (à chaque vue et à chaque redimensionnement)\n")
-    by_day = [items for _, items in group_by_day(shown)]
+    groups = timed("regroupement par jour (à chaque vue)", lambda: day_grouping().groups(shown))
+    by_day = [g.elements for g in groups]
     ratios = timed("proportions (à chaque vue)",
                    lambda: [[tile_proportions(e) for e in items] for items in by_day])
     timed("rangées (à chaque vue et redimensionnement)",

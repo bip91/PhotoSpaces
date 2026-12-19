@@ -32,7 +32,6 @@ from .views import (
     RecentSource,
     TrashSource,
     View,
-    group_by_day,
 )
 
 __all__ = [
@@ -41,6 +40,6 @@ __all__ = [
     "FolderCriterion", "FolderSource", "Index", "Kind", "KindCriterion", "Library",
     "NameCriterion", "Not", "Query", "RatingCriterion", "Recipe", "Resize",
     "RecentSource", "RefreshResult", "Selection", "ThumbnailCache", "Trash", "TrashEntry",
-    "TrashError", "TrashResult", "TrashSource", "View", "group_by_day", "kind_for",
+    "TrashError", "TrashResult", "TrashSource", "View", "kind_for",
     "parse_term", "previews", "traits",
 ]

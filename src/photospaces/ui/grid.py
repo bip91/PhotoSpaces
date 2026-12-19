@@ -24,7 +24,6 @@ the whole photo, never cropped (docs/05, A13).
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
 from enum import Enum, auto
 from pathlib import Path
 
@@ -34,12 +33,13 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QColor, QFont, QKeySequence, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QAbstractItemView, QListView, QStyledItemDelegate, QToolTip
 
-from photospaces.core import Element, Kind, group_by_day
+from photospaces.core import Element, Kind
+from photospaces.core.attributes import Group, by_day
 from photospaces.core.displays import justify, tile_proportions
 from photospaces.core.elements import is_decodable
 
 from . import icons, style
-from .text import day_title, plural
+from .text import plural
 
 TILE = 176  # Height of a row of photos; a square card for a file without a preview.
 SPACING = 12
@@ -54,9 +54,12 @@ ROW_ROLE = Qt.ItemDataRole.UserRole + 1
 
 @dataclass(slots=True)
 class Row:
-    day: date
-    element: Element | None = None  # None: the day header.
-    day_elements: list[Element] | None = None
+    group: Group  # By default, a day (core/attributes.Group).
+    element: Element | None = None  # None: the group's header.
+
+    @property
+    def day_elements(self) -> list[Element]:
+        return self.group.elements
 
     @property
     def is_header(self) -> bool:
@@ -77,9 +80,9 @@ class GridModel(QAbstractListModel):
     def set_elements(self, elements: list[Element]) -> None:
         self.beginResetModel()
         self.rows = []
-        for day, items in group_by_day(elements):
-            self.rows.append(Row(day, None, items))
-            self.rows.extend(Row(day, element) for element in items)
+        for group in by_day().groups(elements):
+            self.rows.append(Row(group))
+            self.rows.extend(Row(group, element) for element in group.elements)
         self._row_of = {r.element.path: i for i, r in enumerate(self.rows) if r.element}
         self._days = [(i, [tile_proportions(e) for e in r.day_elements])
                       for i, r in enumerate(self.rows) if r.is_header]
@@ -129,7 +132,7 @@ class GridModel(QAbstractListModel):
         if role == ROW_ROLE:
             return row
         if role in (Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.AccessibleTextRole):
-            return day_title(row.day) if row.is_header else row.element.name
+            return row.group.title if row.is_header else row.element.name
         return None
 
     def flags(self, index: QModelIndex):
@@ -261,7 +264,7 @@ class GridDelegate(QStyledItemDelegate):
         font.setBold(True)
         painter.setFont(font)
         painter.setPen(QColor(style.TEXT))
-        title = day_title(row.day)
+        title = row.group.title
         text_rect = card.adjusted(16, 0, 0, 0)
         painter.drawText(text_rect, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, title)
         title_width = painter.fontMetrics().horizontalAdvance(title)

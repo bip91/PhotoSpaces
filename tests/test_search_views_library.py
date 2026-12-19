@@ -5,8 +5,9 @@ from datetime import date, datetime
 from photospaces.core import (
     AllSource, CheckedSource, DateCriterion, FolderCriterion, FolderSource, Kind,
     KindCriterion, Library, NameCriterion, Not, Query, RecentSource, TrashSource, View,
-    group_by_day, parse_term,
+    parse_term,
 )
+from photospaces.core.attributes import by_day, grouping
 
 from conftest import make_photo
 
@@ -103,8 +104,9 @@ def test_views(photos):
     bretagne = View(FolderSource(root / "2024 Bretagne"))
     shown = bretagne.elements(lib)
     assert [e.name for e in shown] == ["IMG_0003.jpg", "IMG_0002.jpg", "IMG_0001.jpg"]
-    groups = group_by_day(shown)
-    assert [(d, len(g)) for d, g in groups] == [(date(2024, 7, 15), 1), (date(2024, 7, 14), 2)]
+    groups = by_day().groups(shown)
+    assert [(g.title, len(g.elements)) for g in groups] == [("Lundi 15 juillet 2024", 1),
+                                                           ("Dimanche 14 juillet 2024", 2)]
 
     assert names(View(FolderSource(root, recursive=False)).elements(lib)) == []
     assert len(View(AllSource()).elements(lib)) == 7
@@ -218,3 +220,21 @@ def test_an_expression_nests_as_parentheses_would(photos):
     assert names(e for e in elements if expression.matches(e)) == ["IMG_0001.jpg"]
     assert names(e for e in elements if Any(()).matches(e)) == []
     assert expression.label == "(((Année : 2024 et Nom : 0001) ou Type : Vidéos) et Sauf nom : clip)"
+
+
+def test_a_group_is_a_condition_on_an_attribute_at_a_level(photos):
+    """The grid's days are the date at the level of the day: each group
+    stands for a condition, which finds exactly its elements."""
+    lib = Library()
+    lib.open_folder(photos)
+    shown = View(AllSource()).elements(lib)
+    for g in by_day().groups(shown):
+        assert g.condition.label.startswith("Jour : ")
+        assert [e for e in shown if g.condition.matches(e)] == g.elements
+    months = grouping("Datable.taken_at", "month").groups(shown)
+    import re
+    assert all(re.fullmatch(r"[A-ZÉ][a-zéû]+ \d{4}", g.title) for g in months)  # « Juillet 2024 »
+    assert all(g.condition.label.startswith("Mois : ") for g in months)
+    years = grouping("Datable.taken_at", "year").groups(shown)
+    assert sum(len(g.elements) for g in years) == len(shown)
+    assert all([e for e in shown if g.condition.matches(e)] == g.elements for g in years)

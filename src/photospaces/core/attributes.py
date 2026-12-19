@@ -18,7 +18,8 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, replace
 from datetime import date
 from functools import cache
 from operator import attrgetter
@@ -28,7 +29,7 @@ from typing import TYPE_CHECKING
 from .elements import Kind
 from .folding import fold
 from .search import (
-    MONTHS_FR, CollectionCriterion, Condition, DateCriterion, ExtensionCriterion, Expression,
+    DAYS_FR, MONTHS_FR, CollectionCriterion, Condition, DateCriterion, ExtensionCriterion, Expression,
     FolderCriterion, KindCriterion, LabelCriterion, NameCriterion, RatingCriterion,
 )
 
@@ -62,12 +63,42 @@ class Suggestion:
 
 @dataclass(frozen=True)
 class Level:
-    """A degree of an attribute that one may filter on by itself: a date
-    has its year and its month; most attributes have one level."""
+    """A degree of an attribute: a date has its year, its month, its day;
+    most attributes have one level. One may filter on it, and group by it."""
 
     name: str  # « Année »: the filter's name in the suggestions.
     words: tuple[str, ...]
     key: str = ""  # What the data type knows it by (« year »).
+    offered: bool = True  # Offered as a filter (the day: only to group by).
+
+
+@dataclass(frozen=True)
+class Group:
+    """Elements of a view that share a value of an attribute at one level:
+    ``condition`` stands for it (« Jour : 19 décembre 2026 »), ``title``
+    heads it (« Samedi 19 décembre 2026 »)."""
+
+    condition: Condition
+    title: str
+    elements: list
+
+
+def _consecutive(elements, key: Callable) -> list[tuple[object, list]]:
+    """Runs of elements with the same key, keeping the given order."""
+    runs: list[tuple[object, list]] = []
+    for element in elements:
+        k = key(element)
+        if runs and runs[-1][0] == k:
+            runs[-1][1].append(element)
+        else:
+            runs.append((k, [element]))
+    return runs
+
+
+def day_title(day: date) -> str:
+    """« Samedi 19 décembre 2026 »."""
+    text = f"{DAYS_FR[day.weekday()]} {day.day} {MONTHS_FR[day.month - 1]} {day.year}"
+    return text[0].upper() + text[1:]
 
 
 class DataType:
@@ -97,6 +128,11 @@ class DataType:
         """Values whose words start with what is typed (« vid » → Vidéos)."""
         return []
 
+    def groups(self, attribute: Attribute, level: Level, elements) -> list[Group] | None:
+        """The elements, in their order, in groups of one value at ``level``
+        (None: this type does not group)."""
+        return None
+
 
 class DateType(DataType):
     name = "date"
@@ -105,7 +141,24 @@ class DateType(DataType):
 
     def levels(self, attribute: Attribute) -> tuple[Level, ...]:
         return (Level("Année", ("annee", "annees", "an", "date"), "year"),
-                Level("Mois", ("mois",), "month"))
+                Level("Mois", ("mois",), "month"),
+                Level("Jour", ("jour",), "day", offered=False))
+
+    def groups(self, attribute: Attribute, level: Level, elements) -> list[Group] | None:
+        """By day, month or year: runs of the same value (the view is in date order)."""
+        from .origins import origin_of
+        read, key = origin_of(attribute.key).read, attribute.key
+        if level.key == "year":
+            runs = _consecutive(elements, lambda e: date.fromordinal(read(e)).year)
+            return [Group(replace(DateCriterion.year(y), attribute=key), str(y), items)
+                    for y, items in runs]
+        if level.key == "month":
+            runs = _consecutive(elements, lambda e: date.fromordinal(read(e)).replace(day=1))
+            return [Group(replace(DateCriterion.month(d.year, d.month), attribute=key),
+                          f"{MONTHS_FR[d.month - 1].capitalize()} {d.year}", items) for d, items in runs]
+        runs = _consecutive(elements, read)
+        return [Group(replace(DateCriterion.day(date.fromordinal(n)), attribute=key),
+                      day_title(date.fromordinal(n)), items) for n, items in runs]
 
     def values(self, s: Suggester, attribute: Attribute, level: Level) -> list[Suggestion]:
         years, months = s.counted("date", _count_dates)
@@ -350,8 +403,35 @@ def filters(schema: Schema, traits: frozenset[str] | None = None) -> list[Filter
     """What the suggestions offer, most useful first: each level of each
     attribute whose trait is in play (None: all)."""
     found = [Filter(a, level) for a in attributes(schema) if traits is None or a.trait in traits
-             for level in a.data.levels(a)]
+             for level in a.data.levels(a) if level.offered]
     return sorted(found, key=lambda f: f.data.rank)  # Stable: the schema's order within a rank.
+
+
+@dataclass(frozen=True)
+class Grouping:
+    """How a view is cut into groups: an attribute at one of its levels."""
+
+    attribute: Attribute
+    level: Level
+
+    def groups(self, elements) -> list[Group]:
+        found = self.attribute.data.groups(self.attribute, self.level, elements)
+        if found is None:
+            raise ValueError(f"{self.attribute.label} does not group")
+        return found
+
+
+def grouping(attribute_key: str, level_key: str = "") -> Grouping:
+    """The grouping by an attribute of the photo library, at a level (its
+    first by default)."""
+    attribute = next(a for a in photo_attributes() if a.key == attribute_key)
+    levels = attribute.data.levels(attribute)
+    return Grouping(attribute, next((l for l in levels if l.key == level_key), levels[0]))
+
+
+def by_day() -> Grouping:
+    """The grid's grouping by default: the day the photo was taken."""
+    return grouping("Datable.taken_at", "day")
 
 
 @cache
@@ -382,6 +462,7 @@ def parse_term(text: str) -> Expression | None:
     return read(term)
 
 
-__all__ = ["Attribute", "DATA_TYPES", "DataType", "Filter", "Level", "Suggestion", "attributes",
-           "filters", "parse_term", "photo_attributes", "read"]
+__all__ = ["Attribute", "DATA_TYPES", "DataType", "Filter", "Group", "Grouping", "Level",
+           "Suggestion", "attributes", "by_day", "day_title", "filters", "grouping", "parse_term",
+           "photo_attributes", "read"]
 
