@@ -42,7 +42,22 @@ ListView {
                     anchors.fill: parent
                     anchors.leftMargin: 16; anchors.rightMargin: 8
                     spacing: 10
-                    Txt { text: row ? row.title : ""; font.pixelSize: page.display.fontSize; font.weight: Font.Bold }
+                    // The title: a click shows only this group's photos.
+                    Txt {
+                        text: row ? row.title : ""
+                        font.pixelSize: page.display.fontSize; font.weight: Font.Bold
+                        font.underline: titleArea.containsMouse
+                        MouseArea {
+                            id: titleArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: page.showGroup(rowIndex)
+                        }
+                        ToolTip.visible: titleArea.containsMouse
+                        ToolTip.text: "Ne montrer que ces photos"
+                        ToolTip.delay: 600
+                    }
                     Txt {
                         text: row ? row.count : ""
                         color: colours.muted

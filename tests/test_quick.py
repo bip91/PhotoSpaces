@@ -492,3 +492,39 @@ def test_an_analysis_runs_in_the_background_and_its_photos_come_in(page, monkeyp
     assert any(text.startswith("Analyse des photos") and total == 8 for text, done, total in seen)
     assert seen[-1] == ("", 0, 0)  # Done: the bar goes.
     assert analysis.pending(page.library.elements()) == []
+
+
+def test_photos_grouped_by_month_then_a_group_shown_alone(page):
+    """« Par jour ▾ » offers the levels of the date; the choice is kept; a
+    group's title shows only its photos, in place of another date asked."""
+    from photospaces.core import DateCriterion
+    assert page.display.grouping == "Par jour"
+    menu = page.display.groupingMenu()
+    assert [m["text"] for m in menu] == ["Regrouper par date", "✓ Jour", "Mois", "Année"]
+    page.menus.run(menu[2]["id"])
+    assert page.display.grouping == "Par mois"
+    assert [d.title for d in page.grid.days] == ["Décembre 2019", "Juillet 2019"]
+    assert page.settings.value("display/grouping") == "Datable.taken_at/month"
+
+    page.set_query(page.query.add(DateCriterion.year(2019)))
+    header = next(r for r, row in enumerate(page.grid.rows)
+                  if row.kind == "day" and page.grid.days[row.day].title == "Juillet 2019")
+    page.showGroup(header)
+    assert [c.label for c in page.query.criteria] == ["Mois : juillet 2019"]  # The year gave way.
+    assert sorted(e.name for e in page.grid.elements) == [f"v{i}.jpg" for i in range(6)]
+
+
+def test_the_grouping_chosen_comes_back(app, root, tmp_path):
+    settings = QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat)
+    settings.setValue("display/grouping", "Datable.taken_at/year")
+    library = Library()
+    library.open_folder(root)
+    page = MainPage(library, settings=settings)
+    try:
+        assert page.display.grouping == "Par année"
+        settings.setValue("display/grouping", "Gone.away/level")  # An attribute no more: by day.
+        again = MainPage(library, settings=settings)
+        assert again.display.grouping == "Par jour"
+        again.stop()
+    finally:
+        page.stop()

@@ -116,6 +116,19 @@ class GridModel(QAbstractListModel):
         self.current = self._index.get(keep, 0 if elements else -1)
         self._layout()
 
+    def set_grouping(self, grouping) -> bool:
+        """Group the view another way (core/attributes.Grouping)."""
+        if grouping == self.grouping:
+            return False
+        self.grouping = grouping
+        current = self.element(self.current)
+        self.set_elements(self.elements, current.path if current else None)
+        return True
+
+    def group_of(self, row: int):
+        """The group a header row heads (core/attributes.Group)."""
+        return self.days[self.rows[row].day].group
+
     def set_width(self, width: int) -> bool:
         if width == self.width or width < 100:
             return False

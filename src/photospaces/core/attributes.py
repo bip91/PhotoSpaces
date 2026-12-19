@@ -133,6 +133,10 @@ class DataType:
         (None: this type does not group)."""
         return None
 
+    def grouped_levels(self, attribute: Attribute) -> tuple[Level, ...]:
+        """The levels it groups by, finest first (none by default)."""
+        return ()
+
 
 class DateType(DataType):
     name = "date"
@@ -143,6 +147,9 @@ class DateType(DataType):
         return (Level("Année", ("annee", "annees", "an", "date"), "year"),
                 Level("Mois", ("mois",), "month"),
                 Level("Jour", ("jour",), "day", offered=False))
+
+    def grouped_levels(self, attribute: Attribute) -> tuple[Level, ...]:
+        return tuple(reversed(self.levels(attribute)))  # Day, month, year.
 
     def groups(self, attribute: Attribute, level: Level, elements) -> list[Group] | None:
         """By day, month or year: runs of the same value (the view is in date order)."""
@@ -414,6 +421,16 @@ class Grouping:
     attribute: Attribute
     level: Level
 
+    @property
+    def key(self) -> str:
+        """Kept in the settings: « Datable.taken_at/day »."""
+        return f"{self.attribute.key}/{self.level.key}"
+
+    @property
+    def label(self) -> str:
+        """« Par jour »."""
+        return f"Par {self.level.name.lower()}"
+
     def groups(self, elements) -> list[Group]:
         found = self.attribute.data.groups(self.attribute, self.level, elements)
         if found is None:
@@ -427,6 +444,18 @@ def grouping(attribute_key: str, level_key: str = "") -> Grouping:
     attribute = next(a for a in photo_attributes() if a.key == attribute_key)
     levels = attribute.data.levels(attribute)
     return Grouping(attribute, next((l for l in levels if l.key == level_key), levels[0]))
+
+
+def groupings(schema: Schema | None = None) -> list[Grouping]:
+    """Every way a view may be grouped: each attribute whose data type
+    groups, at each of its levels (a new one appears by itself)."""
+    found = attributes(schema) if schema is not None else photo_attributes()
+    return [Grouping(a, level) for a in found for level in a.data.grouped_levels(a)]
+
+
+def grouping_of(key: str, schema: Schema | None = None) -> Grouping:
+    """The grouping kept under ``key`` (Grouping.key); by day if it is no more."""
+    return next((g for g in groupings(schema) if g.key == key), None) or by_day()
 
 
 def by_day() -> Grouping:
@@ -463,6 +492,7 @@ def parse_term(text: str) -> Expression | None:
 
 
 __all__ = ["Attribute", "DATA_TYPES", "DataType", "Filter", "Group", "Grouping", "Level",
-           "Suggestion", "attributes", "by_day", "day_title", "filters", "grouping", "parse_term",
+           "Suggestion", "attributes", "by_day", "day_title", "filters", "grouping", "grouping_of",
+           "groupings", "parse_term",
            "photo_attributes", "read"]
 
