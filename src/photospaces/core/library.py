@@ -51,6 +51,49 @@ class RestoreResult:
     operation: int | None = None
 
 
+
+class _Elements(dict):
+    """The elements by path; knows them by identity too, made again only
+    after a change (« Note », collections: 50 000 elements, 31 ms a time;
+    perf review, 2026-12-19)."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._by_id: dict[str, Element] | None = None
+
+    def __setitem__(self, path, element) -> None:
+        super().__setitem__(path, element)
+        self._by_id = None
+
+    def __delitem__(self, path) -> None:
+        super().__delitem__(path)
+        self._by_id = None
+
+    def pop(self, *args):
+        self._by_id = None
+        return super().pop(*args)
+
+    def update(self, *args, **kwargs) -> None:
+        super().update(*args, **kwargs)
+        self._by_id = None
+
+    def clear(self) -> None:
+        super().clear()
+        self._by_id = None
+
+    def setdefault(self, *args):
+        self._by_id = None
+        return super().setdefault(*args)
+
+    def popitem(self):
+        self._by_id = None
+        return super().popitem()
+
+    def by_id(self) -> dict[str, Element]:
+        if self._by_id is None:
+            self._by_id = {e.id: e for e in self.values() if e.id is not None}
+        return self._by_id
+
 class Library:
     """Without an index, everything stays in memory. With one, folders open
     at once from the index and only new or modified files are read again."""
@@ -60,7 +103,7 @@ class Library:
         self.roots: list[Path] = []
         self.selection = Selection()
         self.index = index
-        self._elements: dict[Path, Element] = {}
+        self._elements = _Elements()
         self._trashes: dict[Path, Trash] = {}
         self._pending_dates: set[Path] = set()
         # The object engine (docs/05), taking over step by step (migration
@@ -303,8 +346,19 @@ class Library:
     def rated(self, at_least: int) -> frozenset[Path]:
         """The elements here with at least ``at_least`` stars: one search of
         the universe (an indexed field), for the filter « Note »."""
-        ids = self.engine.find("Element", [("Rateable.rating", ">=", at_least)])
-        return frozenset(e.path for e in self.elements_of(ids))
+        ratings, by_id = self._ratings(), self._elements.by_id()
+        return frozenset(by_id[i].path for i, r in ratings.items() if r >= at_least and i in by_id)
+
+    def _ratings(self) -> dict[str, int]:
+        """Every element rated, with its rating: one search, kept until the
+        next operation of the universe (« Note » asks three times; perf
+        review, 2026-12-19)."""
+        now = self.engine.last_operation()
+        if getattr(self, "_rated_at", None) != now:
+            self._rated = dict(self.engine.find("Element", [("Rateable.rating", ">=", 1)],
+                                                reading="Rateable.rating"))
+            self._rated_at = now
+        return self._rated
 
     def stars(self, path: Path) -> int:
         """0 to 3 stars; a higher rating (the POC's ★ was 5, xmp:Rating
@@ -390,7 +444,7 @@ class Library:
     def elements_of(self, ids: Iterable[str]) -> list[Element]:
         """The elements with these identities, in order, that are here now
         (in an opened folder, not in the trash)."""
-        by_id = {e.id: e for e in self._elements.values() if e.id is not None}
+        by_id = self._elements.by_id()
         return [by_id[i] for i in ids if i in by_id]
 
     def _take_up_poc_favorites(self, root: Path) -> None:

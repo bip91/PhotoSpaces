@@ -824,8 +824,10 @@ class Engine:
 
     def find(self, type_name: str, where: Iterable[tuple[str, str, object]] = (),
              tagged: Iterable[str] = (), order: str | None = None, descending: bool = False,
-             limit: int | None = None, space: str | None = None) -> list[str]:
-        """Objects of a type (or a subtype). ``where``: ("Trait.field", op, value),
+             limit: int | None = None, space: str | None = None,
+             reading: str | None = None) -> list:
+        """Objects of a type (or a subtype). ``reading``: an indexed field also
+        read, each found as (id, its value). ``where``: ("Trait.field", op, value),
         on indexed fields; ``tagged``: subject nodes, each meaning « linked to
         this node or below it » (AND between them).
 
@@ -864,8 +866,10 @@ class Engine:
                            f"({','.join('?' * len(targets))}) AND nature = 'tagged')")
             args += targets
         order_by = f" ORDER BY {column(order)} {'DESC' if descending else 'ASC'}" if order else ""
-        sql = (f"SELECT lower(hex(o.id)) FROM object o {' '.join(joins)} "
+        read = f", {column(reading)}" if reading else ""
+        sql = (f"SELECT lower(hex(o.id)){read} FROM object o {' '.join(joins)} "
                f"WHERE {' AND '.join(clauses)}{order_by}")
         if limit is not None:
             sql += f" LIMIT {int(limit)}"
-        return [r[0] for r in self.db.execute(sql, args)]
+        rows = self.db.execute(sql, args)
+        return [tuple(r) for r in rows] if reading else [r[0] for r in rows]
