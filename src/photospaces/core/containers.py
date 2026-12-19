@@ -137,7 +137,7 @@ def _recent(library: Library, obj: Obj) -> list[Entry]:
 
 
 def _trash(library: Library, obj: Obj) -> list[Entry]:
-    return [Entry("trash", _name(obj, "Corbeille"), TrashSource(), library.trash_count())]
+    return [Entry("trash", _name(obj, "Corbeille"), TrashSource(), library.trash_count(), icon="trash")]
 
 
 def _collection(library: Library, obj: Obj) -> list[Entry]:

@@ -19,13 +19,15 @@ dependencies = [
 dev = ["pytest>=8"]
 
 [project.gui-scripts]
-photospaces = "photospaces.ui.app:main"
+photospaces = "photospaces.quick.__main__:main"
+photospaces-widgets = "photospaces.ui.app:main"  # The Widgets interface, until ui/ goes.
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
 "photospaces.ui" = ["fonts/*.ttf", "fonts/*.txt"]
+"photospaces.quick" = ["*.qml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

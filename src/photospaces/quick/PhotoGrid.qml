@@ -1,0 +1,129 @@
+// The photos: a list of rows (a day's card, or a row of justified tiles).
+// Only the visible rows exist; keys and clicks go to page.rows (Python).
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+
+ListView {
+    id: grid
+    objectName: "grid"
+    model: page.rows
+    clip: true
+    reuseItems: true
+    cacheBuffer: 800
+    focus: true
+    keyNavigationEnabled: false  // Python moves the current photo.
+    topMargin: 14; bottomMargin: 14
+    leftMargin: 16; rightMargin: 16
+    boundsBehavior: Flickable.StopAtBounds
+    ScrollBar.vertical: ScrollBar {
+        contentItem: Rectangle { implicitWidth: 8; radius: 4; color: colours.border_strong }
+    }
+    readonly property int rowsWidth: width - leftMargin - rightMargin
+
+    delegate: Loader {
+        width: grid.rowsWidth
+        height: model.rowHeight || 0
+        property var row: model
+        property int rowIndex: index
+        sourceComponent: model.kind === "day" ? dayCard : tileRow
+    }
+
+    Component {
+        id: dayCard
+        Item {
+            Rectangle {
+                anchors.fill: parent
+                anchors.bottomMargin: 12
+                radius: 10
+                color: colours.panel
+                border.color: colours.border
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 16; anchors.rightMargin: 8
+                    spacing: 10
+                    Txt { text: row ? row.title : ""; font.pixelSize: page.fontSize; font.weight: Font.Bold }
+                    Txt {
+                        text: row ? row.count : ""
+                        color: colours.muted
+                        font.pixelSize: page.fontSize - 2
+                        Layout.fillWidth: true
+                    }
+                    Btn {
+                        visible: !page.trashMode
+                        small: true
+                        text: row && row.dayChecked ? "Tout décocher" : "Tout cocher"
+                        glyph: row && row.dayChecked ? "uncheck_all" : "check_all"
+                        onClicked: page.toggleDay(rowIndex)
+                    }
+                }
+            }
+        }
+    }
+
+    Component {
+        id: tileRow
+        Row {
+            spacing: 12
+            Repeater {
+                model: row ? row.tiles : []
+                delegate: Tile {
+                    t: modelData
+                    onFocusGrid: grid.forceActiveFocus()
+                    onMenu: (i, anchor) => tileMenu.show(page.tileMenu(i), anchor, false)
+                }
+            }
+        }
+    }
+
+    MenuPopup { id: tileMenu; menuWidth: 320 }  // « … » of the current photo: one for all.
+
+    // -- keys: Python decides --------------------------------------------------
+    Keys.onPressed: (event) => {
+        if (event.matches(StandardKey.SelectAll)) {
+            page.rows.selectAll()
+            event.accepted = true
+            return
+        }
+        const pageRows = Math.max(1, Math.floor(height / 200))
+        event.accepted = page.rows.key(event.key, event.modifiers, pageRows)
+    }
+    Keys.onReleased: (event) => page.rows.keyReleased(event.key)
+
+    Connections {
+        target: page.rows
+        function onCurrentRowChanged(row) { grid.positionViewAtIndex(row, ListView.Contain) }
+    }
+    Connections {
+        target: page
+        function onGridReset(keep) {
+            const row = page.rows.rowOf(page.rows.currentElement())
+            if (keep && row >= 0) grid.positionViewAtIndex(row, ListView.Contain)
+            else grid.positionViewAtBeginning()
+        }
+    }
+
+    // -- width: the rows are justified again, the top photo stays on top ------
+    onWidthChanged: relayout.restart()
+    Component.onCompleted: relayout.restart()
+    Timer {
+        id: relayout
+        interval: 40
+        onTriggered: {
+            const top = page.rows.firstElementOfRow(grid.indexAt(20, grid.contentY + grid.topMargin + 20))
+            if (page.rows.relayout(grid.rowsWidth) && top >= 0)
+                grid.positionViewAtIndex(page.rows.rowOf(top), ListView.Beginning)
+        }
+    }
+
+    // Measurement (--bench): scroll from top to bottom at benchSpeed px/s.
+    property int benchSpeed: 0
+    onBenchSpeedChanged: if (benchSpeed > 0) { positionViewAtBeginning(); scroller.running = true }
+    FrameAnimation {
+        id: scroller
+        onTriggered: {
+            grid.contentY += grid.benchSpeed * frameTime
+            if (grid.atYEnd) { running = false; page.benchDone() }
+        }
+    }
+}

@@ -463,6 +463,17 @@ Appris en construisant :
 - [ ] **Destination des sauvegardes** : provisoirement dans le dossier de données, donc sur le même disque (arbitrage du 18/12/2026) ; ne protège pas d'une panne du disque. À choisir : autre disque, NAS, service en ligne en option (chiffré, jamais obligatoire), réglé une fois par la personne qui installe. Avec, en complément, un export lisible des sujets et des albums.
 - [ ] **Évolution des schémas** : un numéro de version par trait et une migration à la lecture ?
 
+## Pistes notées le 19/12/2026 (comparaison avec Picasa)
+
+- **Regroupements** : pas d'en-têtes d'événement à remplir à la main ; un regroupement est un filtre sur étiquette (lieu, personnes, événement… sont des étiquettes). Le jour reste le regroupement par défaut de la grille.
+- **Zone « Affichage »** (à la place de A−/A+ seuls) : taille du texte, taille des vignettes, et choix de l'affichage (grille, bande, liste… : registre `DISPLAYS`, A13). A−/A+ ne fait aujourd'hui grossir que le texte, la mise en page ne suit pas.
+- **Notes** (décidé le 19/12/2026) : de 0 à 3 étoiles ; chaque clic sur l'étoile d'une vignette en ajoute une, après 3 on revient à 0 ; un filtre par note. Le trait `Rateable.rating` le porte déjà (la ★ actuelle est `rating` = 5, à reprendre).
+- **L'agent ménagère** : la gestion des dossiers (surveillance, nouveaux fichiers, vérifications) sera une fonction d'arrière-plan à bas bruit, qui en réunira bien d'autres ; on ne la voit pas. Pour plus tard.
+- **Ouvrir** un élément : à réfléchir (que veut dire le double-clic selon le type d'élément, quel visualiseur).
+- **Diaporama, album mis en page, livre photo** : des visualiseurs d'une collection ou des photos cochées (c'est presque pareil), à caractéristiques propres : classique, avec descriptions, plusieurs images par page avec textes (façon Photobox, CEWE), exportables (Web, imprimante, imprimeur). Un vrai petit module à part ; même famille que l'affichage (A13), et qu'une généalogie sur l'étiquette « personne ».
+- **Visualiseurs** (piste du 19/12/2026) : un visualiseur générique et des dérivés par approche, sur plusieurs niveaux si des fonctions sont communes ; les visualiseurs offerts dépendent des traits (aspects) que portent les objets, comme les actions et les filtres. Celui par défaut est la vue en grand à une photo ; les boutons 1, 2, 4 de la vue en grand sont l'amorce du choix entre visualiseurs. Le tri rapide est la planche contact, proche de la grille de l'écran principal.
+- **Partager** : choisir un calque de sortie associé à une collection (A12).
+
 ## À remonter vers openspaces
 
 Ce que la photothèque oblige à résoudre, et qui vaut pour openspaces :

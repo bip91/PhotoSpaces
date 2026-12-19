@@ -1,0 +1,104 @@
+// A line of the column of views: a section title, a hint, or a view.
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+
+Item {
+    id: line
+    property var data_
+    readonly property bool isEntry: data_.kind === "entry"
+    readonly property bool chosen: isEntry && data_.key === page.currentKey
+
+    implicitHeight: data_.kind === "section" ? 40 : (data_.kind === "hint" ? hint.implicitHeight + 10 : 36)
+    height: implicitHeight
+
+    Rectangle {
+        anchors.fill: parent
+        anchors.topMargin: 1; anchors.bottomMargin: 1
+        radius: 8
+        visible: line.isEntry
+        color: line.chosen ? colours.accent_light : (area.containsMouse ? "#F0EEE9" : "transparent")
+        border.width: data_.emphasis ? 1 : 0
+        border.color: "#9DB8F2"
+    }
+    MouseArea {
+        id: area
+        anchors.fill: parent
+        enabled: line.isEntry
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: page.chooseView(data_.key)
+        ToolTip.visible: containsMouse && data_.tooltip !== ""
+        ToolTip.text: data_.tooltip
+        ToolTip.delay: 800
+    }
+
+    Txt {  // A hint where a section is empty.
+        id: hint
+        visible: data_.kind === "hint"
+        anchors.left: parent.left; anchors.right: parent.right
+        anchors.leftMargin: 10; anchors.rightMargin: 10
+        anchors.verticalCenter: parent.verticalCenter
+        text: data_.label
+        wrapMode: Text.WordWrap
+        color: colours.muted
+        font.pixelSize: page.fontSize - 3
+        font.italic: true
+    }
+
+    RowLayout {
+        visible: data_.kind !== "hint"
+        anchors.fill: parent
+        anchors.leftMargin: 8 + data_.depth * 16
+        anchors.rightMargin: 10
+        spacing: 6
+        Item {  // Fold or unfold the subfolders.
+            visible: data_.children || data_.depth > 0
+            Layout.preferredWidth: 18
+            Layout.fillHeight: true
+            Txt {
+                anchors.centerIn: parent
+                visible: data_.children
+                text: data_.open ? "▾" : "▸"
+                color: colours.muted
+            }
+            MouseArea {
+                anchors.fill: parent
+                enabled: data_.children
+                cursorShape: Qt.PointingHandCursor
+                onClicked: page.toggleOpen(data_.key)
+            }
+        }
+        Rectangle {
+            visible: data_.emphasis
+            Layout.preferredWidth: 10; Layout.preferredHeight: 10
+            radius: 5
+            color: colours.accent
+        }
+        Image {
+            visible: data_.icon !== ""
+            source: data_.icon !== "" ? "image://icon/" + data_.icon + "/"
+                    + (data_.icon === "trash" ? colours.trash_dark : colours.accent_dark) : ""
+            sourceSize: Qt.size(18, 18)
+            Layout.preferredWidth: 18; Layout.preferredHeight: 18
+        }
+        Txt {
+            Layout.fillWidth: true
+            Layout.alignment: data_.kind === "section" ? Qt.AlignBottom : Qt.AlignVCenter
+            Layout.bottomMargin: data_.kind === "section" ? 6 : 0
+            text: data_.label
+            font.pixelSize: data_.kind === "section" ? 12 : page.fontSize - 1
+            font.weight: data_.kind === "section" ? Font.Bold
+                         : (line.chosen || data_.emphasis ? Font.DemiBold : Font.Normal)
+            font.capitalization: data_.kind === "section" ? Font.AllUppercase : Font.MixedCase
+            font.letterSpacing: data_.kind === "section" ? 0.8 : 0
+            color: data_.kind === "section" ? colours.muted
+                   : (line.chosen || data_.emphasis ? colours.accent_dark : colours.text)
+        }
+        Txt {
+            text: data_.count
+            font.pixelSize: page.fontSize - 3
+            color: colours.muted
+        }
+    }
+}

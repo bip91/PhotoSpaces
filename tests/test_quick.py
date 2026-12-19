@@ -1,0 +1,366 @@
+"""The QML main page: its logic (quick/page.py, quick/grid.py), and the QML loads clean."""
+
+import os
+import tempfile
+from datetime import datetime
+
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp(prefix="photospaces-test-config-")
+QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+
+from PySide6.QtCore import QSettings, Qt  # noqa: E402
+
+from photospaces.core import Library, ThumbnailCache  # noqa: E402
+from photospaces.quick.page import MainPage  # noqa: E402
+
+from conftest import make_photo, snapshot_tree  # noqa: E402
+
+K = Qt.Key
+SHIFT = Qt.KeyboardModifier.ShiftModifier.value
+CTRL = Qt.KeyboardModifier.ControlModifier.value
+
+
+@pytest.fixture(scope="module")
+def app():
+    from photospaces.ui.gcguard import MainThreadGarbageCollector
+
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    app.setOrganizationName("PhotoSpacesTests")
+    collector = MainThreadGarbageCollector(app)
+    yield app
+    collector.stop()
+
+
+@pytest.fixture
+def root(tmp_path):
+    root = tmp_path / "photos"
+    # Two days: six photos on 1 July 2019, two on 24 December 2019.
+    for i in range(6):
+        make_photo(root / "Vacances" / f"v{i}.jpg", datetime(2019, 7, 1, 10 + i))
+    make_photo(root / "Noël" / "n0.jpg", datetime(2019, 12, 24, 10))
+    make_photo(root / "Noël" / "n1.jpg", datetime(2019, 12, 24, 11))
+    return root
+
+
+@pytest.fixture
+def page(app, root, tmp_path):
+    library = Library()
+    library.open_folder(root)
+    settings = QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat)
+    page = MainPage(library, settings=settings)
+    page.grid.set_width(3 * 240 + 2 * 12)  # Three 4:3 tiles a row at most.
+    questions = []
+    page.ask.connect(lambda *args: questions.append(args))
+    page.questions = questions
+    yield page
+    page.stop()
+
+
+def names(page, paths=None):
+    paths = page.library.selection if paths is None else paths
+    return sorted(p.name for p in paths)
+
+
+def index(page, name):
+    return next(i for i, e in enumerate(page.grid.elements) if e.name == name)
+
+
+# -- the grid's gestures --------------------------------------------------------------
+
+def test_rows_are_days_then_justified_tiles(page):
+    kinds = [r.kind for r in page.grid.rows]
+    assert kinds[0] == "day" and kinds.count("day") == 2
+    assert all(len(r.tiles) <= 3 for r in page.grid.rows)
+    assert sum(len(r.tiles) for r in page.grid.rows) == 8
+
+
+def test_shift_arrows_check_a_range_that_follows_the_cursor(page):
+    g = page.grid
+    g.press(0, 0)
+    g.key(K.Key_Right, SHIFT)
+    g.key(K.Key_Right, SHIFT)
+    assert len(page.library.selection) == 3
+    g.key(K.Key_Left, SHIFT)  # Going back gives back what the gesture had checked.
+    assert len(page.library.selection) == 2
+    stack = page.controller.undo_stack
+    steps = stack.count()
+    g.keyReleased(K.Key_Shift)
+    stack.undo()  # One step for the whole gesture.
+    assert len(page.library.selection) == 0 and stack.index() == steps - 1
+
+
+def test_ctrl_click_toggles_and_shift_click_from_an_unchecked_anchor_unchecks(page):
+    g = page.grid
+    g.checkAll = None
+    page.checkAll()
+    assert len(page.library.selection) == 8
+    g.press(1, CTRL)  # Unchecked: the anchor now unchecks.
+    g.press(3, SHIFT)
+    assert len(page.library.selection) == 5
+
+
+def test_up_and_down_go_to_the_nearest_photo_of_the_next_row_across_days(page):
+    g = page.grid
+    g.press(0, 0)
+    g.key(K.Key_Down, 0)
+    between = g.rows[g.rowOf(0) + 1:g.rowOf(g.current)]
+    assert g.rowOf(g.current) > g.rowOf(0) and all(r.kind == "day" for r in between)
+    g.key(K.Key_End, 0)
+    g.key(K.Key_Up, 0)
+    assert g.rows[g.rowOf(g.current)].kind == "tiles"
+    assert g.current < len(g.elements) - 2  # Into the other day.
+
+
+def test_ctrl_a_checks_the_view_and_keeps_the_other_checks(page, root):
+    page.controller.check_all([root / "Noël" / "n0.jpg"])
+    page.chooseView(next(k for k in page._entries if "Vacances" in k))
+    page.grid.selectAll()
+    assert names(page) == ["n0.jpg"] + [f"v{i}.jpg" for i in range(6)]
+
+
+def test_space_toggles_the_current_photo_and_delete_trashes_it(page, root):
+    g = page.grid
+    g.press(index(page, "v2.jpg"), 0)
+    g.key(K.Key_Space, 0)
+    assert names(page) == ["v2.jpg"]
+    g.key(K.Key_Delete, 0)
+    assert not (root / "Vacances" / "v2.jpg").exists()  # In the internal trash, restorable.
+    page.undo()
+    assert (root / "Vacances" / "v2.jpg").exists()
+
+
+def test_the_mark_checks_and_nothing_is_checked_in_the_trash(page):
+    page.grid.mark(0)
+    assert len(page.library.selection) == 1
+    page.trashOne(1)
+    page.chooseView("trash")
+    page.grid.mark(0)
+    page.grid.key(K.Key_Space, 0)
+    assert len(page.library.selection) == 1
+
+
+def test_a_day_header_checks_then_unchecks_its_day(page):
+    day = next(r for r, row in enumerate(page.grid.rows) if row.kind == "day")
+    page.toggleDay(day)
+    count = len(page.library.selection)
+    assert count in (2, 6)
+    page.toggleDay(day)
+    assert len(page.library.selection) == 0
+
+
+# -- views and search ------------------------------------------------------------------
+
+def test_the_view_is_the_first_tag_and_its_cross_shows_everything(page):
+    folder = next(k for k in page._entries if k.endswith("Vacances"))
+    page.chooseView(folder)
+    assert page.tags[0]["label"] == "Dossier : Vacances"
+    assert len(page.grid.elements) == 6 and page.folderChosen is False
+    page.searchEnter("v1")
+    assert [t["label"] for t in page.tags][1].endswith("v1")
+    page.removeTag(-1)  # All photos, the criterion kept.
+    assert page.tags[0]["index"] == 0 and len(page.grid.elements) == 1
+    page.clearSearch()
+    assert page.tags == [] and len(page.grid.elements) == 8
+
+
+def test_typing_suggests_and_a_kind_of_filter_fills_the_field(page):
+    page.searchTyped("", True)
+    assert page.suggestionsFor == "search"
+    facet = next(i for i, s in enumerate(page._suggestions) if s.criterion is None)
+    text = page.chooseSuggestion(facet)
+    assert text.endswith(": ") and page.suggestionsFor == "search"
+    value = next(i for i, s in enumerate(page._suggestions) if s.criterion is not None)
+    assert page.chooseSuggestion(value) == ""
+    assert page.suggestionsFor == "" and len(page.query.criteria) == 1
+
+
+def test_the_type_menu_filters(page):
+    items = page.typeMenu()
+    photos = next(item for item in items if item["text"].startswith("Photos"))
+    page.runMenuItem(photos["id"])
+    assert page.tags[-1]["label"] == "Type : Photos"
+
+
+def test_a_search_saved_becomes_a_rule(page):
+    page.searchEnter("v1")
+    page.saveSearch()
+    token, kind = page.questions[-1][:2]
+    assert kind == "name"
+    page.answer(token, True, "Une seule")
+    assert page.view.label == "Une seule" and page.tags[0]["label"] == "Règle : Une seule"
+    assert len(page.grid.elements) == 1
+    assert any(line["label"] == "Une seule" for line in page.column)
+
+
+# -- actions -------------------------------------------------------------------------------
+
+def test_a_new_album_asks_its_name_and_repeat_adds_to_it(page):
+    page.grid.mark(0)
+    items = page.albumMenu()
+    page.runMenuItem(items[0]["id"])  # « Nouvel album avec ces photos… »
+    token = page.questions[-1][0]
+    page.answer(token, True, "Été")
+    album = page.library.collections.albums()[0]
+    assert album.name == "Été" and len(album.members) == 1
+    assert page.repeatText == "Répéter : Ajouter à « Été »"
+    page.grid.mark(1)
+    page.repeat()
+    assert len(page.library.collections.albums()[0].members) == 2
+    page.undo()
+    page.undo()
+    assert len(page.library.collections.albums()[0].members) == 1
+
+
+def test_the_action_line_runs_what_is_chosen(page):
+    page.grid.mark(0)
+    page.actionTyped("préf", False)
+    assert page.suggestionsFor == "action"
+    first = page.suggestions[0]
+    assert first["enabled"]
+    page.chooseSuggestion(0)
+    assert page.library.is_favorite(page.grid.elements[0].path)
+    assert page.allFavorite
+
+
+def test_every_action_of_the_menu_is_offered_by_theme(page):
+    items = page.allActionsMenu()
+    assert any(i["heading"] for i in items)
+    assert any(not i["enabled"] and "(" in i["text"] for i in items)  # Greyed, with its reason.
+
+
+def test_emptying_the_trash_asks_first_and_no_keeps_everything(page, root):
+    page.trashOne(0)
+    before = snapshot_tree(root)
+    page.chooseView("trash")
+    page.emptyTrash()
+    token, kind = page.questions[-1][:2]
+    assert kind == "confirm"
+    page.answer(token, False, "")
+    assert snapshot_tree(root) == before and page.trashCount == 1
+    page.emptyTrash()
+    page.answer(page.questions[-1][0], True, "")
+    assert page.trashCount == 0
+
+
+def test_a_photo_trashed_from_the_bar_comes_back_from_the_trash(page, root):
+    page.trashOne(index(page, "n0.jpg"))
+    assert not (root / "Noël" / "n0.jpg").exists()
+    page.chooseView("trash")
+    assert page.trashMode and page.checkedText == "1 élément dans la corbeille"
+    page.restoreOne(0)
+    assert (root / "Noël" / "n0.jpg").exists()
+
+
+def test_the_bar_counts_the_checks_outside_the_view(page):
+    page.grid.mark(index(page, "n0.jpg"))
+    page.chooseView(next(k for k in page._entries if k.endswith("Vacances")))
+    assert page.checkedText == "1 photo cochée"
+    assert page.outsideText == "dont 1 hors de cette vue"
+
+
+def test_text_size_steps_and_stays(page):
+    size = page.fontSize
+    page.changeFontSize(1)
+    assert page.fontSize > size
+    assert int(page.settings.value("font_size")) == page.fontSize
+
+
+# -- the QML -----------------------------------------------------------------------------
+
+def test_the_qml_page_loads_without_a_warning(page, tmp_path):
+    from PySide6.QtCore import QtMsgType, qInstallMessageHandler
+
+    from photospaces.quick.__main__ import load
+
+    warnings = []
+
+    def handler(kind, context, message):
+        if kind != QtMsgType.QtDebugMsg and ".qml" in (context.file or "") + message:
+            warnings.append(message)
+
+    previous = qInstallMessageHandler(handler)
+    try:
+        engine = load(page, page.keys, ThumbnailCache(tmp_path / "cache"), False)
+        assert engine.rootObjects()
+        app = QtWidgets.QApplication.instance()
+        for _ in range(20):
+            app.processEvents()
+        page.grid.press(0, 0)  # The current photo's bar, the menus' data.
+        page.chooseView("trash")
+        page.chooseView("all")
+        for _ in range(10):
+            app.processEvents()
+        engine.rootObjects()[0].close()
+        engine.deleteLater()
+        for _ in range(10):
+            app.processEvents()
+    finally:
+        qInstallMessageHandler(previous)
+    assert warnings == []
+
+
+def test_clicks_and_keys_in_the_qml_reach_the_page(page, tmp_path):
+    from PySide6.QtCore import QPointF
+    from PySide6.QtTest import QTest
+
+    from photospaces.quick.__main__ import load
+
+    engine = load(page, page.keys, ThumbnailCache(tmp_path / "cache"), False)
+    window = engine.rootObjects()[0]
+    window.resize(1440, 900)
+    app = QtWidgets.QApplication.instance()
+
+    def settle():
+        for _ in range(30):
+            app.processEvents()
+        QTest.qWait(80)
+
+    def find(item, name):
+        if item.objectName() == name:
+            return item
+        for child in item.childItems():
+            found = find(child, name)
+            if found is not None:
+                return found
+        return None
+
+    def centre(name):
+        item = find(window.contentItem(), name)
+        assert item is not None, name
+        return item.mapToScene(QPointF(item.width() / 2, item.height() / 2)).toPoint()
+
+    settle()
+    Mod, Left = Qt.KeyboardModifier, Qt.MouseButton.LeftButton
+    QTest.mouseClick(window, Left, Mod.NoModifier, centre("mark-0"))  # The round mark.
+    settle()
+    assert len(page.library.selection) == 1
+    QTest.mouseClick(window, Left, Mod.NoModifier, centre("tile-1"))  # The photo: current.
+    settle()
+    assert page.grid.current == 1 and len(page.library.selection) == 1
+    QTest.mouseClick(window, Left, Mod.ControlModifier, centre("tile-2"))
+    settle()
+    assert len(page.library.selection) == 2
+    QTest.keyClick(window, Qt.Key.Key_Right)
+    QTest.keyClick(window, Qt.Key.Key_Space)
+    settle()
+    assert page.grid.current == 3 and len(page.library.selection) == 3
+    QTest.keyClick(window, Qt.Key.Key_Z, Mod.ControlModifier)  # Undo.
+    settle()
+    assert len(page.library.selection) == 2
+    QTest.keyClick(window, Qt.Key.Key_A, Mod.ControlModifier)
+    settle()
+    assert len(page.library.selection) == 8
+    window.close()
+    engine.deleteLater()
+    settle()
+
+
+def test_seeing_large_opens_the_viewer_and_comes_back_on_the_last_photo(page):
+    page.largeOne(2)
+    big = page.big_view
+    assert big is not None and big.isVisible()
+    big.done(0)
+    QtWidgets.QApplication.instance().processEvents()
+    assert page.big_view is None and page.grid.current == 2

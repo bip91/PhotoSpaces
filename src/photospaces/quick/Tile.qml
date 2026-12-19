@@ -1,0 +1,204 @@
+// A tile: the whole photo (or a file's card), its round mark, its star; the
+// current one shows a translucent bar with ITS verbs. Clicks are passed on
+// to Python (page.rows), which decides.
+//
+// Scrolling makes and recycles tiles by the hundred: a tile only holds what
+// every tile shows; the rest (the bar, the card, the shade) is made where it
+// is needed, by a Loader.
+import QtQuick
+import QtQuick.Controls
+
+Item {
+    id: tile
+    objectName: "tile-" + t.i
+    property var t  // i, w, h, name, image, thumb, ext, checked, favorite, current
+    signal focusGrid()
+    signal menu(int i, Item anchor)
+    width: t.w
+    height: t.h
+
+    Rectangle { anchors.fill: parent; color: colours.tile; radius: 8 }
+    Image {
+        anchors.fill: parent
+        visible: t.image
+        source: t.image ? "image://thumb/" + t.thumb : ""
+        asynchronous: true
+        fillMode: Image.PreserveAspectCrop
+        mipmap: true
+        opacity: status === Image.Ready ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 140 } }
+    }
+    Loader {  // A file without a preview: its kind, its name.
+        active: !t.image
+        anchors.centerIn: parent
+        width: parent.width - 20
+        sourceComponent: Column {
+            spacing: 6
+            Txt {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: t.ext
+                font.pixelSize: 24; font.weight: Font.Bold
+                color: colours.muted
+            }
+            Txt {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: t.name
+                font.pixelSize: page.fontSize - 3
+                color: colours.muted
+                visible: !t.current
+            }
+        }
+    }
+
+    MouseArea {  // The photo itself: current photo, Ctrl, Shift, double click.
+        id: body
+        anchors.fill: parent
+        hoverEnabled: true
+        onClicked: (mouse) => { tile.focusGrid(); page.rows.press(t.i, mouse.modifiers) }
+        onDoubleClicked: page.rows.doubleClick(t.i)
+    }
+
+    Loader {  // Hover: the name, on a shade.
+        active: t.image && body.containsMouse && !t.current
+        anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+        height: 36
+        sourceComponent: Rectangle {
+            gradient: Gradient {
+                GradientStop { position: 0; color: "#00000000" }
+                GradientStop { position: 1; color: "#99000000" }
+            }
+            Txt {
+                anchors.fill: parent
+                anchors.leftMargin: 10; anchors.rightMargin: 10
+                text: t.name
+                color: "white"; font.pixelSize: page.fontSize - 3
+            }
+        }
+    }
+
+    // The current photo's bar: the trash alone on the left, the other verbs
+    // on the right; the middle is still the photo, so a click meant for the
+    // photo never throws it away. Each button takes only its square.
+    Loader {
+        active: t.current
+        anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+        height: 40
+        sourceComponent: Item {
+            Rectangle { anchors.fill: parent; color: "#AA141414" }  // The mask rounds its corners.
+            Row {
+                anchors.left: parent.left; anchors.leftMargin: 2
+                anchors.verticalCenter: parent.verticalCenter
+                BarButton {
+                    glyph: page.trashMode ? "restore_arrow" : "trash"
+                    tip: page.trashMode ? "Remettre à sa place" : "Mettre à la corbeille"
+                    onClicked: page.trashMode ? page.restoreOne(t.i) : page.trashOne(t.i)
+                }
+            }
+            Row {
+                anchors.right: parent.right; anchors.rightMargin: 2
+                anchors.verticalCenter: parent.verticalCenter
+                BarButton {
+                    visible: !page.trashMode
+                    glyph: t.favorite ? "star" : "star_outline"; colour: colours.star
+                    tip: "Préférée"
+                    onClicked: page.favoriteOne(t.i)
+                }
+                BarButton { glyph: "expand"; tip: "Voir en grand"; onClicked: page.largeOne(t.i) }
+                BarButton {
+                    id: more
+                    visible: !page.trashMode
+                    glyph: "dots"; tip: "Autres actions sur cette photo"
+                    onClicked: tile.menu(t.i, more)
+                }
+            }
+        }
+    }
+
+    // Rounded corners: the page's colour over the photo's corners, cheaper than a mask.
+    Rectangle {
+        anchors.fill: parent
+        anchors.margins: -8
+        radius: 16
+        color: "transparent"
+        border.width: 8
+        border.color: colours.background
+    }
+    Rectangle {  // Checked: the blue frame.
+        anchors.fill: parent
+        radius: 8
+        color: "transparent"
+        visible: t.checked && !page.trashMode
+        border.width: 3
+        border.color: colours.accent
+    }
+    Rectangle {  // Current: a thin dark frame, for the keyboard.
+        anchors.fill: parent
+        anchors.margins: t.checked && !page.trashMode ? 3 : 0
+        radius: 8
+        color: "transparent"
+        visible: t.current
+        border.width: 2
+        border.color: colours.text
+        opacity: 0.55
+    }
+
+    Image {  // ★
+        visible: t.favorite
+        source: t.favorite ? "image://icon/favorite/" + colours.star : ""
+        anchors.left: parent.left; anchors.top: parent.top
+        anchors.margins: 8
+        sourceSize: Qt.size(44, 44)
+        width: 22; height: 22
+    }
+
+    // The round mark: one click checks or unchecks.
+    Rectangle {
+        objectName: "mark-" + t.i
+        visible: !page.trashMode
+        anchors.top: parent.top; anchors.right: parent.right
+        anchors.margins: 8
+        width: 28; height: 28; radius: 14
+        color: t.checked ? colours.accent : (markArea.containsMouse ? "#F2FFFFFF" : "#B3FFFFFF")
+        border.width: t.checked ? 2 : 1.5
+        border.color: t.checked ? "white" : "#8C5F5F5A"
+        Image {
+            visible: t.checked
+            source: t.checked ? "image://icon/check/white" : ""
+            anchors.centerIn: parent
+            sourceSize: Qt.size(36, 36)
+            width: 18; height: 18
+        }
+        MouseArea {
+            id: markArea
+            anchors.fill: parent
+            anchors.margins: -6
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: { tile.focusGrid(); page.rows.mark(t.i) }
+        }
+    }
+
+    component BarButton: AbstractButton {
+        id: bb
+        property string glyph
+        property string colour: "white"
+        property string tip
+        width: 36; height: 36
+        hoverEnabled: true
+        focusPolicy: Qt.NoFocus
+        ToolTip.visible: hovered
+        ToolTip.text: tip
+        ToolTip.delay: 600
+        background: Rectangle { radius: 6; color: bb.hovered ? "#33FFFFFF" : "transparent" }
+        contentItem: Item {
+            Image {
+                anchors.centerIn: parent
+                width: 20; height: 20
+                source: "image://icon/" + bb.glyph + "/" + bb.colour
+                sourceSize: Qt.size(40, 40)
+            }
+        }
+    }
+}
