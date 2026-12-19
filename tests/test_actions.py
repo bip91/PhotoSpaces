@@ -23,7 +23,7 @@ def test_typed_words_find_the_action():
     assert first("corb", checked=2).invocation == Invocation("trash", "", "Mettre à la corbeille")
     assert first("suppr", checked=2).text == "Mettre à la corbeille"
     assert first("grand", checked=1).text == "Voir en grand"
-    assert first("étoile", checked=1).text == "Noter ★★★ (3 étoiles)"
+    assert first("étoile", checked=1).text == "Noter : 3 étoiles"
     assert first("plus gros").text == "Agrandir le texte"
 
 
@@ -52,7 +52,7 @@ def test_empty_field_recent_first_then_everything():
                Invocation("album_add", "gone"), Invocation("album_new", "Été", "")]
     s = ActionSuggester(ActionContext(checked=1, albums=ALBUMS, traits=PHOTOS), history)
     found = s.suggest("")
-    assert texts(found)[:3] == ["Ajouter à « Pour Mamie »", "Noter ★★ (2 étoiles)",
+    assert texts(found)[:3] == ["Ajouter à « Pour Mamie »", "Noter : 2 étoiles",
                                 "Nouvel album « Été »"]  # Renamed; the deleted album is gone.
     assert found[0].detail == "récent"
     assert texts(found).count("Ajouter à « Pour Mamie »") == 1

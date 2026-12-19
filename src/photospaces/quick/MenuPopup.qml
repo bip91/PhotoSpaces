@@ -36,9 +36,19 @@ Popup {
             height: modelData.heading ? 32 : 38
             radius: 6
             color: area.containsMouse && modelData.enabled ? colours.accent_light : "transparent"
+            Image {  // Its icon, if it has one (the stars of a rating).
+                id: glyph
+                visible: !!modelData.icon
+                anchors.verticalCenter: parent.verticalCenter
+                x: modelData.indent ? 30 : 12
+                width: 20; height: 20
+                sourceSize: Qt.size(40, 40)
+                source: modelData.icon ? "image://icon/" + modelData.icon + "/"
+                                         + (modelData.tint ? colours[modelData.tint] : colours.text) : ""
+            }
             Txt {
                 anchors.fill: parent
-                anchors.leftMargin: modelData.indent ? 30 : 12
+                anchors.leftMargin: (modelData.indent ? 30 : 12) + (modelData.icon ? 30 : 0)
                 anchors.rightMargin: 12
                 text: modelData.text
                 font.pixelSize: modelData.heading ? page.display.fontSize - 4 : page.display.fontSize - 1

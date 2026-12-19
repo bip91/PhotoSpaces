@@ -188,7 +188,7 @@ class Controller(QObject):
         operation = self.library.set_stars(list(paths), stars)
         if operation is None:
             return  # Nothing changed: nothing to undo.
-        text = f"Note {'★' * stars}" if stars else "Retrait de la note"
+        text = f"Note : {stars} étoile{'s' if stars > 1 else ''}" if stars else "Retrait de la note"
         self.undo_stack.push(EngineCommand(self, operation, text, self.marks_changed))
         self.marks_changed.emit()
 

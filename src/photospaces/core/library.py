@@ -322,7 +322,7 @@ class Library:
         changes = [self._elements[p].id for p in paths if self.stars(p) != stars]
         if not changes:
             return None
-        name = f"Note {'★' * stars}" if stars else "Retrait de la note"
+        name = f"Note : {stars} étoile{'s' if stars > 1 else ''}" if stars else "Retrait de la note"
         with self.engine.operation(name, self.author) as op:
             for element in changes:
                 obj = self.engine.get(element)
