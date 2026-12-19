@@ -9,7 +9,6 @@ from __future__ import annotations
 import time
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from datetime import date
 from operator import attrgetter
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
@@ -286,15 +285,3 @@ class View:
 
 
 _by_date = attrgetter("sort_key")
-
-
-def group_by_day(elements: Iterable[Element]) -> list[tuple[date, list[Element]]]:
-    """Consecutive groups by day, keeping the given order."""
-    groups: list[tuple[date, list[Element]]] = []
-    for element in elements:
-        day = element.date.date()
-        if groups and groups[-1][0] == day:
-            groups[-1][1].append(element)
-        else:
-            groups.append((day, [element]))
-    return groups

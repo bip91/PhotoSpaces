@@ -26,8 +26,8 @@ from PySide6.QtCore import QAbstractListModel, QByteArray, QModelIndex, Qt, Sign
 from photospaces.core import previews
 from photospaces.core.displays import justify, tile_proportions
 from photospaces.core.elements import Element
-from photospaces.core.views import group_by_day
-from photospaces.ui.text import day_title, plural
+from photospaces.core.attributes import Group, by_day
+from photospaces.ui.text import plural
 
 ROW_HEIGHT = 180  # Height of a row of photos, by default (the « Affichage » slider).
 MIN_ROW_HEIGHT, MAX_ROW_HEIGHT = 100, 400
@@ -55,10 +55,16 @@ class Row:
 
 @dataclass
 class Day:
-    title: str
+    """A group of the view (core/attributes.Group): by default, a day."""
+
+    group: Group
     first: int  # Elements first..last-1
     last: int
     proportions: list[float]
+
+    @property
+    def title(self) -> str:
+        return self.group.title
 
 
 class GridModel(QAbstractListModel):
@@ -82,6 +88,7 @@ class GridModel(QAbstractListModel):
         self.stars = stars  # path -> 0 to 3
         self.thumb_key = thumb_key  # path -> int, for the thumbnails' provider
         self.checks = True  # The checks reach the photos shown (not in the trash).
+        self.grouping = by_day()  # How the view is cut into groups.
         self.elements: list[Element] = []
         self.days: list[Day] = []
         self.rows: list[Row] = []
@@ -102,10 +109,10 @@ class GridModel(QAbstractListModel):
         self.elements = elements
         self._index = {e.path: i for i, e in enumerate(elements)}
         self.days, start = [], 0
-        for day, group in group_by_day(elements):
-            self.days.append(Day(day_title(day), start, start + len(group),
-                                 [tile_proportions(e) for e in group]))
-            start += len(group)
+        for group in self.grouping.groups(elements):
+            n = len(group.elements)
+            self.days.append(Day(group, start, start + n, [tile_proportions(e) for e in group.elements]))
+            start += n
         self.current = self._index.get(keep, 0 if elements else -1)
         self._layout()
 
