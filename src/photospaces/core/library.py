@@ -303,14 +303,8 @@ class Library:
     def rated(self, at_least: int) -> frozenset[Path]:
         """The elements here with at least ``at_least`` stars: one search of
         the universe (an indexed field), for the filter « Note »."""
-        return self.ratings((at_least,))[at_least]
-
-    def ratings(self, levels: Iterable[int] = range(1, STARS + 1)) -> dict[int, frozenset[Path]]:
-        """For each level, the elements with at least that many stars: one
-        search per level, the identities read once (the values of « Note »)."""
-        found = {n: self.engine.find("Element", [("Rateable.rating", ">=", n)]) for n in levels}
-        path_of = {e.id: e.path for e in self._elements.values() if e.id is not None}
-        return {n: frozenset(path_of[i] for i in ids if i in path_of) for n, ids in found.items()}
+        ids = self.engine.find("Element", [("Rateable.rating", ">=", at_least)])
+        return frozenset(e.path for e in self.elements_of(ids))
 
     def stars(self, path: Path) -> int:
         """0 to 3 stars; a higher rating (the POC's ★ was 5, xmp:Rating

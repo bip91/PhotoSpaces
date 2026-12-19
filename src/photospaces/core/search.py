@@ -50,6 +50,9 @@ class Resolver(Protocol):
     def rated(self, at_least: int) -> frozenset[Path]: ...
 
 
+SAVED: dict[str, type] = {}  # Key in a saved rule -> its kind of criterion.
+
+
 class BaseCriterion:
     """What every criterion can be asked, so nobody tests its type: most
     match an element by its own fields; some have their photos from the
@@ -65,6 +68,22 @@ class BaseCriterion:
         """Ready to match: its photos filled in."""
         return self
 
+    # Saved in a rule (the universe): each kind says its key and how it is
+    # written and read back; a new kind registers itself (SAVED).
+    saved_as = ""
+
+    def __init_subclass__(cls, **kwargs) -> None:
+        super().__init_subclass__(**kwargs)
+        if cls.saved_as:  # (A dataclass with slots is made again: the last one stays.)
+            SAVED[cls.saved_as] = cls
+
+    def saved(self) -> dict:
+        raise NotImplementedError
+
+    @classmethod
+    def restored(cls, data: dict) -> BaseCriterion:
+        raise NotImplementedError
+
     def followed(self, collections):
         """After a change of the collections (``collections.get(id)``): renamed,
         or None if its collection is gone."""
@@ -76,6 +95,14 @@ class NameCriterion(BaseCriterion):
     text: str
     folded: str = field(init=False, repr=False, compare=False)
     family = Family.NAME
+    saved_as = "name"
+
+    def saved(self) -> dict:
+        return {"name": self.text}
+
+    @classmethod
+    def restored(cls, data: dict) -> NameCriterion:
+        return cls(data["name"])
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "folded", fold(self.text))
@@ -95,6 +122,16 @@ class DateCriterion(BaseCriterion):
     text: str
     unit: str = "Date"  # « Année », « Mois », « Jour »: the name of the filter chosen.
     family = Family.DATE
+    saved_as = "date"
+
+    def saved(self) -> dict:
+        return {"date": [self.start.isoformat(), self.end.isoformat()], "text": self.text,
+                "unit": self.unit}
+
+    @classmethod
+    def restored(cls, data: dict) -> DateCriterion:
+        start, end = (date.fromisoformat(d) for d in data["date"])
+        return cls(start, end, data["text"], data.get("unit", "Date"))
 
     def matches(self, element: Element) -> bool:
         return self.start.toordinal() <= element.day <= self.end.toordinal()
@@ -122,6 +159,14 @@ class DateCriterion(BaseCriterion):
 class FolderCriterion(BaseCriterion):
     folder: Path
     family = Family.FOLDER
+    saved_as = "folder"
+
+    def saved(self) -> dict:
+        return {"folder": str(self.folder)}
+
+    @classmethod
+    def restored(cls, data: dict) -> FolderCriterion:
+        return cls(Path(data["folder"]))
 
     def matches(self, element: Element) -> bool:
         return is_within(element.path, self.folder)
@@ -143,6 +188,14 @@ class CollectionCriterion(BaseCriterion):
     family = Family.COLLECTION
     needs_library = True
     follows_collections = True
+    saved_as = "collection"
+
+    def saved(self) -> dict:
+        return {"collection": self.collection_id, "text": self.name, "album": self.is_album}
+
+    @classmethod
+    def restored(cls, data: dict) -> CollectionCriterion:
+        return cls(data["collection"], data.get("text", ""), data.get("album", True))
 
     def matches(self, element: Element) -> bool:
         return element.path in self.members
@@ -165,6 +218,14 @@ class CollectionCriterion(BaseCriterion):
 class KindCriterion(BaseCriterion):
     kind: Kind
     family = Family.KIND
+    saved_as = "kind"
+
+    def saved(self) -> dict:
+        return {"kind": self.kind.value}
+
+    @classmethod
+    def restored(cls, data: dict) -> KindCriterion:
+        return cls(Kind(data["kind"]))
 
     def matches(self, element: Element) -> bool:
         return element.kind is self.kind
@@ -184,6 +245,14 @@ class RatingCriterion(BaseCriterion):
     family = Family.RATING
     needs_library = True
     follows_marks = True
+    saved_as = "rating"
+
+    def saved(self) -> dict:
+        return {"rating": self.at_least}
+
+    @classmethod
+    def restored(cls, data: dict) -> RatingCriterion:
+        return cls(int(data["rating"]))
 
     def matches(self, element: Element) -> bool:
         return element.path in self.members
@@ -204,6 +273,14 @@ class NotCriterion(BaseCriterion):
     inner: NameCriterion | DateCriterion | FolderCriterion | KindCriterion | ExtensionCriterion \
         | CollectionCriterion | RatingCriterion
     family = Family.EXCLUDE
+    saved_as = "not"
+
+    def saved(self) -> dict:
+        return {"not": self.inner.saved()}
+
+    @classmethod
+    def restored(cls, data: dict) -> NotCriterion:
+        return cls(criterion_from_dict(data["not"]))
 
     def matches(self, element: Element) -> bool:
         """True when the element is left out."""
@@ -241,6 +318,14 @@ class ExtensionCriterion(BaseCriterion):
 
     extension: str  # Lower case, with its dot.
     family = Family.KIND
+    saved_as = "extension"
+
+    def saved(self) -> dict:
+        return {"extension": self.extension}
+
+    @classmethod
+    def restored(cls, data: dict) -> ExtensionCriterion:
+        return cls(data["extension"])
 
     def matches(self, element: Element) -> bool:
         return element.extension == self.extension
@@ -384,45 +469,15 @@ def parse_term(text: str) -> Criterion | None:
 
 
 def criterion_to_dict(criterion: Criterion) -> dict:
-    match criterion:
-        case NameCriterion(text=text):
-            return {"name": text}
-        case DateCriterion(start=start, end=end, text=text, unit=unit):
-            return {"date": [start.isoformat(), end.isoformat()], "text": text, "unit": unit}
-        case FolderCriterion(folder=folder):
-            return {"folder": str(folder)}
-        case KindCriterion(kind=kind):
-            return {"kind": kind.value}
-        case ExtensionCriterion(extension=extension):
-            return {"extension": extension}
-        case CollectionCriterion(collection_id=cid, name=name, is_album=is_album):
-            return {"collection": cid, "text": name, "album": is_album}
-        case RatingCriterion(at_least=at_least):
-            return {"rating": at_least}
-        case NotCriterion(inner=inner):
-            return {"not": criterion_to_dict(inner)}
-    raise TypeError(f"unknown criterion {criterion!r}")
+    return criterion.saved()
 
 
 def criterion_from_dict(data: dict) -> Criterion:
-    if "name" in data:
-        return NameCriterion(data["name"])
-    if "date" in data:
-        start, end = (date.fromisoformat(d) for d in data["date"])
-        return DateCriterion(start, end, data["text"], data.get("unit", "Date"))
-    if "folder" in data:
-        return FolderCriterion(Path(data["folder"]))
-    if "kind" in data:
-        return KindCriterion(Kind(data["kind"]))
-    if "extension" in data:
-        return ExtensionCriterion(data["extension"])
-    if "collection" in data:
-        return CollectionCriterion(data["collection"], data.get("text", ""), data.get("album", True))
-    if "rating" in data:
-        return RatingCriterion(int(data["rating"]))
-    if "not" in data:
-        return NotCriterion(criterion_from_dict(data["not"]))
-    raise ValueError(f"unknown criterion {data!r}")
+    """The criterion a saved rule holds: by its key (``saved_as``)."""
+    kind = next((SAVED[key] for key in data if key in SAVED), None)
+    if kind is None:
+        raise ValueError(f"unknown criterion {data!r}")
+    return kind.restored(data)
 
 
 def query_to_list(query: Query) -> list[dict]:

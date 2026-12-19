@@ -108,7 +108,7 @@ class Search(QObject):
             ]
             elements = self.page.grid.elements
             self._suggester = Suggester(elements, collections,
-                                        traits.element_traits(library, elements), library.ratings)
+                                        traits.element_traits(library, elements), library.rated)
         return self._suggester
 
     def add(self, criterion) -> None:
