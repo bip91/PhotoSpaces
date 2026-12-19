@@ -1,5 +1,6 @@
-// « Affichage »: the size of the text, the size of the photos, and the kind
-// of display (shown only when there is more than one: core/displays).
+// « Affichage »: the size of the text, the size of the photos, how they are
+// grouped, and the kind of display (shown only when there is more than one:
+// core/displays).
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -53,6 +54,18 @@ RowLayout {
         color: "transparent"; border.color: colours.muted; border.width: 1.5
         MouseArea { anchors.fill: parent; anchors.margins: -6; cursorShape: Qt.PointingHandCursor
                     onClicked: page.display.stepPhotoSize(1) }
+    }
+
+    // How the photos are grouped: by day, month, year (core/attributes.groupings).
+    Btn {
+        id: groupButton
+        Layout.leftMargin: 8
+        small: true
+        quiet: true
+        text: page.display.grouping + " ▾"
+        tip: "Regrouper les photos par jour, par mois ou par année"
+        onClicked: groupMenu.show(page.display.groupingMenu(), groupButton, false)
+        MenuPopup { id: groupMenu; menuWidth: 220 }
     }
 
     // The kind of display: grid, band, list… when there is a choice.

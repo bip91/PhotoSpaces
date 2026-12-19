@@ -64,7 +64,7 @@ class MainPage(QObject):
         self._suggestions = Suggestions(self)
         self._progress = Progress(self)
         # The zones.
-        self._display = Display(self.settings, self.grid, self)
+        self._display = Display(self.settings, self.grid, self._menus, self)
         self._column = Column(self)
         self._search = Search(self)
         self._checks = Checks(self)
@@ -118,6 +118,14 @@ class MainPage(QObject):
         self.refresh(keep_position=False)
         self._column.rebuild()
         self.searchChanged.emit()
+
+    @Slot(int)
+    def showGroup(self, row: int) -> None:
+        """A group's title clicked: only its photos (« Mois : juillet 2024 »),
+        in place of what was asked of the same attribute."""
+        condition = self.grid.group_of(row).condition
+        kept = tuple(c for c in self.query.criteria if c.attribute != condition.attribute)
+        self.set_query(Query(kept).add(condition))
 
     def set_query(self, query: Query) -> None:
         self.query = query

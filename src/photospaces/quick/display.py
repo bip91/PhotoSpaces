@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import Property, QObject, QSettings, Signal, Slot
 
+from photospaces.core.attributes import grouping_of, groupings
 from photospaces.core.displays import DISPLAYS
 
 from .grid import GRID_STEP, HEADER_HEIGHT, MAX_ROW_HEIGHT, MIN_ROW_HEIGHT, ROW_HEIGHT, GridModel
@@ -18,11 +19,39 @@ class Display(QObject):
     changed = Signal()  # The photos' size or the kind of display.
     rowsChanged = Signal()  # The grid was laid out again.
 
-    def __init__(self, settings: QSettings, grid: GridModel, parent=None) -> None:
+    def __init__(self, settings: QSettings, grid: GridModel, menus, parent=None) -> None:
         super().__init__(parent)
         self.settings = settings
         self.grid = grid
+        self.menus = menus
+        grid.set_grouping(grouping_of(str(self.settings.value("display/grouping", ""))))
         self._apply()
+
+    # -- how the photos are grouped (core/attributes.Grouping) -----------------
+
+    @Property(str, notify=changed)
+    def grouping(self) -> str:
+        """« Par jour »: the button that offers the others."""
+        return self.grid.grouping.label
+
+    @Slot(result="QVariantList")
+    def groupingMenu(self):
+        menus = self.menus
+        menus.start()
+        items, attribute = [], None
+        for g in groupings():
+            if g.attribute != attribute:
+                attribute = g.attribute
+                items.append(menus.heading(f"Regrouper par {g.attribute.label.lower()}"))
+            mark = "✓ " if g == self.grid.grouping else ""
+            items.append(menus.item(f"{mark}{g.level.name}", lambda g=g: self.set_grouping(g)))
+        return items
+
+    def set_grouping(self, grouping) -> None:
+        self.settings.setValue("display/grouping", grouping.key)
+        if self.grid.set_grouping(grouping):
+            self.rowsChanged.emit()
+        self.changed.emit()
 
     @Property(int, notify=fontSizeChanged)
     def fontSize(self) -> int:
