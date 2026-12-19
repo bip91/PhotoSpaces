@@ -35,7 +35,7 @@ Rectangle {
                 spacing: 8
                 Txt { text: page.checks.outsideText; color: colours.warning_text; font.pixelSize: page.display.fontSize - 2 }
                 Txt {
-                    visible: !page.trashMode
+                    visible: page.actions.item("show_checked").shown
                     text: "les voir"
                     color: colours.accent
                     font.underline: true
@@ -44,13 +44,14 @@ Rectangle {
                                 onClicked: page.showChecked() }
                 }
             }
-            // The tools of the checks; in the trash, putting everything back.
+            // The tools of the checks, where photos are checkable; in the
+            // trash, putting everything back (each action knows where it is).
             RowLayout {
                 spacing: 2
                 ActionTool { verb: page.actions.item("check_all") }
                 ActionTool { verb: page.actions.item("invert") }
                 ActionTool { verb: page.actions.item("clear") }
-                ActionTool { verb: page.actions.item("restore") }
+                ActionTool { verb: page.actions.item("restore_all") }
             }
         }
         Rectangle { Layout.fillHeight: true; Layout.preferredWidth: 1; color: colours.border }
@@ -132,7 +133,8 @@ Rectangle {
                 ActionTool { verb: page.actions.item("rate") }
                 Tool {
                     id: albumTool
-                    visible: !page.trashMode; enabled: bar.some
+                    // Offered where its photos can join an album (trait Member).
+                    visible: page.actions.item("album_new").shown; enabled: bar.some
                     text: "Album ▾"; glyph: "album"
                     tip: "Ajouter les photos cochées à un album, ou en créer un"
                     onClicked: albumMenu.show(page.actions.albumMenu(), albumTool, true)

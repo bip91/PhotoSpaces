@@ -131,18 +131,28 @@ class Actions(QObject):
 
     def suggester(self) -> ActionSuggester:
         page, library = self.page, self.page.library
-        current = page.collection_of(page.view)
         checked = [e for e in map(library.get, library.selection) if e is not None]
+        if page.trash_mode:  # The checks do not reach into the trash.
+            checked = []
+        return self._suggester(checked or page.grid.elements, len(checked), not page.trash_mode)
+
+    def photo_suggester(self, element) -> ActionSuggester:
+        """For one photo's bar and « … » menu: that photo's traits alone."""
+        return self._suggester([element], 0, False)
+
+    def _suggester(self, in_play, checked: int, checks: bool) -> ActionSuggester:
+        page, library = self.page, self.page.library
+        current = page.collection_of(page.view)
         context = ActionContext(
-            checked=len(checked),
-            trash_mode=page.trash_mode,
+            checked=checked,
+            checks=checks,
             albums=tuple((a.id, a.name) for a in library.collections.albums()),
             current_album=(current.id, current.name) if current is not None and current.is_album
             else None,
             can_save_search=page.search.canSave,
             can_undo=page.controller.undo_stack.canUndo(),
             trash_count=library.trash_count(),
-            traits=traits.in_play(library, checked or page.grid.elements),
+            traits=traits.in_play(library, in_play, page.view.source),
         )
         return ActionSuggester(context, self.history)
 
@@ -308,4 +318,24 @@ class Actions(QObject):
         if element is None:
             return []
         target = Target((element.path,), one=True)
-        return [self._line(s, target=target) for s in self.suggester().for_photo()]
+        return [self._line(s, target=target) for s in self.photo_suggester(element).for_photo()]
+
+    @Slot(int, int, result="QVariantList")
+    def bar(self, i: int, stars: int):
+        """The bar of photo ``i``: its own verbs, by its traits (in the trash:
+        put back, see), each {key, icon, tip, side}; then « … » if its menu
+        has something. ``stars``: so QML asks again when they change."""
+        element = self.page.grid.element(i)
+        if element is None:
+            return []
+        suggester = self.photo_suggester(element)
+        left, right = suggester.for_bar()
+        found = []
+        for side, specs in (("left", left), ("right", right)):
+            found += [{"key": spec.id, "icon": spec.icon_in_bar({"stars": stars}),
+                       "tint": spec.tint, "tip": spec.tip or spec.name, "side": side}
+                      for spec in specs]
+        if suggester.for_photo():
+            found.append({"key": "", "icon": "dots", "tint": "",
+                          "tip": "Autres actions sur cette photo", "side": "right"})
+        return found

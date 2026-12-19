@@ -425,6 +425,10 @@ class Library:
         """(link, element, attributes) of everything in the trash, every volume."""
         return [(link.id, link.source, link.attributes) for link in self.engine.links(IN_TRASH)]
 
+    def trashed_ids(self) -> set[str]:
+        """The identities of the elements in the trash now (core/traits)."""
+        return {element for _, element, _ in self._in_trash()}
+
     def _trash_entry(self, root: Path, attributes: dict) -> TrashEntry:
         return TrashEntry(attributes["entry"], root.joinpath(*attributes["path"].split("/")),
                           self._trashes[root].folder / attributes["stored"],

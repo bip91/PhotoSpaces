@@ -50,7 +50,7 @@ ListView {
                         Layout.fillWidth: true
                     }
                     Btn {
-                        visible: !page.trashMode
+                        visible: page.actions.item("check_all").shown  // Its photos are checkable.
                         small: true
                         text: row && row.dayChecked ? "Tout décocher" : "Tout cocher"
                         glyph: row && row.dayChecked ? "uncheck_all" : "check_all"

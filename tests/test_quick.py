@@ -248,8 +248,19 @@ def test_a_photo_trashed_from_the_bar_comes_back_from_the_trash(page, root):
     assert not (root / "Noël" / "n0.jpg").exists()
     page.column.choose("trash")
     assert page.trashMode and page.checks.text == "1 élément dans la corbeille"
+    # Its bar, by its traits: in the trash, put back and see large; no stars.
+    assert [b["key"] for b in page.actions.bar(0, 0)] == ["restore", "large", ""]
+    assert not page.grid._tile(0, 1, 1)["checkable"]
     page.actions.item("restore").triggerOn(0)
     assert (root / "Noël" / "n0.jpg").exists()
+
+
+def test_a_photos_bar_comes_from_its_traits(page):
+    bar = page.actions.bar(index(page, "n0.jpg"), 2)
+    assert [(b["key"], b["side"]) for b in bar] == [
+        ("trash", "left"), ("more_stars", "right"), ("large", "right"), ("", "right")]
+    assert bar[1]["icon"] == "star" and bar[1]["tint"] == "star"
+    assert page.actions.bar(index(page, "n0.jpg"), 0)[1]["icon"] == "star_outline"
 
 
 def test_the_bar_counts_the_checks_outside_the_view(page):
@@ -388,11 +399,12 @@ def test_a_button_is_given_an_action_that_knows_where_it_is_offered(page):
     page.actions.item("clear").trigger()
     assert item("trash").shown and not item("trash").enabled
     assert item("trash").tip.endswith("cochez d'abord des photos")
-    assert item("check_all").enabled and not item("restore").shown
+    assert item("check_all").enabled and not item("restore_all").shown
     page.actions.item("trash").trigger()  # Refused: nothing checked, nothing trashed.
     assert page.checks.trashCount == 0
     page.column.choose("trash")
-    assert not item("trash").shown and item("restore").shown and item("empty_trash").shown
+    assert not item("trash").shown and item("restore_all").shown and item("empty_trash").shown
+    assert not item("check_all").shown and not item("rate").shown  # Nothing is checked in there.
     assert not item("empty_trash").enabled and item("empty_trash").reason == "la corbeille est vide"
 
 

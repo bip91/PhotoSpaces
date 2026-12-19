@@ -21,15 +21,19 @@ from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
 from photospaces.engine import Provenance
-from photospaces.engine.engine import HOLDS
 from photospaces.engine.media import TYPE_FOR_KIND
 
 from .elements import Element, Kind
 
 if TYPE_CHECKING:
     from .library import Library
+    from .views import Source
 
 APPLICATION = "Application"
+
+# An element in the trash: it can be put back, or seen; its other traits
+# (rate it, check it, put it in an album…) wait until it is back.
+IN_TRASH = frozenset({"Restorable", "Previewable"})
 
 # What a trait is called in the interface (the Infos panel lists them).
 LABELS = {
@@ -40,6 +44,8 @@ LABELS = {
     "Editable": "Retouches",
     "Previewable": "Voir en grand",
     "Trashable": "Corbeille",
+    "Restorable": "Dans la corbeille",
+    "Checkable": "Coche",
     "Member": "Albums",
     "Stored": "Fichier sur le disque",
 }
@@ -59,16 +65,20 @@ def kind_traits(library: Library, kind: Kind) -> frozenset[str]:
     return frozenset(schema.type_traits(TYPE_FOR_KIND[kind.value])) | frozenset(schema.type_traits("File"))
 
 
-def in_play(library: Library, elements: Iterable[Element] = ()) -> frozenset[str]:
+def in_play(library: Library, elements: Iterable[Element] = (),
+            shown: Source | None = None) -> frozenset[str]:
     """The traits of the objects in play: these elements (and their files),
-    the space and the containers it holds, and the application's."""
+    the container ``shown`` (the trash: empty it, put all back), the space,
+    and the application's."""
     schema, engine = library.engine.schema, library.engine
     found = {APPLICATION, *schema.type_traits(engine.get(engine.space).type)}
-    for link in engine.links(HOLDS, source=engine.space):
-        held = engine.get(link.target)
-        if held is not None:
-            found.update(schema.type_traits(held.type))
-    for kind in {e.kind for e in elements}:
+    if shown is not None:
+        found.update(schema.type_traits(shown.shows(library)))
+    elements = list(elements)
+    trashed = library.trashed_ids() if elements else set()
+    if any(e.id in trashed for e in elements):
+        found |= IN_TRASH
+    for kind in {e.kind for e in elements if e.id not in trashed}:
         found |= kind_traits(library, kind)
     return frozenset(found)
 
@@ -104,4 +114,4 @@ def _via(via: str) -> str:
     return via
 
 
-__all__ = ["APPLICATION", "LABELS", "element_traits", "in_play", "kind_traits", "label", "provenance"]
+__all__ = ["APPLICATION", "IN_TRASH", "LABELS", "element_traits", "in_play", "kind_traits", "label", "provenance"]

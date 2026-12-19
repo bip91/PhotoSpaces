@@ -3,6 +3,11 @@ from photospaces.core.actions import (
 )
 
 ALBUMS = (("a1", "Pour Mamie"), ("a2", "Été 2019"))
+# What is in play (core/traits.in_play): photos shown, or the trash shown
+# (its elements can only be put back; the checks do not reach there).
+PHOTOS = frozenset({"Application", "Volumes", "Collecting", "Previewable", "Trashable",
+                    "Member", "Checkable", "Rateable"})
+TRASH = frozenset({"Application", "Volumes", "Collecting", "Bin", "Restorable", "Previewable"})
 
 
 def texts(found):
@@ -34,8 +39,9 @@ def test_the_argument_completes_the_action():
 def test_what_cannot_be_done_now_says_why():
     found = first("corbeille", checked=0)
     assert not found.enabled and found.detail == "cochez d'abord des photos"
-    assert first("vider") is None  # The trash's actions only in the trash.
-    assert first("vider", trash_mode=True).text == "Vider la corbeille…"
+    assert first("vider", traits=PHOTOS) is None  # The trash's actions only in the trash.
+    assert first("vider", traits=TRASH, checks=False).text == "Vider la corbeille…"
+    assert first("corbeille", traits=TRASH, checks=False).text != "Mettre à la corbeille"
     assert first("retirer de l'album", checked=1) is None  # No album shown.
     assert first("retirer album", checked=1, current_album=("a1", "Pour Mamie")).text == \
         "Retirer de l'album « Pour Mamie »"
@@ -44,7 +50,7 @@ def test_what_cannot_be_done_now_says_why():
 def test_empty_field_recent_first_then_everything():
     history = [Invocation("album_add", "a1", "Ajouter à « Mamie »"), Invocation("rate", "2"),
                Invocation("album_add", "gone"), Invocation("album_new", "Été", "")]
-    s = ActionSuggester(ActionContext(checked=1, albums=ALBUMS), history)
+    s = ActionSuggester(ActionContext(checked=1, albums=ALBUMS, traits=PHOTOS), history)
     found = s.suggest("")
     assert texts(found)[:3] == ["Ajouter à « Pour Mamie »", "Noter ★★ (2 étoiles)",
                                 "Nouvel album « Été »"]  # Renamed; the deleted album is gone.
@@ -108,6 +114,6 @@ def test_emptying_the_trash_asks_first_and_says_when_there_is_nothing():
     asked = question(find("empty_trash"), Invocation("empty_trash"))
     assert isinstance(asked, AskConfirm)
     assert "3 éléments" in asked.text(ActionContext(trash_count=3))
-    empty = first("vider", trash_mode=True)
+    empty = first("vider", traits=TRASH, checks=False)
     assert not empty.enabled and empty.detail == "la corbeille est vide"
-    assert first("vider", trash_mode=True, trash_count=2).enabled
+    assert first("vider", traits=TRASH, checks=False, trash_count=2).enabled

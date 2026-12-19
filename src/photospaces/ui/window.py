@@ -472,19 +472,21 @@ class MainWindow(QMainWindow):
     def action_suggester(self) -> ActionSuggester:
         current = self._collection_of(self.view)
         checked = [e for e in map(self.library.get, self.library.selection) if e is not None]
+        if self.trash_mode:  # The checks do not reach into the trash.
+            checked = []
         # The objects in play: the checked photos, or else those shown (their
         # verbs show, greyed until some are checked).
         chosen = checked or self.model.elements()
         context = ActionContext(
             checked=len(checked),
-            trash_mode=self.trash_mode,
+            checks=not self.trash_mode,
             albums=tuple((a.id, a.name) for a in self.library.collections.albums()),
             current_album=(current.id, current.name) if current is not None and current.is_album
             else None,
             can_save_search=self.search.save_button.isVisibleTo(self.search),
             can_undo=self.controller.undo_stack.canUndo(),
             trash_count=self.library.trash_count(),
-            traits=traits.in_play(self.library, chosen),
+            traits=traits.in_play(self.library, chosen, self.view.source),
         )
         return ActionSuggester(context, self.action_history)
 

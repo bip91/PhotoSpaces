@@ -5,6 +5,7 @@ from photospaces.core.actions import ACTIONS, ActionContext, ActionSpec, ActionS
 from photospaces.core.edits import OPERATIONS, operations_of
 from photospaces.core.suggest import FACETS, Facet, Suggester, Suggestion
 from photospaces.core.search import NameCriterion
+from photospaces.core.views import AllSource, TrashSource
 from photospaces.engine import ObjectType, Trait, memory_universe, photo_schema
 
 
@@ -38,10 +39,22 @@ def test_every_declaration_names_a_trait_of_the_schema():
 
 def test_objects_in_play_bring_their_traits(photos):
     lib = library(photos)
-    in_play = traits.in_play(lib, named(lib, photos, "Noël/Sapin.jpg"))
-    # The photo, its file, the space and its containers, the application.
-    assert {"Datable", "Rateable", "Editable", "Stored", "Checklist", "Bin", "Volumes",
+    sapin = named(lib, photos, "Noël/Sapin.jpg")
+    in_play = traits.in_play(lib, sapin, AllSource())
+    # The photo, its file, the container shown, the space, the application.
+    assert {"Datable", "Rateable", "Editable", "Stored", "Checkable", "Volumes",
             "Collecting", traits.APPLICATION} <= in_play
+    assert "Bin" not in in_play and "Bin" in traits.in_play(lib, (), TrashSource())
+
+
+def test_an_element_in_the_trash_can_only_be_put_back(photos):
+    lib = library(photos)
+    sapin = named(lib, photos, "Noël/Sapin.jpg")
+    lib.trash([sapin[0].path])
+    trashed = [e for _, e in lib.trashed()]
+    in_play = traits.in_play(lib, trashed, TrashSource())
+    assert {"Restorable", "Bin"} <= in_play
+    assert not {"Rateable", "Checkable", "Trashable", "Member"} & in_play
 
 
 def test_a_document_is_not_rated_but_goes_to_the_trash(photos):

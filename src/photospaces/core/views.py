@@ -37,6 +37,7 @@ class Source(Protocol):
     in_trash: bool
     collection_id: str | None
 
+    def shows(self, library: Library) -> str: ...
     def tag(self, library: Library) -> str | None: ...
     def empty_text(self, library: Library) -> str: ...
     def as_rule(self, library: Library, query: Query) -> tuple[str, Query] | None: ...
@@ -48,6 +49,11 @@ class BaseSource:
 
     in_trash = False  # Its elements are in the trash.
     collection_id: str | None = None  # The collection it shows, if any.
+    container = "Everything"  # The type of the container it shows (engine/photos.py).
+
+    def shows(self, library: Library) -> str:
+        """The type of the container shown: its traits are in play (core/traits)."""
+        return self.container
 
     def tag(self, library: Library) -> str | None:
         """The tag that stands for it in the search bar (None: all photos)."""
@@ -84,6 +90,7 @@ class CheckedSource(BaseSource):
 
     label: str = "Photos cochées"
     key = "checked"
+    container = "Selection"
 
     def empty_text(self, library: Library) -> str:
         return "Aucune photo cochée.\nCliquez sur la pastille ronde d'une photo pour la cocher."
@@ -102,6 +109,7 @@ class RecentSource(BaseSource):
     days: int = 30
     label: str = "Derniers ajouts"
     key = "recent"
+    container = "Recent"
 
     def empty_text(self, library: Library) -> str:
         return f"Aucune photo ajoutée ces {self.days} derniers jours."
@@ -118,6 +126,7 @@ class RecentSource(BaseSource):
 class FolderSource(BaseSource):
     folder: Path
     recursive: bool = True
+    container = "Volume"
 
     def tag(self, library: Library) -> str | None:
         return f"Dossier : {self.folder.name}"
@@ -127,7 +136,6 @@ class FolderSource(BaseSource):
 
     def as_rule(self, library: Library, query: Query) -> tuple[str, Query] | None:
         return "all", query.add(FolderCriterion(self.folder))  # The folder becomes a criterion.
-
     @property
     def label(self) -> str:
         return self.folder.name
@@ -148,6 +156,7 @@ class TrashSource(BaseSource):
     label: str = "Corbeille"
     key = "trash"
     in_trash = True
+    container = "Trash"
 
     def empty_text(self, library: Library) -> str:
         return "La corbeille est vide."
@@ -169,6 +178,10 @@ class CollectionSource(BaseSource):
     @property
     def key(self) -> str:
         return f"collection:{self.collection_id}"
+
+    def shows(self, library: Library) -> str:
+        collection = library.collections.get(self.collection_id)
+        return "Album" if collection is None or collection.is_album else "SavedSearch"
 
     def tag(self, library: Library) -> str | None:
         collection = library.collections.get(self.collection_id)
