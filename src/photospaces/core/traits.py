@@ -17,6 +17,8 @@ object with their provenance (``Engine.traits_of``); no Qt here.
 
 from __future__ import annotations
 
+from operator import attrgetter
+
 from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
@@ -76,9 +78,12 @@ def in_play(library: Library, elements: Iterable[Element] = (),
         found.update(schema.type_traits(shown.shows(library)))
     elements = list(elements)
     trashed = library.trashed_ids() if elements else set()
-    if any(e.id in trashed for e in elements):
+    if trashed and any(e.id in trashed for e in elements):
         found |= IN_TRASH
-    for kind in {e.kind for e in elements if e.id not in trashed}:
+        kinds = {e.kind for e in elements if e.id not in trashed}
+    else:  # One pass, in C: a view of 50 000 photos (perf review, 2026-12-19).
+        kinds = set(map(attrgetter("kind"), elements))
+    for kind in kinds:
         found |= kind_traits(library, kind)
     return frozenset(found)
 

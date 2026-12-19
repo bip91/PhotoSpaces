@@ -11,3 +11,10 @@ def test_within(tmp_path):
     assert not is_within(tmp_path, root)
     inside = within(Path("/"))
     assert inside(Path("/home/a.jpg"))
+
+
+def test_a_folder_test_on_the_folders_text(tmp_path):
+    from photospaces.core.paths import folder_within
+    inside = folder_within(tmp_path / "Photos")
+    assert inside(str(tmp_path / "Photos")) and inside(str(tmp_path / "Photos" / "2024"))
+    assert not inside(str(tmp_path / "Photos2")) and not inside(str(tmp_path))

@@ -38,7 +38,18 @@ DISPLAYS = {"grid": Display("grid", "Grille", uses_preview=True, crops=False)}
 
 
 def tile_proportions(element: Element) -> float:
-    """Width / height of the element's tile in a display that shows the whole picture."""
+    """Width / height of the element's tile in a display that shows the whole
+    picture. Kept on the element: it depends on it alone (its size, its
+    format's decoder), and a new size makes a new element (perf review,
+    2026-12-19: asked for every element at every view)."""
+    known = element.tile_proportions
+    if known is None:
+        known = _proportions(element)
+        object.__setattr__(element, "tile_proportions", known)
+    return known
+
+
+def _proportions(element: Element) -> float:
     decoder = previews.decoder_of(element)
     if decoder is None:
         return NO_PREVIEW_PROPORTIONS
@@ -48,7 +59,15 @@ def tile_proportions(element: Element) -> float:
 
 def justify(proportions: Sequence[float], width: float, height: float,
             gap: float) -> list[tuple[int, int]]:
-    """Sizes (width, height) of tiles laid out in rows of equal height.
+    """Sizes (width, height) of tiles laid out in rows of equal height (see
+    ``justify_rows``)."""
+    return [(w, h) for widths, h in justify_rows(proportions, width, height, gap) for w in widths]
+
+
+def justify_rows(proportions: Sequence[float], width: float, height: float,
+                 gap: float) -> list[tuple[list[int], int]]:
+    """Tiles laid out in rows of equal height: each row, its tiles' widths
+    and its height (a grid keeps rows, not a tuple per tile).
 
     Each row takes tiles while they fit at ``height``, then is scaled to fill
     ``width`` exactly (gaps included); of « this tile in the row » and « this
@@ -57,7 +76,7 @@ def justify(proportions: Sequence[float], width: float, height: float,
     blown up. Widths of a full row add up to ``width`` minus its gaps, to
     the pixel.
     """
-    sizes: list[tuple[int, int]] = []
+    rows: list[tuple[list[int], int]] = []
     start = 0
     n = len(proportions)
     while start < n:
@@ -77,18 +96,17 @@ def justify(proportions: Sequence[float], width: float, height: float,
         row = proportions[start:end]
         fill = width - gap * (len(row) - 1)
         full = end < n or fill / total < height
-        sizes += _row_sizes(row, fill / total if full else height, fill if full else None)
+        rows.append(_row_sizes(row, fill / total if full else height, fill if full else None))
         start = end
-    return sizes
+    return rows
 
 
-def _row_sizes(row: Sequence[float], height: float, fill: float | None) -> list[tuple[int, int]]:
-    h = max(1, round(height))
+def _row_sizes(row: Sequence[float], height: float, fill: float | None) -> tuple[list[int], int]:
     widths = [max(1, round(p * height)) for p in row]
     if fill is not None:  # Rounding must not make the row wrap: the last tile takes the rest.
         widths[-1] = max(1, int(fill) - sum(widths[:-1]))
-    return [(w, h) for w in widths]
+    return widths, max(1, round(height))
 
 
 __all__ = ["DISPLAYS", "Display", "MAX_PROPORTIONS", "MIN_PROPORTIONS", "NO_PREVIEW_PROPORTIONS",
-           "justify", "tile_proportions"]
+           "justify", "justify_rows", "tile_proportions"]

@@ -154,7 +154,7 @@ class MainPage(QObject):
         self.view = view
         self.grid.checks = not self.trash_mode  # The checks do not reach into the trash.
         self.refresh(keep_position=False)
-        self._column.rebuild()
+        self._column.chosen_changed()
         self.searchChanged.emit()
 
     @Slot(int)
@@ -173,9 +173,9 @@ class MainPage(QObject):
     def refresh(self, keep_position: bool = True) -> None:
         """Show the current view again; keep the current photo if asked."""
         current = self.grid.element(self.grid.current)
-        elements = self.view.with_query(self.query).elements(self.library)
+        source_elements = list(self.view.source.elements(self.library))  # Read once.
+        elements = self.view.with_query(self.query).elements(self.library, source_elements)
         self.grid.set_elements(elements, current.path if keep_position and current else None)
-        source_elements = list(self.view.source.elements(self.library))
         self.total = len(source_elements)
         self._analyse(source_elements)
         self._search.forget()

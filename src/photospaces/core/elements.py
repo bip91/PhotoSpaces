@@ -81,6 +81,9 @@ class Element:
     folded_name: str = field(init=False, repr=False, compare=False)  # ``fold(name)``.
     extension: str = field(init=False, repr=False, compare=False)  # Of ``name``, lower case, with its dot.
     folder_text: str = field(init=False, repr=False, compare=False)  # ``str(folder)``.
+    # Its tile's width / height, worked out when first asked by a display
+    # (core/displays.tile_proportions: the decoders live there).
+    tile_proportions: float | None = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         moment = self.taken_at or datetime.fromtimestamp(self.mtime)
@@ -94,6 +97,7 @@ class Element:
         _set(self, "folded_name", fold(self.name))
         _set(self, "extension", os.path.splitext(self.name)[1].lower())
         _set(self, "folder_text", os.path.dirname(str(self.path)))
+        _set(self, "tile_proportions", None)
 
     @property
     def folder(self) -> Path:
