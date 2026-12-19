@@ -72,15 +72,34 @@ class Level:
     offered: bool = True  # Offered as a filter (the day: only to group by).
 
 
-@dataclass(frozen=True)
 class Group:
     """Elements of a view that share a value of an attribute at one level:
     ``condition`` stands for it (« Jour : 19 décembre 2026 »), ``title``
-    heads it (« Samedi 19 décembre 2026 »)."""
+    heads it (« Samedi 19 décembre 2026 »). Both are made when asked, from
+    the value, by ``say`` (value → (condition, title)): a view of 50 000
+    photos has 13 000 days, and only a few titles show, a condition only
+    when a title is clicked (perf review, 2026-12-19: 156 → 50 ms)."""
 
-    condition: Condition
-    title: str
-    elements: list
+    __slots__ = ("value", "elements", "_say", "_said")
+
+    def __init__(self, value, elements: list, say: Callable[[object], tuple[Condition, str]]) -> None:
+        self.value, self.elements, self._say, self._said = value, elements, say, None
+
+    def _both(self) -> tuple[Condition, str]:
+        if self._said is None:
+            self._said = self._say(self.value)
+        return self._said
+
+    @property
+    def condition(self) -> Condition:
+        return self._both()[0]
+
+    @property
+    def title(self) -> str:
+        return self._both()[1]
+
+    def __repr__(self) -> str:
+        return f"Group({self.value!r}, {len(self.elements)} elements)"
 
 
 def _consecutive(elements, key: Callable) -> list[tuple[object, list]]:
@@ -157,15 +176,22 @@ class DateType(DataType):
         read, key = origin_of(attribute.key).read, attribute.key
         if level.key == "year":
             runs = _consecutive(elements, lambda e: date.fromordinal(read(e)).year)
-            return [Group(replace(DateCriterion.year(y), attribute=key), str(y), items)
-                    for y, items in runs]
-        if level.key == "month":
+
+            def say(y):
+                return replace(DateCriterion.year(y), attribute=key), str(y)
+        elif level.key == "month":
             runs = _consecutive(elements, lambda e: date.fromordinal(read(e)).replace(day=1))
-            return [Group(replace(DateCriterion.month(d.year, d.month), attribute=key),
-                          f"{MONTHS_FR[d.month - 1].capitalize()} {d.year}", items) for d, items in runs]
-        runs = _consecutive(elements, read)
-        return [Group(replace(DateCriterion.day(date.fromordinal(n)), attribute=key),
-                      day_title(date.fromordinal(n)), items) for n, items in runs]
+
+            def say(d):
+                return (replace(DateCriterion.month(d.year, d.month), attribute=key),
+                        f"{MONTHS_FR[d.month - 1].capitalize()} {d.year}")
+        else:
+            runs = _consecutive(elements, read)
+
+            def say(n):
+                day = date.fromordinal(n)
+                return replace(DateCriterion.day(day), attribute=key), day_title(day)
+        return [Group(value, items, say) for value, items in runs]
 
     def values(self, s: Suggester, attribute: Attribute, level: Level) -> list[Suggestion]:
         years, months = s.counted("date", _count_dates)
