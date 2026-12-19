@@ -17,6 +17,8 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+# Faces (core/faces.py): the models are downloaded into the cache (tools/fetch_models.py).
+faces = ["numpy>=1.26", "opencv-python-headless>=4.8"]
 
 [project.gui-scripts]
 photospaces = "photospaces.quick.__main__:main"
