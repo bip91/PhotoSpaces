@@ -240,13 +240,7 @@ class Viewer(QObject):
         album, element = self.album(), self.library.get(Path(path))
         if album is None or element is None:
             return
-        before = self.presentation.captions.get(element.id, "")
-        page = self.page
-        page.questions.question(
-            "name", "Légende", f"Ce que dit cette photo dans « {album.name} » :", "",
-            "Garder", "Ne rien faire", before,
-            lambda ok, text: page.controller.set_caption(album.id, element.path, text)
-            if ok and text.strip() != before else None)
+        self.page.write_caption(album.id, element.path)
 
     @Slot(str, str)
     def trigger(self, key: str, path: str) -> None:

@@ -317,3 +317,26 @@ def test_a_caption_is_on_the_link_and_is_undone(lib, photos):
     lib.engine.undo(lib.engine.last_operation(), "test")
     assert store.captions(noel) == {sapin: "Le sapin"}
     assert op is not None
+
+
+def test_an_album_keeps_several_views(lib, photos):
+    store = lib.collections
+    sapin, = lib.ids_of(files(photos, "Noël/Sapin.jpg"))
+    noel = store.create_album("Noël", [sapin], shown={"presentation": "slideshow", "seconds": 8,
+                                                       "grouping": ""}).id
+    store.present(noel, "book", template="book-two", grouping="Datable.taken_at/month")
+    store.present(noel, "slideshow", seconds=12, grouping="")
+    assert store.get(noel).views == {"slideshow": {"seconds": 12, "grouping": ""},
+                                     "book": {"template": "book-two", "grouping": "Datable.taken_at/month"}}
+
+
+def test_the_single_view_of_the_first_days_is_still_read(lib):
+    store = lib.collections
+    with lib.engine.operation("old", "test") as _:
+        old = lib.engine.create("Album", {"name": "Vieux", "presentation": "slideshow", "seconds": 8,
+                                          "grouping": "Datable.taken_at/day"})
+        lib.engine.link(HOLDS, lib.engine.space, old)
+    assert store.get(old).views == {"slideshow": {"seconds": 8, "grouping": "Datable.taken_at/day"}}
+    store.present(old, "book", template="book-one", grouping="")
+    obj = lib.engine.get(old)
+    assert "presentation" not in obj.attributes and set(store.get(old).views) == {"slideshow", "book"}

@@ -60,10 +60,12 @@ class WindowHost:
         else:
             self.window.open_checked_large()
 
-    def slideshow(self, paths: Sequence[Path]) -> None:
-        """Only in the QML page (« photospaces »): the Widgets one does not have it."""
-        QMessageBox.information(self.window, "Diaporama",
-                                "Le diaporama est dans la nouvelle présentation de la photothèque "
+    def present(self, presentation: str, paths: Sequence[Path]) -> None:
+        """Only in the QML page (« photospaces »): the Widgets one has neither
+        the slideshow nor the book."""
+        from photospaces.core.viewers import VIEWERS
+        QMessageBox.information(self.window, VIEWERS[presentation].label,
+                                "Ceci est dans la nouvelle présentation de la photothèque "
                                 "(commande « photospaces »).")
 
     def open_externally(self, path: Path) -> None:

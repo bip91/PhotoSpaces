@@ -61,12 +61,15 @@ def photo_schema() -> Schema:
         Trait("Bin", verbs=("Tout remettre en place", "Vider la corbeille")),
         Trait("Volumes", verbs=("Ouvrir un dossier",)),
         Trait("Collecting", verbs=("Enregistrer la recherche",)),
-        # How a collection is shown when it is played (docs/05 A15): the
-        # presentation (core/viewers: « slideshow »), its seconds a photo, the
-        # grouping that cuts it into chapters (« Datable.taken_at/month »).
-        # A slideshow kept is an album: decided 2026-12-19.
-        Trait("Presented", (Field("presentation"), Field("seconds", "int"), Field("grouping")),
-              verbs=("Diaporama",)),
+        # The views of a collection kept (docs/05 A15): one per presentation
+        # (core/viewers: « slideshow », « book »), each with its settings
+        # (seconds a photo, the grouping that cuts it into chapters, the
+        # template). A slideshow kept is an album, and an album can have
+        # several views: decided 2026-12-19. (« presentation », « seconds »,
+        # « grouping »: the single view of the first days, still read.)
+        Trait("Presented", (Field("views", "list"), Field("presentation"), Field("seconds", "int"),
+                            Field("grouping")),
+              verbs=("Diaporama", "Livre")),
         # Types.
         ObjectType("Element", None, ("Previewable", "Trashable", "Member", "Checkable")),
         ObjectType("Media", "Element", ("Datable", "Rateable", "Locatable")),

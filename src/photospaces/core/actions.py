@@ -105,7 +105,7 @@ class Host(Protocol):
     def restore(self, paths: Sequence[Path] | None) -> None: ...  # None: everything.
     def empty_trash(self) -> None: ...
     def show_large(self, paths: Sequence[Path], one: bool) -> None: ...  # one: among its view.
-    def slideshow(self, paths: Sequence[Path]) -> None: ...  # None checked: the view.
+    def present(self, presentation: str, paths: Sequence[Path]) -> None: ...  # « slideshow », « book »; none checked: the view.
     def open_externally(self, path: Path) -> None: ...  # With the system's usual application.
     def show_folder(self, path: Path) -> None: ...
     def check_days(self, paths: Sequence[Path]) -> None: ...  # The photos of their days.
@@ -205,8 +205,13 @@ ACTIONS: list[ActionSpec] = [
                bar_icon="expand", bar_order=2),
     ActionSpec("slideshow", "Diaporama", "Voir", ("defiler", "projection", "montrer", "plein", "ecran"),
                needs_checked=False, trait="Previewable",
-               run=lambda h, t, a: h.slideshow(t.paths),
+               run=lambda h, t, a: h.present("slideshow", t.paths),
                tip="Montrer en plein écran, une photo après l'autre : les photos cochées, "
+                   "ou toutes celles de la vue"),
+    ActionSpec("book", "Livre", "Voir", ("livre", "pages", "mise", "page", "imprimer", "feuilleter"),
+               needs_checked=False, trait="Previewable",
+               run=lambda h, t, a: h.present("book", t.paths),
+               tip="Mettre en pages, deux par deux, avec les légendes : les photos cochées, "
                    "ou toutes celles de la vue"),
     ActionSpec("show_checked", "Voir les photos cochées", "Voir", ("afficher", "selection"),
                needs_checked=False, trait="Checkable",

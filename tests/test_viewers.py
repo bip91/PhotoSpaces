@@ -125,7 +125,7 @@ def test_the_slideshow_moves_on_and_opens_each_chapter_with_its_title():
     assert show.ahead() == [SEQUENCE[5]]  # On a card: the photo it opens, read ahead.
     assert step() == "Mardi 2 juillet 2024"
     assert names(Slideshow(SEQUENCE).page()) == ["p00.jpg"]  # No grouping: no card.
-    assert offered(frozenset({"Previewable"})) == [BigView, Slideshow]
+    assert Slideshow in offered(frozenset({"Previewable"}))
 
 
 def test_a_text_frame_says_the_caption_of_its_element():
@@ -141,3 +141,27 @@ def test_a_text_frame_says_the_caption_of_its_element():
     page = show.page()
     assert [show.text(f, e, page) for f, e in page.frames if isinstance(f, TextFrame)] == ["À la plage"]
     assert show.template.per_page == 1  # A text frame takes no element.
+
+
+def test_a_book_turns_its_pages_two_by_two_a_chapter_on_a_new_page():
+    from photospaces.core.viewers import Book, TextFrame
+    book = Book(SEQUENCE, grouping=by_day())  # Two photos a page: 5 photos, then 3.
+    assert [names(p) for p in book.pages()] == [
+        ["p00.jpg", "p01.jpg"], ["p02.jpg", "p03.jpg"], ["p04.jpg"], ["p05.jpg", "p06.jpg"], ["p07.jpg"]]
+    assert [names(p) for p in book.spread()] == [["p00.jpg", "p01.jpg"], ["p02.jpg", "p03.jpg"]]
+    assert book.page_numbers() == (1, 2, 5)
+    assert [e.name for e in book.ahead()] == ["p04.jpg", "p05.jpg", "p06.jpg"]
+
+    def heads(page):
+        return [book.text(f, e, page) for f, e in page.frames if isinstance(f, TextFrame) and f.says == "chapter"]
+    left, right = book.spread()
+    assert heads(left) == [left.chapter.title] and heads(right) == [""]  # Its first page only.
+    book.next()
+    assert book.page_numbers() == (3, 4, 5) and book.spread()[1].start == 5
+    book.next()
+    assert book.page_numbers() == (5, 5, 5) and not book.can_go_on()
+    book.previous()
+    assert book.page_numbers() == (3, 4, 5)
+    book.go_to(Path("/p/p03.jpg"))  # The spread that holds it.
+    assert book.page_numbers() == (1, 2, 5)
+    assert "book" in VIEWERS and Book in offered({"Previewable"})

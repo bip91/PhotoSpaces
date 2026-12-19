@@ -217,11 +217,12 @@ class Controller(QObject):
         self._collection_change(change, f"Nouvelle règle « {rule.name} »")
         return rule
 
-    def present_collection(self, collection_id: str, presentation: str, seconds: int,
-                           grouping: str) -> None:
-        change = self.library.collections.present(collection_id, presentation, seconds, grouping)
+    def present_collection(self, collection_id: str, presentation: str, **settings) -> None:
+        """Keep one view of a collection (its slideshow, its book)."""
+        change = self.library.collections.present(collection_id, presentation, **settings)
         name = self.library.collections.get(collection_id).name
-        self._collection_change(change, f"Garder le diaporama de « {name} »")
+        what = {"slideshow": "le diaporama", "book": "le livre"}.get(presentation, "la vue")
+        self._collection_change(change, f"Garder {what} de « {name} »")
 
     def set_caption(self, collection_id: str, path: Path, caption: str) -> None:
         """A photo's words in an album (on the link: another album may say otherwise)."""

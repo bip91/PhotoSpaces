@@ -339,6 +339,13 @@ def test_the_qml_page_loads_without_a_warning(page, tmp_path):
         for _ in range(10):
             app.processEvents()
         page.slideshow.close()
+        page.book.open([e.path for e in page.grid.elements], None, "Toutes les photos")
+        for _ in range(20):
+            app.processEvents()
+        page.book.next()
+        for _ in range(10):
+            app.processEvents()
+        page.book.close()
         page.viewer.togglePanel("info")
         page.viewer.close()
         for _ in range(10):
@@ -712,21 +719,21 @@ def test_a_slideshow_kept_is_an_album_and_plays_again_as_kept(page):
     page.questions.answer(token, True, "Vacances en diaporama")
     album = next(c for c in lib.collections if c.name == "Vacances en diaporama")
     assert len(album.members) == 3
-    assert (album.presentation, album.seconds, album.grouping) == ("slideshow", 8, "Datable.taken_at/month")
+    assert album.views == {"slideshow": {"seconds": 8, "grouping": "Datable.taken_at/month"}}
 
     page.display.set_grouping(grouping("Datable.taken_at", "day"))  # The grid, by day again.
     page.settings.setValue("slideshow/seconds", 3)
     page.column.choose(next(k for k in page.column.entries if k.endswith(album.id)))
-    assert page.column.playable
-    page.column.playChosen()  # As it was kept: 8 s, by month.
+    assert page.column.views == [{"key": "slideshow", "label": "Diaporama"}]
+    page.column.showChosen("slideshow")  # As it was kept: 8 s, by month.
     assert s.seconds == 8 and s.show.grouping.key == "Datable.taken_at/month"
     assert s.keepText == "Garder dans « Vacances en diaporama »"
     s.setSeconds(12)
     s.keep()  # Its own collection: kept there, one step to undo.
     assert s.kept == "Gardé dans « Vacances en diaporama »" and s.shown
-    assert lib.collections.get(album.id).seconds == 12
+    assert lib.collections.get(album.id).view("slideshow")["seconds"] == 12
     page.undo()
-    assert lib.collections.get(album.id).seconds == 8
+    assert lib.collections.get(album.id).view("slideshow")["seconds"] == 8
     s.close()
 
 
@@ -755,3 +762,51 @@ def test_a_caption_is_written_in_the_big_view_and_said_in_the_slideshow(page):
     page.column.choose("all")  # Not an album: no caption to write.
     page.open_large(paths[1])
     assert page.viewer.menu(str(paths[1]), 700)[0]["text"] != "Légende…"
+
+
+
+# -- the book (quick/book.py, docs/05 A15 V4b) -------------------------------------------
+
+
+def test_the_book_lays_out_the_view_and_is_kept_as_a_view_of_its_album(page):
+    from photospaces.core.attributes import grouping
+    lib, book = page.library, page.book
+    page.actions.item("book").trigger()  # Nothing checked: the whole view, two photos a page.
+    assert book.shown and book.template == "book-two"
+    left, right = book.pages
+    kinds = [f["kind"] for f in left["frames"]]
+    assert kinds[0] == "chapter" and kinds.count("photo") == 2 and "caption" not in kinds
+    assert left["frames"][0]["text"] == page.grid.days[0].title
+    assert book.where.startswith("Pages 1 et 2 sur ") and book.where.endswith("8 photos")
+    assert not book.captionable  # Not an album: nothing to write.
+    book.setTemplate("book-four")
+    assert page.settings.value("book/template") == "book-four"
+    book.next()
+    assert book.canBack
+    book.keep()  # Not an album: a new one, named in the main window.
+    token, *_ = page.asked[-1]
+    page.questions.answer(token, True, "Le livre de l'été")
+    album = next(c for c in lib.collections if c.name == "Le livre de l'été")
+    assert album.views == {"book": {"template": "book-four", "grouping": "Datable.taken_at/day"}}
+    assert book.kept == "Gardé dans « Le livre de l'été »" and book.captionable
+    path = page.grid.elements[0].path
+    book.caption(str(path))  # A click on a photo: its words in the album.
+    token, *_ = page.asked[-1]
+    page.questions.answer(token, True, "Le matin")
+    book.previous()  # Back to the first spread: its caption under it.
+    assert "Le matin" in [f.get("text") for p in book.pages for f in p["frames"]]
+    book.close()
+
+    page.display.set_grouping(grouping("Datable.taken_at", "month"))
+    page.settings.setValue("book/template", "book-one")
+    page.column.choose(next(k for k in page.column.entries if k.endswith(album.id)))
+    assert page.column.views == [{"key": "book", "label": "Livre"}]
+    page.column.showChosen("book")  # As kept: four a page, by day.
+    assert book.template == "book-four" and book.book.grouping.key == "Datable.taken_at/day"
+    assert book.book.captions == {lib.ids_of([path])[0]: "Le matin"}
+    book.close()
+    page.slideshow.open([e.path for e in page.grid.elements], None, album.name, album.id)
+    page.slideshow.keep()  # A second view of the same album.
+    page.slideshow.close()
+    assert {v["label"] for v in page.column.views} == {"Diaporama", "Livre"}
+    assert set(lib.collections.get(album.id).views) == {"slideshow", "book"}
