@@ -156,6 +156,14 @@ ApplicationWindow {
         onChosen: (i) => { bottom.actionInput.text = page.suggestions.choose(i) }
     }
 
+    // -- seeing large: over everything, in this window -------------------------
+    BigView {
+        id: bigView
+        anchors.fill: parent
+        z: 20
+        onVisibleChanged: visible ? forceActiveFocus() : grid.forceActiveFocus()
+    }
+
     // -- questions, folders, keys -----------------------------------------------
     AskDialog { id: ask }
     Connections {

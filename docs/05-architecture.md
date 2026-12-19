@@ -216,7 +216,7 @@ Chaque dérivé déclare les traits qu'il demande à ses éléments (`Previewabl
 | Étape | Contenu |
 |---|---|
 | V1 ✓ | (fait le 19/12/2026) `core/viewers.py` : la présentation générique (suite depuis une vue ou les cochées, avec ses groupes ; gabarit générique et ses dérivés « Une », « Deux », « Quatre » ; pages, position, chapitres) et le registre des visualiseurs ; tests sans Qt |
-| V2 | Le premier dérivé, Parcours → Vue en grand, en QML, à la place de `ui/viewer.py` : 1, 2, 4 = gabarits ; barre de chaque cadre par les traits ; Cocher, note, Corbeille ; panneau Infos. Retoucher attend la reprise des retouches (décidée le 18/12/2026), voir V2b |
+| V2 ✓ | (fait le 19/12/2026, d'après la maquette `Zoom`) Le premier dérivé, Parcours → Vue en grand, en QML, à la place de `ui/viewer.py` : 1, 2, 4 = gabarits ; barre de chaque cadre par les traits ; Cocher, note, Corbeille ; panneau Infos. Retoucher attend la reprise des retouches (décidée le 18/12/2026), voir V2b |
 | V2b | Parcours → Retouche, quand la reprise des retouches sera faite : la page d'édition sur la même suite, panneaux par les opérations des traits, avant / après |
 | V3 | Défilement → Diaporama : ne redéfinit qu'avancer (au temps) et l'habillage (plein écran, transition, cartons de chapitre) ; le type `Slideshow` dans l'univers pour en garder un |
 | V4 | Gabarits à textes (légende par un attribut, titre de groupe), gabarits de la personne dans l'univers ; Composition → album mis en page, livre (type `Book`, légendes sur un lien) |

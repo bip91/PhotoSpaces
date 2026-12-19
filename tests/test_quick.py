@@ -326,6 +326,15 @@ def test_the_qml_page_loads_without_a_warning(page, tmp_path):
         page.column.choose("all")
         for _ in range(10):
             app.processEvents()
+        page.open_large(page.grid.elements[0].path)  # The big view, in this window.
+        page.viewer.togglePanel("info")
+        page.viewer.setTemplate("four")
+        for _ in range(20):
+            app.processEvents()
+        page.viewer.togglePanel("info")
+        page.viewer.close()
+        for _ in range(10):
+            app.processEvents()
         engine.rootObjects()[0].close()
         engine.deleteLater()
         for _ in range(10):
@@ -391,13 +400,17 @@ def test_clicks_and_keys_in_the_qml_reach_the_page(page, tmp_path):
     settle()
 
 
-def test_seeing_large_opens_the_viewer_and_comes_back_on_the_last_photo(page):
+def test_seeing_large_opens_in_this_window_and_retouching_in_the_widgets_view(page):
     page.actions.item("large").triggerOn(2)
+    assert page.viewer.shown and page.big_view is None  # In this window, no other.
+    page.viewer.edit(page.viewer.frames[0]["path"])  # Until the editing page (V2b).
     big = page.big_view
-    assert big is not None and big.isVisible()
+    assert big is not None and big.isVisible() and big.panel == "edit"
     big.done(0)
     QtWidgets.QApplication.instance().processEvents()
-    assert page.big_view is None and page.grid.current == 2
+    assert page.big_view is None and page.viewer.shown
+    page.viewer.close()
+    assert page.grid.current == 2
 
 
 def test_the_photos_size_lays_the_rows_out_again_and_stays(page):
@@ -552,3 +565,84 @@ def test_the_grouping_chosen_comes_back(app, root, tmp_path):
         again.stop()
     finally:
         page.stop()
+
+
+
+# -- seeing large (quick/viewer.py, docs/05 A15) ---------------------------------------
+
+
+def test_seeing_large_shows_the_view_from_the_photo_chosen(page):
+    v = page.viewer
+    page.open_large(page.grid.elements[2].path)
+    assert v.shown and v.template == "one" and v.title == "Toutes les photos"
+    assert [f["name"] for f in v.frames] == [page.grid.elements[2].name]
+    assert v.where.startswith("Photo 3 sur 8 · ")
+    v.setTemplate("two")  # The same photo stays first; the choice is kept.
+    assert [f["name"] for f in v.frames] == [e.name for e in page.grid.elements[2:4]]
+    assert v.where.startswith("Photos 3 et 4 sur 8") and page.settings.value("viewer/template") == "two"
+    assert all(f["image"].startswith("image://large/") for f in v.frames)
+    v.next()
+    assert [f["name"] for f in v.frames] == [e.name for e in page.grid.elements[4:6]]
+    assert v.frames[0]["current"] and not v.frames[1]["current"]
+    v.choose(v.frames[1]["path"])
+    v.close()  # Back to the grid, on the last photo seen.
+    assert not v.shown and page.grid.current == 5
+
+
+def test_the_big_view_checks_rates_and_trashes_and_moves_on(page):
+    v = page.viewer
+    first = page.grid.elements[0]
+    page.open_large(first.path)
+    v.toggleCurrent()  # Space.
+    assert first.path in page.library.selection and v.frames[0]["checked"]
+    v.trigger("more_stars", v.frames[0]["path"])
+    assert v.frames[0]["stars"] == 1
+    v.trashCurrent()  # Delete: the next one takes its place.
+    assert not page.library.get(first.path)
+    assert v.frames[0]["name"] == page.grid.elements[0].name
+    page.undo()  # It comes back, before; the page stays on the photo it shows.
+    assert v.where.startswith("Photo 2 sur 8") and len(page.grid.elements) == 8
+    assert v.counts.startswith("1 cochée")
+
+
+def test_under_a_photo_what_does_not_fit_goes_to_its_menu(page):
+    v = page.viewer
+    page.open_large(page.grid.elements[0].path)
+    path = v.frames[0]["path"]
+
+    def kinds(width):
+        return [(b["kind"], b.get("key", ""), b.get("text", "")) for b in v.buttons(path, 0, width)]
+    # As in the mockup: Cocher, the stars, the trash with its word, Retoucher, « … ».
+    assert kinds(700) == [("check", "", ""), ("verb", "more_stars", ""), ("verb", "trash", "Corbeille"),
+                          ("edit", "", ""), ("more", "", "")]
+    assert "large" not in [b.get("key") for b in v.buttons(path, 0, 700)]  # We are in it.
+    assert kinds(400) == [("check", "", ""), ("verb", "more_stars", ""), ("verb", "trash", ""),
+                          ("more", "", "")]
+    for width in (300, 400, 560, 700):
+        assert sum(b["width"] + 10 for b in v.buttons(path, 0, width)) <= max(width, 120 + 66 + 66)
+    assert v.menu(path, 400)[0]["text"] == "Retoucher…"
+    assert [m["text"] for m in v.menu(path, 230)][:5] == [
+        "Retoucher…", "Noter : 3 étoiles", "Noter : 2 étoiles", "Noter : 1 étoile", "Retirer la note"]
+
+
+def test_the_infos_panel_follows_the_current_photo(page):
+    v = page.viewer
+    page.open_large(page.grid.elements[0].path)
+    v.setTemplate("two")
+    if v.panel != "info":
+        v.togglePanel("info")
+    assert v.subject == page.grid.elements[0].name
+    assert [s["title"] for s in v.info][0] == "Fichier" and v.info[-1]["title"] == "Propriétés"
+    v.choose(v.frames[1]["path"])
+    assert v.subject == page.grid.elements[1].name
+    v.togglePanel("info")
+    assert v.info == [] and page.settings.value("viewer/panel") == ""
+
+
+def test_the_checked_photos_are_seen_large_with_the_last_template(page):
+    page.settings.setValue("viewer/template", "four")
+    for i in (1, 3, 5):
+        page.grid.mark(i)
+    page.actions.item("large").trigger()
+    assert page.viewer.title == "Photos cochées" and page.viewer.template == "four"
+    assert len([f for f in page.viewer.frames if not f["empty"]]) == 3

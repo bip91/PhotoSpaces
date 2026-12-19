@@ -102,7 +102,11 @@ class ActionItem(QObject):
         """On photo ``i`` of the grid, whatever the checks."""
         element = self._actions.page.grid.element(i)
         if element is not None:
-            self._actions.run(self._actions.invocation(self.spec), Target((element.path,), one=True))
+            self.trigger_on_path(element.path)
+
+    def trigger_on_path(self, path) -> None:
+        """On one photo, wherever it is shown (the big view), whatever the checks."""
+        self._actions.run(self._actions.invocation(self.spec), Target((path,), one=True))
 
 
 class Actions(QObject):
@@ -319,28 +323,37 @@ class Actions(QObject):
 
     @Slot(int, result="QVariantList")
     def photoMenu(self, i: int):
-        """« … » of one photo: the actions offered on a photo."""
+        """« … » of photo ``i`` of the grid: the actions offered on a photo."""
+        return self.menu_of(self.page.grid.element(i), self.page.grid.tile_width(i))
+
+    def menu_of(self, element, width: int, without: frozenset[str] = frozenset()) -> list[dict]:
+        """« … » of one photo, ``width`` pixels wide: what its bar has no
+        room for first, then the actions offered on a photo."""
         self.page.menus.start()
-        element = self.page.grid.element(i)
         if element is None:
             return []
         target = Target((element.path,), one=True)
         suggester = self.photo_suggester(element)
-        _, left_out = self._fitted(suggester, self.page.library.stars(element.path),
-                                   self.page.grid.tile_width(i))
+        _, left_out = self._fitted(suggester, self.page.library.stars(element.path), width, without)
         return [self._line(s, target=target) for s in suggester.for_photo(left_out)]
 
     @Slot(int, int, int, result="QVariantList")
     def bar(self, i: int, stars: int, width: int):
-        """The bar of photo ``i``, ``width`` pixels wide: its own verbs, by
-        its traits (in the trash: put back, see), each {key, icon,
-        width, tint, tip, side, showsState}; then « … » if its menu has
-        something. ``stars``: so QML asks again when they change."""
-        element = self.page.grid.element(i)
+        """The bar of photo ``i`` of the grid (see ``bar_of``). ``stars``: so
+        QML asks again when they change."""
+        return self.bar_of(self.page.grid.element(i), stars, width)
+
+    def bar_of(self, element, stars: int, width: int,
+               without: frozenset[str] = frozenset()) -> list[dict]:
+        """A photo's bar, ``width`` pixels wide: its own verbs, by its traits
+        (in the trash: put back, see), but those in ``without`` (the verb of
+        the presentation it is in: no « Voir en grand » in the big view),
+        each {key, icon, width, tint, tip, side, showsState}; then « … » if
+        its menu has something."""
         if element is None:
             return []
         suggester = self.photo_suggester(element)
-        buttons, left_out = self._fitted(suggester, stars, width)
+        buttons, left_out = self._fitted(suggester, stars, width, without)
         if left_out or suggester.for_photo():
             buttons.append(self._button("", "dots", "", "Autres actions sur cette photo", "right"))
         return buttons
@@ -350,11 +363,12 @@ class Actions(QObject):
         return {"key": key, "icon": icon, "tint": tint, "tip": tip, "side": side,
                 "width": BAR_BUTTON, "showsState": shows_state}
 
-    def _fitted(self, suggester, stars: int, width: int) -> tuple[list[dict], list[ActionSpec]]:
+    def _fitted(self, suggester, stars: int, width: int,
+                without: frozenset[str] = frozenset()) -> tuple[list[dict], list[ActionSpec]]:
         """The verbs of a photo's bar that fit in ``width``, and those left
         for « … »: the trash, the gap that keeps it apart, and « … » always;
         on the right, the last ones leave first (see large, then the stars)."""
-        left, right = suggester.for_bar()
+        left, right = ([s for s in side if s.id not in without] for side in suggester.for_bar())
         state = {"stars": stars}
 
         def buttons(specs, side):
