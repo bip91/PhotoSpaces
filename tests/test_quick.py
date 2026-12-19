@@ -260,9 +260,8 @@ def test_a_photos_bar_comes_from_its_traits(page):
     assert [(b["key"], b["side"]) for b in bar] == [
         ("trash", "left"), ("more_stars", "right"), ("large", "right"), ("", "right")]
     assert bar[1]["icon"] == "stars_2" and bar[1]["tint"] == "star"
-    # The button shows the rating: none is one star in dashes; more, wider.
-    widths = [page.actions.bar(index(page, "n0.jpg"), n, 400)[1]["aspect"] for n in range(4)]
-    assert widths[0] == widths[1] == 1.0 and widths[1] < widths[2] < widths[3]
+    # The button shows the rating, in its square: none is one star in dashes.
+    assert {page.actions.bar(index(page, "n0.jpg"), n, 400)[1]["width"] for n in range(4)} == {36}
     assert page.actions.bar(index(page, "n0.jpg"), 0, 400)[1]["icon"] == "stars_0"
 
 
@@ -273,14 +272,14 @@ def test_a_narrow_photo_s_bar_keeps_what_fits_the_rest_in_its_menu(page):
 
     def keys(stars, width):
         return [b["key"] for b in page.actions.bar(i, stars, width)]
-    assert keys(1, 139) == ["trash", "more_stars", ""]  # See large has left.
-    assert keys(3, 139) == ["trash", ""]  # Three stars do not fit either.
+    assert keys(3, 139) == ["trash", "more_stars", ""]  # See large has left.
+    assert keys(3, 110) == ["trash", ""]  # The stars too.
     assert keys(3, 400) == ["trash", "more_stars", "large", ""]
-    for width in (139, 175, 220, 400):
+    for width in (110, 139, 175, 400):
         bar = page.actions.bar(i, 3, width)
         assert 2 + sum(b["width"] for b in bar) + 24 + 2 <= max(width, 2 + 36 + 24 + 36 + 2)
 
-    page.grid.tile_width = lambda k: 139
+    page.grid.tile_width = lambda k: 110
     page.library.set_stars([page.grid.element(i).path], 3)
     menu = [m["text"] for m in page.actions.photoMenu(i)]
     assert menu[:5] == ["Noter ★★★ (3 étoiles)", "Noter ★★ (2 étoiles)", "Noter ★ (1 étoile)",

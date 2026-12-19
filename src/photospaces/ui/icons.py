@@ -39,29 +39,30 @@ def star(painter: QPainter, rect: QRectF, colour: QColor, filled: bool = True,
     painter.restore()
 
 
-_STAR = 0.82  # A star's size, as a part of the icon's height.
-_STEP = 0.8  # From one star to the next.
+# A rating in one square: (centre x, centre y, size) of each star, as parts
+# of the square's side. None: one star in dashes; two side by side; three in
+# a triangle.
+_STARS = (
+    ((0.5, 0.5, 0.9),),
+    ((0.5, 0.5, 0.9),),
+    ((0.26, 0.5, 0.52), (0.74, 0.5, 0.52)),
+    ((0.5, 0.27, 0.52), (0.24, 0.73, 0.52), (0.76, 0.73, 0.52)),
+)
 
 
 def _stars(n: int):
-    """A rating as an icon: n stars in a row; none, one star in dashes."""
+    """A rating as an icon: 1 to 3 stars in the same square; none, one star in dashes."""
     def draw(painter: QPainter, rect: QRectF, colour: QColor) -> None:
-        size = rect.height() * _STAR
-        top = rect.center().y() - size / 2
-        x = rect.center().x() - (size + rect.height() * _STEP * (max(n, 1) - 1)) / 2
-        for k in range(max(n, 1)):
-            star(painter, QRectF(x + k * rect.height() * _STEP, top, size, size), colour,
-                 filled=n > 0, dashed=n == 0)
-    draw.aspect = (_STAR + _STEP * (max(n, 1) - 1)) / _STAR  # Width / height.
+        side = min(rect.width(), rect.height())
+        x0, y0 = rect.center().x() - side / 2, rect.center().y() - side / 2
+        for cx, cy, size in _STARS[n]:
+            box = QRectF(x0 + (cx - size / 2) * side, y0 + (cy - size / 2) * side,
+                         size * side, size * side)
+            star(painter, box, colour, filled=n > 0, dashed=n == 0)
     return draw
 
 
 stars_0, stars_1, stars_2, stars_3 = (_stars(n) for n in range(4))
-
-
-def aspect(name: str) -> float:
-    """Width / height of an icon (wider than a square: several stars)."""
-    return getattr(globals().get(name), "aspect", 1.0)
 
 
 def trash(painter: QPainter, rect: QRectF, colour: QColor) -> None:

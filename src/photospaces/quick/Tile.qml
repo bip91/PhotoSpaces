@@ -192,7 +192,7 @@ Item {
         readonly property string colour: verb.tint ? colours[verb.tint] : "white"
         readonly property string tip: verb.tip
         onClicked: verb.key ? page.actions.item(verb.key).triggerOn(t.i) : tile.menu(t.i, bb)
-        width: verb.width; height: 36  // Several stars: wider.
+        width: verb.width; height: 36
         hoverEnabled: true
         focusPolicy: Qt.NoFocus
         ToolTip.visible: hovered
@@ -202,9 +202,9 @@ Item {
         contentItem: Item {
             Image {
                 anchors.centerIn: parent
-                width: Math.round(20 * bb.verb.aspect); height: 20
+                width: 20; height: 20
                 source: "image://icon/" + bb.glyph + "/" + bb.colour
-                sourceSize: Qt.size(Math.round(40 * bb.verb.aspect), 40)
+                sourceSize: Qt.size(40, 40)
             }
         }
     }
