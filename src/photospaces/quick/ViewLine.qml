@@ -9,7 +9,8 @@ Item {
     readonly property bool isEntry: data_.kind === "entry"
     readonly property bool chosen: isEntry && data_.key === page.currentKey
 
-    implicitHeight: data_.kind === "section" ? 40 : (data_.kind === "hint" ? hint.implicitHeight + 10 : 36)
+    readonly property int lineHeight: Math.max(36, page.fontSize * 2 + 4)
+    implicitHeight: data_.kind === "section" ? lineHeight + 4 : (data_.kind === "hint" ? hint.implicitHeight + 10 : lineHeight)
     height: implicitHeight
 
     Rectangle {

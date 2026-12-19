@@ -10,7 +10,7 @@ AbstractButton {
     property bool small: false
     property string tip: ""
     property string glyph: ""  // An icon before the word (ui/icons), if any.
-    implicitHeight: small ? 30 : Math.max(34, word.implicitHeight + 14)
+    implicitHeight: small ? Math.max(30, word.implicitHeight + 10) : Math.max(34, word.implicitHeight + 14)
     implicitWidth: content.implicitWidth + (small ? 20 : 28)
     hoverEnabled: true
     focusPolicy: Qt.TabFocus  // A click leaves the keyboard where it was (the grid).

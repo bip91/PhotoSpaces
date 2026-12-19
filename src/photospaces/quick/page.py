@@ -29,7 +29,9 @@ from photospaces.ui import style
 from photospaces.ui.controller import Controller
 from photospaces.ui.text import number, plural, short_date
 
-from .grid import GridModel
+from photospaces.core.displays import DISPLAYS
+
+from .grid import GRID_STEP, MAX_ROW_HEIGHT, MIN_ROW_HEIGHT, ROW_HEIGHT, GridModel
 from .providers import ThumbKeys
 
 FONT_SIZES = (14, 15, 16, 18, 20, 22)
@@ -60,6 +62,7 @@ class MainPage(QObject):
     stateChanged = Signal()  # Checks, marks, what the bar offers.
     undoChanged = Signal()
     fontSizeChanged = Signal()
+    displayChanged = Signal()
     progressChanged = Signal()
     # A question: token, kind (« name », « confirm », « message »), title,
     # text, detail, the yes button, the no button, the name proposed.
@@ -95,6 +98,7 @@ class MainPage(QObject):
         self._progress_timer.timeout.connect(self._show_progress)
         self.big_view = None
         self.action_history = self._load_action_history()
+        self._apply_sizes()
         self._connect()
         self.set_view(self.view)
 
@@ -941,6 +945,50 @@ class MainPage(QObject):
     def fontSize(self) -> int:
         return int(self.settings.value("font_size", DEFAULT_FONT_SIZE))
 
+    # -- the « Affichage » zone: text, photos' size, kind of display ----------------------
+
+    @Property(int, notify=displayChanged)
+    def photoSize(self) -> int:
+        """Height of a row of photos, in pixels."""
+        return self.grid.row_height
+
+    @Property(int, constant=True)
+    def photoSizeMin(self) -> int:
+        return MIN_ROW_HEIGHT
+
+    @Property(int, constant=True)
+    def photoSizeMax(self) -> int:
+        return MAX_ROW_HEIGHT
+
+    @Slot(int)
+    def setPhotoSize(self, height: int) -> None:
+        height = max(MIN_ROW_HEIGHT, min(MAX_ROW_HEIGHT, round(height / GRID_STEP) * GRID_STEP))
+        self.settings.setValue("display/photo_size", height)
+        self._apply_sizes()
+
+    @Slot(int)
+    def stepPhotoSize(self, step: int) -> None:
+        """Ctrl + wheel, Ctrl + / Ctrl −: one notch bigger or smaller."""
+        self.setPhotoSize(self.grid.row_height + step * GRID_STEP)
+
+    def _apply_sizes(self) -> None:
+        """The rows follow the photos' size and the text's (a day's card)."""
+        height = int(self.settings.value("display/photo_size", ROW_HEIGHT))
+        header = 64 + 2 * (self.fontSize - DEFAULT_FONT_SIZE)
+        if self.grid.set_sizes(height, header):
+            self.gridReset.emit(True)
+        self.displayChanged.emit()
+
+    @Property("QVariantList", constant=True)
+    def displays(self):
+        """The kinds of display there are (core/displays.DISPLAYS): the choice
+        shows only when there is more than one."""
+        return [{"key": d.key, "label": d.label} for d in DISPLAYS.values()]
+
+    @Property(str, notify=displayChanged)
+    def display(self) -> str:
+        return "grid"
+
     @Slot(int)
     def changeFontSize(self, step: int) -> None:
         current = self.fontSize
@@ -948,6 +996,7 @@ class MainPage(QObject):
         size = FONT_SIZES[max(0, min(len(FONT_SIZES) - 1, i + step))]
         self.settings.setValue("font_size", size)
         self.fontSizeChanged.emit()
+        self._apply_sizes()
         try:  # The Widgets viewer follows.
             from photospaces.ui.window import apply_font_size
             apply_font_size(size)
