@@ -16,7 +16,8 @@ def _pen(colour: QColor, width: float, round_join: bool = False) -> QPen:
     return pen
 
 
-def star(painter: QPainter, rect: QRectF, colour: QColor, filled: bool = True) -> None:
+def star(painter: QPainter, rect: QRectF, colour: QColor, filled: bool = True,
+         dashed: bool = False) -> None:
     centre = rect.center()
     outer = min(rect.width(), rect.height()) / 2
     inner = outer * 0.45
@@ -26,10 +27,41 @@ def star(painter: QPainter, rect: QRectF, colour: QColor, filled: bool = True) -
         angle = -math.pi / 2 + i * math.pi / 5
         points.append(QPointF(centre.x() + radius * math.cos(angle), centre.y() + radius * math.sin(angle)))
     painter.save()
-    painter.setPen(QPen(colour, 1.6))
-    painter.setBrush(colour if filled else Qt.BrushStyle.NoBrush)
-    painter.drawPolygon(QPolygonF(points))
+    if dashed:  # One dash an edge, a gap at each point: clear even at 20 px.
+        painter.setPen(_pen(colour, max(1.6, outer / 8)))
+        for k in range(10):
+            p, q = points[k], points[(k + 1) % 10]
+            painter.drawLine(p + (q - p) * 0.22, p + (q - p) * 0.78)
+    else:
+        painter.setPen(QPen(colour, 1.6))
+        painter.setBrush(colour if filled else Qt.BrushStyle.NoBrush)
+        painter.drawPolygon(QPolygonF(points))
     painter.restore()
+
+
+_STAR = 0.82  # A star's size, as a part of the icon's height.
+_STEP = 0.8  # From one star to the next.
+
+
+def _stars(n: int):
+    """A rating as an icon: n stars in a row; none, one star in dashes."""
+    def draw(painter: QPainter, rect: QRectF, colour: QColor) -> None:
+        size = rect.height() * _STAR
+        top = rect.center().y() - size / 2
+        x = rect.center().x() - (size + rect.height() * _STEP * (max(n, 1) - 1)) / 2
+        for k in range(max(n, 1)):
+            star(painter, QRectF(x + k * rect.height() * _STEP, top, size, size), colour,
+                 filled=n > 0, dashed=n == 0)
+    draw.aspect = (_STAR + _STEP * (max(n, 1) - 1)) / _STAR  # Width / height.
+    return draw
+
+
+stars_0, stars_1, stars_2, stars_3 = (_stars(n) for n in range(4))
+
+
+def aspect(name: str) -> float:
+    """Width / height of an icon (wider than a square: several stars)."""
+    return getattr(globals().get(name), "aspect", 1.0)
 
 
 def trash(painter: QPainter, rect: QRectF, colour: QColor) -> None:

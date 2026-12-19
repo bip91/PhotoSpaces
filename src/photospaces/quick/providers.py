@@ -70,17 +70,16 @@ class Icons(QQuickImageProvider):
     def requestPixmap(self, id_, size, requested):
         name, _, colour = id_.partition("/")
         side = 56
-        pixmap = QPixmap(side, side)
+        width = round(side * icons.aspect(name))
+        pixmap = QPixmap(width, side)
         pixmap.fill(Qt.GlobalColor.transparent)
         draw = getattr(icons, name, None)
-        if name == "star_outline":  # The ★ of a photo that is not a favourite yet.
-            draw = lambda painter, rect, colour: icons.star(painter, rect, colour, False)  # noqa: E731
         if draw is not None:
             painter = QPainter(pixmap)
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-            draw(painter, QRectF(2, 2, side - 4, side - 4), QColor(colour or style.TEXT))
+            draw(painter, QRectF(2, 2, width - 4, side - 4), QColor(colour or style.TEXT))
             painter.end()
         if size is not None:
-            size.setWidth(side)
+            size.setWidth(width)
             size.setHeight(side)
         return pixmap

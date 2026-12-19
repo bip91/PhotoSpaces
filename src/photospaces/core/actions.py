@@ -201,10 +201,11 @@ ACTIONS: list[ActionSpec] = [
                ("note", "etoile", "etoiles", "prefere", "favori", "favoris", "aime", "coeur"),
                trait="Rateable", values=_ratings, run=lambda h, t, a: h.set_stars(t.paths, int(a)),
                word="Noter", icon="favorite", tip="Donner de 0 à 3 étoiles aux photos cochées"),
-    # The star of a photo's bar: one more each click, after three back to none.
+    # The stars of a photo's bar show its rating (none: one star in dashes);
+    # a click gives one more, after three back to none.
     ActionSpec("more_stars", "Une étoile de plus", "Ranger", menus=(), trait="Rateable", bar="right",
                bar_order=1,
-               bar_icon=lambda state: "star" if state.get("stars") else "star_outline", tint="star",
+               bar_icon=lambda state: f"stars_{state.get('stars', 0)}", tint="star",
                run=lambda h, t, a: h.more_stars(t.paths), icon="favorite",
                tip="Un clic : une étoile de plus ; après trois, plus d'étoile"),
     ActionSpec("album_add", "Ajouter à un album…", "Ranger", ("mettre", "ranger", "album"),
