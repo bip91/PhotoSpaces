@@ -65,7 +65,17 @@ Seule référence du vocabulaire de PhotoSpaces : les autres documents et le cod
 | Expression ⚠ | `Expression` (`All`, `Any`, `Not`) ; `Query` : la forme canonique de la barre | `query` (`filter`/`exclude`) | la recherche | arbre de conditions : ET, OU, Sauf, parenthèses ; la barre d'étiquettes en est la forme canonique |
 | Origine | `Origin` (`Projection`, `Fact`, `Computed`) | à proposer | — | d'où vient la valeur d'un attribut : lue sur l'élément, fait de l'univers, ou calculée depuis le fichier (en arrière-plan, gardée dans le cache jetable) ; à ne pas confondre avec la provenance d'un trait |
 | Niveau | — | à proposer | « Année », « Mois », « Jour » | degré d'un attribut hiérarchique (date, chemin, sujet) |
-| Regroupement | `group_by_day` (à généraliser) | exploration par attribut | « Regrouper par » | partage d'une vue par les valeurs d'un attribut à un niveau ; chaque groupe est une condition |
+| Regroupement | `Grouping`, `Group` (`by_day`, `grouping`) | exploration par attribut | « Regrouper par » | partage d'une vue par les valeurs d'un attribut à un niveau ; chaque groupe est une condition |
+
+## Montrer (A15, à valider)
+
+| Terme | Code | openspaces | Interface | Définition |
+|---|---|---|---|---|
+| Visualiseur | — | — | « Voir en grand », « Diaporama » | une manière de parcourir une suite page par page : une suite, un gabarit, une présentation |
+| Suite | à venir (`core/viewers.py`) | — | — | ce qu'on parcourt : une vue ou les photos cochées, dans leur ordre, découpées par leur regroupement ; une position courante |
+| Gabarit ⚠ | `ViewTemplate`, à venir `Template` | gabarit de vue | « 1 · 2 · 4 », plus tard à nommer | une page à cadres ; méta-objet, partageable ; les gabarits de base sont dans le code |
+| Cadre | à venir | — | — | une place d'un gabarit : un aperçu (rôle, proportions, entier ou rogné), un texte (un attribut ou saisi), le titre d'un groupe |
+| Présentation | à venir | rendu | — | sur quoi et comment on avance : interactive (flèches), passive (temps), fixe (PDF, impression, Web) |
 
 ## Le physique
 
