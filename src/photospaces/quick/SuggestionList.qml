@@ -24,7 +24,7 @@ Rectangle {
         anchors.fill: parent
         anchors.margins: 5
         clip: true
-        model: page.suggestions
+        model: page.suggestions.lines
         currentIndex: 0
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar {}
@@ -51,7 +51,7 @@ Rectangle {
                     width: Math.max(0, parent.width - label.width - 12)
                     visible: text !== "" && width > 30
                     color: colours.muted
-                    font.pixelSize: page.fontSize - 2
+                    font.pixelSize: page.display.fontSize - 2
                 }
             }
             Txt {
@@ -60,7 +60,7 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 text: modelData.count
                 color: colours.muted
-                font.pixelSize: page.fontSize - 2
+                font.pixelSize: page.display.fontSize - 2
             }
             MouseArea {
                 anchors.fill: parent

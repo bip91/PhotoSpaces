@@ -9,8 +9,8 @@ Rectangle {
     id: bar
     property SuggestionList suggestions
     property alias actionInput: what
-    readonly property bool listShown: page.suggestionsFor === "action"
-    readonly property bool some: page.checkedCount > 0
+    readonly property bool listShown: page.suggestions.mode === "action"
+    readonly property bool some: page.checks.count > 0
 
     color: colours.panel
     implicitHeight: content.implicitHeight + 22
@@ -28,18 +28,18 @@ Rectangle {
             Layout.fillWidth: false  // A layout in a layout stretches by default.
             Layout.alignment: Qt.AlignTop
             spacing: 2
-            Txt { text: page.checkedText; font.pixelSize: page.fontSize; font.weight: Font.Bold
+            Txt { text: page.checks.text; font.pixelSize: page.display.fontSize; font.weight: Font.Bold
                   Layout.fillWidth: true }
             RowLayout {
-                visible: page.outsideText !== ""
+                visible: page.checks.outsideText !== ""
                 spacing: 8
-                Txt { text: page.outsideText; color: colours.warning_text; font.pixelSize: page.fontSize - 2 }
+                Txt { text: page.checks.outsideText; color: colours.warning_text; font.pixelSize: page.display.fontSize - 2 }
                 Txt {
                     visible: !page.trashMode
                     text: "les voir"
                     color: colours.accent
                     font.underline: true
-                    font.pixelSize: page.fontSize - 2
+                    font.pixelSize: page.display.fontSize - 2
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                                 onClicked: page.showChecked() }
                 }
@@ -47,10 +47,10 @@ Rectangle {
             // The tools of the checks; in the trash, putting everything back.
             RowLayout {
                 spacing: 2
-                ActionTool { verb: actions.item("check_all") }
-                ActionTool { verb: actions.item("invert") }
-                ActionTool { verb: actions.item("clear") }
-                ActionTool { verb: actions.item("restore") }
+                ActionTool { verb: page.actions.item("check_all") }
+                ActionTool { verb: page.actions.item("invert") }
+                ActionTool { verb: page.actions.item("clear") }
+                ActionTool { verb: page.actions.item("restore") }
             }
         }
         Rectangle { Layout.fillHeight: true; Layout.preferredWidth: 1; color: colours.border }
@@ -74,27 +74,27 @@ Rectangle {
                         TextField {
                             id: what
                             Layout.fillWidth: true
-                            font.family: "Inter"; font.pixelSize: page.fontSize - 1
+                            font.family: "Inter"; font.pixelSize: page.display.fontSize - 1
                             color: colours.text
                             placeholderText: "Que faire ? Tapez : album, corbeille, grand…"
                             placeholderTextColor: colours.muted
                             selectByMouse: true
                             background: null
                             Accessible.name: "Que faire ?"
-                            onTextEdited: page.actionTyped(text, false)
-                            onPressed: if (!bar.listShown) page.actionTyped(text, true)
-                            onActiveFocusChanged: if (!activeFocus && bar.listShown) page.hideSuggestions()
+                            onTextEdited: page.actions.typed(text, false)
+                            onPressed: if (!bar.listShown) page.actions.typed(text, true)
+                            onActiveFocusChanged: if (!activeFocus && bar.listShown) page.suggestions.hide()
                             Keys.onPressed: (event) => {
                                 if (event.key === Qt.Key_Down || event.key === Qt.Key_Up) {
                                     if (bar.listShown) bar.suggestions.move(event.key === Qt.Key_Down ? 1 : -1)
-                                    else page.actionTyped(text, true)
+                                    else page.actions.typed(text, true)
                                     event.accepted = true
                                 } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                                     if (bar.listShown && bar.suggestions.currentIndex >= 0)
-                                        text = page.chooseSuggestion(bar.suggestions.currentIndex)
+                                        text = page.suggestions.choose(bar.suggestions.currentIndex)
                                     event.accepted = true
                                 } else if (event.key === Qt.Key_Escape) {
-                                    if (bar.listShown) page.hideSuggestions(); else text = ""
+                                    if (bar.listShown) page.suggestions.hide(); else text = ""
                                     event.accepted = true
                                 }
                             }
@@ -110,10 +110,10 @@ Rectangle {
                         id: repeatButton
                         width: Math.min(implicitWidth, 320)
                         implicitHeight: 38
-                        text: page.repeatText
-                        enabled: page.canRepeat
-                        tip: page.repeatTooltip
-                        onClicked: page.repeat()
+                        text: page.actions.repeatText
+                        enabled: page.actions.canRepeat
+                        tip: page.actions.repeatTip
+                        onClicked: page.actions.repeat()
                     }
                     Btn {
                         id: repeatArrow
@@ -121,33 +121,33 @@ Rectangle {
                         implicitWidth: 30
                         text: "▾"
                         tip: "Les autres actions récentes"
-                        onClicked: repeatMenu.show(page.repeatMenu(), repeatArrow, true)
+                        onClicked: repeatMenu.show(page.actions.repeatMenu(), repeatArrow, true)
                         MenuPopup { id: repeatMenu }
                     }
                 }
             }
             RowLayout {
                 spacing: 2
-                ActionTool { verb: actions.item("large") }
-                ActionTool { verb: actions.item(page.allFavorite ? "unfavorite" : "favorite") }
+                ActionTool { verb: page.actions.item("large") }
+                ActionTool { verb: page.actions.item(page.checks.allFavorite ? "unfavorite" : "favorite") }
                 Tool {
                     id: albumTool
                     visible: !page.trashMode; enabled: bar.some
                     text: "Album ▾"; glyph: "album"
                     tip: "Ajouter les photos cochées à un album, ou en créer un"
-                    onClicked: albumMenu.show(page.albumMenu(), albumTool, true)
+                    onClicked: albumMenu.show(page.actions.albumMenu(), albumTool, true)
                     MenuPopup { id: albumMenu }
                 }
-                ActionTool { verb: actions.item("album_remove") }
+                ActionTool { verb: page.actions.item("album_remove") }
                 Tool {
                     id: moreTool
                     text: "Autres ▾"; glyph: "dots"; tip: "Toutes les actions, par thème"
-                    onClicked: moreMenu.show(page.allActionsMenu(), moreTool, true)
+                    onClicked: moreMenu.show(page.actions.allMenu(), moreTool, true)
                     MenuPopup { id: moreMenu; menuWidth: 400 }
                 }
                 Item { Layout.fillWidth: true }
-                ActionTool { verb: actions.item("trash"); tint: colours.trash_dark }
-                ActionTool { verb: actions.item("empty_trash"); tint: colours.trash_dark }
+                ActionTool { verb: page.actions.item("trash"); tint: colours.trash_dark }
+                ActionTool { verb: page.actions.item("empty_trash"); tint: colours.trash_dark }
             }
         }
     }

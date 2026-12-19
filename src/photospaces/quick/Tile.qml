@@ -45,7 +45,7 @@ Item {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 text: t.name
-                font.pixelSize: page.fontSize - 3
+                font.pixelSize: page.display.fontSize - 3
                 color: colours.muted
                 visible: !t.current
             }
@@ -73,7 +73,7 @@ Item {
                 anchors.fill: parent
                 anchors.leftMargin: 10; anchors.rightMargin: 10
                 text: t.name
-                color: "white"; font.pixelSize: page.fontSize - 3
+                color: "white"; font.pixelSize: page.display.fontSize - 3
             }
         }
     }
@@ -93,7 +93,7 @@ Item {
                 BarButton {
                     glyph: page.trashMode ? "restore_arrow" : "trash"
                     tip: page.trashMode ? "Remettre à sa place" : "Mettre à la corbeille"
-                    onClicked: actions.item(page.trashMode ? "restore" : "trash").triggerOn(t.i)
+                    onClicked: page.actions.item(page.trashMode ? "restore" : "trash").triggerOn(t.i)
                 }
             }
             Row {
@@ -103,9 +103,9 @@ Item {
                     visible: !page.trashMode
                     glyph: t.favorite ? "star" : "star_outline"; colour: colours.star
                     tip: "Préférée"
-                    onClicked: actions.item(t.favorite ? "unfavorite" : "favorite").triggerOn(t.i)
+                    onClicked: page.actions.item(t.favorite ? "unfavorite" : "favorite").triggerOn(t.i)
                 }
-                BarButton { glyph: "expand"; tip: "Voir en grand"; onClicked: actions.item("large").triggerOn(t.i) }
+                BarButton { glyph: "expand"; tip: "Voir en grand"; onClicked: page.actions.item("large").triggerOn(t.i) }
                 BarButton {
                     id: more
                     visible: !page.trashMode

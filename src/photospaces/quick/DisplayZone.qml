@@ -7,8 +7,8 @@ import QtQuick.Layouts
 RowLayout {
     spacing: 6
 
-    Btn { text: "A−"; quiet: true; tip: "Texte plus petit"; onClicked: page.changeFontSize(-1) }
-    Btn { text: "A+"; quiet: true; tip: "Texte plus grand"; onClicked: page.changeFontSize(1) }
+    Btn { text: "A−"; quiet: true; tip: "Texte plus petit"; onClicked: page.display.changeFontSize(-1) }
+    Btn { text: "A+"; quiet: true; tip: "Texte plus grand"; onClicked: page.display.changeFontSize(1) }
 
     Rectangle { Layout.preferredWidth: 1; Layout.preferredHeight: 24; color: colours.border
                 Layout.leftMargin: 6; Layout.rightMargin: 6 }
@@ -18,16 +18,16 @@ RowLayout {
         width: 12; height: 10; radius: 2
         color: "transparent"; border.color: colours.muted; border.width: 1.5
         MouseArea { anchors.fill: parent; anchors.margins: -8; cursorShape: Qt.PointingHandCursor
-                    onClicked: page.stepPhotoSize(-1) }
+                    onClicked: page.display.stepPhotoSize(-1) }
     }
     Slider {
         id: size
         Layout.preferredWidth: 120
-        from: page.photoSizeMin; to: page.photoSizeMax; stepSize: 20
+        from: page.display.photoSizeMin; to: page.display.photoSizeMax; stepSize: 20
         snapMode: Slider.SnapAlways
-        value: page.photoSize
+        value: page.display.photoSize
         focusPolicy: Qt.NoFocus
-        onMoved: page.setPhotoSize(value)
+        onMoved: page.display.setPhotoSize(value)
         hoverEnabled: true
         ToolTip.visible: hovered || pressed
         ToolTip.text: "Taille des photos (Ctrl + molette)"
@@ -52,20 +52,20 @@ RowLayout {
         width: 20; height: 16; radius: 3
         color: "transparent"; border.color: colours.muted; border.width: 1.5
         MouseArea { anchors.fill: parent; anchors.margins: -6; cursorShape: Qt.PointingHandCursor
-                    onClicked: page.stepPhotoSize(1) }
+                    onClicked: page.display.stepPhotoSize(1) }
     }
 
     // The kind of display: grid, band, list… when there is a choice.
     Row {
-        visible: page.displays.length > 1
+        visible: page.display.kinds.length > 1
         Layout.leftMargin: 8
         spacing: 0
         Repeater {
-            model: page.displays
+            model: page.display.kinds
             delegate: Btn {
                 small: true
                 text: modelData.label
-                primary: modelData.key === page.display
+                primary: modelData.key === page.display.kind
             }
         }
     }

@@ -15,7 +15,7 @@ ApplicationWindow {
     title: "Photothèque"
     color: colours.background
     font.family: "Inter"
-    font.pixelSize: page.fontSize - 1
+    font.pixelSize: page.display.fontSize - 1
 
     ColumnLayout {
         anchors.fill: parent
@@ -33,7 +33,7 @@ ApplicationWindow {
                 spacing: 12
                 Txt {
                     text: "Photothèque"
-                    font.pixelSize: page.fontSize + 2; font.weight: Font.Bold
+                    font.pixelSize: page.display.fontSize + 2; font.weight: Font.Bold
                     Layout.preferredWidth: 230  // Above the column of views.
                 }
                 SearchBar {
@@ -44,7 +44,7 @@ ApplicationWindow {
                 Btn {
                     text: "Annuler"
                     enabled: page.canUndo
-                    tip: page.undoTooltip
+                    tip: page.undoTip
                     Accessible.name: "Annuler la dernière action"
                     onClicked: page.undo()
                 }
@@ -56,22 +56,22 @@ ApplicationWindow {
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 34
-            visible: page.progressShown
+            visible: page.progress.shown
             color: colours.accent_light
             RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: 22; anchors.rightMargin: 20
                 spacing: 14
-                Txt { text: page.progressText; color: colours.muted; font.pixelSize: page.fontSize - 2 }
+                Txt { text: page.progress.text; color: colours.muted; font.pixelSize: page.display.fontSize - 2 }
                 ProgressBar {
                     Layout.fillWidth: true
                     from: 0; to: 1
-                    value: Math.max(page.progressValue, 0)
-                    indeterminate: page.progressValue < 0
+                    value: Math.max(page.progress.value, 0)
+                    indeterminate: page.progress.value < 0
                 }
                 Txt {
-                    text: page.progressValue >= 0 ? Math.floor(page.progressValue * 100) + " %" : ""
-                    color: colours.muted; font.pixelSize: page.fontSize - 2
+                    text: page.progress.value >= 0 ? Math.floor(page.progress.value * 100) + " %" : ""
+                    color: colours.muted; font.pixelSize: page.display.fontSize - 2
                     Layout.preferredWidth: 48
                     horizontalAlignment: Text.AlignRight
                 }
@@ -100,7 +100,7 @@ ApplicationWindow {
                             horizontalAlignment: Text.AlignHCenter
                             text: "Pour commencer, choisissez le dossier où sont vos photos.\n"
                                   + "Elles restent où elles sont : rien n'est copié ni modifié."
-                            font.pixelSize: page.fontSize + 1
+                            font.pixelSize: page.display.fontSize + 1
                         }
                         Btn {
                             Layout.alignment: Qt.AlignHCenter
@@ -117,7 +117,7 @@ ApplicationWindow {
                         horizontalAlignment: Text.AlignHCenter
                         text: page.nothingText
                         color: colours.muted
-                        font.pixelSize: page.fontSize + 1
+                        font.pixelSize: page.display.fontSize + 1
                     }
                 }
                 PhotoGrid { id: grid }
@@ -134,7 +134,7 @@ ApplicationWindow {
     // -- lists while typing, above everything ---------------------------------
     SuggestionList {
         id: searchList
-        visible: page.suggestionsFor === "search" && count > 0
+        visible: page.suggestions.mode === "search" && count > 0
         z: 10
         // Worked out again when the layout moves the bar.
         readonly property point at: { search.x; search.width; win.width; win.height
@@ -142,27 +142,30 @@ ApplicationWindow {
         x: at.x
         y: at.y
         width: Math.min(Math.max(search.width * 0.6, 440), search.width)
-        onChosen: (i) => { search.input.text = page.chooseSuggestion(i); search.input.forceActiveFocus() }
+        onChosen: (i) => { search.input.text = page.suggestions.choose(i); search.input.forceActiveFocus() }
     }
     SuggestionList {
         id: actionList
-        visible: page.suggestionsFor === "action" && count > 0
+        visible: page.suggestions.mode === "action" && count > 0
         z: 10
         readonly property point at: { bottom.y; bottom.width; win.width; height
                                       return bottom.actionInput.mapToItem(win.contentItem, -30, -height - 8) }
         x: at.x
         y: at.y
         width: 480
-        onChosen: (i) => { bottom.actionInput.text = page.chooseSuggestion(i) }
+        onChosen: (i) => { bottom.actionInput.text = page.suggestions.choose(i) }
     }
 
     // -- questions, folders, keys -----------------------------------------------
     AskDialog { id: ask }
     Connections {
-        target: page
+        target: page.questions
         function onAsk(token, kind, title, text, detail, yes, no, value) {
             ask.ask(token, kind, title, text, detail, yes, no, value)
         }
+    }
+    Connections {
+        target: page
         function onFolderDialog(start) { folders.currentFolder = start; folders.open() }
     }
     FolderDialog {
@@ -173,8 +176,8 @@ ApplicationWindow {
 
     Shortcut { sequences: [StandardKey.Undo]; context: Qt.ApplicationShortcut; onActivated: page.undo() }
     Shortcut { sequences: [StandardKey.Redo]; context: Qt.ApplicationShortcut; onActivated: page.redo() }
-    Shortcut { sequences: [StandardKey.ZoomIn, "Ctrl+="]; onActivated: page.stepPhotoSize(1) }
-    Shortcut { sequences: [StandardKey.ZoomOut]; onActivated: page.stepPhotoSize(-1) }
+    Shortcut { sequences: [StandardKey.ZoomIn, "Ctrl+="]; onActivated: page.display.stepPhotoSize(1) }
+    Shortcut { sequences: [StandardKey.ZoomOut]; onActivated: page.display.stepPhotoSize(-1) }
     Shortcut {
         sequence: "Ctrl+K"
         context: Qt.ApplicationShortcut

@@ -46,7 +46,7 @@ AbstractButton {
                 id: word
                 anchors.verticalCenter: parent.verticalCenter
                 text: b.text
-                font.pixelSize: page.fontSize - (b.small ? 3 : 2)
+                font.pixelSize: page.display.fontSize - (b.small ? 3 : 2)
                 font.weight: b.primary || b.danger ? Font.DemiBold : Font.Medium
                 color: b.primary ? "white" : (b.danger ? colours.trash_dark : (b.quiet ? colours.muted : colours.text))
             }

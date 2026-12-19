@@ -31,7 +31,8 @@ from photospaces.core.index import Index  # noqa: E402
 from photospaces.ui import style  # noqa: E402
 from photospaces.ui.gcguard import MainThreadGarbageCollector  # noqa: E402
 
-from .page import DEFAULT_FONT_SIZE, MainPage  # noqa: E402
+from .display import DEFAULT_FONT_SIZE  # noqa: E402
+from .page import MainPage  # noqa: E402
 from .providers import Icons, Thumbnails, ThumbKeys  # noqa: E402
 
 HERE = Path(__file__).parent
@@ -44,7 +45,6 @@ def load(page: MainPage, keys: ThumbKeys, cache: ThumbnailCache, synthetic: bool
     engine.addImageProvider("icon", Icons())
     context = engine.rootContext()
     context.setContextProperty("page", page)
-    context.setContextProperty("actions", page.actions)
     context.setContextProperty("colours", {
         k.lower(): v for k, v in vars(style).items() if isinstance(v, str) and v.startswith("#")})
     engine.load(QUrl.fromLocalFile(str(HERE / "Main.qml")))
@@ -182,14 +182,14 @@ def main(argv: list[str] | None = None) -> int:
                 while library.register_identities(root, 2000):
                     pass
         page.refresh(keep_position=False)
-        page._rebuild_column()
+        page.column.rebuild()
     elif not apart:
         page.restore_folders()
         for folder in args.folders:  # « photospaces ~/Images »
             page.open_folder(folder.expanduser())
     else:
         page.refresh(keep_position=False)
-        page._rebuild_column()
+        page.column.rebuild()
     timings[f"bibliothèque ({len(library.elements())} éléments, ms)"] = (time.perf_counter() - t) * 1000
 
     engine = load(page, keys, cache, bool(args.synthetic))

@@ -29,7 +29,7 @@ Popup {
     modal: true
     focus: true
     closePolicy: Popup.CloseOnEscape
-    onClosed: if (token) { const t = token; token = 0; page.answer(t, false, "") }
+    onClosed: if (token) { const t = token; token = 0; page.questions.answer(t, false, "") }
     padding: 24
     width: Math.min(520, parent.width - 40)
     background: Rectangle { color: colours.panel; radius: 14; border.color: colours.border_strong }
@@ -37,7 +37,7 @@ Popup {
 
     contentItem: ColumnLayout {
         spacing: 12
-        Txt { text: dialog.title_; font.pixelSize: page.fontSize + 2; font.weight: Font.Bold
+        Txt { text: dialog.title_; font.pixelSize: page.display.fontSize + 2; font.weight: Font.Bold
               Layout.fillWidth: true }
         Txt { text: dialog.text_; wrapMode: Text.WordWrap; Layout.fillWidth: true; elide: Text.ElideNone }
         Txt {
@@ -48,7 +48,7 @@ Popup {
             id: name
             visible: dialog.kind === "name"
             Layout.fillWidth: true
-            font.family: "Inter"; font.pixelSize: page.fontSize - 1
+            font.family: "Inter"; font.pixelSize: page.display.fontSize - 1
             selectByMouse: true
             background: Rectangle {
                 radius: 8; color: colours.panel
@@ -57,7 +57,7 @@ Popup {
                 implicitHeight: 40
             }
             leftPadding: 10
-            onAccepted: if (text.trim() !== "") { const t = dialog.token; dialog.token = 0; dialog.close(); page.answer(t, true, text) }
+            onAccepted: if (text.trim() !== "") { const t = dialog.token; dialog.token = 0; dialog.close(); page.questions.answer(t, true, text) }
         }
         RowLayout {
             Layout.topMargin: 8
@@ -76,7 +76,7 @@ Popup {
                 primary: dialog.kind !== "confirm"
                 danger: dialog.kind === "confirm"
                 enabled: dialog.kind !== "name" || name.text.trim() !== ""
-                onClicked: { const t = dialog.token; dialog.token = 0; dialog.close(); page.answer(t, true, name.text) }
+                onClicked: { const t = dialog.token; dialog.token = 0; dialog.close(); page.questions.answer(t, true, name.text) }
                 Keys.onReturnPressed: clicked()
             }
         }

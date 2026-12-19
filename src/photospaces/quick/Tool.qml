@@ -32,7 +32,7 @@ AbstractButton {
             id: word
             anchors.horizontalCenter: parent.horizontalCenter
             text: t.text
-            font.pixelSize: page.fontSize - 2
+            font.pixelSize: page.display.fontSize - 2
             font.weight: Font.Medium
             color: t.tint
         }
