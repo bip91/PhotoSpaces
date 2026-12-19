@@ -40,8 +40,26 @@ KIND_LABELS_FR = {Kind.PHOTO: "Photos", Kind.VIDEO: "Vidéos", Kind.OTHER: "Autr
 _fold = fold  # Kept for the modules that use it.
 
 
+class BaseCriterion:
+    """What every criterion can be asked, so nobody tests its type: most do
+    not follow a collection; those that do (CollectionCriterion, and an
+    exclusion of one) change with it."""
+
+    __slots__ = ()
+    follows_collections = False  # Its photos or its name come from a collection.
+
+    def bound(self, members: Callable[[str], frozenset[Path]]):
+        """Ready to match: the photos of its collection filled in."""
+        return self
+
+    def followed(self, collections):
+        """After a change of the collections (``collections.get(id)``): renamed,
+        or None if its collection is gone."""
+        return self
+
+
 @dataclass(frozen=True, slots=True)
-class NameCriterion:
+class NameCriterion(BaseCriterion):
     text: str
     folded: str = field(init=False, repr=False, compare=False)
     family = Family.NAME
@@ -58,7 +76,7 @@ class NameCriterion:
 
 
 @dataclass(frozen=True, slots=True)
-class DateCriterion:
+class DateCriterion(BaseCriterion):
     start: date
     end: date  # Inclusive.
     text: str
@@ -88,7 +106,7 @@ class DateCriterion:
 
 
 @dataclass(frozen=True, slots=True)
-class FolderCriterion:
+class FolderCriterion(BaseCriterion):
     folder: Path
     family = Family.FOLDER
 
@@ -101,7 +119,7 @@ class FolderCriterion:
 
 
 @dataclass(frozen=True)
-class CollectionCriterion:
+class CollectionCriterion(BaseCriterion):
     """In an album, or found by a rule. Its photos change with the
     collection, so a query is ``bind``-ed to the library before use."""
 
@@ -110,9 +128,19 @@ class CollectionCriterion:
     is_album: bool = field(default=True, compare=False)
     members: frozenset[Path] = field(default=frozenset(), compare=False, repr=False)
     family = Family.COLLECTION
+    follows_collections = True
 
     def matches(self, element: Element) -> bool:
         return element.path in self.members
+
+    def bound(self, members: Callable[[str], frozenset[Path]]) -> CollectionCriterion:
+        return replace(self, members=members(self.collection_id))
+
+    def followed(self, collections) -> CollectionCriterion | None:
+        collection = collections.get(self.collection_id)
+        if collection is None:
+            return None
+        return CollectionCriterion(collection.id, collection.name, collection.is_album)
 
     @property
     def label(self) -> str:
@@ -120,7 +148,7 @@ class CollectionCriterion:
 
 
 @dataclass(frozen=True, slots=True)
-class KindCriterion:
+class KindCriterion(BaseCriterion):
     kind: Kind
     family = Family.KIND
 
@@ -133,7 +161,7 @@ class KindCriterion:
 
 
 @dataclass(frozen=True, slots=True)
-class NotCriterion:
+class NotCriterion(BaseCriterion):
     """« Sauf … »: leaves out what the inner criterion matches."""
 
     inner: NameCriterion | DateCriterion | FolderCriterion | KindCriterion | ExtensionCriterion
@@ -144,13 +172,24 @@ class NotCriterion:
         return self.inner.matches(element)
 
     @property
+    def follows_collections(self) -> bool:
+        return self.inner.follows_collections
+
+    def bound(self, members: Callable[[str], frozenset[Path]]) -> NotCriterion:
+        return NotCriterion(self.inner.bound(members))
+
+    def followed(self, collections) -> NotCriterion | None:
+        inner = self.inner.followed(collections)
+        return NotCriterion(inner) if inner is not None else None
+
+    @property
     def label(self) -> str:
         label = self.inner.label
         return f"Sauf {label[0].lower()}{label[1:]}"
 
 
 @dataclass(frozen=True, slots=True)
-class ExtensionCriterion:
+class ExtensionCriterion(BaseCriterion):
     """A file type by its extension (« .heic »). Same family as « Photos »,
     « Vidéos »: one or the other is enough."""
 
@@ -190,17 +229,24 @@ class Query:
         """The cross on a tag: removes the criterion, destroys nothing."""
         return Query(tuple(c for c in self.criteria if c != criterion))
 
+    @property
+    def follows_collections(self) -> bool:
+        """Some criterion changes with a collection (its photos, its name)."""
+        return any(c.follows_collections for c in self.criteria)
+
     def bind(self, members: Callable[[str], frozenset[Path]]) -> Query:
         """Fill in the photos of each collection criterion (``members(id)``)."""
-        def bound(criterion):
-            if isinstance(criterion, CollectionCriterion):
-                return replace(criterion, members=members(criterion.collection_id))
-            if isinstance(criterion, NotCriterion):
-                return NotCriterion(bound(criterion.inner))
-            return criterion
-        if not any(isinstance(c, (CollectionCriterion, NotCriterion)) for c in self.criteria):
+        if not self.follows_collections:
             return self
-        return Query(tuple(bound(c) for c in self.criteria))
+        return Query(tuple(c.bound(members) for c in self.criteria))
+
+    def followed(self, collections) -> Query:
+        """After a change of the collections: their tags renamed, those of
+        deleted collections gone (``collections.get(id)``)."""
+        if not self.follows_collections:
+            return self
+        return Query(tuple(c for c in (c.followed(collections) for c in self.criteria)
+                           if c is not None))
 
     def matches(self, element: Element) -> bool:
         return self.predicate()(element)
@@ -212,8 +258,8 @@ class Query:
         families: dict[Family, list] = {}
         excluded = []
         for criterion in self.criteria:
-            if isinstance(criterion, NotCriterion):
-                excluded.append(criterion.inner.matches)
+            if criterion.family is Family.EXCLUDE:  # « Sauf … »: matches what it leaves out.
+                excluded.append(criterion.matches)
             else:
                 families.setdefault(criterion.family, []).append(criterion.matches)
         groups = list(families.values())

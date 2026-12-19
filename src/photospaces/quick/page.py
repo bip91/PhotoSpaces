@@ -256,13 +256,10 @@ class MainPage(QObject):
 
     def _collections_changed(self) -> None:
         self._search.forget()
-        query = self._current_collection_tags()
-        if query is not None:
-            self.query = query
+        if self.query.follows_collections:  # Renamed, gone, or other photos now.
+            self.query = self.query.followed(self.library.collections)
             self.searchChanged.emit()
             self.refresh()
-        elif any(isinstance(c, (CollectionCriterion, NotCriterion)) for c in self.query.criteria):
-            self.refresh()  # An album in the search gained or lost photos.
         if self.view.source.collection_id is not None:
             collection = self.collection_of(self.view)
             if collection is None:  # Deleted.
@@ -273,27 +270,6 @@ class MainPage(QObject):
             self.refresh()
         self._column.rebuild()
         self.stateChanged.emit()
-
-    def _current_collection_tags(self) -> Query | None:
-        """The query with collection tags renamed, and those of deleted
-        collections gone; None if nothing changes."""
-        store = self.library.collections
-
-        def updated(criterion):
-            if isinstance(criterion, NotCriterion):
-                inner = updated(criterion.inner)
-                return NotCriterion(inner) if inner is not None else None
-            if isinstance(criterion, CollectionCriterion):
-                collection = store.get(criterion.collection_id)
-                if collection is None:
-                    return None
-                return CollectionCriterion(collection.id, collection.name, collection.is_album)
-            return criterion
-
-        criteria = tuple(c for c in map(updated, self.query.criteria) if c is not None)
-        if [c.label for c in criteria] == [c.label for c in self.query.criteria]:
-            return None
-        return Query(criteria)
 
     # -- the end -------------------------------------------------------------------------
 
