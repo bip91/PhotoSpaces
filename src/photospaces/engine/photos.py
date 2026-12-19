@@ -67,6 +67,10 @@ def photo_schema() -> Schema:
         # template). A slideshow kept is an album, and an album can have
         # several views: decided 2026-12-19. (« presentation », « seconds »,
         # « grouping »: the single view of the first days, still read.)
+        # A page of the person's own (docs/05 A15, V4c): the choices it is
+        # made of (core/viewers.PageLayout), not its frames.
+        Trait("Laid", (Field("pattern"), Field("captions", "bool"), Field("titles", "bool"),
+                       Field("margin"), Field("spacing"), Field("fill", "bool"))),
         Trait("Presented", (Field("views", "list"), Field("presentation"), Field("seconds", "int"),
                             Field("grouping")),
               verbs=("Diaporama", "Livre")),
@@ -85,6 +89,7 @@ def photo_schema() -> Schema:
         ObjectType("Album", "Container", ("Presented",)),
         ObjectType("SavedSearch", "Container", ("Searching", "Presented")),
         ObjectType("Trash", "Container", ("Bin",)),
+        ObjectType("PageTemplate", None, ("Named", "Laid")),  # « Gabarit »: held by the space.
         # The space's standard containers (step 6): what the left column lists.
         ObjectType("Everything", "Container"),
         ObjectType("Selection", "Container", ("Checklist",)),

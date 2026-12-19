@@ -90,3 +90,16 @@ def test_names_and_registry(tmp_path):
     assert free_name(tmp_path, "Été", ".pdf").name == "Été (2).pdf"
     assert free_name(tmp_path, 'a/b:c?', ".pdf").name == "abc.pdf"
     assert set(OUTPUTS) == {"pdf", "print", "web"}
+
+
+def test_a_photo_that_fills_its_cell_covers_it(photos):
+    from photospaces.core.viewers import PageLayout
+    _, shown = elements(photos)
+    layout = PageLayout("1", captions=False, titles=False, margin="narrow", spacing="none", fill=True)
+    pdf = PdfOutput(shown, layout.template("mine", "Mine"))
+    sheet = pdf.render_page(pdf.page(), no_recipe)
+    frame = pdf.template.frames[0]
+    w, h = sheet.size
+    inside = [(round((frame.x + dx * frame.w) * w), round((frame.y + dy * frame.h) * h))
+              for dx in (0.02, 0.98) for dy in (0.02, 0.98)]
+    assert all(sheet.getpixel(p) != (255, 255, 255) for p in inside)  # No white left in the cell.

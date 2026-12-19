@@ -122,7 +122,7 @@ class BookView(QObject):
                     continue
                 else:
                     path = element.path
-                    item.update(kind="photo", path=str(path), name=element.name,
+                    item.update(kind="photo", path=str(path), name=element.name, fill=frame.fit == "crop",
                                 image=self.large.address(path, self.library.edits.get(path))
                                 if is_decodable(path) else "")
                 frames.append(item)

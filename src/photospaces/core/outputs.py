@@ -97,7 +97,7 @@ class Output(Composition):
     def render_page(self, page: Page, recipe_of: Callable[[Path], object]):
         """The page drawn, a Pillow image: photos whole in their frames, on
         the frame's foot (their caption just under them), the words."""
-        from PIL import Image
+        from PIL import Image, ImageOps
 
         from .edits import render
 
@@ -107,10 +107,15 @@ class Output(Composition):
             box = (round(frame.x * width), round(frame.y * height),
                    round(frame.w * width), round(frame.h * height))
             if isinstance(frame, PreviewFrame) and element is not None:
-                drawn = render(element.path, max(box[2], box[3]), recipe_of(element.path))
+                crop = frame.fit == "crop"
+                drawn = render(element.path, _side(element, box, crop), recipe_of(element.path))
                 if drawn is None:
                     continue
                 photo = drawn[0]
+                if crop:  # It fills its cell, cut around its centre.
+                    photo = ImageOps.fit(photo, (box[2], box[3]))
+                    sheet.paste(photo, (box[0], box[1]))
+                    continue
                 photo.thumbnail((box[2], box[3]))
                 sheet.paste(photo, (box[0] + (box[2] - photo.width) // 2, box[1] + box[3] - photo.height))
             elif isinstance(frame, TextFrame):
@@ -224,6 +229,17 @@ def free_name(folder: Path, name: str, extension: str) -> Path:
         n += 1
         candidate = folder / f"{clean} ({n}){extension}"
     return candidate
+
+
+def _side(element: Element, box, crop: bool) -> int:
+    """The longest side to read the photo at: to fit in the box, or, to fill
+    it, to cover it (its proportions known, else twice the box)."""
+    if not crop:
+        return max(box[2], box[3])
+    if not element.width or not element.height:
+        return 2 * max(box[2], box[3])
+    ratio = element.width / element.height
+    return round(max(box[2], box[3] * ratio) if ratio >= 1 else max(box[2] / ratio, box[3]))
 
 
 def _write(sheet, box, text: str, bold: bool, size: int, bottom: bool) -> None:
