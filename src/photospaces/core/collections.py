@@ -63,11 +63,12 @@ class Collection:
     members: tuple[str, ...] = ()  # An album: its elements, in order.
     query: Query = field(default_factory=Query)  # A rule: its criteria.
     base: str = "all"  # A rule: where it searches (RULE_BASES).
-    # How it is played, if it was kept so (trait Presented): « slideshow »,
-    # seconds a photo, the grouping's key (core/attributes.Grouping.key).
-    presentation: str = ""
-    seconds: int = 0
-    grouping: str = ""
+    # Its views kept (trait Presented): presentation key (« slideshow »,
+    # « book ») → its settings (seconds, grouping's key, template).
+    views: dict = field(default_factory=dict)
+
+    def view(self, presentation: str) -> dict | None:
+        return self.views.get(presentation)
 
     @property
     def is_album(self) -> bool:
@@ -81,6 +82,16 @@ class Change:
 
     id: str
     operation: int | None
+
+
+def _views(attributes: dict) -> dict:
+    """Presentation → its settings, as kept (trait Presented)."""
+    views = {v["presentation"]: {k: x for k, x in v.items() if k != "presentation"}
+             for v in attributes.get("views", []) if v.get("presentation")}
+    old = attributes.get("presentation")
+    if old and old not in views:  # The single view kept on the first days.
+        views[old] = {"seconds": attributes.get("seconds", 0), "grouping": attributes.get("grouping", "")}
+    return views
 
 
 class CollectionStore:
@@ -98,8 +109,7 @@ class CollectionStore:
             return None
         a = obj.attributes
         name = a.get("name", "")
-        shown = {"presentation": a.get("presentation", ""), "seconds": a.get("seconds", 0),
-                 "grouping": a.get("grouping", "")}
+        shown = {"views": _views(a)}
         if obj.type == "Album":
             return Collection(obj.id, name, CollectionKind.ALBUM, self._members(collection_id), **shown)
         return Collection(obj.id, name, CollectionKind.RULE,
@@ -146,9 +156,11 @@ class CollectionStore:
         """``shown``: how it is played, if it is kept from a slideshow
         ({presentation, seconds, grouping})."""
         name = name.strip()
+        attributes = {"name": name}
+        if shown:
+            attributes["views"] = [dict(shown)]
         with self.engine.operation(f"Nouvel album « {name} »", author or self.author, author_kind) as op:
-            album = self.engine.create("Album", {"name": name, **(shown or {})},
-                                       object_id=collection_id)
+            album = self.engine.create("Album", attributes, object_id=collection_id)
             self.engine.link(HOLDS, self.engine.space, album)
             self._append(album, members)
         return Change(album, op)
@@ -168,12 +180,18 @@ class CollectionStore:
     def rename(self, collection_id: str, name: str) -> Change:
         return self._update(collection_id, {"name": name.strip()}, f"Renommer « {name.strip()} »")
 
-    def present(self, collection_id: str, presentation: str, seconds: int, grouping: str) -> Change:
-        """Keep how it is played (a slideshow, its seconds, its grouping)."""
-        name = self.engine.get(collection_id).attributes.get("name", "")
-        return self._update(collection_id, {"presentation": presentation, "seconds": seconds,
-                                            "grouping": grouping},
-                            f"Garder le diaporama de « {name} »")
+    def present(self, collection_id: str, presentation: str, **settings) -> Change:
+        """Keep one of its views (« slideshow »: seconds, grouping; « book »:
+        template, grouping); its other views stay as they are."""
+        obj = self.engine.get(collection_id)
+        views = {k: {"presentation": k, **v} for k, v in _views(obj.attributes).items()}
+        views[presentation] = {"presentation": presentation, **settings}
+        changes = {"views": list(views.values())}
+        if "presentation" in obj.attributes:  # The single view of the first days, now in the list.
+            changes.update(presentation=None, seconds=None, grouping=None)
+        name = obj.attributes.get("name", "")
+        what = {"slideshow": "le diaporama", "book": "le livre"}.get(presentation, "la vue")
+        return self._update(collection_id, changes, f"Garder {what} de « {name} »")
 
     def set_query(self, collection_id: str, query: Query) -> Change:
         name = self.engine.get(collection_id).attributes.get("name", "")

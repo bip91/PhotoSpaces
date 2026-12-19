@@ -96,6 +96,21 @@ TEMPLATES: dict[str, Template] = {t.key: t for t in (
     Template("four", "4", _grid(2, 2)),
     # One photo, its caption over its foot (the slideshow).
     Template("captioned", "1", (PreviewFrame(0, 0, 1, 1), TextFrame(0.1, 0.86, 0.8, 0.1))),
+    # A book's pages: margins, the chapter's title at the top of its first
+    # page, each photo with its caption under it.
+    Template("book-one", "1", (
+        TextFrame(0.08, 0.04, 0.84, 0.07, says="chapter"),
+        PreviewFrame(0.08, 0.14, 0.84, 0.68), TextFrame(0.08, 0.84, 0.84, 0.08, of=0))),
+    Template("book-two", "2", (
+        TextFrame(0.08, 0.04, 0.84, 0.07, says="chapter"),
+        PreviewFrame(0.08, 0.13, 0.84, 0.33), TextFrame(0.08, 0.47, 0.84, 0.05, of=0),
+        PreviewFrame(0.08, 0.55, 0.84, 0.33), TextFrame(0.08, 0.89, 0.84, 0.05, of=1))),
+    Template("book-four", "4", (
+        TextFrame(0.08, 0.04, 0.84, 0.07, says="chapter"),
+        PreviewFrame(0.08, 0.14, 0.41, 0.30), TextFrame(0.08, 0.45, 0.41, 0.06, of=0),
+        PreviewFrame(0.51, 0.14, 0.41, 0.30), TextFrame(0.51, 0.45, 0.41, 0.06, of=1),
+        PreviewFrame(0.08, 0.55, 0.41, 0.30), TextFrame(0.08, 0.86, 0.41, 0.06, of=2),
+        PreviewFrame(0.51, 0.55, 0.41, 0.30), TextFrame(0.51, 0.86, 0.41, 0.06, of=3))),
 )}
 
 
@@ -159,8 +174,9 @@ class Presentation:
         """What a text frame says on ``page`` ("" : nothing, not drawn)."""
         if frame.says == "caption":
             return self.captions.get(element.id, "") if element is not None else ""
-        if frame.says == "chapter":
-            return page.chapter.title if page.chapter is not None else ""
+        if frame.says == "chapter":  # On the chapter's first page only.
+            opens = page.chapter is not None and page.start in self._chapter_starts()
+            return page.chapter.title if opens else ""
         return ""
 
     def _template(self, template) -> Template:
@@ -400,6 +416,66 @@ class Scroll(Presentation):
         return super().ahead()
 
 
+class Composition(Presentation):
+    """Pages laid out to be kept and turned: print, a book, a PDF, a Web
+    page (V5 derives the outputs). A new page at each chapter, whose title
+    heads its first page; pages go by two, side by side (a spread), the
+    first one on the left."""
+
+    breaks_at_chapters = True
+    per_spread = 2
+
+    def spread(self) -> list[Page]:
+        """The pages shown together, from the position."""
+        if not self.elements:
+            return []
+        found = [self.page_at(self.position)]
+        while len(found) < self.per_spread and found[-1].end < len(self.elements):
+            found.append(self.page_at(found[-1].end))
+        return found
+
+    def _page_start(self, i: int) -> int:
+        """The spread holding element ``i`` starts on its left page."""
+        pages = self.pages()
+        k = next((k for k in range(len(pages) - 1, -1, -1) if pages[k].start <= i), 0)
+        return pages[k - k % self.per_spread].start if pages else 0
+
+    def can_go_on(self) -> bool:
+        shown = self.spread()
+        return bool(shown) and shown[-1].end < len(self.elements)
+
+    def next(self) -> None:
+        if self.can_go_on():
+            self.position = self.spread()[-1].end
+
+    def ahead(self) -> list[Element]:
+        if not self.can_go_on():
+            return []
+        return [e for p in self.spread_at(self.spread()[-1].end) for e in p.elements]
+
+    def spread_at(self, start: int) -> list[Page]:
+        kept, self.position = self.position, start
+        try:
+            return self.spread()
+        finally:
+            self.position = kept
+
+    def page_numbers(self) -> tuple[int, int, int]:
+        """(first, last, total) pages shown, counted from 1: « Pages 3 et 4 sur 12 »."""
+        pages = self.pages()
+        first = next((k for k, p in enumerate(pages) if p.start == self.position), 0)
+        return first + 1, first + len(self.spread()), len(pages)
+
+
+class Book(Composition):
+    """« Livre »: an album laid out in pages, turned two by two."""
+
+    key = "book"
+    label = "Livre"
+    action = "book"
+    templates = ("book-two", "book-one", "book-four")
+
+
 class Slideshow(Scroll):
     """« Diaporama »: one photo at a time, full screen."""
 
@@ -414,5 +490,5 @@ def offered(traits: frozenset[str] | None) -> list[type[Presentation]]:
     return [v for v in VIEWERS.values() if traits is None or v.trait in traits]
 
 
-__all__ = ["BigView", "Browse", "Frame", "Page", "Presentation", "PreviewFrame", "Scroll",
+__all__ = ["BigView", "Book", "Browse", "Composition", "Frame", "Page", "Presentation", "PreviewFrame", "Scroll",
            "Slideshow", "TEMPLATES", "Template", "TextFrame", "VIEWERS", "offered"]

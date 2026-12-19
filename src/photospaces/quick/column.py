@@ -8,6 +8,7 @@ from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from photospaces.core import AllSource, View
 from photospaces.core.containers import column
+from photospaces.core.viewers import VIEWERS
 from photospaces.ui.text import number
 
 
@@ -125,19 +126,21 @@ class Column(QObject):
             return self.page.library.collections.get(entry.source.collection_id)
         return None
 
-    @Property(bool, notify=changed)
-    def playable(self) -> bool:
-        """The collection chosen was kept as a slideshow: « Diaporama » plays it."""
+    @Property("QVariantList", notify=changed)
+    def views(self):
+        """The views kept of the collection chosen (« Diaporama », « Livre »):
+        a button each under the list, which shows it as it was kept."""
         collection = self._chosen_collection()
-        return collection is not None and bool(collection.presentation)
+        if collection is None:
+            return []
+        return [{"key": k, "label": VIEWERS[k].label} for k in VIEWERS
+                if k in collection.views and k in self.page.presenters]
 
-    @Slot()
-    def playChosen(self) -> None:
-        """The collection itself, whatever is checked: as its slideshow was kept."""
-        collection, page = self._chosen_collection(), self.page
-        if collection is not None:
-            page.slideshow.open([e.path for e in page.grid.elements], None, collection.name,
-                                collection.id)
+    @Slot(str)
+    def showChosen(self, presentation: str) -> None:
+        """The collection itself, whatever is checked: as its view was kept."""
+        if self._chosen_collection() is not None:
+            self.page.present_view(presentation)
 
     @Slot()
     def renameChosen(self) -> None:

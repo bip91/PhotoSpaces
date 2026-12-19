@@ -43,11 +43,14 @@ Rectangle {
             Layout.bottomMargin: 6
             visible: page.column.collectionChosen
             spacing: 6
-            Btn {
-                Layout.fillWidth: true; small: true; text: "Diaporama"
-                visible: page.column.playable
-                tip: "Montrer cette collection en plein écran, comme son diaporama a été gardé"
-                onClicked: page.column.playChosen()
+            Repeater {  // Its views kept: « Diaporama », « Livre ».
+                model: page.column.views
+                Btn {
+                    required property var modelData
+                    Layout.fillWidth: true; small: true; text: modelData.label
+                    tip: "Montrer cette collection comme elle a été gardée"
+                    onClicked: page.column.showChosen(modelData.key)
+                }
             }
             Btn { Layout.fillWidth: true; small: true; text: "Renommer…"; onClicked: page.column.renameChosen() }
             Btn {

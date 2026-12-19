@@ -75,6 +75,7 @@ Seule référence du vocabulaire de PhotoSpaces : les autres documents et le cod
 | Suite | à venir (`core/viewers.py`) | — | — | ce qu'on parcourt : une vue ou les photos cochées, dans leur ordre, découpées par leur regroupement ; une position courante |
 | Gabarit ⚠ | `ViewTemplate`, à venir `Template` | gabarit de vue | « 1 · 2 · 4 », plus tard à nommer | une page à cadres ; méta-objet, partageable ; les gabarits de base sont dans le code |
 | Cadre | à venir | — | — | une place d'un gabarit : un aperçu (rôle, proportions, entier ou rogné), un texte (un attribut ou saisi), le titre d'un groupe |
+| Livre | `core/viewers.Book` (une `Composition`) | — | « Livre » | l'album mis en pages, feuilleté deux pages à la fois, avec les légendes et un titre par chapitre ; une des vues d'un album |
 | Diaporama gardé | trait `Presented` d'un album ou d'une règle | — | « Garder en album… », « Diaporama » | un diaporama qu'on garde est un album : ses photos, leur durée, leurs chapitres (décidé le 19/12/2026) |
 | Présentation | à venir `Presentation` | rendu | — | le générique : une suite et un gabarit, leurs pages, la position ; dérivés Parcours (vue en grand), Défilement (diaporama), Composition (impression, livre, PDF, Web) ; un diaporama ou un livre gardé est un objet de l'univers |
 

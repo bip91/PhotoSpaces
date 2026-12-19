@@ -163,6 +163,11 @@ ApplicationWindow {
         z: 20
         onVisibleChanged: visible ? forceActiveFocus() : grid.forceActiveFocus()
     }
+    Book {  // « Livre »: the same dark card, pages side by side.
+        anchors.fill: parent
+        z: 21
+        onVisibleChanged: visible ? forceActiveFocus() : grid.forceActiveFocus()
+    }
 
     // -- the slideshow: a window of its own, full screen --------------------------
     Slideshow { }

@@ -50,9 +50,10 @@ class SlideshowView(QObject):
         collection = self.library.collections.get(collection_id) if collection_id else None
         grouping = self.page.grid.grouping
         seconds = self.seconds
-        if collection is not None and collection.presentation == Slideshow.key:
-            grouping = grouping_of(collection.grouping) if collection.grouping else grouping
-            seconds = collection.seconds or seconds
+        kept = collection.view(Slideshow.key) if collection is not None else None
+        if kept:
+            grouping = grouping_of(kept["grouping"]) if kept.get("grouping") else grouping
+            seconds = kept.get("seconds") or seconds
         self.show = Slideshow(elements, start=start, grouping=grouping, seconds=seconds)
         self.collection_id = collection.id if collection is not None else None
         self._read_captions()
@@ -182,7 +183,8 @@ class SlideshowView(QObject):
         grouping = show.grouping.key if show.grouping is not None else ""
         collection = self.library.collections.get(self.collection_id) if self.collection_id else None
         if collection is not None:
-            self.page.controller.present_collection(collection.id, Slideshow.key, show.seconds, grouping)
+            self.page.controller.present_collection(collection.id, Slideshow.key,
+                                                    seconds=show.seconds, grouping=grouping)
             self._kept = f"Gardé dans « {collection.name} »"
             self.changed.emit()
             return

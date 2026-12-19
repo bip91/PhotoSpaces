@@ -32,6 +32,7 @@ from .grid import GridModel
 from .menus import Menus
 from .progress import Progress
 from .providers import LargeImages, ThumbKeys
+from .book import BookView
 from .slideshow import SlideshowView
 from .viewer import Viewer
 from .questions import Questions
@@ -74,6 +75,9 @@ class MainPage(QObject):
         self._actions = Actions(self)
         self._viewer = Viewer(self, self.large_images)
         self._slideshow = SlideshowView(self, self.large_images)
+        self._book = BookView(self, self.large_images)
+        # Each presentation one can open on the page's photos (core/viewers.VIEWERS).
+        self.presenters = {"slideshow": self._slideshow, "book": self._book}
         self._connect()
         self.set_view(self.view)
 
@@ -101,6 +105,27 @@ class MainPage(QObject):
     column = Property(QObject, lambda self: self._column, constant=True)
     viewer = Property(QObject, lambda self: self._viewer, constant=True)
     slideshow = Property(QObject, lambda self: self._slideshow, constant=True)
+    book = Property(QObject, lambda self: self._book, constant=True)
+
+    def present_view(self, presentation: str) -> None:
+        """The view shown, by a presentation; an album or a rule as its view was kept."""
+        collection = self.collection_of(self.view)
+        self.presenters[presentation].open(
+            [e.path for e in self.grid.elements], None,
+            collection.name if collection is not None else self.view.label,
+            collection.id if collection is not None else None)
+
+    def write_caption(self, album_id: str, path: Path) -> None:
+        """Ask for a photo's words in an album (on the link: one album each)."""
+        album, element = self.library.collections.get(album_id), self.library.get(path)
+        if album is None or element is None:
+            return
+        before = self.library.collections.captions(album.id).get(element.id, "")
+        self.questions.question(
+            "name", "Légende", f"Ce que dit cette photo dans « {album.name} » :", "",
+            "Garder", "Ne rien faire", before,
+            lambda ok, text: self.controller.set_caption(album.id, element.path, text)
+            if ok and text.strip() != before else None)
     search = Property(QObject, lambda self: self._search, constant=True)
     checks = Property(QObject, lambda self: self._checks, constant=True)
     actions = Property(QObject, lambda self: self._actions, constant=True)
@@ -273,6 +298,7 @@ class MainPage(QObject):
         self._column.rebuild()
         self._viewer.update()
         self._slideshow.update()
+        self._book.update()
 
     def _analyse(self, elements) -> None:
         """The attributes the search uses that are worked out from the files
@@ -318,6 +344,7 @@ class MainPage(QObject):
         self._column.rebuild()
         self._viewer.update()  # Its captions.
         self._slideshow.update()
+        self._book.update()
         self.stateChanged.emit()
 
     # -- the end -------------------------------------------------------------------------
