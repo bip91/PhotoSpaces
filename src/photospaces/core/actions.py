@@ -10,14 +10,21 @@ fills the « Toutes les actions » menu; a new action appears in both by itself.
 What the user ran is an ``Invocation`` (action + argument), kept in a short
 history: the most recent come first in the list and as quick buttons.
 
-No Qt here: the interface runs an invocation by its ``action`` id.
+Each action also does what it says: ``ActionSpec.run`` acts on a ``Target``
+(the checked photos, or one photo) through a ``Host``, the program's verbs as
+the interface provides them. What an action needs from the person (a name, a
+confirmation) is declared (``asks``) and asked by the interface before
+``run``, which stays synchronous. No Qt here: a button, a menu, the action
+line or a key only invoke an action by its id.
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, replace
+from pathlib import Path
+from typing import Protocol
 
 from .search import _fold
 from .traits import APPLICATION
@@ -33,6 +40,7 @@ class ActionContext:
     current_album: tuple[str, str] | None = None  # The album shown, if any.
     can_save_search: bool = False
     can_undo: bool = False
+    trash_count: int = 0
     # The traits of the objects in play (traits.in_play); None: all of them.
     traits: frozenset[str] | None = None
 
@@ -52,6 +60,61 @@ class Invocation:
 
 
 @dataclass(frozen=True)
+class Target:
+    """What a verb acts on: the checked photos, or one photo (its bar, its
+    « … » menu). Actions that need no photos ignore it."""
+
+    paths: tuple[Path, ...] = ()
+    one: bool = False  # A single photo chosen by its own button, not the checks.
+
+
+@dataclass(frozen=True)
+class AskName:
+    """The action needs a name, unless the invocation already carries one."""
+
+    title: str
+    label: Callable[[Target], str]
+    yes: str
+
+
+@dataclass(frozen=True)
+class AskConfirm:
+    """The action asks before doing what cannot be undone."""
+
+    title: str
+    text: Callable[[ActionContext], str]
+    detail: str
+    yes: str
+    no: str
+
+
+class Host(Protocol):
+    """The program's verbs, as the interface provides them (on the undo stack)."""
+
+    def set_favorite(self, paths: Sequence[Path], on: bool) -> None: ...
+    def add_to_album(self, album_id: str, paths: Sequence[Path]) -> None: ...
+    def create_album(self, name: str, paths: Sequence[Path]) -> tuple[str, str]: ...  # (id, name)
+    def remove_from_album(self, album_id: str, paths: Sequence[Path]) -> None: ...
+    def check_all(self) -> None: ...  # The photos of the view.
+    def invert(self) -> None: ...
+    def clear_checks(self) -> None: ...
+    def trash(self, paths: Sequence[Path]) -> None: ...
+    def restore_all(self) -> None: ...
+    def empty_trash(self) -> None: ...
+    def show_large(self, paths: Sequence[Path]) -> None: ...
+    def show_checked(self) -> None: ...
+    def save_search(self) -> None: ...
+    def choose_folder(self) -> None: ...
+    def change_font_size(self, step: int) -> None: ...
+    def undo(self) -> None: ...
+
+
+# What an action does: on a target, with its argument, through the host; it
+# returns what to remember instead of the invocation, if anything.
+Run = Callable[[Host, Target, str], "Invocation | None"]
+
+
+@dataclass(frozen=True)
 class ActionSpec:
     id: str
     name: str  # As in the menu: « Ajouter à un album… »
@@ -65,6 +128,11 @@ class ActionSpec:
     free: Callable[[str], str] | None = None
     available: Callable[[ActionContext], bool] = lambda c: True
     trait: str = APPLICATION  # The trait that declares it.
+    run: Run = lambda host, target, argument: None
+    asks: AskName | AskConfirm | None = None
+    remembered: bool = True  # In the history, for « Répéter ».
+    # Why it cannot be done now, though offered (greyed, with its reason).
+    blocked: Callable[[ActionContext], str] = lambda c: ""
 
     def vocabulary(self) -> tuple[str, ...]:
         return tuple(_tokens(self.name)) + self.words
@@ -79,47 +147,83 @@ def _current_album(c: ActionContext) -> list[tuple[str, str]]:
         if c.current_album else []
 
 
+def _new_album(host: Host, target: Target, name: str) -> Invocation:
+    album_id, album_name = host.create_album(name, target.paths)
+    # Again later means « add to this album », not a second album.
+    return Invocation("album_add", album_id, f"Ajouter à « {album_name} »")
+
+
+def _plural(n: int, word: str) -> str:
+    return f"{n} {word}" + ("s" if n > 1 else "")
+
+
 ACTIONS: list[ActionSpec] = [
     ActionSpec("large", "Voir en grand", "Voir", ("afficher", "ouvrir", "agrandir", "regarder"),
-               trait="Previewable"),
+               trait="Previewable",
+               run=lambda h, t, a: h.show_large(t.paths)),
     ActionSpec("show_checked", "Voir les photos cochées", "Voir", ("afficher", "selection"),
-               needs_checked=False, where="any", trait="Checklist"),
+               needs_checked=False, where="any", trait="Checklist",
+               run=lambda h, t, a: h.show_checked()),
     ActionSpec("favorite", "Marquer comme préférées ★", "Ranger",
-               ("prefere", "etoile", "favori", "favoris", "aime", "coeur"), trait="Rateable"),
+               ("prefere", "etoile", "favori", "favoris", "aime", "coeur"), trait="Rateable",
+               run=lambda h, t, a: h.set_favorite(t.paths, True)),
     ActionSpec("unfavorite", "Retirer des préférées", "Ranger",
-               ("prefere", "etoile", "favori", "favoris", "enlever"), trait="Rateable"),
+               ("prefere", "etoile", "favori", "favoris", "enlever"), trait="Rateable",
+               run=lambda h, t, a: h.set_favorite(t.paths, False)),
     ActionSpec("album_add", "Ajouter à un album…", "Ranger", ("mettre", "ranger", "album"),
-               values=_albums, available=lambda c: bool(c.albums), trait="Member"),
+               values=_albums, available=lambda c: bool(c.albums), trait="Member",
+               run=lambda h, t, a: h.add_to_album(a, t.paths)),
     ActionSpec("album_new", "Nouvel album avec ces photos…", "Ranger",
                ("nouveau", "creer", "album"), free=lambda name: f"Nouvel album « {name} »",
-               trait="Member"),
+               trait="Member",
+               run=_new_album, remembered=False,
+               asks=AskName("Nouvel album",
+                            lambda t: f"Nom de l'album ({_plural(len(t.paths), 'photo')}) :",
+                            "Créer l'album")),
     ActionSpec("album_remove", "Retirer de l'album", "Ranger", ("enlever", "sortir", "album"),
                values=_current_album, available=lambda c: c.current_album is not None,
-               trait="Member"),
+               trait="Member",
+               run=lambda h, t, a: h.remove_from_album(a, t.paths)),
     ActionSpec("save_search", "Enregistrer la recherche…", "Ranger",
                ("regle", "garder", "memoriser", "sauver"), needs_checked=False, where="any",
-               available=lambda c: c.can_save_search, trait="Collecting"),
+               available=lambda c: c.can_save_search, trait="Collecting",
+               run=lambda h, t, a: h.save_search()),
     ActionSpec("check_all", "Tout cocher", "Cocher", ("selectionner", "tout"), needs_checked=False,
-               trait="Checklist"),
+               trait="Checklist",
+               run=lambda h, t, a: h.check_all()),
     ActionSpec("invert", "Inverser les coches", "Cocher", ("cocher", "inverse"),
-               needs_checked=False, trait="Checklist"),
+               needs_checked=False, trait="Checklist",
+               run=lambda h, t, a: h.invert()),
     ActionSpec("clear", "Tout décocher", "Cocher", ("deselectionner", "aucune", "rien"),
-               trait="Checklist"),
+               trait="Checklist",
+               run=lambda h, t, a: h.clear_checks()),
     ActionSpec("trash", "Mettre à la corbeille", "Corbeille",
-               ("supprimer", "effacer", "jeter", "poubelle", "detruire"), trait="Trashable"),
+               ("supprimer", "effacer", "jeter", "poubelle", "detruire"), trait="Trashable",
+               run=lambda h, t, a: h.trash(t.paths)),
     ActionSpec("restore", "Tout remettre en place", "Corbeille",
-               ("restaurer", "recuperer", "corbeille"), needs_checked=False, where="trash", trait="Bin"),
+               ("restaurer", "recuperer", "corbeille"), needs_checked=False, where="trash", trait="Bin",
+               run=lambda h, t, a: h.restore_all()),
     ActionSpec("empty_trash", "Vider la corbeille…", "Corbeille",
                ("supprimer", "detruire", "definitivement"), needs_checked=False, where="trash",
-               trait="Bin"),
+               trait="Bin",
+               run=lambda h, t, a: h.empty_trash(),
+               blocked=lambda c: "" if c.trash_count else "la corbeille est vide",
+               asks=AskConfirm("Vider la corbeille",
+                               lambda c: f"Détruire définitivement {_plural(c.trash_count, 'élément')} ?",
+                               "Après cela, on ne peut plus les récupérer.",
+                               "Vider la corbeille", "Ne pas vider")),
     ActionSpec("open_folder", "Ouvrir un dossier…", "Autres",
-               ("ajouter", "importer", "dossier"), needs_checked=False, where="any", trait="Volumes"),
+               ("ajouter", "importer", "dossier"), needs_checked=False, where="any", trait="Volumes",
+               run=lambda h, t, a: h.choose_folder()),
     ActionSpec("undo", "Annuler la dernière action", "Autres", ("defaire", "retour", "oups"),
-               needs_checked=False, where="any", available=lambda c: c.can_undo),
+               needs_checked=False, where="any", available=lambda c: c.can_undo,
+               run=lambda h, t, a: h.undo(), remembered=False),
     ActionSpec("bigger", "Agrandir le texte", "Affichage", ("plus", "gros", "police", "taille"),
-               needs_checked=False, where="any"),
+               needs_checked=False, where="any",
+               run=lambda h, t, a: h.change_font_size(1)),
     ActionSpec("smaller", "Réduire le texte", "Affichage", ("moins", "petit", "police", "taille"),
-               needs_checked=False, where="any"),
+               needs_checked=False, where="any",
+               run=lambda h, t, a: h.change_font_size(-1)),
 ]
 
 _STOP_WORDS = {"a", "au", "aux", "avec", "ce", "ces", "d", "dans", "de", "des", "du", "en",
@@ -163,7 +267,9 @@ class ActionSuggester:
         return spec.available(c)
 
     def _blocked(self, spec: ActionSpec) -> str:
-        return "cochez d'abord des photos" if spec.needs_checked and not self.context.checked else ""
+        if spec.needs_checked and not self.context.checked:
+            return "cochez d'abord des photos"
+        return spec.blocked(self.context)
 
     def _suggestion(self, spec: ActionSpec, argument: str = "", label: str = "",
                     detail: str = "") -> ActionSuggestion:
@@ -259,3 +365,28 @@ def remember(history: list[Invocation], invocation: Invocation, limit: int = 12)
     """The history with ``invocation`` first, once."""
     key = (invocation.action, invocation.argument)
     return [invocation] + [i for i in history if (i.action, i.argument) != key][:limit - 1]
+
+
+def question(spec: ActionSpec, invocation: Invocation) -> AskName | AskConfirm | None:
+    """What to ask the person before running ``invocation``, if anything."""
+    if isinstance(spec.asks, AskName) and invocation.argument:
+        return None
+    return spec.asks
+
+
+def run(invocation: Invocation, host: Host, target: Target) -> Invocation | None:
+    """Do it; return what the history keeps (None: nothing)."""
+    spec = find(invocation.action)
+    if spec is None:
+        return None
+    kept = spec.run(host, target, invocation.argument)
+    if kept is not None:
+        return kept
+    return invocation if spec.remembered else None
+
+
+def answered(invocation: Invocation, name: str) -> Invocation:
+    """The invocation with the name the person gave."""
+    spec = find(invocation.action)
+    label = spec.free(name) if spec is not None and spec.free is not None else invocation.label
+    return replace(invocation, argument=name, label=label)
