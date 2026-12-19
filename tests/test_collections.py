@@ -268,3 +268,24 @@ def test_a_query_follows_its_collections_renamed_or_deleted(lib):
             return frozenset({Path("/x.jpg")})
     bound = followed.bind(Resolver())
     assert bound.criteria[0].members == {Path("/x.jpg")}
+
+
+def test_every_kind_of_criterion_is_saved_and_read_back():
+    from datetime import date
+    from photospaces.core.search import (
+        SAVED, BaseCriterion, CollectionCriterion, DateCriterion, ExtensionCriterion, FolderCriterion,
+        Kind, KindCriterion, NameCriterion, NotCriterion, RatingCriterion, criterion_from_dict,
+        criterion_to_dict,
+    )
+    examples = [NameCriterion("img"), DateCriterion(date(2024, 1, 1), date(2024, 12, 31), "2024", "Année"),
+                FolderCriterion(Path("/p/Noël")), KindCriterion(Kind.VIDEO), ExtensionCriterion(".heic"),
+                CollectionCriterion("c1", "Mamie", False), RatingCriterion(2),
+                NotCriterion(RatingCriterion(1))]
+    assert {type(c).saved_as for c in examples} == set(SAVED)  # Each kind has its example here.
+    for criterion in examples:
+        back = criterion_from_dict(criterion_to_dict(criterion))
+        assert back == criterion and back.label == criterion.label
+    # A new kind of criterion must say how it is saved.
+    unsaved = [k for k in BaseCriterion.__subclasses__() if not k.saved_as]
+    assert unsaved == []
+    assert criterion_to_dict(NameCriterion("x")) == {"name": "x"}  # The format of saved rules is kept.

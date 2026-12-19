@@ -156,7 +156,7 @@ def test_filter_by_rating_finds_at_least_that_many_stars(lib, photos):
     two = View(AllSource(), Query((RatingCriterion(2),)))
     assert [e.path for e in two.elements(lib)] == [paths[1]]
     assert RatingCriterion(2).label == "Note : au moins ★★" and RatingCriterion(3).label == "Note : ★★★"
-    found = Suggester(lib.elements(), ratings=lib.ratings).suggest("Note : ")
+    found = Suggester(lib.elements(), rated=lib.rated).suggest("Note : ")
     assert [(s.text, s.count) for s in found] == [("Note : au moins ★", 2), ("Note : au moins ★★", 1),
                                                    ("Note : ★★★", 1)]
 

@@ -104,11 +104,12 @@ def _collection_values(s: Suggester) -> list[Suggestion]:
 
 def _rating_values(s: Suggester) -> list[Suggestion]:
     """At least ★, ★★, ★★★, among the photos shown (one search each)."""
-    if s.ratings is None:
+    if s.rated is None:
         return []
     paths = s.paths()
     found = []
-    for stars, members in sorted(s.ratings().items()):
+    for stars in (1, 2, 3):
+        members = s.rated(stars)
         count = len(members & paths)
         if count:
             found.append(Suggestion(RatingCriterion(stars, members), count))
@@ -137,14 +138,13 @@ class Suggester:
     def __init__(self, elements: list[Element],
                  collections: list[CollectionCriterion] = (),
                  traits: frozenset[str] | None = None,
-                 ratings: Callable[[], dict[int, frozenset[Path]]] | None = None) -> None:
+                 rated: Callable[[int], frozenset[Path]] | None = None) -> None:
         """``collections``: album criteria bound to their photos, rule criteria
         (not bound: not counted); ``traits``:
         those of the elements (traits.element_traits), None for all;
-        ``ratings()``: for 1, 2, 3, the photos with at least that many
-        stars (Library.ratings)."""
+        ``rated(n)``: the photos with at least n stars (Library.rated)."""
         self.elements = elements
-        self.ratings = ratings
+        self.rated = rated
         self._paths: frozenset[Path] | None = None
         self.facet_list = [f for f in FACETS if traits is None or f.trait in traits]
         self.collections = list(collections)

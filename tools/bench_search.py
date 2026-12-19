@@ -131,7 +131,7 @@ def main() -> None:
         library.set_stars([e.path for e in elements[stars::30]], stars)
     paths = frozenset(e.path for e in shown)
     timed("valeurs de « Note » (3 recherches, comptes)",
-          lambda: [len(found & paths) for found in library.ratings().values()])
+          lambda: [len(library.rated(n) & paths) for n in (1, 2, 3)])
     timed("Vue Toutes + Note : au moins ★★", search(AllSource(), RatingCriterion(2)))
 
     print("\n   grille justifiée (à chaque vue et à chaque redimensionnement)\n")
