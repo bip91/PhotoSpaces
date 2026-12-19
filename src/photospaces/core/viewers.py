@@ -284,6 +284,16 @@ class Presentation:
         """Where the chapter of element ``i`` ends (the sequence's end without chapters)."""
         return next((s for s in self._chapter_starts() if s > i), len(self.elements))
 
+    def move(self, element: Element, to: int) -> None:
+        """The person's order: ``element`` now at ``to`` in the sequence (the
+        page shown stays where it was)."""
+        for sequence in (self.elements, self.order):
+            if element in sequence:
+                sequence.remove(element)
+                sequence.insert(max(0, min(to, len(sequence))), element)
+        self._chapters = None
+        self.go(self.position)
+
     def update(self, elements: Iterable[Element]) -> None:
         """The elements still there (one went to the trash, one came back):
         the page keeps its first element, or the next one still there."""
@@ -306,19 +316,27 @@ class Presentation:
 
     # -- pages ----------------------------------------------------------------
 
-    def page_at(self, start: int) -> Page:
-        """The page that starts at element ``start``."""
-        end = start + self.template.per_page
+    def _cut(self, start: int, template: Template) -> Page:
+        """The page that starts at element ``start``, laid out by ``template``."""
+        end = start + template.per_page
         if self.breaks_at_chapters:
             end = min(end, self._chapter_end(start))
         shown = tuple(self.elements[start:end])
-        return Page(start, shown, tuple(self.template.fill(shown)), self.chapter_at(start))
+        return Page(start, shown, tuple(template.fill(shown)), self.chapter_at(start))
+
+    def template_of(self, number: int) -> Template:
+        """The template of page ``number`` (from 0): the presentation's."""
+        return self.template
+
+    def page_at(self, start: int) -> Page:
+        """The page that starts at element ``start``."""
+        return self._cut(start, self.template)
 
     def pages(self) -> list[Page]:
         """Every page, from the start."""
         found, start = [], 0
         while start < len(self.elements):
-            found.append(self.page_at(start))
+            found.append(self._cut(start, self.template_of(len(found))))
             start = found[-1].end
         return found
 
@@ -497,6 +515,37 @@ class Composition(Presentation):
 
     breaks_at_chapters = True
     per_spread = 2
+
+    def __init__(self, *args, **kwargs) -> None:
+        # A page of its own: page number (from 0) → its template, as in a
+        # photo collage; the others take the presentation's.
+        self.page_templates: dict[int, Template] = {}
+        super().__init__(*args, **kwargs)
+
+    def template_of(self, number: int) -> Template:
+        return self.page_templates.get(number, self.template)
+
+    def page_at(self, start: int) -> Page:
+        """The page that starts at ``start``, by its own template if it has one."""
+        if self.page_templates:
+            found = next((p for p in self.pages() if p.start == start), None)
+            if found is not None:
+                return found
+        return super().page_at(start)
+
+    def number_of(self, page: Page) -> int:
+        """Its number, from 0."""
+        return next((k for k, p in enumerate(self.pages()) if p.start == page.start), 0)
+
+    def set_page_template(self, number: int, template: Template | None) -> None:
+        """Page ``number`` by ``template`` (None: as the rest of the book);
+        the spread shown stays."""
+        first = self.position
+        if template is None:
+            self.page_templates.pop(number, None)
+        else:
+            self.page_templates[number] = template
+        self.go(first)
 
     def spread(self) -> list[Page]:
         """The pages shown together, from the position."""

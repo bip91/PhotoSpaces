@@ -250,6 +250,23 @@ class CollectionStore:
             self.engine.update_link(row[0], {"caption": caption or None})
         return Change(album, op)
 
+    def reorder(self, album: str, members: Iterable[str]) -> Change:
+        """The album's elements in this order (those not named keep their
+        place after them): one operation, positions counted again from 1."""
+        current = self._members(album)
+        wanted = [m for m in dict.fromkeys(members) if m in set(current)]
+        order = wanted + [m for m in current if m not in set(wanted)]
+        if tuple(order) == current:
+            return Change(album, None)
+        links = dict(self.engine.db.execute(
+            "SELECT lower(hex(t.id)), l.n FROM link l JOIN object t ON t.n = l.target "
+            "WHERE l.nature = ? AND l.source = ?", (CONTAINS, self.engine.key(album))).fetchall())
+        name = self.engine.get(album).attributes.get("name", "")
+        with self.engine.operation(f"Changer l'ordre de « {name} »", self.author) as op:
+            for position, member in enumerate(order, 1):  # Unchanged links write nothing.
+                self.engine.update_link(links[member], {"position": position})
+        return Change(album, op)
+
     def remove(self, collection_id: str, members: Iterable[str]) -> Change:
         """Take elements out of an album: they stay everywhere else."""
         keys = [k for k in map(self.engine.key, set(members)) if k is not None]

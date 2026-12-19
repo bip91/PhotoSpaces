@@ -103,3 +103,11 @@ def test_a_photo_that_fills_its_cell_covers_it(photos):
     inside = [(round((frame.x + dx * frame.w) * w), round((frame.y + dy * frame.h) * h))
               for dx in (0.02, 0.98) for dy in (0.02, 0.98)]
     assert all(sheet.getpixel(p) != (255, 255, 255) for p in inside)  # No white left in the cell.
+
+
+def test_an_output_lays_out_the_pages_of_their_own(photos):
+    from photospaces.core.viewers import PageLayout
+    _, shown = elements(photos)
+    pdf = PdfOutput(shown[:4], "book-two")
+    pdf.page_templates = {0: PageLayout("1").template("mine", "Ma page")}
+    assert [len(p.elements) for p in pdf.pages()] == [1, 2, 1]

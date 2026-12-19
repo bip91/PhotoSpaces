@@ -49,3 +49,36 @@ def test_a_template_of_the_person_is_kept_renamed_deleted_and_undone():
     assert list(store) == []
     library.engine.undo(gone.operation, "test")
     assert [t.name for t in store] == ["Vacances"]
+
+
+def test_a_page_of_the_book_takes_a_template_of_its_own(photos):
+    from photospaces.core.viewers import Book
+    library = Library()
+    library.open_folder(photos)
+    elements = sorted(library.elements(), key=lambda e: e.name)[:6]
+    book = Book(elements, "book-two")
+    assert [len(p.elements) for p in book.pages()] == [2, 2, 2]
+    book.set_page_template(1, PageLayout("1+2").template("mine", "Ma page"))
+    assert [len(p.elements) for p in book.pages()] == [2, 3, 1]
+    second = book.pages()[1]
+    assert book.page_at(second.start) == second and book.number_of(second) == 1
+    book.set_page_template(1, None)  # As the rest of the book.
+    assert [len(p.elements) for p in book.pages()] == [2, 2, 2]
+
+
+def test_the_person_changes_the_order_of_the_photos(photos):
+    from photospaces.core.viewers import Book
+    library = Library()
+    library.open_folder(photos)
+    elements = sorted(library.elements(), key=lambda e: e.name)[:4]
+    book = Book(elements, "book-two")
+    book.move(elements[3], 0)
+    assert book.elements == [elements[3], *elements[:3]]
+    store = library.collections
+    album = store.create_album("Vacances", [e.id for e in elements]).id
+    store.remove(album, [elements[1].id])  # A gap in the positions.
+    change = store.reorder(album, [elements[3].id, elements[0].id])
+    assert store.get(album).members == (elements[3].id, elements[0].id, elements[2].id)
+    assert store.reorder(album, [elements[3].id]).operation is None  # Already so.
+    library.engine.undo(change.operation, "test")
+    assert store.get(album).members == (elements[0].id, elements[2].id, elements[3].id)

@@ -133,6 +133,24 @@ Rectangle {
                                         GradientStop { position: 1; color: "#22000000" }
                                     }
                                 }
+                                MouseArea {  // A click on the paper: this page alone in « Mise en page ».
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    hoverEnabled: true
+                                    ToolTip.visible: containsMouse
+                                    ToolTip.text: sheet.modelData.chosen ? "Revenir à tout le livre"
+                                                  : "Choisir la mise en page de cette page seule"
+                                    ToolTip.delay: 900
+                                    onClicked: page.book.choosePage(sheet.modelData.number)
+                                }
+                                Rectangle {  // The page chosen.
+                                    anchors.fill: parent
+                                    anchors.margins: -4
+                                    color: "transparent"
+                                    border.width: 3
+                                    border.color: "#E0A43A"
+                                    visible: sheet.modelData.chosen === true
+                                }
                                 Repeater {
                                     model: sheet.modelData.frames
                                     delegate: Item {
@@ -176,13 +194,46 @@ Rectangle {
                                         }
                                         MouseArea {
                                             anchors.fill: parent
-                                            enabled: page.book.captionable && frame.f.path !== ""
+                                            // A photo: chosen, to move it or write its caption; a caption: written.
+                                            enabled: frame.f.kind === "photo" || (frame.f.kind === "caption" && page.book.captionable)
                                             cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                            ToolTip.visible: enabled && containsMouse && frame.f.kind === "photo"
-                                            ToolTip.text: "Écrire sa légende"
+                                            ToolTip.visible: enabled && containsMouse && !frame.f.chosen
+                                            ToolTip.text: frame.f.kind === "photo" ? "Choisir cette photo : la déplacer, écrire sa légende"
+                                                          : "Écrire sa légende"
                                             ToolTip.delay: 800
                                             hoverEnabled: true
-                                            onClicked: page.book.caption(frame.f.path)
+                                            onClicked: frame.f.kind === "photo" ? page.book.choosePhoto(frame.f.path)
+                                                       : page.book.caption(frame.f.path)
+                                        }
+                                        Item {  // The photo chosen: outlined, its verbs under it.
+                                            visible: frame.f.chosen === true
+                                            readonly property real pw: frame.f.fill || !picture.paintedWidth ? frame.width : picture.paintedWidth
+                                            readonly property real ph: frame.f.fill || !picture.paintedHeight ? frame.height : picture.paintedHeight
+                                            x: (frame.width - pw) / 2; y: frame.f.fill ? 0 : frame.height - ph
+                                            width: pw; height: ph
+                                            z: 2
+                                            Rectangle {
+                                                anchors.fill: parent; anchors.margins: -3
+                                                color: "transparent"; border.width: 3; border.color: "#E0A43A"
+                                            }
+                                            Rectangle {
+                                                anchors.horizontalCenter: parent.horizontalCenter
+                                                anchors.bottom: parent.bottom; anchors.bottomMargin: 8
+                                                width: verbs.implicitWidth + 12; height: verbs.implicitHeight + 12
+                                                radius: 10; color: "#E6161614"
+                                                Row {
+                                                    id: verbs
+                                                    anchors.centerIn: parent
+                                                    spacing: 6
+                                                    CardButton { text: "‹ Avant"; enabled: page.book.canEarlier
+                                                                 tip: "Plus tôt dans le livre"; onClicked: page.book.move(-1) }
+                                                    CardButton { text: "Légende…"; visible: page.book.captionable
+                                                                 tip: "Écrire ce que dit cette photo, dans cet album"
+                                                                 onClicked: page.book.caption(frame.f.path) }
+                                                    CardButton { text: "Après ›"; enabled: page.book.canLater
+                                                                 tip: "Plus tard dans le livre"; onClicked: page.book.move(1) }
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -231,8 +282,7 @@ Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
                     x: 20
                     color: colours.dark_muted
-                    text: "← → tourner les pages · Échap fermer"
-                          + (page.book.captionable ? " · un clic sur une photo écrit sa légende" : "")
+                    text: "← → tourner les pages · un clic sur une photo la choisit · un clic sur une page : sa mise en page à elle"
                 }
             }
         }

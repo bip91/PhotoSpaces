@@ -71,7 +71,7 @@ class OutputsView(QObject):
     # -- what to write ---------------------------------------------------------------
 
     def start(self, key: str, paths: list[Path], title: str, collection_id: str | None = None,
-              template: str | None = None, grouping=...) -> None:
+              template: str | None = None, grouping=..., pages: dict | None = None) -> None:
         """``key``: « pdf », « print », « web ». From the book shown: its
         template, its chapters, its captions; otherwise the album's book if
         it was kept, else the last ones chosen."""
@@ -95,6 +95,9 @@ class OutputsView(QObject):
             grouping = grouping_of(kept["grouping"]) if kept and kept.get("grouping") else (
                 None if kept else self.page.grid.grouping)
         output: Output = OUTPUTS[key](elements, template, grouping=grouping, layer=SHARING, title=title)
+        if pages is None and kept:  # The pages of their own of the album's kept book.
+            pages = self.library.layouts.page_templates(kept.get("pages") or {})
+        output.page_templates = dict(pages or {})
         if collection is not None and collection.is_album:
             output.captions = self.library.collections.captions(collection.id)
         self._ask(key, output, title)
