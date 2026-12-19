@@ -61,8 +61,8 @@ Seule référence du vocabulaire de PhotoSpaces : les autres documents et le cod
 |---|---|---|---|---|
 | Attribut | — (`Field` d'un trait) | attribut | le nom du filtre (« Date », « Note ») | champ déclaré par un trait ; un élément additionne ceux de ses traits et de son fichier |
 | Type de données ⚠ | — | à proposer | — | la gestion d'un attribut : opérateurs, saisie, libellés, valeurs et comptes, niveaux, regroupement, tri (Date, Chemin, Échelle, Énumération, Texte, Lien) |
-| Condition | `Criterion` (à renommer) | à proposer | une étiquette de la barre | un attribut, un opérateur, une valeur (« Note : au moins ★★ ») |
-| Expression ⚠ | `Query` (à remplacer) | `query` (`filter`/`exclude`) | la recherche | arbre de conditions : ET, OU, Sauf, parenthèses ; la barre d'étiquettes en est la forme canonique |
+| Condition | `Condition` (`NameCriterion`… à renommer) | à proposer | une étiquette de la barre | un attribut, un opérateur, une valeur (« Note : au moins ★★ ») |
+| Expression ⚠ | `Expression` (`All`, `Any`, `Not`) ; `Query` : la forme canonique de la barre | `query` (`filter`/`exclude`) | la recherche | arbre de conditions : ET, OU, Sauf, parenthèses ; la barre d'étiquettes en est la forme canonique |
 | Niveau | — | à proposer | « Année », « Mois », « Jour » | degré d'un attribut hiérarchique (date, chemin, sujet) |
 | Regroupement | `group_by_day` (à généraliser) | exploration par attribut | « Regrouper par » | partage d'une vue par les valeurs d'un attribut à un niveau ; chaque groupe est une condition |
 

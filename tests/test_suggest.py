@@ -1,7 +1,7 @@
 from photospaces.core import Kind, Library
 from photospaces.core.search import (
     DateCriterion, ExtensionCriterion, FolderCriterion, KindCriterion, NameCriterion,
-    NotCriterion, parse_term,
+    Not, parse_term,
 )
 from photospaces.core.suggest import FACETS, Facet, Suggester, Suggestion
 
@@ -59,7 +59,7 @@ def test_free_text_offers_values_of_every_kind(photos):
     assert readings(s.suggest("noel"))[0] == (FolderCriterion(root / "Noël"), 4)  # No accent.
     assert readings(s.suggest("jp"))[0] == (ExtensionCriterion(".jpg"), 5)
     assert readings(s.suggest("juillet 2024"))[0] == (DateCriterion.month(2024, 7), 3)
-    assert readings(s.suggest("-vid"))[0] == (NotCriterion(KindCriterion(Kind.VIDEO)), 1)
+    assert readings(s.suggest("-vid"))[0] == (Not(KindCriterion(Kind.VIDEO)), 1)
 
 
 def test_a_new_kind_of_filter_appears_by_itself(photos, monkeypatch):

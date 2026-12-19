@@ -24,7 +24,7 @@ from pathlib import Path
 
 from photospaces.core import (
     AllSource, CollectionCriterion, CollectionSource, DateCriterion, ExtensionCriterion,
-    FolderCriterion, FolderSource, Kind, KindCriterion, Library, NameCriterion, NotCriterion,
+    FolderCriterion, FolderSource, Kind, KindCriterion, Library, NameCriterion, Not,
     Query, View, group_by_day, traits,
 )
 from photospaces.core.containers import column
@@ -102,10 +102,10 @@ def main() -> None:
     timed("Type : Vidéos", search(AllSource(), KindCriterion(Kind.VIDEO)))
     timed("Type : .heic", search(AllSource(), ExtensionCriterion(".heic")))
     timed("Dossier : 2019 Vacances", search(AllSource(), FolderCriterion(root / "2019 Vacances")))
-    timed("Sauf vidéos", search(AllSource(), NotCriterion(KindCriterion(Kind.VIDEO))))
+    timed("Sauf vidéos", search(AllSource(), Not(KindCriterion(Kind.VIDEO))))
     timed("Année 2019 + Photos + Nom IMG_1 + sauf .heic",
           search(AllSource(), DateCriterion.year(2019), KindCriterion(Kind.PHOTO),
-                 NameCriterion("IMG_1"), NotCriterion(ExtensionCriterion(".heic"))))
+                 NameCriterion("IMG_1"), Not(ExtensionCriterion(".heic"))))
     timed("Album « Pour Mamie » (2 000)", search(CollectionSource(album)))
     timed("Album : Pour Mamie, en critère", search(AllSource(), CollectionCriterion(album, "Pour Mamie")))
     timed("Règle « Photos IMG_1 »", search(CollectionSource(rule)))

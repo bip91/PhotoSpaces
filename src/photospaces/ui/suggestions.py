@@ -47,7 +47,7 @@ class _Delegate(QStyledItemDelegate):
 
         font = QFont(painter.font())
         if suggestion.criterion is not None:
-            family = suggestion.criterion.family.value
+            family = suggestion.criterion.tag_style
             colour = style.FAMILY_COLOURS.get(family, ("", style.TEXT))[1]
             font.setWeight(QFont.Weight.Medium)
         else:

@@ -1,9 +1,11 @@
-"""Tag search: each criterion is a removable tag, and the tags form a real
-structured query (not free text).
+"""Criteria as expressions (docs/05, A14): a tree whose leaves are
+conditions (an attribute, a value: « Année : 2024 ») and whose nodes are
+All (AND), Any (OR) and Not (« Sauf … »); parentheses are nesting.
 
-Criteria of different families are combined with AND; criteria of the same
-family with OR (« photos » + « vidéos » shows both). An excluding criterion
-(typed with a leading « - ») removes whatever it matches, whatever the rest.
+The search bar is the canonical form of an expression (``Query``): its
+tags are combined with AND between attributes and OR within one
+(« photos » + « vidéos » shows both); an exclusion (typed with a leading
+« - ») removes whatever it matches, whatever the rest.
 """
 
 from __future__ import annotations
@@ -13,23 +15,12 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import date
-from enum import StrEnum
 from pathlib import Path
 from typing import Protocol
 
 from .elements import Element, Kind
 from .folding import fold
 from .paths import is_within
-
-
-class Family(StrEnum):
-    NAME = "name"
-    DATE = "date"
-    FOLDER = "folder"
-    KIND = "kind"
-    COLLECTION = "collection"
-    RATING = "rating"
-    EXCLUDE = "exclude"
 
 
 MONTHS_FR = (
@@ -43,30 +34,55 @@ _fold = fold  # Kept for the modules that use it.
 
 
 class Resolver(Protocol):
-    """What the library tells a criterion whose photos it holds (``bind``):
+    """What the library tells a condition whose photos it holds (``bound``):
     core/views.LibraryResolver."""
 
     def collection(self, collection_id: str) -> frozenset[Path]: ...
     def rated(self, at_least: int) -> frozenset[Path]: ...
 
 
-SAVED: dict[str, type] = {}  # Key in a saved rule -> its kind of criterion.
+SAVED: dict[str, type] = {}  # Key in a saved rule -> its kind of expression.
 
 
-class BaseCriterion:
-    """What every criterion can be asked, so nobody tests its type: most
-    match an element by its own fields; some have their photos from the
-    library (``needs_library``: a collection, a rating), filled in by
-    ``bound``; those that follow a collection change with it."""
+class Expression:
+    """What every node of an expression can be asked, so nobody tests its
+    type: its test, compiled once to run on many elements; whether its
+    photos come from the library (``needs_library``: a collection, a
+    rating, filled in by ``bound``), follow the collections or the marks;
+    how it is saved; its label."""
 
     __slots__ = ()
+    # The attribute a condition is on: the bar's tags on the same one are
+    # combined with OR. None for a combination (All, Any, Not).
+    attribute: str | None = None
     needs_library = False  # Its photos come from the library: bind before matching.
     follows_collections = False  # Its photos or its name come from a collection.
     follows_marks = False  # Its photos change with the marks (a rating).
 
-    def bound(self, resolver: Resolver):
-        """Ready to match: its photos filled in."""
+    def test(self) -> Callable[[Element], bool]:
+        """The expression made into one test, to run on many elements."""
+        raise NotImplementedError
+
+    def matches(self, element: Element) -> bool:
+        return self.test()(element)
+
+    def bound(self, resolver: Resolver) -> Expression:
+        """Ready to match: the photos it has from the library filled in."""
         return self
+
+    def followed(self, collections) -> Expression | None:
+        """After a change of the collections (``collections.get(id)``): renamed,
+        or None if what it stands on is gone."""
+        return self
+
+    def negated(self) -> Expression | None:
+        """« -… » typed: everything but this (None: the bar has no « sauf sauf »)."""
+        return Not(self)
+
+    @property
+    def tag_style(self) -> str:
+        """How its tag is drawn (a key of the interface's colours)."""
+        return self.attribute or "group"
 
     # Saved in a rule (the universe): each kind says its key and how it is
     # written and read back; a new kind registers itself (SAVED).
@@ -81,20 +97,114 @@ class BaseCriterion:
         raise NotImplementedError
 
     @classmethod
-    def restored(cls, data: dict) -> BaseCriterion:
+    def restored(cls, data: dict) -> Expression:
         raise NotImplementedError
 
-    def followed(self, collections):
-        """After a change of the collections (``collections.get(id)``): renamed,
-        or None if its collection is gone."""
-        return self
+
+class Condition(Expression):
+    """A leaf: an attribute and a value; its own ``matches`` is its test."""
+
+    __slots__ = ()
+
+    def test(self) -> Callable[[Element], bool]:
+        return self.matches
+
+    def matches(self, element: Element) -> bool:
+        raise NotImplementedError
+
+
+class _Combination(Expression):
+    """All and Any: what they are asked comes from their parts."""
+
+    __slots__ = ()
+    parts: tuple[Expression, ...]
+    joiner = ""
+
+    @property
+    def needs_library(self) -> bool:
+        return any(p.needs_library for p in self.parts)
+
+    @property
+    def follows_collections(self) -> bool:
+        return any(p.follows_collections for p in self.parts)
+
+    @property
+    def follows_marks(self) -> bool:
+        return any(p.follows_marks for p in self.parts)
+
+    def bound(self, resolver: Resolver) -> Expression:
+        if not self.needs_library:
+            return self
+        return type(self)(tuple(p.bound(resolver) for p in self.parts))
+
+    def followed(self, collections) -> Expression | None:
+        if not self.follows_collections:
+            return self
+        parts = tuple(p for p in (p.followed(collections) for p in self.parts) if p is not None)
+        return type(self)(parts) if parts else None
+
+    def saved(self) -> dict:
+        return {self.saved_as: [p.saved() for p in self.parts]}
+
+    @classmethod
+    def restored(cls, data: dict) -> Expression:
+        return cls(tuple(criterion_from_dict(d) for d in data[cls.saved_as]))
+
+    @property
+    def label(self) -> str:
+        return "(" + f" {self.joiner} ".join(p.label for p in self.parts) + ")"
 
 
 @dataclass(frozen=True, slots=True)
-class NameCriterion(BaseCriterion):
+class All(_Combination):
+    """AND (« + »): every part matches. With no part, everything does."""
+
+    parts: tuple[Expression, ...] = ()
+    saved_as = "all"
+    joiner = "et"
+
+    def test(self) -> Callable[[Element], bool]:
+        tests = tuple(p.test() for p in self.parts)
+        if not tests:
+            return lambda element: True
+        if len(tests) == 1:
+            return tests[0]  # One part (a rule, often): its own test, no wrapper.
+
+        def every(element: Element) -> bool:
+            for test in tests:
+                if not test(element):
+                    return False
+            return True
+        return every
+
+
+@dataclass(frozen=True, slots=True)
+class Any(_Combination):
+    """OR: one part is enough. With no part, nothing matches."""
+
+    parts: tuple[Expression, ...] = ()
+    saved_as = "any"
+    joiner = "ou"
+
+    def test(self) -> Callable[[Element], bool]:
+        tests = tuple(p.test() for p in self.parts)
+        if not tests:
+            return lambda element: False
+        if len(tests) == 1:
+            return tests[0]
+
+        def one(element: Element) -> bool:
+            for test in tests:
+                if test(element):
+                    return True
+            return False
+        return one
+
+@dataclass(frozen=True, slots=True)
+class NameCriterion(Condition):
     text: str
     folded: str = field(init=False, repr=False, compare=False)
-    family = Family.NAME
+    attribute = "name"
     saved_as = "name"
 
     def saved(self) -> dict:
@@ -116,12 +226,12 @@ class NameCriterion(BaseCriterion):
 
 
 @dataclass(frozen=True, slots=True)
-class DateCriterion(BaseCriterion):
+class DateCriterion(Condition):
     start: date
     end: date  # Inclusive.
     text: str
     unit: str = "Date"  # « Année », « Mois », « Jour »: the name of the filter chosen.
-    family = Family.DATE
+    attribute = "date"
     saved_as = "date"
 
     def saved(self) -> dict:
@@ -156,9 +266,9 @@ class DateCriterion(BaseCriterion):
 
 
 @dataclass(frozen=True, slots=True)
-class FolderCriterion(BaseCriterion):
+class FolderCriterion(Condition):
     folder: Path
-    family = Family.FOLDER
+    attribute = "folder"
     saved_as = "folder"
 
     def saved(self) -> dict:
@@ -177,15 +287,15 @@ class FolderCriterion(BaseCriterion):
 
 
 @dataclass(frozen=True)
-class CollectionCriterion(BaseCriterion):
+class CollectionCriterion(Condition):
     """In an album, or found by a rule. Its photos change with the
-    collection, so a query is ``bind``-ed to the library before use."""
+    collection, so it is ``bound`` to the library before use."""
 
     collection_id: str
     name: str = field(default="", compare=False)
     is_album: bool = field(default=True, compare=False)
     members: frozenset[Path] = field(default=frozenset(), compare=False, repr=False)
-    family = Family.COLLECTION
+    attribute = "collection"
     needs_library = True
     follows_collections = True
     saved_as = "collection"
@@ -215,9 +325,9 @@ class CollectionCriterion(BaseCriterion):
 
 
 @dataclass(frozen=True, slots=True)
-class KindCriterion(BaseCriterion):
+class KindCriterion(Condition):
     kind: Kind
-    family = Family.KIND
+    attribute = "kind"
     saved_as = "kind"
 
     def saved(self) -> dict:
@@ -236,13 +346,13 @@ class KindCriterion(BaseCriterion):
 
 
 @dataclass(frozen=True)
-class RatingCriterion(BaseCriterion):
+class RatingCriterion(Condition):
     """At least ``at_least`` stars (1 to 3). Ratings live in the universe,
     not in the element: its photos are filled in by ``bind``."""
 
     at_least: int
     members: frozenset[Path] = field(default=frozenset(), compare=False, repr=False)
-    family = Family.RATING
+    attribute = "rating"
     needs_library = True
     follows_marks = True
     saved_as = "rating"
@@ -267,57 +377,62 @@ class RatingCriterion(BaseCriterion):
 
 
 @dataclass(frozen=True, slots=True)
-class NotCriterion(BaseCriterion):
-    """« Sauf … »: leaves out what the inner criterion matches."""
+class Not(Expression):
+    """« Sauf … »: leaves out what its part matches."""
 
-    inner: NameCriterion | DateCriterion | FolderCriterion | KindCriterion | ExtensionCriterion \
-        | CollectionCriterion | RatingCriterion
-    family = Family.EXCLUDE
+    part: Expression
     saved_as = "not"
 
+    def test(self) -> Callable[[Element], bool]:
+        test = self.part.test()
+        return lambda element: not test(element)
+
+    @property
+    def tag_style(self) -> str:
+        return "exclude"
+
+    def negated(self) -> Expression | None:
+        return None
+
     def saved(self) -> dict:
-        return {"not": self.inner.saved()}
+        return {"not": self.part.saved()}
 
     @classmethod
-    def restored(cls, data: dict) -> NotCriterion:
+    def restored(cls, data: dict) -> Not:
         return cls(criterion_from_dict(data["not"]))
-
-    def matches(self, element: Element) -> bool:
-        """True when the element is left out."""
-        return self.inner.matches(element)
 
     @property
     def needs_library(self) -> bool:
-        return self.inner.needs_library
+        return self.part.needs_library
 
     @property
     def follows_collections(self) -> bool:
-        return self.inner.follows_collections
+        return self.part.follows_collections
 
     @property
     def follows_marks(self) -> bool:
-        return self.inner.follows_marks
+        return self.part.follows_marks
 
-    def bound(self, resolver: Resolver) -> NotCriterion:
-        return NotCriterion(self.inner.bound(resolver))
+    def bound(self, resolver: Resolver) -> Not:
+        return Not(self.part.bound(resolver)) if self.needs_library else self
 
-    def followed(self, collections) -> NotCriterion | None:
-        inner = self.inner.followed(collections)
-        return NotCriterion(inner) if inner is not None else None
+    def followed(self, collections) -> Not | None:
+        part = self.part.followed(collections)
+        return Not(part) if part is not None else None
 
     @property
     def label(self) -> str:
-        label = self.inner.label
+        label = self.part.label
         return f"Sauf {label[0].lower()}{label[1:]}"
 
 
 @dataclass(frozen=True, slots=True)
-class ExtensionCriterion(BaseCriterion):
-    """A file type by its extension (« .heic »). Same family as « Photos »,
+class ExtensionCriterion(Condition):
+    """A file type by its extension (« .heic »). Same attribute as « Photos »,
     « Vidéos »: one or the other is enough."""
 
     extension: str  # Lower case, with its dot.
-    family = Family.KIND
+    attribute = "kind"
     saved_as = "extension"
 
     def saved(self) -> dict:
@@ -340,47 +455,54 @@ def extension_of(element: Element) -> str:
     return element.extension
 
 
-Criterion = (NameCriterion | DateCriterion | FolderCriterion | KindCriterion
-             | ExtensionCriterion | NotCriterion)
+Criterion = Expression  # A tag of the bar: a condition, or an exclusion of one.
 
 
 @dataclass(frozen=True, slots=True)
 class Query:
-    criteria: tuple[Criterion, ...] = ()
+    """The search bar: its tags in order, the canonical form of an
+    expression (``expression``): AND between attributes, OR within one,
+    each exclusion apart."""
+
+    criteria: tuple[Expression, ...] = ()
 
     def __bool__(self) -> bool:
         return bool(self.criteria)
 
-    def add(self, criterion: Criterion) -> Query:
+    def add(self, criterion: Expression) -> Query:
         if criterion in self.criteria:
             return self
         return Query(self.criteria + (criterion,))
 
-    def remove(self, criterion: Criterion) -> Query:
+    def remove(self, criterion: Expression) -> Query:
         """The cross on a tag: removes the criterion, destroys nothing."""
         return Query(tuple(c for c in self.criteria if c != criterion))
 
     @property
+    def expression(self) -> Expression:
+        """The tree the tags stand for, grouped once (not for each element)."""
+        groups: list[list[Expression]] = []
+        by_attribute: dict[str, list[Expression]] = {}
+        for criterion in self.criteria:
+            if criterion.attribute is None:  # An exclusion: a part of its own.
+                groups.append([criterion])
+            elif criterion.attribute in by_attribute:
+                by_attribute[criterion.attribute].append(criterion)
+            else:
+                by_attribute[criterion.attribute] = [criterion]
+                groups.append(by_attribute[criterion.attribute])
+        parts = tuple(g[0] if len(g) == 1 else Any(tuple(g)) for g in groups)
+        return parts[0] if len(parts) == 1 else All(parts)
+
+    @property
     def follows_collections(self) -> bool:
-        """Some criterion changes with a collection (its photos, its name)."""
+        """Some tag changes with a collection (its photos, its name)."""
         return any(c.follows_collections for c in self.criteria)
 
     @property
     def follows_marks(self) -> bool:
-        """Some criterion changes with the marks: a rating changed, search again."""
+        """Some tag changes with the marks: a rating changed, search again."""
         return any(c.follows_marks for c in self.criteria)
-
-    @property
-    def needs_library(self) -> bool:
-        """Some criterion has its photos from the library: ``bind`` it."""
-        return any(c.needs_library for c in self.criteria)
-
-    def bind(self, resolver: Resolver) -> Query:
-        """Fill in the photos of the criteria that have them from the
-        library (a collection, a rating)."""
-        if not self.needs_library:
-            return self
-        return Query(tuple(c.bound(resolver) for c in self.criteria))
 
     def followed(self, collections) -> Query:
         """After a change of the collections: their tags renamed, those of
@@ -389,39 +511,6 @@ class Query:
             return self
         return Query(tuple(c for c in (c.followed(collections) for c in self.criteria)
                            if c is not None))
-
-    def matches(self, element: Element) -> bool:
-        return self.predicate()(element)
-
-    def predicate(self) -> Callable[[Element], bool]:
-        """The query made into one test, to run on many elements: the
-        criteria are grouped by family once, not for each element (AND
-        between families, OR within one, an exclusion removes)."""
-        families: dict[Family, list] = {}
-        excluded = []
-        for criterion in self.criteria:
-            if criterion.family is Family.EXCLUDE:  # « Sauf … »: matches what it leaves out.
-                excluded.append(criterion.matches)
-            else:
-                families.setdefault(criterion.family, []).append(criterion.matches)
-        groups = list(families.values())
-        if not groups and not excluded:
-            return lambda element: True
-        if len(groups) == 1 and len(groups[0]) == 1 and not excluded:
-            return groups[0][0]  # One criterion (a rule, often): its own test, no wrapper.
-
-        def test(element: Element) -> bool:
-            for group in groups:
-                for matches in group:
-                    if matches(element):
-                        break
-                else:
-                    return False
-            for matches in excluded:
-                if matches(element):
-                    return False
-            return True
-        return test
 
 
 _KIND_WORDS = {
@@ -439,9 +528,7 @@ def parse_term(text: str) -> Criterion | None:
         return None
     if term.startswith("-"):  # « -lzn »: everything but that.
         inner = parse_term(term[1:])
-        if inner is None or isinstance(inner, NotCriterion):
-            return None
-        return NotCriterion(inner)
+        return inner.negated() if inner is not None else None
     folded = _fold(term)
     if folded in _KIND_WORDS:
         return KindCriterion(_KIND_WORDS[folded])

@@ -7,7 +7,7 @@ from pathlib import Path
 
 from photospaces.core import (
     AllSource, DateCriterion, Element, ExtensionCriterion, FolderCriterion, Kind, KindCriterion,
-    Library, NameCriterion, NotCriterion, Query, View,
+    Library, NameCriterion, Not, Query, View,
 )
 from photospaces.core.folding import fold
 
@@ -43,8 +43,8 @@ def test_sort_key_orders_by_date_then_name():
 
 
 def test_compiled_query_agrees_with_the_criteria(photos):
-    """The predicate (grouped once) finds what the families rule says:
-    AND between families, OR within one, an exclusion removes."""
+    """The bar's expression finds what its rule says: AND between
+    attributes, OR within one, an exclusion removes."""
     lib = Library()
     lib.open_folder(photos)
     root = photos.resolve()
@@ -53,19 +53,19 @@ def test_compiled_query_agrees_with_the_criteria(photos):
         Query((NameCriterion("img"),)),
         Query((KindCriterion(Kind.PHOTO), KindCriterion(Kind.VIDEO))),
         Query((DateCriterion.year(2024), NameCriterion("0002"))),
-        Query((FolderCriterion(root / "Noël"), NotCriterion(ExtensionCriterion(".pdf")))),
-        Query((NotCriterion(NameCriterion("sapin")),)),
+        Query((FolderCriterion(root / "Noël"), Not(ExtensionCriterion(".pdf")))),
+        Query((Not(NameCriterion("sapin")),)),
         Query((ExtensionCriterion(".mp4"), KindCriterion(Kind.OTHER), NameCriterion("e"))),
     ]
     for query in queries:
         def by_rule(e, query=query):
             families = {}
             for c in query.criteria:
-                if isinstance(c, NotCriterion):
-                    if c.inner.matches(e):
+                if c.attribute is None:  # « Sauf … »
+                    if c.part.matches(e):
                         return False
                 else:
-                    families[c.family] = families.get(c.family, False) or c.matches(e)
+                    families[c.attribute] = families.get(c.attribute, False) or c.matches(e)
             return all(families.values())
         expected = sorted(e.name for e in lib.elements() if by_rule(e))
         assert sorted(e.name for e in View(AllSource(), query).elements(lib)) == expected, query

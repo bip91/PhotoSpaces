@@ -226,7 +226,7 @@ class CollectionSource(BaseSource):
         try:
             base = {"recent": RecentSource(), "checked": CheckedSource()}.get(collection.base,
                                                                                 AllSource())
-            matches = collection.query.bind(LibraryResolver(library)).predicate()
+            matches = collection.query.expression.bound(LibraryResolver(library)).test()
             return [e for e in base.elements(library) if matches(e)]
         finally:
             _resolving.discard(self.collection_id)
@@ -268,9 +268,8 @@ class View:
         return View(self.source, query, self.newest_first)
 
     def elements(self, library: Library) -> list[Element]:
-        query = self.query.bind(LibraryResolver(library))
-        if query:
-            matches = query.predicate()
+        if self.query:
+            matches = self.query.expression.bound(LibraryResolver(library)).test()
             found = [e for e in self.source.elements(library) if matches(e)]
         else:
             found = list(self.source.elements(library))

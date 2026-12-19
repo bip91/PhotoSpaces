@@ -4,7 +4,7 @@ from datetime import date, datetime
 
 from photospaces.core import (
     AllSource, CheckedSource, DateCriterion, FolderCriterion, FolderSource, Kind,
-    KindCriterion, Library, NameCriterion, NotCriterion, Query, RecentSource, TrashSource, View,
+    KindCriterion, Library, NameCriterion, Not, Query, RecentSource, TrashSource, View,
     group_by_day, parse_term,
 )
 
@@ -30,32 +30,32 @@ def test_parse_term():
 
 
 def test_parse_exclusions():
-    assert parse_term("-lzn") == NotCriterion(NameCriterion("lzn"))
-    assert parse_term(" -2019") == NotCriterion(DateCriterion.year(2019))
-    assert parse_term("-vidéos") == NotCriterion(KindCriterion(Kind.VIDEO))
+    assert parse_term("-lzn") == Not(NameCriterion("lzn"))
+    assert parse_term(" -2019") == Not(DateCriterion.year(2019))
+    assert parse_term("-vidéos") == Not(KindCriterion(Kind.VIDEO))
     assert parse_term("-") is None
     assert parse_term("--x") is None
-    assert NotCriterion(NameCriterion("lzn")).label == "Sauf nom : lzn"
+    assert Not(NameCriterion("lzn")).label == "Sauf nom : lzn"
 
 
 def test_exclusions_leave_out_whatever_they_match(photos):
     lib = Library()
     lib.open_folder(photos)
     elements = lib.elements()
-    match = lambda q: names(e for e in elements if q.matches(e))
+    match = lambda q: names(e for e in elements if q.expression.matches(e))
 
-    q = Query().add(DateCriterion.year(2024)).add(NotCriterion(NameCriterion("0002")))
+    q = Query().add(DateCriterion.year(2024)).add(Not(NameCriterion("0002")))
     assert match(q) == ["IMG_0001.jpg", "IMG_0003.jpg"]
-    q = q.add(NotCriterion(NameCriterion("0003")))  # Each exclusion leaves out more.
+    q = q.add(Not(NameCriterion("0003")))  # Each exclusion leaves out more.
     assert match(q) == ["IMG_0001.jpg"]
-    only_out = Query().add(NotCriterion(KindCriterion(Kind.PHOTO)))
+    only_out = Query().add(Not(KindCriterion(Kind.PHOTO)))
     assert match(only_out) == ["clip.mp4", "menu.pdf"]
 
 
 def test_labels_are_french():
     assert DateCriterion.month(2024, 7).label == "Mois : juillet 2024"
     assert DateCriterion.year(2024).label == "Année : 2024"
-    assert NotCriterion(DateCriterion.year(2019)).label == "Sauf année : 2019"
+    assert Not(DateCriterion.year(2019)).label == "Sauf année : 2019"
     assert KindCriterion(Kind.VIDEO).label == "Type : Vidéos"
 
 
@@ -63,7 +63,7 @@ def test_query_and_between_families_or_within(photos):
     lib = Library()
     lib.open_folder(photos)
     elements = lib.elements()
-    match = lambda q: names(e for e in elements if q.matches(e))
+    match = lambda q: names(e for e in elements if q.expression.matches(e))
 
     assert match(Query()) == names(elements)
     q = Query().add(DateCriterion.year(2024))
@@ -194,3 +194,27 @@ def test_dates_read_in_background(photos):
     sapin = lib.get(photos.resolve() / "Noël" / "Sapin.jpg")
     assert sapin.taken_at == datetime(2023, 12, 25, 18, 0)
     assert lib.apply_dates([(photos.resolve() / "gone.jpg", None)]) == []
+
+
+def test_the_bar_is_the_canonical_form_of_an_expression():
+    from photospaces.core import All, Any
+    photos_, videos = KindCriterion(Kind.PHOTO), KindCriterion(Kind.VIDEO)
+    year, out = DateCriterion.year(2024), Not(NameCriterion("x"))
+    # AND between attributes, OR within one, each exclusion apart, in the tags' order.
+    assert Query((photos_, year, videos, out)).expression == All((Any((photos_, videos)), year, out))
+    assert Query((year,)).expression == year  # One tag: itself.
+    assert Query().expression == All(())  # No tag: everything.
+
+
+def test_an_expression_nests_as_parentheses_would(photos):
+    from photospaces.core import All, Any
+    lib = Library()
+    lib.open_folder(photos)
+    elements = lib.elements()
+    # (2024 et 0001) ou vidéos, sauf ce qui s'appelle « clip »
+    expression = All((Any((All((DateCriterion.year(2024), NameCriterion("0001"))),
+                           KindCriterion(Kind.VIDEO))),
+                      Not(NameCriterion("clip"))))
+    assert names(e for e in elements if expression.matches(e)) == ["IMG_0001.jpg"]
+    assert names(e for e in elements if Any(()).matches(e)) == []
+    assert expression.label == "(((Année : 2024 et Nom : 0001) ou Type : Vidéos) et Sauf nom : clip)"

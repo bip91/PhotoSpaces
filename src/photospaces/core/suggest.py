@@ -33,7 +33,7 @@ from pathlib import Path
 from .elements import Element, Kind
 from .search import (
     _KIND_WORDS, CollectionCriterion, Criterion, DateCriterion, ExtensionCriterion,
-    FolderCriterion, KindCriterion, NameCriterion, NotCriterion, RatingCriterion, _fold, parse_term,
+    FolderCriterion, KindCriterion, NameCriterion, Not, RatingCriterion, _fold, parse_term,
 )
 from .traits import APPLICATION
 
@@ -212,7 +212,7 @@ class Suggester:
         found = self._readings(term) if term else self.facets()
         if negate:
             found = [
-                Suggestion(NotCriterion(s.criterion), s.count, s.detail) if s.criterion
+                Suggestion(Not(s.criterion), s.count, s.detail) if s.criterion
                 else Suggestion(None, s.count, s.detail, "-" + s.fill, "Sauf " + s.label.lower())
                 for s in found
             ]

@@ -35,6 +35,7 @@ FAMILY_COLOURS = {
     "folder": ("#E7F2E4", "#2F5130"),
     "kind": ("#EFE7F7", "#5B3A80"),
     "collection": ("#E2EEF4", "#1F4E66"),
+    "rating": ("#FBF3D6", "#76560A"),
     "view": (ACCENT_LIGHT, ACCENT_DARK),
     "exclude": ("#FBE4DC", "#8E3A17"),  # « Sauf … », brick red like the trash.  # The view chosen in the left column.
 }

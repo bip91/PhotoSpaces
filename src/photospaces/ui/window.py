@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
 
 from photospaces.core import (
     AllSource, CheckedSource, CollectionCriterion, CollectionSource, FolderSource,
-    Library, NotCriterion, Query,
+    Library, Query,
     ThumbnailCache, View,
 )
 

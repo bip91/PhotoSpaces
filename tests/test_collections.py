@@ -9,7 +9,7 @@ import pytest
 
 from photospaces.core import (
     CollectionCriterion, CollectionSource, DateCriterion, FolderCriterion, Index, Kind, KindCriterion,
-    Library, NameCriterion, NotCriterion, Query, View,
+    Library, NameCriterion, Not, Query, View,
 )
 from photospaces.core.collections import default_data_dir
 from photospaces.core.search import ExtensionCriterion, query_from_list, query_to_list
@@ -45,7 +45,7 @@ def test_query_round_trip(tmp_path):
     query = Query((
         NameCriterion("sapin"), DateCriterion.month(2024, 7), DateCriterion.day(date(2024, 7, 14)),
         FolderCriterion(tmp_path / "Noël"), KindCriterion(Kind.VIDEO), ExtensionCriterion(".heic"),
-        NotCriterion(NameCriterion("lzn")),
+        Not(NameCriterion("lzn")),
     ))
     assert query_from_list(json.loads(json.dumps(query_to_list(query)))) == query
 
@@ -168,10 +168,10 @@ def test_collection_as_a_filter(lib, photos):
     assert found(in_a, in_b) == ["IMG_0001.jpg", "Sapin.jpg", "clip.mp4"]  # OR between collections.
     assert found(in_a, KindCriterion(Kind.VIDEO)) == ["clip.mp4"]  # AND with other kinds.
     assert found(in_a, source=FolderSource(root / "2024 Bretagne")) == []
-    assert "Sapin.jpg" not in found(NotCriterion(in_a))
+    assert "Sapin.jpg" not in found(Not(in_a))
     lib.collections.add(b, [sapin])  # Follows the album as it changes.
     assert found(in_b) == ["IMG_0001.jpg", "Sapin.jpg"]
-    assert query_from_list(query_to_list(Query((NotCriterion(in_a),)))) == Query((NotCriterion(in_a),))
+    assert query_from_list(query_to_list(Query((Not(in_a),)))) == Query((Not(in_a),))
 
 
 def test_rule_using_a_collection_and_itself(lib, photos):
@@ -252,11 +252,11 @@ def test_a_source_says_what_the_interface_asks_of_it(lib, photos):
 
 def test_a_query_follows_its_collections_renamed_or_deleted(lib):
     from photospaces.core import CollectionCriterion
-    from photospaces.core.search import NameCriterion, NotCriterion
+    from photospaces.core.search import NameCriterion, Not
     store = lib.collections
     album = store.create_album("Mamie", []).id
     other = store.create_album("Noël", []).id
-    query = Query((CollectionCriterion(album, "Mamie"), NotCriterion(CollectionCriterion(other, "Noël")),
+    query = Query((CollectionCriterion(album, "Mamie"), Not(CollectionCriterion(other, "Noël")),
                    NameCriterion("img")))
     assert query.follows_collections and not Query((NameCriterion("img"),)).follows_collections
     store.rename(album, "Mamie et Papi")
@@ -266,26 +266,32 @@ def test_a_query_follows_its_collections_renamed_or_deleted(lib):
     class Resolver:
         def collection(self, cid):
             return frozenset({Path("/x.jpg")})
-    bound = followed.bind(Resolver())
-    assert bound.criteria[0].members == {Path("/x.jpg")}
+    bound = followed.expression.bound(Resolver())
+    assert bound.parts[0].members == {Path("/x.jpg")}
 
 
 def test_every_kind_of_criterion_is_saved_and_read_back():
     from datetime import date
     from photospaces.core.search import (
-        SAVED, BaseCriterion, CollectionCriterion, DateCriterion, ExtensionCriterion, FolderCriterion,
-        Kind, KindCriterion, NameCriterion, NotCriterion, RatingCriterion, criterion_from_dict,
+        SAVED, All, Any, CollectionCriterion, Expression, DateCriterion, ExtensionCriterion, FolderCriterion,
+        Kind, KindCriterion, NameCriterion, Not, RatingCriterion, criterion_from_dict,
         criterion_to_dict,
     )
     examples = [NameCriterion("img"), DateCriterion(date(2024, 1, 1), date(2024, 12, 31), "2024", "Année"),
                 FolderCriterion(Path("/p/Noël")), KindCriterion(Kind.VIDEO), ExtensionCriterion(".heic"),
                 CollectionCriterion("c1", "Mamie", False), RatingCriterion(2),
-                NotCriterion(RatingCriterion(1))]
+                Not(RatingCriterion(1)),
+                All((Any((KindCriterion(Kind.PHOTO), ExtensionCriterion(".mp4"))), Not(NameCriterion("x")))),
+                Any((All((RatingCriterion(3), NameCriterion("a"))), NameCriterion("b")))]
     assert {type(c).saved_as for c in examples} == set(SAVED)  # Each kind has its example here.
     for criterion in examples:
         back = criterion_from_dict(criterion_to_dict(criterion))
         assert back == criterion and back.label == criterion.label
-    # A new kind of criterion must say how it is saved.
-    unsaved = [k for k in BaseCriterion.__subclasses__() if not k.saved_as]
-    assert unsaved == []
+    # A new kind of expression must say how it is saved (the abstract ones apart).
+    def kinds(cls):
+        for sub in cls.__subclasses__():
+            yield sub
+            yield from kinds(sub)
+    unsaved = {k.__name__ for k in kinds(Expression) if not k.saved_as}
+    assert unsaved == {"Condition", "_Combination"}
     assert criterion_to_dict(NameCriterion("x")) == {"name": "x"}  # The format of saved rules is kept.
