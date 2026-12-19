@@ -251,8 +251,12 @@ class MainPage(QObject):
         self._column.rebuild()
 
     def _marks_changed(self) -> None:
-        self.grid.marks_changed()
-        self.stateChanged.emit()
+        if self.query.follows_marks or self.view.source.follows_marks(self.library):
+            self.refresh()  # « Note : au moins ★★ »: a photo may come in or go.
+        else:
+            self._search.forget()  # The counts of « Note ».
+            self.grid.marks_changed()
+            self.stateChanged.emit()
 
     def _collections_changed(self) -> None:
         self._search.forget()

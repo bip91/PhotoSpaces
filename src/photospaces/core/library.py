@@ -14,6 +14,7 @@ from photospaces.engine import (
 from photospaces.engine.engine import HOLDS, SYSTEM
 
 from .elements import Element, Kind, kind_for, make_element
+from .traits import kind_traits
 from .collections import CollectionKind, CollectionStore, read_poc_collections
 from .containers import ensure_standard
 from .edits import EditStore, read_poc_edits
@@ -299,6 +300,18 @@ class Library:
         obj = self.engine.get(element.id)
         return obj.attributes.get("rating") if obj is not None else None
 
+    def rated(self, at_least: int) -> frozenset[Path]:
+        """The elements here with at least ``at_least`` stars: one search of
+        the universe (an indexed field), for the filter « Note »."""
+        return self.ratings((at_least,))[at_least]
+
+    def ratings(self, levels: Iterable[int] = range(1, STARS + 1)) -> dict[int, frozenset[Path]]:
+        """For each level, the elements with at least that many stars: one
+        search per level, the identities read once (the values of « Note »)."""
+        found = {n: self.engine.find("Element", [("Rateable.rating", ">=", n)]) for n in levels}
+        path_of = {e.id: e.path for e in self._elements.values() if e.id is not None}
+        return {n: frozenset(path_of[i] for i in ids if i in path_of) for n, ids in found.items()}
+
     def stars(self, path: Path) -> int:
         """0 to 3 stars; a higher rating (the POC's ★ was 5, xmp:Rating
         goes to 5) counts as 3."""
@@ -308,7 +321,9 @@ class Library:
         """Give ``stars`` (0 to 3) to these elements, as one operation of the
         person. Returns the operation (for undo), or None when nothing changed."""
         stars = max(0, min(STARS, stars))
-        paths = [p for p in paths if p in self._elements]
+        # Only what is Rateable (a document among the checked photos is skipped).
+        rateable = {kind for kind in Kind if "Rateable" in kind_traits(self, kind)}
+        paths = [p for p in paths if p in self._elements and self._elements[p].kind in rateable]
         self.ensure_identities(paths)
         changes = [self._elements[p].id for p in paths if self.stars(p) != stars]
         if not changes:

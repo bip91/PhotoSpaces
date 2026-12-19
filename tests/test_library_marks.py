@@ -143,3 +143,30 @@ def test_a_rating_is_zero_to_three_stars_and_an_old_star_counts_three(lib, photo
     assert lib.stars(path) == 3 and lib.is_favorite(path)  # The POC's ★ (and xmp:Rating 5).
     lib.set_stars([path], 0)
     assert lib.stars(path) == 0 and lib.rating(path) is None and op is not None
+
+
+def test_filter_by_rating_finds_at_least_that_many_stars(lib, photos):
+    from photospaces.core.search import Query, RatingCriterion
+    from photospaces.core.suggest import Suggester
+    from photospaces.core.views import AllSource, View
+    paths = [e.path for e in lib.elements()][:3]
+    lib.set_stars(paths[:1], 1)
+    lib.set_stars(paths[1:2], 3)
+    assert lib.rated(1) == set(paths[:2]) and lib.rated(2) == {paths[1]}
+    two = View(AllSource(), Query((RatingCriterion(2),)))
+    assert [e.path for e in two.elements(lib)] == [paths[1]]
+    assert RatingCriterion(2).label == "Note : au moins ★★" and RatingCriterion(3).label == "Note : ★★★"
+    found = Suggester(lib.elements(), ratings=lib.ratings).suggest("Note : ")
+    assert [(s.text, s.count) for s in found] == [("Note : au moins ★", 2), ("Note : au moins ★★", 1),
+                                                   ("Note : ★★★", 1)]
+
+
+def test_a_document_checked_with_photos_gets_no_stars(tmp_path):
+    from conftest import make_photo
+    make_photo(tmp_path / "a.jpg")
+    (tmp_path / "menu.pdf").write_bytes(b"%PDF-1.4\n")
+    lib = Library()
+    lib.open_folder(tmp_path)
+    assert lib.set_stars([tmp_path / "a.jpg", tmp_path / "menu.pdf"], 2) is not None
+    assert lib.stars(tmp_path / "a.jpg") == 2 and lib.stars(tmp_path / "menu.pdf") == 0
+    assert lib.set_stars([tmp_path / "menu.pdf"], 2) is None  # Nothing to rate.

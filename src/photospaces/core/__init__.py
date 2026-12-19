@@ -13,6 +13,7 @@ from .search import (
     KindCriterion,
     NameCriterion,
     NotCriterion,
+    RatingCriterion,
     Query,
     parse_term,
 )
@@ -35,7 +36,7 @@ __all__ = [
     "AllSource", "CheckedSource", "Collection", "CollectionKind", "CollectionSource",
     "CollectionStore", "CollectionCriterion", "DateCriterion", "EditStore", "Element", "ExtensionCriterion",
     "FolderCriterion", "FolderSource", "Index", "Kind", "KindCriterion", "Library",
-    "NameCriterion", "NotCriterion", "Query", "Recipe", "Resize",
+    "NameCriterion", "NotCriterion", "Query", "RatingCriterion", "Recipe", "Resize",
     "RecentSource", "RefreshResult", "Selection", "ThumbnailCache", "Trash", "TrashEntry",
     "TrashError", "TrashResult", "TrashSource", "View", "group_by_day", "kind_for",
     "parse_term", "previews", "traits",
