@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
 )
 
 from photospaces.core import (
-    CollectionSource, FolderSource, Kind, KindCriterion, Library, Query, View, parse_term,
+    Kind, KindCriterion, Library, Query, View, parse_term,
 )
 from photospaces.core.containers import Entry, column
 from photospaces.core.search import KIND_LABELS_FR, ExtensionCriterion
@@ -132,13 +132,13 @@ class ViewsPanel(QWidget):
 
     def _current_root(self) -> Path | None:
         entry = self._current_entry()
-        if entry is not None and "close" in entry.verbs and isinstance(entry.source, FolderSource):
+        if entry is not None and "close" in entry.verbs:
             return entry.source.folder
         return None
 
     def _current_collection(self) -> str | None:
         entry = self._current_entry()
-        if entry is not None and "rename" in entry.verbs and isinstance(entry.source, CollectionSource):
+        if entry is not None and "rename" in entry.verbs and entry.source.collection_id:
             return entry.source.collection_id
         return None
 

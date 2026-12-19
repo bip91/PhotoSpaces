@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
-from photospaces.core import AllSource, CollectionSource, FolderSource, View
+from photospaces.core import AllSource, View
 from photospaces.core.containers import column
 from photospaces.ui.text import number
 
@@ -106,7 +106,7 @@ class Column(QObject):
     @Slot()
     def closeChosenFolder(self) -> None:
         entry = self.chosen()
-        if entry is None or not isinstance(entry.source, FolderSource):
+        if entry is None or "close" not in entry.verbs:
             return
         root, page = entry.source.folder, self.page
 
@@ -121,7 +121,7 @@ class Column(QObject):
 
     def _chosen_collection(self):
         entry = self.chosen()
-        if entry is not None and "rename" in entry.verbs and isinstance(entry.source, CollectionSource):
+        if entry is not None and "rename" in entry.verbs and entry.source.collection_id:
             return self.page.library.collections.get(entry.source.collection_id)
         return None
 
