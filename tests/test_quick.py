@@ -873,3 +873,17 @@ def test_the_book_prints_and_makes_a_web_page_as_shown(app, page, tmp_path):
     assert (tmp_path / "imprimé.pdf").read_bytes().startswith(b"%PDF")
     assert page.asked[-1][3] == "Les pages sont parties vers l'imprimante."
     page.book.close()
+
+
+def test_the_current_photo_stays_even_when_its_element_was_made_again(page):
+    from dataclasses import replace
+    grid = page.grid
+    grid.set_current(3)
+    kept = grid.element(3)
+    grid.set_elements(list(grid.elements), kept)  # The same object.
+    assert grid.current == 3
+    remade = [replace(e) for e in grid.elements]  # Read again: other objects, same paths.
+    grid.set_elements(remade, kept)
+    assert grid.current == 3 and grid.element(3) is remade[3]
+    grid.set_elements(remade[:2], kept)  # Gone: the first one.
+    assert grid.current == 0

@@ -175,7 +175,7 @@ class MainPage(QObject):
         current = self.grid.element(self.grid.current)
         source_elements = list(self.view.source.elements(self.library))  # Read once.
         elements = self.view.with_query(self.query).elements(self.library, source_elements)
-        self.grid.set_elements(elements, current.path if keep_position and current else None)
+        self.grid.set_elements(elements, current if keep_position else None)
         self.total = len(source_elements)
         self._analyse(source_elements)
         self._search.forget()

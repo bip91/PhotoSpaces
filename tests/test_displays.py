@@ -63,3 +63,13 @@ def test_tile_proportions():
     assert tile_proportions(element("a.jpg", width=100, height=1000)) == MIN_PROPORTIONS
     assert tile_proportions(element("menu.pdf", Kind.OTHER)) == 1.0  # A square card.
 
+
+
+def test_a_day_that_fits_on_one_row_is_laid_out_at_once_as_the_walk_would():
+    import random
+    from photospaces.core.displays import _walk, justify_rows
+    rng = random.Random(7)
+    for _ in range(3000):
+        proportions = [rng.choice([4 / 3, 3 / 4, 3 / 2, 1.0, 16 / 9, 0.5]) for _ in range(rng.randint(1, 12))]
+        width, height = rng.randint(300, 2000), rng.randint(100, 300)
+        assert justify_rows(proportions, width, height, 12) == _walk(proportions, width, height, 12)

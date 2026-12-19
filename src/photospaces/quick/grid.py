@@ -19,6 +19,8 @@ testable without QML. The gestures are those of `ui/grid.py` (CLAUDE.md,
 from __future__ import annotations
 
 from bisect import bisect_right
+from itertools import repeat
+from operator import is_
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -47,7 +49,9 @@ class Row:
     kind: str  # « day » or « tiles »
     day: int  # Index in GridModel.days
     first: int = 0  # Its first element.
-    widths: list[int] = field(default_factory=list)  # Its tiles' widths, from ``first`` on.
+    # Its tiles' widths, from ``first`` on; shared with the rows kept for its
+    # day (GridModel._laid): read, never changed.
+    widths: list[int] = field(default_factory=list)
     tile_height: int = 0
     header: int = HEADER_HEIGHT  # A day's card follows the text's size.
 
@@ -74,7 +78,7 @@ class Day:
     group: Group
     first: int  # Elements first..last-1
     last: int
-    proportions: list[float]
+    proportions: tuple[float, ...]
 
     @property
     def title(self) -> str:
@@ -112,6 +116,8 @@ class GridModel(QAbstractListModel):
         self.current = -1
         # Rows of tiles: the first element of each, and its row's index
         # (rowOf by bisection: nothing kept per element; perf review).
+        self._laid: dict[tuple[float, ...], list] = {}  # A day's proportions → its rows.
+        self._laid_for: tuple[int, int] | None = None  # The width and height they were laid at.
         self._firsts: list[int] = []
         self._tile_rows: list[int] = []
         self._index: dict[Path, int] = {}
@@ -121,18 +127,28 @@ class GridModel(QAbstractListModel):
 
     # -- contents ---------------------------------------------------------------
 
-    def set_elements(self, elements: list[Element], keep: Path | None = None) -> None:
+    def set_elements(self, elements: list[Element], keep: Element | None = None) -> None:
+        """``keep``: the photo to stay the current one, if still there."""
         self.elements = elements
         self._index = None  # Made when first asked (a path's hash costs; perf review).
         self.days, start = [], 0
         for group in self.grouping.groups(elements):
             n = len(group.elements)
-            self.days.append(Day(group, start, start + n, [tile_proportions(e) for e in group.elements]))
+            self.days.append(Day(group, start, start + n, tuple(map(tile_proportions, group.elements))))
             start += n
-        self.current = (self.index_of(keep) if keep is not None else -1)
+        self.current = self._find(keep) if keep is not None else -1
         if self.current < 0:
             self.current = 0 if elements else -1
         self._layout()
+
+    def _find(self, element: Element) -> int:
+        """Where ``element`` is now: the same object, found by identity in C
+        (hashing 50 000 paths for one photo took 36 ms; perf review); if it
+        was made again (its date read, a new identity), by its path."""
+        try:
+            return list(map(is_, self.elements, repeat(element))).index(True)
+        except ValueError:
+            return self.index_of(element.path)
 
     def set_grouping(self, grouping) -> bool:
         """Group the view another way (core/attributes.Grouping)."""
@@ -140,7 +156,7 @@ class GridModel(QAbstractListModel):
             return False
         self.grouping = grouping
         current = self.element(self.current)
-        self.set_elements(self.elements, current.path if current else None)
+        self.set_elements(self.elements, current)
         return True
 
     def tile_width(self, i: int) -> int:
@@ -175,10 +191,21 @@ class GridModel(QAbstractListModel):
         firsts: list[int] = []
         tile_rows: list[int] = []
         if self.width:
+            # A day's rows depend on its proportions alone, at this width and
+            # height: kept, a view shown again, a photo to the trash, an undo
+            # lay out only the days that changed (perf review, 2026-12-19).
+            # Searches add days of their own: past a bound, it starts again.
+            if self._laid_for != (self.width, self.row_height) or len(self._laid) > 4 * len(self.days) + 10000:
+                self._laid, self._laid_for = {}, (self.width, self.row_height)
+            laid = self._laid
             for d, day in enumerate(self.days):
                 rows.append(Row("day", d, header=self.header_height))
                 first = day.first
-                for widths, h in justify_rows(day.proportions, self.width, self.row_height, GAP):
+                day_rows = laid.get(day.proportions)
+                if day_rows is None:
+                    day_rows = laid[day.proportions] = justify_rows(
+                        day.proportions, self.width, self.row_height, GAP)
+                for widths, h in day_rows:
                     firsts.append(first)
                     tile_rows.append(len(rows))
                     rows.append(Row("tiles", d, first, widths, h))
