@@ -32,12 +32,12 @@ def sapin(photos):
 
 def test_star_is_the_top_rating_of_the_element(lib, photos):
     op = lib.set_favorite([sapin(photos)], True)
-    assert lib.is_favorite(sapin(photos)) and lib.rating(sapin(photos)) == 5
+    assert lib.is_favorite(sapin(photos)) and lib.rating(sapin(photos)) == 3 and lib.stars(sapin(photos)) == 3
     element = lib.get(sapin(photos)).id
-    assert lib.engine.get(element).attributes == {"rating": 5}
+    assert lib.engine.get(element).attributes == {"rating": 3}
     name, author, _, kind, before, after = lib.engine.history(element)[-1]
-    assert (name, author, kind, before, after) == ("★ Préférées", lib.author, "update",
-                                                    {"rating": None}, {"rating": 5})
+    assert (name, author, kind, before, after) == ("Note ★★★", lib.author, "update",
+                                                    {"rating": None}, {"rating": 3})
     assert lib.engine.db.execute("SELECT author_kind FROM operation WHERE id = ?", (op,)).fetchone()[0] \
         == "human"
 
@@ -97,7 +97,7 @@ def test_an_element_with_a_star_is_kept_when_its_file_vanishes(lib, photos):
     element = lib.get(target).id
     target.unlink()
     lib.refresh(photos.resolve())
-    assert lib.engine.get(element).attributes == {"rating": 5}
+    assert lib.engine.get(element).attributes == {"rating": 3}
 
 
 # -- the POC's ★, kept in the index, taken up once ---------------------------------
@@ -127,3 +127,19 @@ def test_poc_stars_are_taken_up_once(photos, universe, tmp_path):
     assert lib.index.load_favorites(photos.resolve()) == {sapin(photos)}  # Never erased.
     lib.index.close()
     engine.close()
+
+
+def test_a_rating_is_zero_to_three_stars_and_an_old_star_counts_three(lib, photos):
+    path = sapin(photos)
+    assert lib.stars(path) == 0
+    op = lib.set_stars([path], 2)
+    assert lib.stars(path) == 2 and lib.rating(path) == 2
+    assert lib.set_stars([path], 2) is None  # Nothing changes: nothing to undo.
+    lib.set_stars([path], 9)  # Never more than three.
+    assert lib.stars(path) == 3
+    element = lib.get(path).id
+    with lib.engine.operation("POC", "test") as _:
+        lib.engine.update(element, {"rating": 5}, expected_rev=lib.engine.get(element).rev)
+    assert lib.stars(path) == 3 and lib.is_favorite(path)  # The POC's ★ (and xmp:Rating 5).
+    lib.set_stars([path], 0)
+    assert lib.stars(path) == 0 and lib.rating(path) is None and op is not None

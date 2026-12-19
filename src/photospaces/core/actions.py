@@ -91,7 +91,8 @@ class AskConfirm:
 class Host(Protocol):
     """The program's verbs, as the interface provides them (on the undo stack)."""
 
-    def set_favorite(self, paths: Sequence[Path], on: bool) -> None: ...
+    def set_stars(self, paths: Sequence[Path], stars: int) -> None: ...
+    def more_stars(self, paths: Sequence[Path]) -> None: ...  # One more, after 3 back to 0.
     def add_to_album(self, album_id: str, paths: Sequence[Path]) -> None: ...
     def create_album(self, name: str, paths: Sequence[Path]) -> tuple[str, str]: ...  # (id, name)
     def remove_from_album(self, album_id: str, paths: Sequence[Path]) -> None: ...
@@ -164,6 +165,11 @@ def _new_album(host: Host, target: Target, name: str) -> Invocation:
     return Invocation("album_add", album_id, f"Ajouter à « {album_name} »")
 
 
+def _ratings(c: ActionContext) -> list[tuple[str, str]]:
+    return [(str(n), f"Noter {'★' * n} ({_plural(n, 'étoile')})") for n in (3, 2, 1)] + \
+        [("0", "Retirer la note (aucune étoile)")]
+
+
 def _plural(n: int, word: str) -> str:
     return f"{n} {word}" + ("s" if n > 1 else "")
 
@@ -176,14 +182,14 @@ ACTIONS: list[ActionSpec] = [
     ActionSpec("show_checked", "Voir les photos cochées", "Voir", ("afficher", "selection"),
                needs_checked=False, where="any", trait="Checklist",
                run=lambda h, t, a: h.show_checked()),
-    ActionSpec("favorite", "Marquer comme préférées ★", "Ranger",
-               ("prefere", "etoile", "favori", "favoris", "aime", "coeur"), trait="Rateable",
-               run=lambda h, t, a: h.set_favorite(t.paths, True),
-               word="Préférées", icon="favorite", tip="Marquer les photos cochées ★"),
-    ActionSpec("unfavorite", "Retirer des préférées", "Ranger",
-               ("prefere", "etoile", "favori", "favoris", "enlever"), trait="Rateable",
-               run=lambda h, t, a: h.set_favorite(t.paths, False),
-               word="Plus ★", icon="favorite", tip="Retirer la ★ des photos cochées"),
+    ActionSpec("rate", "Noter…", "Ranger",
+               ("note", "etoile", "etoiles", "prefere", "favori", "favoris", "aime", "coeur"),
+               trait="Rateable", values=_ratings, run=lambda h, t, a: h.set_stars(t.paths, int(a)),
+               word="Noter", icon="favorite", tip="Donner de 0 à 3 étoiles aux photos cochées"),
+    # The star of a photo's bar: one more each click, after three back to none.
+    ActionSpec("more_stars", "Une étoile de plus", "Ranger", menus=(), trait="Rateable",
+               run=lambda h, t, a: h.more_stars(t.paths), icon="favorite",
+               tip="Un clic : une étoile de plus ; après trois, plus d'étoile"),
     ActionSpec("album_add", "Ajouter à un album…", "Ranger", ("mettre", "ranger", "album"),
                values=_albums, available=lambda c: bool(c.albums), trait="Member",
                run=lambda h, t, a: h.add_to_album(a, t.paths)),

@@ -47,11 +47,11 @@ def test_objects_in_play_bring_their_traits(photos):
 def test_a_document_is_not_rated_but_goes_to_the_trash(photos):
     lib = library(photos)
     document = named(lib, photos, "Noël/menu.pdf")
-    assert "favorite" not in offered(lib, document)
+    assert "rate" not in offered(lib, document)
     assert {"trash", "album_new", "large", "check_all", "bigger"} <= offered(lib, document)
     photo = named(lib, photos, "Noël/Sapin.jpg")
-    assert "favorite" in offered(lib, photo)
-    assert "favorite" in offered(lib, document + photo)  # One of them has it.
+    assert "rate" in offered(lib, photo)
+    assert "rate" in offered(lib, document + photo)  # One of them has it.
 
 
 def test_filters_follow_the_traits_of_the_elements_shown(photos):

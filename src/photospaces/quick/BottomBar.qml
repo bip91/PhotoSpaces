@@ -129,7 +129,7 @@ Rectangle {
             RowLayout {
                 spacing: 2
                 ActionTool { verb: page.actions.item("large") }
-                ActionTool { verb: page.actions.item(page.checks.allFavorite ? "unfavorite" : "favorite") }
+                ActionTool { verb: page.actions.item("rate") }
                 Tool {
                     id: albumTool
                     visible: !page.trashMode; enabled: bar.some

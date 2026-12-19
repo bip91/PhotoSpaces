@@ -18,7 +18,7 @@ def test_typed_words_find_the_action():
     assert first("corb", checked=2).invocation == Invocation("trash", "", "Mettre à la corbeille")
     assert first("suppr", checked=2).text == "Mettre à la corbeille"
     assert first("grand", checked=1).text == "Voir en grand"
-    assert first("étoile", checked=1).text == "Marquer comme préférées ★"
+    assert first("étoile", checked=1).text == "Noter ★★★ (3 étoiles)"
     assert first("plus gros").text == "Agrandir le texte"
 
 
@@ -42,11 +42,11 @@ def test_what_cannot_be_done_now_says_why():
 
 
 def test_empty_field_recent_first_then_everything():
-    history = [Invocation("album_add", "a1", "Ajouter à « Mamie »"), Invocation("favorite"),
+    history = [Invocation("album_add", "a1", "Ajouter à « Mamie »"), Invocation("rate", "2"),
                Invocation("album_add", "gone"), Invocation("album_new", "Été", "")]
     s = ActionSuggester(ActionContext(checked=1, albums=ALBUMS), history)
     found = s.suggest("")
-    assert texts(found)[:3] == ["Ajouter à « Pour Mamie »", "Marquer comme préférées ★",
+    assert texts(found)[:3] == ["Ajouter à « Pour Mamie »", "Noter ★★ (2 étoiles)",
                                 "Nouvel album « Été »"]  # Renamed; the deleted album is gone.
     assert found[0].detail == "récent"
     assert texts(found).count("Ajouter à « Pour Mamie »") == 1
@@ -55,9 +55,9 @@ def test_empty_field_recent_first_then_everything():
 
 def test_history_keeps_each_once_most_recent_first():
     h = remember([], Invocation("trash"))
-    h = remember(h, Invocation("favorite"))
+    h = remember(h, Invocation("rate", "3"))
     h = remember(h, Invocation("trash"))
-    assert [i.action for i in h] == ["trash", "favorite"]
+    assert [i.action for i in h] == ["trash", "rate"]
     assert Invocation.from_dict(Invocation("album_add", "a1", "x").to_dict()) == \
         Invocation("album_add", "a1", "x")
 
@@ -85,9 +85,9 @@ def test_an_action_does_what_it_says_on_its_target():
     from pathlib import Path
     from photospaces.core.actions import Target, run
     host, target = FakeHost(), Target((Path("a.jpg"), Path("b.jpg")))
-    assert run(Invocation("favorite"), host, target) == Invocation("favorite")
+    assert run(Invocation("rate", "2"), host, target) == Invocation("rate", "2")
     assert run(Invocation("album_add", "a2"), host, target).argument == "a2"
-    assert host.calls == [("set_favorite", target.paths, True), ("add_to_album", "a2", target.paths)]
+    assert host.calls == [("set_stars", target.paths, 2), ("add_to_album", "a2", target.paths)]
     assert run(Invocation("undo"), host, target) is None  # Not something to repeat.
 
 

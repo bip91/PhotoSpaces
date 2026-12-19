@@ -36,10 +36,11 @@ class ActionItem(QObject):
         self.spec = spec
         self._shown = True
         self._reason = ""
+        self._choices = 0
 
-    def _set(self, shown: bool, reason: str) -> None:
-        if (shown, reason) != (self._shown, self._reason):
-            self._shown, self._reason = shown, reason
+    def _set(self, shown: bool, reason: str, choices: int) -> None:
+        if (shown, reason, choices) != (self._shown, self._reason, self._choices):
+            self._shown, self._reason, self._choices = shown, reason, choices
             self.changed.emit()
 
     @Property(str, constant=True)
@@ -74,6 +75,17 @@ class ActionItem(QObject):
     def tip(self) -> str:
         tip = self.spec.tip or self.spec.name
         return f"{tip} : {self._reason}" if self._reason else tip
+
+    @Property(bool, notify=changed)
+    def choices(self) -> bool:
+        """More than one choice here (« Noter » : 3, 2, 1 étoiles, aucune): a
+        button opens them; with one (the album shown), it runs it."""
+        return self._choices > 1
+
+    @Slot(result="QVariantList")
+    def menu(self):
+        """Its choices, as a menu, on the checked photos."""
+        return self._actions.choices_menu(self.spec)
 
     @Slot()
     def trigger(self) -> None:
@@ -112,7 +124,9 @@ class Actions(QObject):
         suggester = self.suggester()
         for item in self._items.values():
             shown = suggester.relevant(item.spec) or suggester.relevant(item.spec, "photo")
-            item._set(shown, suggester.blocked(item.spec) if shown else "")
+            values = item.spec.values
+            choices = len(values(suggester.context)) if values is not None and shown else 0
+            item._set(shown, suggester.blocked(item.spec) if shown else "", choices)
         self.changed.emit()
 
     def suggester(self) -> ActionSuggester:
@@ -233,6 +247,14 @@ class Actions(QObject):
         return self.page.menus.item(
             text, (lambda: self.run(invocation, target)) if invocation else None,
             suggestion.enabled, indent)
+
+    def choices_menu(self, spec: ActionSpec) -> list[dict]:
+        self.page.menus.start()
+        suggester = self.suggester()
+        reason = suggester.blocked(spec)
+        return [self.page.menus.item(label, lambda inv=Invocation(spec.id, arg, label): self.run(inv),
+                                     not reason)
+                for arg, label in spec.values(suggester.context)]
 
     @Slot(result="QVariantList")
     def repeatMenu(self):

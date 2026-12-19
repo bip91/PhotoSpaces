@@ -220,8 +220,7 @@ def test_the_action_line_runs_what_is_chosen(page):
     first = page.suggestions.lines[0]
     assert first["enabled"]
     page.suggestions.choose(0)
-    assert page.library.is_favorite(page.grid.elements[0].path)
-    assert page.checks.allFavorite
+    assert page.library.stars(page.grid.elements[0].path) == 3
 
 
 def test_every_action_of_the_menu_is_offered_by_theme(page):
@@ -405,3 +404,25 @@ def test_the_menu_of_one_photo_comes_from_the_actions(page):
     page.menus.run(page.actions.photoMenu(0)[2]["id"])  # Cocher toute la journée.
     day = page.grid.element(0).day
     assert {e.path for e in page.grid.elements if e.day == day} <= set(page.library.selection)
+
+
+def test_the_star_of_a_photo_adds_one_then_goes_back_to_none(page):
+    path = page.grid.element(0).path
+    seen = []
+    for _ in range(4):
+        page.actions.item("more_stars").triggerOn(0)
+        seen.append(page.library.stars(path))
+    assert seen == [1, 2, 3, 0]
+    page.undo()
+    assert page.library.stars(path) == 3
+
+
+def test_rating_the_checked_photos_offers_its_choices(page):
+    rate = page.actions.item("rate")
+    page.grid.mark(0)
+    page.actions.refresh()
+    assert rate.shown and rate.enabled and rate.choices
+    menu = page.actions.item("rate").menu()
+    assert [m["text"] for m in menu][0] == "Noter ★★★ (3 étoiles)" and len(menu) == 4
+    page.menus.run(menu[1]["id"])  # ★★
+    assert page.library.stars(page.grid.element(0).path) == 2

@@ -35,7 +35,7 @@ APPLICATION = "Application"
 LABELS = {
     "Named": "Nom",
     "Datable": "Date de prise de vue",
-    "Rateable": "Préférée ★",
+    "Rateable": "Note (étoiles)",
     "Locatable": "Lieu",
     "Editable": "Retouches",
     "Previewable": "Voir en grand",

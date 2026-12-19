@@ -11,6 +11,7 @@ from PySide6.QtGui import QUndoCommand, QUndoStack
 
 from photospaces.core import Collection, Library, Query, Recipe, Selection, TrashEntry, TrashResult
 from photospaces.core.collections import Change
+from photospaces.core.library import STARS
 
 from .text import plural
 from .workers import DatesJob, ScanJob
@@ -180,13 +181,17 @@ class Controller(QObject):
             self.content_changed.emit()
         return result.paths
 
-    def set_favorite(self, paths: Iterable[Path], favorite: bool) -> None:
-        operation = self.library.set_favorite(list(paths), favorite)
+    def set_stars(self, paths: Iterable[Path], stars: int) -> None:
+        operation = self.library.set_stars(list(paths), stars)
         if operation is None:
             return  # Nothing changed: nothing to undo.
-        self.undo_stack.push(EngineCommand(self, operation, "★ Préférées" if favorite else "Retrait des ★",
-                                           self.marks_changed))
+        text = f"Note {'★' * stars}" if stars else "Retrait de la note"
+        self.undo_stack.push(EngineCommand(self, operation, text, self.marks_changed))
         self.marks_changed.emit()
+
+    def set_favorite(self, paths: Iterable[Path], favorite: bool) -> None:
+        """The ★ of the Widgets interface: three stars, or none."""
+        self.set_stars(paths, STARS if favorite else 0)
 
     # -- collections ----------------------------------------------------------
 

@@ -40,11 +40,6 @@ class Checks(QObject):
         outside = self.library.selection.count_outside(shown)
         return f"dont {number(outside)} hors de cette vue" if outside else ""
 
-    @Property(bool, notify=changed)
-    def allFavorite(self) -> bool:
-        checked = self._checked()
-        return bool(checked) and all(self.library.is_favorite(p) for p in checked)
-
     @Property(int, notify=changed)
     def trashCount(self) -> int:
         return self.library.trash_count()
