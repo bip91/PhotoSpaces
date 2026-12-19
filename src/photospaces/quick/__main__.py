@@ -175,7 +175,8 @@ def main(argv: list[str] | None = None) -> int:
         library = Library(index=index, engine=engine_, poc_data=data_dir)
 
     keys = ThumbKeys()
-    page = MainPage(library, keys, settings)
+    # Apart or synthetic: PDFs and Web pages beside the separate index, not in the real « Sorties ».
+    page = MainPage(library, keys, settings, outputs=cache.folder.parent / "quick-sorties" if apart else None)
     if apart and not args.synthetic:
         for folder in args.folders:  # Read at once: the measurements start from a full grid.
             root = library.add_folder(folder.expanduser())

@@ -33,6 +33,7 @@ from .menus import Menus
 from .progress import Progress
 from .providers import LargeImages, ThumbKeys
 from .book import BookView
+from .outputs import OutputsView
 from .slideshow import SlideshowView
 from .viewer import Viewer
 from .questions import Questions
@@ -50,7 +51,9 @@ class MainPage(QObject):
     benchFinished = Signal()
 
     def __init__(self, library: Library, keys: ThumbKeys | None = None,
-                 settings: QSettings | None = None, parent=None) -> None:
+                 settings: QSettings | None = None, parent=None, outputs: Path | None = None) -> None:
+        """``outputs``: where PDFs and Web pages are written (by default the
+        application's « Sorties », never next to the photos)."""
         super().__init__(parent)
         self.library = library
         self.settings = settings if settings is not None else QSettings()
@@ -78,6 +81,7 @@ class MainPage(QObject):
         self._book = BookView(self, self.large_images)
         # Each presentation one can open on the page's photos (core/viewers.VIEWERS).
         self.presenters = {"slideshow": self._slideshow, "book": self._book}
+        self._outputs = OutputsView(self, outputs)
         self._connect()
         self.set_view(self.view)
 
@@ -106,6 +110,7 @@ class MainPage(QObject):
     viewer = Property(QObject, lambda self: self._viewer, constant=True)
     slideshow = Property(QObject, lambda self: self._slideshow, constant=True)
     book = Property(QObject, lambda self: self._book, constant=True)
+    outputs = Property(QObject, lambda self: self._outputs, constant=True)
 
     def present_view(self, presentation: str) -> None:
         """The view shown, by a presentation; an album or a rule as its view was kept."""
@@ -355,4 +360,6 @@ class MainPage(QObject):
 
     def stop(self) -> None:
         self._slideshow.timer.stop()
+        self._outputs.stop()
+        self._outputs.wait()
         self.controller.stop()

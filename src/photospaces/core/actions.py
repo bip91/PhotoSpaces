@@ -105,6 +105,7 @@ class Host(Protocol):
     def restore(self, paths: Sequence[Path] | None) -> None: ...  # None: everything.
     def empty_trash(self) -> None: ...
     def show_large(self, paths: Sequence[Path], one: bool) -> None: ...  # one: among its view.
+    def output(self, output: str, paths: Sequence[Path]) -> None: ...  # « pdf », « print », « web ».
     def present(self, presentation: str, paths: Sequence[Path]) -> None: ...  # « slideshow », « book »; none checked: the view.
     def open_externally(self, path: Path) -> None: ...  # With the system's usual application.
     def show_folder(self, path: Path) -> None: ...
@@ -216,6 +217,20 @@ ACTIONS: list[ActionSpec] = [
     ActionSpec("show_checked", "Voir les photos cochées", "Voir", ("afficher", "selection"),
                needs_checked=False, trait="Checkable",
                run=lambda h, t, a: h.show_checked()),
+    # Outputs (core/outputs): through the output layer, into « Sorties ».
+    ActionSpec("pdf", "Faire un PDF…", "Partager", ("pdf", "fichier", "envoyer", "livre", "exporter"),
+               needs_checked=False, trait="Previewable",
+               run=lambda h, t, a: h.output("pdf", t.paths),
+               tip="Les photos cochées, ou celles de la vue, mises en pages dans un fichier PDF"),
+    ActionSpec("print", "Imprimer…", "Partager", ("imprimante", "papier", "tirage"),
+               needs_checked=False, trait="Previewable",
+               run=lambda h, t, a: h.output("print", t.paths),
+               tip="Les photos cochées, ou celles de la vue, mises en pages et imprimées"),
+    ActionSpec("web", "Faire une page Web…", "Partager", ("web", "internet", "site", "html", "navigateur"),
+               needs_checked=False, trait="Previewable",
+               run=lambda h, t, a: h.output("web", t.paths),
+               tip="Les photos cochées, ou celles de la vue, avec leurs légendes, en une page "
+                   "qui s'ouvre dans tout navigateur"),
     ActionSpec("rate", "Noter…", "Ranger",
                ("note", "etoile", "etoiles", "prefere", "favori", "favoris", "aime", "coeur"),
                trait="Rateable", values=_ratings, run=lambda h, t, a: h.set_stars(t.paths, int(a)),

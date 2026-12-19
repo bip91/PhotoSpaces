@@ -71,6 +71,16 @@ class PageHost:
         elif paths:
             self.page.viewer.open(list(paths), None, "Photos cochées")
 
+    def output(self, output: str, paths: Sequence[Path]) -> None:
+        page = self.page
+        if paths:
+            page.outputs.start(output, list(paths), "Photos cochées")
+        else:  # The view; an album as its book was kept.
+            collection = page.collection_of(page.view)
+            page.outputs.start(output, [e.path for e in page.grid.elements],
+                               collection.name if collection is not None else page.view.label,
+                               collection.id if collection is not None else None)
+
     def present(self, presentation: str, paths: Sequence[Path]) -> None:
         page = self.page
         shown = page.presenters[presentation]

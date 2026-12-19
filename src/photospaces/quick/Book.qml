@@ -93,6 +93,15 @@ Rectangle {
                     Row {
                         spacing: 8
                         CardButton {
+                            id: outButton
+                            text: page.outputs.busy ? "Arrêter" : "Sortir ▾"
+                            edgeColour: bookView.edge
+                            tip: page.outputs.busy ? page.outputs.state
+                                 : "En faire un PDF, l'imprimer, ou une page Web"
+                            onClicked: page.outputs.busy ? page.outputs.stop()
+                                       : outMenu.show(page.book.outputMenu(), outButton, false)
+                        }
+                        CardButton {
                             text: page.book.kept !== "" ? page.book.kept : page.book.keepText
                             enabled: page.book.kept === ""
                             edgeColour: bookView.edge
@@ -209,6 +218,7 @@ Rectangle {
                                 sourceSize: Qt.size(400, 400) }
                     }
                 }
+                MenuPopup { id: outMenu; menuWidth: 300 }
                 CardButton {
                     text: "›"; size: 28
                     fill: "#2A2A27"; edgeColour: "transparent"
@@ -224,6 +234,14 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 52
                 Rectangle { anchors.top: parent.top; width: parent.width; height: 1; color: bookView.line }
+                Txt {  // While a PDF or a Web page is written.
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.right: parent.right; anchors.rightMargin: 20
+                    visible: page.outputs.busy
+                    text: page.outputs.state
+                    color: colours.dark_text
+                    font.weight: Font.DemiBold
+                }
                 Txt {
                     anchors.verticalCenter: parent.verticalCenter
                     x: 20

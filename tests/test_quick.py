@@ -49,7 +49,7 @@ def page(app, root, tmp_path):
     library = Library()
     library.open_folder(root)
     settings = QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat)
-    page = MainPage(library, settings=settings)
+    page = MainPage(library, settings=settings, outputs=tmp_path / "Sorties")
     page.grid.set_width(3 * 240 + 2 * 12)  # Three 4:3 tiles a row at most.
     questions = []
     page.questions.ask.connect(lambda *args: questions.append(args))
@@ -571,7 +571,7 @@ def test_the_grouping_chosen_comes_back(app, root, tmp_path):
     settings.setValue("display/grouping", "Datable.taken_at/year")
     library = Library()
     library.open_folder(root)
-    page = MainPage(library, settings=settings)
+    page = MainPage(library, settings=settings, outputs=tmp_path / "Sorties")
     try:
         assert page.display.grouping == "Par année"
         settings.setValue("display/grouping", "Gone.away/level")  # An attribute no more: by day.
@@ -810,3 +810,66 @@ def test_the_book_lays_out_the_view_and_is_kept_as_a_view_of_its_album(page):
     page.slideshow.close()
     assert {v["label"] for v in page.column.views} == {"Diaporama", "Livre"}
     assert set(lib.collections.get(album.id).views) == {"slideshow", "book"}
+
+
+# -- outputs (quick/outputs.py, docs/05 A15 V5) -------------------------------------------
+
+
+def answer_last(page, yes=True):
+    token, *_ = page.asked[-1]
+    page.questions.answer(token, yes, "")
+
+
+def test_a_pdf_of_the_checked_photos_says_what_goes_out_first(app, page, root, tmp_path):
+    (root / "Noël" / "menu.pdf").write_bytes(b"%PDF-1.4 fake")  # A file without a picture.
+    for folder in page.library.roots:
+        page.library.refresh(folder)
+    page.refresh()
+    before = snapshot_tree(root)
+    pdf_file = next(e for e in page.grid.elements if e.name.endswith(".pdf"))
+    page.grid.mark(index(page, pdf_file.name))
+    for i in (1, 2, 3):
+        page.grid.mark(i)
+    page.actions.item("pdf").trigger()
+    _, kind, title, text, detail, yes, *_ = page.asked[-1]
+    assert kind == "confirm" and text.startswith("« Photos cochées » : 3 photos sur ")
+    assert "GPS" in detail and "Restent de côté : 1 fichier (" + pdf_file.name in detail
+    assert str(tmp_path / "Sorties") in detail
+    answer_last(page)
+    assert page.outputs.busy
+    page.outputs.wait()
+    app.processEvents()
+    assert not page.outputs.busy and page.outputs.last == tmp_path / "Sorties" / "Photos cochées.pdf"
+    assert page.outputs.last.read_bytes().startswith(b"%PDF")
+    assert page.asked[-1][2] == "PDF" and "C'est prêt" in page.asked[-1][3]
+    assert snapshot_tree(root) == before  # Nothing next to the photos.
+
+
+def test_the_book_prints_and_makes_a_web_page_as_shown(app, page, tmp_path):
+    from PySide6.QtPrintSupport import QPrinter
+    paths = [e.path for e in page.grid.elements]
+    album = page.controller.create_album("Été", paths)
+    page.library.collections.set_caption(album.id, page.library.ids_of([paths[0]])[0], "Le phare")
+    page.book.open(paths, None, "Été", album.id)
+    page.book.setTemplate("book-four")
+    menu = page.book.outputMenu()
+    assert [m["text"] for m in menu] == ["Faire un PDF…", "Imprimer…", "Faire une page Web…"]
+    page.menus.run(menu[2]["id"])  # The Web page.
+    answer_last(page)
+    page.outputs.wait()
+    app.processEvents()
+    folder = page.outputs.last
+    assert folder.name == "Été" and "Le phare" in (folder / "index.html").read_text(encoding="utf-8")
+
+    printer = QPrinter()  # No dialog: a printer that writes a file.
+    printer.setOutputFormat(QPrinter.OutputFormat.PdfFormat)
+    printer.setOutputFileName(str(tmp_path / "imprimé.pdf"))
+    page.printer = printer
+    page.menus.run(page.book.outputMenu()[1]["id"])
+    assert page.asked[-1][3] == "« Été » : 8 photos sur 3 pages."  # Four a page, a page a day.
+    answer_last(page)
+    page.outputs.wait()
+    app.processEvents()
+    assert (tmp_path / "imprimé.pdf").read_bytes().startswith(b"%PDF")
+    assert page.asked[-1][3] == "Les pages sont parties vers l'imprimante."
+    page.book.close()

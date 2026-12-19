@@ -186,6 +186,22 @@ class BookView(QObject):
         if album is not None:
             self.page.write_caption(album.id, Path(path))
 
+    # -- out of the application: PDF, printer, Web page (core/outputs) --------------------
+
+    @Slot(result="QVariantList")
+    def outputMenu(self):
+        menus = self.page.menus
+        menus.start()
+        return [menus.item(label, lambda k=key: self.output(k)) for key, label in (
+            ("pdf", "Faire un PDF…"), ("print", "Imprimer…"), ("web", "Faire une page Web…"))]
+
+    def output(self, key: str) -> None:
+        """This book as it is shown: its photos, template, chapters, captions."""
+        book = self.book
+        if book is not None:
+            self.page.outputs.start(key, [e.path for e in book.elements], self.title_text,
+                                    self.collection_id, book.template.key, book.grouping)
+
     # -- keeping it: a view of an album (decided 2026-12-19) ------------------------------
 
     @Property(str, notify=changed)
