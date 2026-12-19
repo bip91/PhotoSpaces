@@ -1,0 +1,323 @@
+"""Presentations: a sequence shown a few elements at a time, laid out in
+pages by a template (docs/05, « Visualiseurs et gabarits », A15).
+
+Three objects, each knowing one thing:
+
+- the sequence: what is shown, in which order, cut into chapters by a
+  grouping (core/attributes.Grouping); the elements still there;
+- the template: how a page is made, a page of frames, each taking an
+  element (core/previews gives the content, the frame its place);
+- the presentation: how one moves through the pages. A generic one holds
+  what all do (pages, position, chapters, what to read ahead); the others
+  derive from it and redefine only what changes: Browse (interactive, the
+  big view, later the editing page), later Scroll (the slideshow) and
+  Composition (print, book, PDF, Web).
+
+Each kind of presentation declares the trait it asks of the elements and
+registers itself (``VIEWERS``): it is offered where that trait is in play,
+like the actions and the filters. No Qt here.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Sequence as Seq
+from dataclasses import dataclass
+from pathlib import Path
+
+from .elements import Element
+
+# -- templates --------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Frame:
+    """A place on a page, in parts of the page (0 to 1): what it takes is
+    said by its kind."""
+
+    x: float
+    y: float
+    w: float
+    h: float
+    takes_element = False
+
+
+@dataclass(frozen=True)
+class PreviewFrame(Frame):
+    """Takes the next element and shows its preview: whole, or cropped to
+    the frame (« crop »)."""
+
+    role: str = "main"
+    fit: str = "whole"
+    takes_element = True
+
+
+@dataclass(frozen=True)
+class Template:
+    """A page of frames; it fills itself with the elements that come."""
+
+    key: str
+    label: str  # Its name in the interface (« 1 », « 2 », « 4 » for now).
+    frames: tuple[Frame, ...]
+
+    @property
+    def per_page(self) -> int:
+        """How many elements a page takes."""
+        return sum(1 for f in self.frames if f.takes_element)
+
+    def fill(self, elements: Seq[Element]) -> list[tuple[Frame, Element | None]]:
+        """Its frames with what they show (None: an empty frame, the last page)."""
+        found, coming = [], iter(elements)
+        for frame in self.frames:
+            found.append((frame, next(coming, None) if frame.takes_element else None))
+        return found
+
+
+def _grid(columns: int, rows: int) -> tuple[Frame, ...]:
+    return tuple(PreviewFrame(c / columns, r / rows, 1 / columns, 1 / rows)
+                 for r in range(rows) for c in range(columns))
+
+
+TEMPLATES: dict[str, Template] = {t.key: t for t in (
+    Template("one", "1", _grid(1, 1)),
+    Template("two", "2", _grid(2, 1)),  # Side by side: to compare.
+    Template("four", "4", _grid(2, 2)),
+)}
+
+
+# -- pages ------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Page:
+    """A page composed: where it starts in the sequence, its elements, its
+    frames filled, its chapter (a group of the sequence, or None)."""
+
+    start: int
+    elements: tuple[Element, ...]
+    frames: tuple[tuple[Frame, Element | None], ...]
+    chapter: object | None = None  # core/attributes.Group
+
+    @property
+    def end(self) -> int:
+        return self.start + len(self.elements)
+
+
+# -- presentations ---------------------------------------------------------------
+
+VIEWERS: dict[str, type[Presentation]] = {}
+
+
+class Presentation:
+    """The generic presentation: a sequence and a template, the pages they
+    make, the position (the first element of the page shown), chapters.
+    Pages are cut from the start, a new page at each chapter if
+    ``breaks_at_chapters``."""
+
+    key = ""  # Registered in VIEWERS if it has one.
+    label = ""
+    trait = "Previewable"  # What it asks of the elements: offered where it is in play.
+    templates: tuple[str, ...] = ("one",)  # Those it offers, the first by default.
+    breaks_at_chapters = False
+
+    def __init_subclass__(cls, **kwargs) -> None:
+        super().__init_subclass__(**kwargs)
+        if cls.key:
+            VIEWERS[cls.key] = cls
+
+    def __init__(self, elements: Iterable[Element], template: str | Template | None = None,
+                 start: Path | None = None, grouping=None) -> None:
+        """``elements``: the sequence, in its order; ``start``: the element
+        to show first; ``grouping``: what cuts it into chapters."""
+        self.order = list(elements)  # As given: where to go when one leaves.
+        self.elements = list(self.order)  # Those still there.
+        self.grouping = grouping
+        self.template = self._template(template)
+        self.position = 0
+        self._chapters = None
+        if start is not None:
+            self.go_to(start)
+
+    def _template(self, template) -> Template:
+        if isinstance(template, Template):
+            return template
+        return TEMPLATES.get(template or "", TEMPLATES[self.templates[0]])
+
+    # -- the sequence ---------------------------------------------------------
+
+    def chapters(self) -> list:
+        """The groups of the sequence (core/attributes.Group), none without a grouping."""
+        if self._chapters is None:
+            self._chapters = self.grouping.groups(self.elements) if self.grouping else []
+        return self._chapters
+
+    def _chapter_starts(self) -> list[int]:
+        starts, i = [], 0
+        for group in self.chapters():
+            starts.append(i)
+            i += len(group.elements)
+        return starts
+
+    def chapter_at(self, i: int):
+        found = None
+        for start, group in zip(self._chapter_starts(), self.chapters()):
+            if start > i:
+                break
+            found = group
+        return found
+
+    def _chapter_end(self, i: int) -> int:
+        """Where the chapter of element ``i`` ends (the sequence's end without chapters)."""
+        return next((s for s in self._chapter_starts() if s > i), len(self.elements))
+
+    def update(self, elements: Iterable[Element]) -> None:
+        """The elements still there (one went to the trash, one came back):
+        the page keeps its first element, or the next one still there."""
+        first = self.first()
+        self.elements = list(elements)
+        self._chapters = None
+        if first is None:
+            self.position = 0
+            return
+        index = {e.path: i for i, e in enumerate(self.elements)}
+        if first.path in index:
+            self.go(index[first.path])
+            return
+        order = [e.path for e in self.order]
+        later = order[order.index(first.path):] if first.path in order else []
+        self.go(next((index[p] for p in later if p in index), len(self.elements) - 1))
+
+    def first(self) -> Element | None:
+        return self.elements[self.position] if 0 <= self.position < len(self.elements) else None
+
+    # -- pages ----------------------------------------------------------------
+
+    def page_at(self, start: int) -> Page:
+        """The page that starts at element ``start``."""
+        end = start + self.template.per_page
+        if self.breaks_at_chapters:
+            end = min(end, self._chapter_end(start))
+        shown = tuple(self.elements[start:end])
+        return Page(start, shown, tuple(self.template.fill(shown)), self.chapter_at(start))
+
+    def pages(self) -> list[Page]:
+        """Every page, from the start."""
+        found, start = [], 0
+        while start < len(self.elements):
+            found.append(self.page_at(start))
+            start = found[-1].end
+        return found
+
+    def page(self) -> Page | None:
+        """The page shown."""
+        return self.page_at(self.position) if self.elements else None
+
+    def _page_start(self, i: int) -> int:
+        """Where the page holding element ``i`` starts."""
+        return next((p.start for p in reversed(self.pages()) if p.start <= i), 0)
+
+    def go(self, i: int) -> None:
+        """To the page holding element ``i``."""
+        if self.elements:
+            self.position = self._page_start(max(0, min(i, len(self.elements) - 1)))
+
+    def go_to(self, path: Path) -> None:
+        i = next((k for k, e in enumerate(self.elements) if e.path == path), None)
+        if i is not None:
+            self.go(i)
+
+    def can_go_on(self) -> bool:
+        page = self.page()
+        return page is not None and page.end < len(self.elements)
+
+    def can_go_back(self) -> bool:
+        return self.position > 0
+
+    def next(self) -> None:
+        if self.can_go_on():
+            self.position = self.page().end
+
+    def previous(self) -> None:
+        if self.can_go_back():
+            self.go(self.position - 1)
+
+    def next_chapter(self) -> None:
+        start = next((s for s in self._chapter_starts() if s > self.position), None)
+        if start is not None:
+            self.go(start)
+
+    def previous_chapter(self) -> None:
+        """To the start of this chapter, or of the one before if already there."""
+        start = max((s for s in self._chapter_starts() if s < self.position), default=None)
+        if start is not None:
+            self.go(start)
+
+    def set_template(self, template: str | Template) -> None:
+        """Another template: the page holding the first element shown."""
+        first = self.position
+        self.template = self._template(template)
+        self.go(first)
+
+    def ahead(self) -> list[Element]:
+        """The elements of the next page, to read before they are asked for."""
+        return list(self.page_at(self.page().end).elements) if self.can_go_on() else []
+
+    def where(self) -> tuple[int, int, int]:
+        """(first, last, total), counted from 1: « Photos 3 et 4 sur 19 »."""
+        page = self.page()
+        if page is None:
+            return 0, 0, 0
+        return page.start + 1, page.end, len(self.elements)
+
+
+class Browse(Presentation):
+    """Interactive: one moves with the arrows, each frame carries its
+    element's verbs, one element is the current one (the panels follow it).
+    A page starts at any element: the one chosen stays first, whatever
+    the template (1, 2, then 4 keep the same photo at the top left)."""
+
+    def __init__(self, *args, **kwargs) -> None:
+        self.current = 0  # Within the page.
+        super().__init__(*args, **kwargs)
+
+    def _page_start(self, i: int) -> int:
+        return i
+
+    def previous(self) -> None:
+        if self.can_go_back():
+            self.position = max(0, self.position - self.template.per_page)
+            self.current = len(self.page().elements) - 1
+
+    def next(self) -> None:
+        if self.can_go_on():
+            super().next()
+            self.current = 0
+
+    def current_element(self) -> Element | None:
+        page = self.page()
+        if page is None or not page.elements:
+            return None
+        return page.elements[min(self.current, len(page.elements) - 1)]
+
+    def choose(self, path: Path) -> None:
+        """Make an element of the page the current one."""
+        page = self.page()
+        if page is not None:
+            self.current = next((k for k, e in enumerate(page.elements) if e.path == path),
+                                self.current)
+
+
+class BigView(Browse):
+    """« Voir en grand »: 1, 2 or 4 elements at a time."""
+
+    key = "large"
+    label = "Voir en grand"
+    templates = ("one", "two", "four")
+
+
+def offered(traits: frozenset[str] | None) -> list[type[Presentation]]:
+    """The presentations whose trait is in play (None: all)."""
+    return [v for v in VIEWERS.values() if traits is None or v.trait in traits]
+
+
+__all__ = ["BigView", "Browse", "Frame", "Page", "Presentation", "PreviewFrame", "TEMPLATES",
+           "Template", "VIEWERS", "offered"]
