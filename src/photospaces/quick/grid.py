@@ -125,6 +125,13 @@ class GridModel(QAbstractListModel):
         self.set_elements(self.elements, current.path if current else None)
         return True
 
+    def tile_width(self, i: int) -> int:
+        """The width of element ``i``'s tile, in pixels (0 if not laid out)."""
+        row = self.rowOf(i)
+        if row < 0 or row >= len(self.rows):
+            return 0
+        return next((round(w) for k, w, _ in self.rows[row].tiles if k == i), 0)
+
     def group_of(self, row: int):
         """The group a header row heads (core/attributes.Group)."""
         return self.days[self.rows[row].day].group
