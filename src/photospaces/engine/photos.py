@@ -9,9 +9,14 @@ def photo_schema() -> Schema:
     return Schema().add(
         # Traits.
         Trait("Named", (Field("name", "text", indexed=True),)),
-        Trait("Datable", (Field("taken_at", "date", indexed=True), Field("precision")),
+        Trait("Datable", (Field("taken_at", "date", indexed=True, data="date", label="Date",
+                                words=("date", "annee", "annees", "an", "mois", "jour")),
+                          Field("precision")),
               verbs=("Décaler la date",)),
-        Trait("Rateable", (Field("rating", "int", indexed=True),), verbs=("Noter",)),  # 0 to 3 stars.
+        Trait("Rateable", (Field("rating", "int", indexed=True, data="stars", label="Note",
+                                 words=("note", "notes", "etoile", "etoiles", "prefere", "preferees",
+                                        "favori", "favoris")),),
+              verbs=("Noter",)),  # 0 to 3 stars.
         # A saved search: its criteria (as the search bar stores them) and
         # what it searches before them.
         Trait("Searching", (Field("query", "list"), Field("base"))),
@@ -20,7 +25,15 @@ def photo_schema() -> Schema:
         # « Derniers ajouts »: files copied in the last ``days`` days.
         Trait("Recency", (Field("days", "int"),)),
         # ``path``: relative to the volume's root, POSIX separators.
-        Trait("Stored", (Field("path"), Field("fingerprint", indexed=True), Field("size", "int"))),
+        # Its folder, type and name are read from the file (a projection
+        # kept by the element), not stored in the universe.
+        Trait("Stored", (Field("path"), Field("fingerprint", indexed=True), Field("size", "int"),
+                         Field("folder", data="path", label="Dossier",
+                               words=("dossier", "dossiers", "repertoire"), stored=False),
+                         Field("type", data="filetype", label="Type",
+                               words=("type", "types", "format", "extension"), stored=False),
+                         Field("filename", data="text", label="Nom", words=("nom", "fichier"),
+                               stored=False))),
         Trait("Classifying", (Field("roles", "list"),), verbs=("Renommer", "Déplacer")),
         Trait("Person", (Field("born", "date", indexed=True), Field("died", "date"),
                          Field("full_name")),
@@ -33,7 +46,11 @@ def photo_schema() -> Schema:
         # gives each verb, filter and edit operation its trait).
         Trait("Previewable", verbs=("Voir en grand",)),
         Trait("Trashable", verbs=("Mettre à la corbeille",)),
-        Trait("Member", verbs=("Ajouter à un album", "Retirer de l'album")),
+        # Its collections: links (``contains``) and rules, not a stored field.
+        Trait("Member", (Field("collections", "list", data="collection", label="Collection",
+                               words=("collection", "collections", "album", "albums", "regle",
+                                      "regles"), stored=False),),
+              verbs=("Ajouter à un album", "Retirer de l'album")),
         Trait("Locatable", (Field("latitude", "real"), Field("longitude", "real"))),
         Trait("Checklist"),  # The checked photos, as a container.
         Trait("Checkable", verbs=("Cocher", "Tout cocher", "Inverser", "Tout décocher",

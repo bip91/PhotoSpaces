@@ -273,7 +273,7 @@ class MainWindow(QMainWindow):
             elements = self.model.elements()
             self._suggester = Suggester(elements, collections,
                                         traits.element_traits(self.library, elements),
-                                        self.library.rated)
+                                        self.library.rated, self.library.engine.schema)
         return self._suggester
 
     def _restore_position(self, index, old_top: int | None, scroll: int) -> None:

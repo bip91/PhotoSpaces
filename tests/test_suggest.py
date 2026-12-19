@@ -1,9 +1,13 @@
 from photospaces.core import Kind, Library
 from photospaces.core.search import (
     DateCriterion, ExtensionCriterion, FolderCriterion, KindCriterion, NameCriterion,
-    Not, parse_term,
+    Not,
 )
-from photospaces.core.suggest import FACETS, Facet, Suggester, Suggestion
+from photospaces.core.attributes import parse_term
+from photospaces.core.attributes import DATA_TYPES, DataType
+from photospaces.core.suggest import Suggester, Suggestion
+from photospaces.engine import Trait, photo_schema
+from photospaces.engine.model import Field, ObjectType
 
 
 def suggester(photos):
@@ -62,13 +66,26 @@ def test_free_text_offers_values_of_every_kind(photos):
     assert readings(s.suggest("-vid"))[0] == (Not(KindCriterion(Kind.VIDEO)), 1)
 
 
+class MoodType(DataType):
+    name = "mood"
+
+    def values(self, s, level):
+        return [Suggestion(NameCriterion("x"), 1, label="Humeur : gaie")]
+
+
 def test_a_new_kind_of_filter_appears_by_itself(photos, monkeypatch):
-    mood = Facet("Humeur", ("humeur",),
-                 values=lambda s: [Suggestion(NameCriterion("x"), 1, label="Humeur : gaie")])
-    monkeypatch.setattr("photospaces.core.suggest.FACETS", FACETS + [mood])
-    s = suggester(photos)
+    """A field declared with a data type in the schema: offered by itself."""
+    monkeypatch.setitem(DATA_TYPES, "mood", MoodType())
+    schema = photo_schema().add(
+        Trait("Moody", (Field("mood", data="mood", label="Humeur", words=("humeur",), stored=False),)),
+        ObjectType("Media", "Element", ("Datable", "Rateable", "Locatable", "Moody")),
+    )
+    lib = Library()
+    lib.open_folder(photos)
+    s = Suggester(lib.elements(), schema=schema)
     assert "Humeur : …" in texts(s.suggest(""))
     assert texts(s.suggest("Humeur : "))[0] == "Humeur : gaie"
+    assert "Humeur : …" not in texts(Suggester(lib.elements()).suggest(""))  # Not declared there.
 
 
 def test_extension_criterion():
