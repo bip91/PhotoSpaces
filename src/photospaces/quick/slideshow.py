@@ -9,6 +9,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, QSettings, QTimer, Signal, Slot
 
+from photospaces.core.attributes import grouping_of
 from photospaces.core.elements import is_decodable
 from photospaces.core.viewers import Slideshow
 from photospaces.ui.text import number, plural
@@ -30,20 +31,31 @@ class SlideshowView(QObject):
         self.title_text = ""
         self._playing = False
         self._ended = False
+        self.collection_id: str | None = None  # The album or rule it plays, if any.
+        self._kept = ""  # What « Garder » did, said for a moment.
         self.timer = QTimer(self)
         self.timer.setSingleShot(True)
         self.timer.timeout.connect(self._tick)
 
     # -- opening and closing -----------------------------------------------------
 
-    def open(self, paths: list[Path], start: Path | None, title: str) -> None:
-        """``paths`` in their order, from ``start``; cut into chapters as the
-        grid is grouped (by day, month, year)."""
+    def open(self, paths: list[Path], start: Path | None, title: str,
+             collection_id: str | None = None) -> None:
+        """``paths`` in their order, from ``start``. From a collection
+        (``collection_id``) kept as a slideshow: its seconds and its
+        chapters; otherwise the last seconds chosen, the grid's grouping."""
         elements = [e for e in (self.library.get(p) for p in paths) if e is not None]
         if not elements:
             return
-        self.show = Slideshow(elements, start=start, grouping=self.page.grid.grouping,
-                              seconds=self.seconds)
+        collection = self.library.collections.get(collection_id) if collection_id else None
+        grouping = self.page.grid.grouping
+        seconds = self.seconds
+        if collection is not None and collection.presentation == Slideshow.key:
+            grouping = grouping_of(collection.grouping) if collection.grouping else grouping
+            seconds = collection.seconds or seconds
+        self.show = Slideshow(elements, start=start, grouping=grouping, seconds=seconds)
+        self.collection_id = collection.id if collection is not None else None
+        self._kept = ""
         self.title_text = title
         self._ended = False
         self._playing = True
@@ -128,6 +140,8 @@ class SlideshowView(QObject):
 
     @Property(int, notify=changed)
     def seconds(self) -> int:
+        if self.show is not None:
+            return self.show.seconds
         return int(self.settings.value("slideshow/seconds", 5))
 
     @Property("QVariantList", constant=True)
@@ -142,6 +156,42 @@ class SlideshowView(QObject):
             self.show.seconds = seconds
             self._restart()
         self.changed.emit()
+
+    # -- keeping it: a slideshow kept is an album (decided 2026-12-19) -----------------------
+
+    @Property(str, notify=changed)
+    def keepText(self) -> str:
+        """« Garder » says where: in the collection it plays, or a new album."""
+        collection = self.library.collections.get(self.collection_id) if self.collection_id else None
+        return f"Garder dans « {collection.name} »" if collection is not None else "Garder en album…"
+
+    @Property(str, notify=changed)
+    def kept(self) -> str:
+        return self._kept
+
+    @Slot()
+    def keep(self) -> None:
+        """Its seconds and its chapters, kept with the collection it plays;
+        otherwise a new album with its photos, named by the person (asked in
+        the main window: the slideshow closes first). One step to undo."""
+        show = self.show
+        if show is None:
+            return
+        grouping = show.grouping.key if show.grouping is not None else ""
+        collection = self.library.collections.get(self.collection_id) if self.collection_id else None
+        if collection is not None:
+            self.page.controller.present_collection(collection.id, Slideshow.key, show.seconds, grouping)
+            self._kept = f"Gardé dans « {collection.name} »"
+            self.changed.emit()
+            return
+        paths = [e.path for e in show.elements]
+        shown = {"presentation": Slideshow.key, "seconds": show.seconds, "grouping": grouping}
+        self.close()
+        page = self.page
+        page.questions.name(
+            "Garder le diaporama", f"Nom du nouvel album ({plural(len(paths), 'photo')}) :",
+            self.title_text if self.title_text != "Photos cochées" else "", "Créer l'album",
+            lambda name: page.controller.create_album(name, paths, shown))
 
     # -- what is shown ----------------------------------------------------------------------
 

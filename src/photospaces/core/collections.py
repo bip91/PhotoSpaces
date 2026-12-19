@@ -63,6 +63,11 @@ class Collection:
     members: tuple[str, ...] = ()  # An album: its elements, in order.
     query: Query = field(default_factory=Query)  # A rule: its criteria.
     base: str = "all"  # A rule: where it searches (RULE_BASES).
+    # How it is played, if it was kept so (trait Presented): « slideshow »,
+    # seconds a photo, the grouping's key (core/attributes.Grouping.key).
+    presentation: str = ""
+    seconds: int = 0
+    grouping: str = ""
 
     @property
     def is_album(self) -> bool:
@@ -91,12 +96,15 @@ class CollectionStore:
         obj = self.engine.get(collection_id)
         if obj is None or obj.type not in ("Album", "SavedSearch"):
             return None
-        name = obj.attributes.get("name", "")
+        a = obj.attributes
+        name = a.get("name", "")
+        shown = {"presentation": a.get("presentation", ""), "seconds": a.get("seconds", 0),
+                 "grouping": a.get("grouping", "")}
         if obj.type == "Album":
-            return Collection(obj.id, name, CollectionKind.ALBUM, self._members(collection_id))
+            return Collection(obj.id, name, CollectionKind.ALBUM, self._members(collection_id), **shown)
         return Collection(obj.id, name, CollectionKind.RULE,
-                          query=query_from_list(obj.attributes.get("query", [])),
-                          base=obj.attributes.get("base", "all"))
+                          query=query_from_list(a.get("query", [])),
+                          base=a.get("base", "all"), **shown)
 
     def _members(self, album: str) -> tuple[str, ...]:
         """The album's elements in order: one query."""
@@ -133,10 +141,14 @@ class CollectionStore:
     # ``engine.undo``.
 
     def create_album(self, name: str, members: Iterable[str] = (), *, collection_id: str | None = None,
-                     author: str | None = None, author_kind: str = "human") -> Change:
+                     author: str | None = None, author_kind: str = "human",
+                     shown: dict | None = None) -> Change:
+        """``shown``: how it is played, if it is kept from a slideshow
+        ({presentation, seconds, grouping})."""
         name = name.strip()
         with self.engine.operation(f"Nouvel album « {name} »", author or self.author, author_kind) as op:
-            album = self.engine.create("Album", {"name": name}, object_id=collection_id)
+            album = self.engine.create("Album", {"name": name, **(shown or {})},
+                                       object_id=collection_id)
             self.engine.link(HOLDS, self.engine.space, album)
             self._append(album, members)
         return Change(album, op)
@@ -155,6 +167,13 @@ class CollectionStore:
 
     def rename(self, collection_id: str, name: str) -> Change:
         return self._update(collection_id, {"name": name.strip()}, f"Renommer « {name.strip()} »")
+
+    def present(self, collection_id: str, presentation: str, seconds: int, grouping: str) -> Change:
+        """Keep how it is played (a slideshow, its seconds, its grouping)."""
+        name = self.engine.get(collection_id).attributes.get("name", "")
+        return self._update(collection_id, {"presentation": presentation, "seconds": seconds,
+                                            "grouping": grouping},
+                            f"Garder le diaporama de « {name} »")
 
     def set_query(self, collection_id: str, query: Query) -> Change:
         name = self.engine.get(collection_id).attributes.get("name", "")

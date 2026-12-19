@@ -125,6 +125,20 @@ class Column(QObject):
             return self.page.library.collections.get(entry.source.collection_id)
         return None
 
+    @Property(bool, notify=changed)
+    def playable(self) -> bool:
+        """The collection chosen was kept as a slideshow: « Diaporama » plays it."""
+        collection = self._chosen_collection()
+        return collection is not None and bool(collection.presentation)
+
+    @Slot()
+    def playChosen(self) -> None:
+        """The collection itself, whatever is checked: as its slideshow was kept."""
+        collection, page = self._chosen_collection(), self.page
+        if collection is not None:
+            page.slideshow.open([e.path for e in page.grid.elements], None, collection.name,
+                                collection.id)
+
     @Slot()
     def renameChosen(self) -> None:
         collection, page = self._chosen_collection(), self.page

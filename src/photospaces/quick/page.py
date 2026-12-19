@@ -216,7 +216,9 @@ class MainPage(QObject):
         if self.trash_mode:
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
             return
-        self._viewer.open([e.path for e in self.grid.elements], path, self.view.label, "one")
+        collection = self.collection_of(self.view)
+        self._viewer.open([e.path for e in self.grid.elements], path, self.view.label, "one",
+                          collection.id if collection is not None else None)
 
     def _show_big(self, paths: list[Path], start: Path | None, title: str,
                   per_page: int | None = None) -> None:

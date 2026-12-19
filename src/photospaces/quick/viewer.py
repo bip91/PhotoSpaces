@@ -40,20 +40,24 @@ class Viewer(QObject):
         self.large = large_images  # quick/providers.LargeImages: what each address shows.
         self.presentation: BigView | None = None
         self.title_text = ""
+        self.collection_id: str | None = None  # The album or rule shown, if it is one.
         self._panel = str(self.settings.value("viewer/panel", ""))
         self._infos: dict[Path, object] = {}
 
     # -- opening and closing ---------------------------------------------------
 
-    def open(self, paths: list[Path], start: Path | None, title: str, template: str = "") -> None:
+    def open(self, paths: list[Path], start: Path | None, title: str, template: str = "",
+             collection_id: str | None = None) -> None:
         """Show ``paths`` in their order from ``start``; ``template``: imposed
-        (« one » from a photo), else the last one chosen."""
+        (« one » from a photo), else the last one chosen; ``collection_id``:
+        the album or rule shown, if it is one (its slideshow is its own)."""
         elements = [e for e in (self.library.get(p) for p in paths) if e is not None]
         if not elements:
             return
         template = template or str(self.settings.value("viewer/template", "two"))
         self.presentation = BigView(elements, template, start)
         self.title_text = title
+        self.collection_id = collection_id
         self.changed.emit()
         self.shownChanged.emit()
 
@@ -281,7 +285,8 @@ class Viewer(QObject):
         """« Diaporama » from here: the same photos, from the current one."""
         p = self.presentation
         if p is not None:
-            self.page.slideshow.open([e.path for e in p.elements], self._current_path(), self.title_text)
+            self.page.slideshow.open([e.path for e in p.elements], self._current_path(), self.title_text,
+                                     self.collection_id)
 
     @Slot(str)
     def edit(self, path: str) -> None:
