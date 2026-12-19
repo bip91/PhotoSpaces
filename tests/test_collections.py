@@ -2,6 +2,7 @@
 rules keep their criteria, both held by the space."""
 
 import json
+from pathlib import Path
 from datetime import date
 
 import pytest
@@ -247,3 +248,20 @@ def test_a_source_says_what_the_interface_asks_of_it(lib, photos):
     assert CollectionSource(album).tag(lib) == "Album : Mamie"
     assert CollectionSource(album).as_rule(lib, year) is None  # An album is not a search.
     assert CollectionSource(album).collection_id == album and AllSource().collection_id is None
+
+
+def test_a_query_follows_its_collections_renamed_or_deleted(lib):
+    from photospaces.core import CollectionCriterion
+    from photospaces.core.search import NameCriterion, NotCriterion
+    store = lib.collections
+    album = store.create_album("Mamie", []).id
+    other = store.create_album("Noël", []).id
+    query = Query((CollectionCriterion(album, "Mamie"), NotCriterion(CollectionCriterion(other, "Noël")),
+                   NameCriterion("img")))
+    assert query.follows_collections and not Query((NameCriterion("img"),)).follows_collections
+    store.rename(album, "Mamie et Papi")
+    store.delete(other)
+    followed = query.followed(store)
+    assert [c.label for c in followed.criteria] == ["Album : Mamie et Papi", "Nom : img"]
+    bound = followed.bind(lambda cid: frozenset({Path("/x.jpg")}))
+    assert bound.criteria[0].members == {Path("/x.jpg")}
