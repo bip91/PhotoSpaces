@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
 from .elements import Element
-from .paths import within
+from .paths import folder_within
 from .search import FolderCriterion, Query
 
 if TYPE_CHECKING:
@@ -162,8 +162,8 @@ class FolderSource(BaseSource):
 
     def elements(self, library: Library) -> Iterable[Element]:
         if self.recursive:
-            inside = within(self.folder)
-            return [e for e in library.elements() if inside(e.path)]
+            inside = folder_within(self.folder)
+            return [e for e in library.elements() if inside(e.folder_text)]
         return [e for e in library.elements() if e.folder == self.folder]
 
 
@@ -281,16 +281,20 @@ class View:
     def with_query(self, query: Query) -> View:
         return View(self.source, query, self.newest_first)
 
-    def elements(self, library: Library) -> list[Element]:
+    def elements(self, library: Library, given: Iterable[Element] | None = None) -> list[Element]:
+        """Its elements by date; ``given``: its source's, already read."""
+        members = self.source.elements(library) if given is None else given
         if self.query:
             matches = self.query.expression.bound(LibraryResolver(library)).test()
-            found = [e for e in self.source.elements(library) if matches(e)]
+            found = [e for e in members if matches(e)]
         else:
-            found = list(self.source.elements(library))
-        # The library's own elements sort by their rank (an integer, the same
-        # order); others by ``sort_key``.
-        key = library.date_rank() if self.source.of_library else _by_date
-        found.sort(key=key, reverse=self.newest_first)
+            found = list(members)
+        if self.source.of_library:  # The library's own: it knows their order.
+            found = library.in_date_order(found)
+            if self.newest_first:
+                found.reverse()
+        else:
+            found.sort(key=_by_date, reverse=self.newest_first)
         return found
 
 

@@ -63,7 +63,7 @@ class _Elements(dict):
 
     def _changed(self) -> None:
         self._by_id: dict[str, Element] | None = None
-        self._rank: Callable[[Element], int] | None = None
+        self._in_order: list[Element] | None = None
 
     def __setitem__(self, path, element) -> None:
         super().__setitem__(path, element)
@@ -93,13 +93,11 @@ class _Elements(dict):
         self._changed()
         return super().popitem()
 
-    def date_rank(self) -> Callable[[Element], int]:
-        """Element (one of these) → its place by date, then name; made once
-        after a change. By identity of the object: no hashing of paths."""
-        if self._rank is None:
-            ranks = {id(e): k for k, e in enumerate(sorted(self.values(), key=attrgetter("sort_key")))}
-            self._rank = lambda element: ranks[id(element)]
-        return self._rank
+    def in_order(self) -> list[Element]:
+        """All of them by date, then name; sorted once after a change."""
+        if self._in_order is None:
+            self._in_order = sorted(self.values(), key=attrgetter("sort_key"))
+        return self._in_order
 
     def by_id(self) -> dict[str, Element]:
         if self._by_id is None:
@@ -310,13 +308,18 @@ class Library:
     def elements(self) -> list[Element]:
         return list(self._elements.values())
 
-    def date_rank(self) -> Callable[[Element], int]:
-        """Each of its elements' place in date order (then by name), to sort
-        a view of them by an integer: 50 000 elements sort in 78 ms by
-        ``sort_key``, much less by rank. Walking them in date order instead
-        made every search twice as slow (the objects lie in memory in the
-        order they were made; perf review, 2026-12-19)."""
-        return self._elements.date_rank()
+    def in_date_order(self, these: list[Element]) -> list[Element]:
+        """``these`` (some of its own elements) by date, then name. Most of
+        them: taken from its elements kept in date order (sorting 50 000 by
+        ``sort_key`` took 78 ms); a few: sorted. Walking every element in
+        date order for a search made it twice as slow (the objects lie in
+        memory in the order they were made; perf review, 2026-12-19)."""
+        if len(these) == len(self._elements):  # All of them (distinct, its own).
+            return list(self._elements.in_order())
+        if len(these) * 8 < len(self._elements):
+            return sorted(these, key=attrgetter("sort_key"))
+        wanted = set(map(id, these))
+        return [e for e in self._elements.in_order() if id(e) in wanted]
 
     def get(self, path: Path) -> Element | None:
         return self._elements.get(path)

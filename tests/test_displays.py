@@ -62,3 +62,4 @@ def test_tile_proportions():
     assert tile_proportions(element("a.jpg", width=1000, height=100)) == MAX_PROPORTIONS
     assert tile_proportions(element("a.jpg", width=100, height=1000)) == MIN_PROPORTIONS
     assert tile_proportions(element("menu.pdf", Kind.OTHER)) == 1.0  # A square card.
+

@@ -18,13 +18,14 @@ testable without QML. The gestures are those of `ui/grid.py` (CLAUDE.md,
 
 from __future__ import annotations
 
+from bisect import bisect_right
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from PySide6.QtCore import QAbstractListModel, QByteArray, QModelIndex, Qt, Signal, Slot
 
 from photospaces.core import previews
-from photospaces.core.displays import justify, tile_proportions
+from photospaces.core.displays import justify_rows, tile_proportions
 from photospaces.core.elements import Element
 from photospaces.core.attributes import Group, by_day
 from photospaces.ui.text import plural
@@ -41,16 +42,29 @@ CTRL = Qt.KeyboardModifier.ControlModifier.value
 K = Qt.Key
 
 
-@dataclass
+@dataclass(slots=True)
 class Row:
     kind: str  # « day » or « tiles »
     day: int  # Index in GridModel.days
-    tiles: list[tuple[int, int, int]] = field(default_factory=list)  # (element, width, height)
+    first: int = 0  # Its first element.
+    widths: list[int] = field(default_factory=list)  # Its tiles' widths, from ``first`` on.
+    tile_height: int = 0
     header: int = HEADER_HEIGHT  # A day's card follows the text's size.
 
     @property
+    def tiles(self) -> list[tuple[int, int, int]]:
+        """(element, width, height) of each tile: made when the row is shown."""
+        h = self.tile_height
+        return [(self.first + k, w, h) for k, w in enumerate(self.widths)]
+
+    @property
     def height(self) -> int:
-        return self.header if self.kind == "day" else self.tiles[0][2] + GAP
+        return self.header if self.kind == "day" else self.tile_height + GAP
+
+    def x(self, i: int) -> float:
+        """The centre of element ``i``'s tile in the row."""
+        k = i - self.first
+        return sum(self.widths[:k]) + GAP * k + self.widths[k] / 2
 
 
 @dataclass
@@ -96,8 +110,10 @@ class GridModel(QAbstractListModel):
         self.row_height = ROW_HEIGHT
         self.header_height = HEADER_HEIGHT
         self.current = -1
-        self._row_of: list[int] = []
-        self._x: list[float] = []  # Centre of each tile in its row.
+        # Rows of tiles: the first element of each, and its row's index
+        # (rowOf by bisection: nothing kept per element; perf review).
+        self._firsts: list[int] = []
+        self._tile_rows: list[int] = []
         self._index: dict[Path, int] = {}
         self._gesture = 0
         self._sweeping = False
@@ -107,13 +123,15 @@ class GridModel(QAbstractListModel):
 
     def set_elements(self, elements: list[Element], keep: Path | None = None) -> None:
         self.elements = elements
-        self._index = {e.path: i for i, e in enumerate(elements)}
+        self._index = None  # Made when first asked (a path's hash costs; perf review).
         self.days, start = [], 0
         for group in self.grouping.groups(elements):
             n = len(group.elements)
             self.days.append(Day(group, start, start + n, [tile_proportions(e) for e in group.elements]))
             start += n
-        self.current = self._index.get(keep, 0 if elements else -1)
+        self.current = (self.index_of(keep) if keep is not None else -1)
+        if self.current < 0:
+            self.current = 0 if elements else -1
         self._layout()
 
     def set_grouping(self, grouping) -> bool:
@@ -154,23 +172,19 @@ class GridModel(QAbstractListModel):
 
     def _layout(self) -> None:
         rows: list[Row] = []
-        row_of = [0] * len(self.elements)
-        xs = [0.0] * len(self.elements)
+        firsts: list[int] = []
+        tile_rows: list[int] = []
         if self.width:
             for d, day in enumerate(self.days):
                 rows.append(Row("day", d, header=self.header_height))
-                sizes = justify(day.proportions, self.width, self.row_height, GAP)
-                row, x = None, 0
-                for i, (w, h) in enumerate(sizes, day.first):
-                    if row is None or x + w > self.width + 1:
-                        row, x = Row("tiles", d), 0
-                        rows.append(row)
-                    row.tiles.append((i, w, h))
-                    row_of[i] = len(rows) - 1
-                    xs[i] = x + w / 2
-                    x += w + GAP
+                first = day.first
+                for widths, h in justify_rows(day.proportions, self.width, self.row_height, GAP):
+                    firsts.append(first)
+                    tile_rows.append(len(rows))
+                    rows.append(Row("tiles", d, first, widths, h))
+                    first += len(widths)
         self.beginResetModel()
-        self.rows, self._row_of, self._x = rows, row_of, xs
+        self.rows, self._firsts, self._tile_rows = rows, firsts, tile_rows
         self.endResetModel()
 
     @Slot(int, result=bool)
@@ -186,19 +200,23 @@ class GridModel(QAbstractListModel):
         return self.elements[i] if 0 <= i < len(self.elements) else None
 
     def index_of(self, path: Path) -> int:
+        if self._index is None:
+            self._index = {e.path: i for i, e in enumerate(self.elements)}
         return self._index.get(path, -1)
 
     @Slot(int, result=int)
     def rowOf(self, i: int) -> int:
-        return self._row_of[i] if 0 <= i < len(self._row_of) else -1
+        if not 0 <= i < len(self.elements) or not self._firsts:
+            return -1
+        return self._tile_rows[bisect_right(self._firsts, i) - 1]
 
     @Slot(int, result=int)
     def firstElementOfRow(self, row: int) -> int:
         """The element at the top of the screen, to keep it there when the
         rows are laid out again (the window's width changed)."""
         for r in range(max(row, 0), len(self.rows)):
-            if self.rows[r].tiles:
-                return self.rows[r].tiles[0][0]
+            if self.rows[r].widths:
+                return self.rows[r].first
         return -1
 
     def marks_changed(self) -> None:
@@ -278,18 +296,19 @@ class GridModel(QAbstractListModel):
         if key == K.Key_End:
             return n - 1
         steps = {K.Key_Up: -1, K.Key_Down: 1, K.Key_PageUp: -page_rows, K.Key_PageDown: page_rows}[key]
-        row, step = self._row_of[i], (1 if steps > 0 else -1)
+        start = self.rowOf(i)
+        row, step = start, (1 if steps > 0 else -1)
         for _ in range(abs(steps)):
             r = row + step
-            while 0 <= r < len(self.rows) and not self.rows[r].tiles:
+            while 0 <= r < len(self.rows) and not self.rows[r].widths:
                 r += step
             if not 0 <= r < len(self.rows):
                 break
             row = r
-        if row == self._row_of[i]:
+        if row == start:
             return i
-        x = self._x[i]
-        return min((t[0] for t in self.rows[row].tiles), key=lambda j: abs(self._x[j] - x))
+        x, target = self.rows[start].x(i), self.rows[row]
+        return min((t[0] for t in target.tiles), key=lambda j: abs(target.x(j) - x))
 
     # -- checking, file manager style ---------------------------------------------
 

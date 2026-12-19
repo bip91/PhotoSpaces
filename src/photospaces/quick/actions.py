@@ -121,8 +121,7 @@ class Actions(QObject):
         self.host = PageHost(page)
         self.history = self._load_history()
         self._items = {spec.id: ActionItem(self, spec) for spec in ACTIONS}
-        page.stateChanged.connect(self.refresh)
-        page.viewChanged.connect(self.refresh)
+        page.stateChanged.connect(self.refresh)  # Also after every viewChanged: once is enough.
 
     @Slot(str, result=QObject)
     def item(self, key: str) -> ActionItem | None:

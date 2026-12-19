@@ -23,6 +23,21 @@ def within(folder: Path) -> Callable[[Path], bool]:
     return test
 
 
+def folder_within(folder: Path) -> Callable[[str], bool]:
+    """The same test on a folder's text (``Element.folder_text``, worked out
+    once): is an element in ``folder`` or below? No path to make text of
+    again for each element (perf review, 2026-12-19)."""
+    base = os.path.normcase(str(folder))
+    prefix = base if base.endswith(os.sep) else base + os.sep
+    if os.path.normcase("A") == "A":  # Case counts (not Windows): plain strings.
+        return lambda text: text == base or text.startswith(prefix)
+
+    def test(text: str) -> bool:
+        text = os.path.normcase(text)
+        return text == base or text.startswith(prefix)
+    return test
+
+
 def is_within(path: Path, folder: Path) -> bool:
     return within(folder)(path)
 

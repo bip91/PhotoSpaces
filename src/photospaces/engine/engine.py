@@ -67,6 +67,9 @@ CREATE TABLE IF NOT EXISTS link (
 );
 CREATE INDEX IF NOT EXISTS link_source ON link(source, nature);
 CREATE INDEX IF NOT EXISTS link_target ON link(target, nature);
+-- Every link of one nature (« in_trash »: what the trash holds) without
+-- reading them all; made at the next opening of an older universe.
+CREATE INDEX IF NOT EXISTS link_nature ON link(nature);
 CREATE TABLE IF NOT EXISTS operation (
     id INTEGER PRIMARY KEY,
     at TEXT NOT NULL,

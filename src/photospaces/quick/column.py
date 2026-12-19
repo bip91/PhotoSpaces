@@ -60,6 +60,14 @@ class Column(QObject):
         self._lines, self._end, self.entries = lines, end, entries
         self.changed.emit()
 
+    def chosen_changed(self) -> None:
+        """Another view: only which line is chosen changes, not the counts
+        (rebuilding read the trash and every collection: perf review)."""
+        if self.entries:
+            self.changed.emit()
+        else:
+            self.rebuild()
+
     @Property("QVariantList", notify=changed)
     def lines(self):
         return self._lines
