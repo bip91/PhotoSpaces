@@ -24,6 +24,8 @@ from photospaces.core import actions as core
 from photospaces.core.actions import (ACTIONS, ActionContext, ActionSpec, ActionSuggester,
                                       AskConfirm, AskName, Invocation, Target, find, remember)
 
+from photospaces.ui import icons
+
 from .host import PageHost
 
 
@@ -332,10 +334,10 @@ class Actions(QObject):
         left, right = suggester.for_bar()
         found = []
         for side, specs in (("left", left), ("right", right)):
-            found += [{"key": spec.id, "icon": spec.icon_in_bar({"stars": stars}),
+            found += [{"key": spec.id, "icon": icon, "aspect": icons.aspect(icon),
                        "tint": spec.tint, "tip": spec.tip or spec.name, "side": side}
-                      for spec in specs]
+                      for spec in specs for icon in (spec.icon_in_bar({"stars": stars}),)]
         if suggester.for_photo():
-            found.append({"key": "", "icon": "dots", "tint": "",
+            found.append({"key": "", "icon": "dots", "aspect": 1.0, "tint": "",
                           "tip": "Autres actions sur cette photo", "side": "right"})
         return found

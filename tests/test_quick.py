@@ -259,8 +259,11 @@ def test_a_photos_bar_comes_from_its_traits(page):
     bar = page.actions.bar(index(page, "n0.jpg"), 2)
     assert [(b["key"], b["side"]) for b in bar] == [
         ("trash", "left"), ("more_stars", "right"), ("large", "right"), ("", "right")]
-    assert bar[1]["icon"] == "star" and bar[1]["tint"] == "star"
-    assert page.actions.bar(index(page, "n0.jpg"), 0)[1]["icon"] == "star_outline"
+    assert bar[1]["icon"] == "stars_2" and bar[1]["tint"] == "star"
+    # The button shows the rating: none is one star in dashes; more, wider.
+    widths = [page.actions.bar(index(page, "n0.jpg"), n)[1]["aspect"] for n in range(4)]
+    assert widths[0] == widths[1] == 1.0 and widths[1] < widths[2] < widths[3]
+    assert page.actions.bar(index(page, "n0.jpg"), 0)[1]["icon"] == "stars_0"
 
 
 def test_the_bar_counts_the_checks_outside_the_view(page):

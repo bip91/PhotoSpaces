@@ -137,8 +137,8 @@ Item {
         opacity: 0.55
     }
 
-    Row {  // Its stars, 0 to 3.
-        visible: t.stars > 0
+    Row {  // Its stars, 0 to 3 (the current photo's: on its bar's button).
+        visible: t.stars > 0 && !t.current
         anchors.left: parent.left; anchors.top: parent.top
         anchors.margins: 8
         spacing: 1
@@ -188,7 +188,7 @@ Item {
         readonly property string colour: verb.tint ? colours[verb.tint] : "white"
         readonly property string tip: verb.tip
         onClicked: verb.key ? page.actions.item(verb.key).triggerOn(t.i) : tile.menu(t.i, bb)
-        width: 36; height: 36
+        width: Math.max(36, 20 * verb.aspect + 16); height: 36  // Several stars: wider.
         hoverEnabled: true
         focusPolicy: Qt.NoFocus
         ToolTip.visible: hovered
@@ -198,9 +198,9 @@ Item {
         contentItem: Item {
             Image {
                 anchors.centerIn: parent
-                width: 20; height: 20
+                width: Math.round(20 * bb.verb.aspect); height: 20
                 source: "image://icon/" + bb.glyph + "/" + bb.colour
-                sourceSize: Qt.size(40, 40)
+                sourceSize: Qt.size(Math.round(40 * bb.verb.aspect), 40)
             }
         }
     }
