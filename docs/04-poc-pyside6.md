@@ -22,7 +22,7 @@ Le POC fait tourner la maquette validée sur de vrais dossiers de photos du post
 ## Architecture
 
 - **`core/`** : paquet Python sans aucune dépendance à Qt. Modèle objet (élément, vue, sélection), scan des dossiers, lecture des dates EXIF, corbeille, recherche. Testé avec pytest.
-- **`ui/`** : PySide6 (Qt Widgets). Grille en modèle-vue (`QAbstractListModel` + `QListView` en mode icônes, ou vue personnalisée) pour n'afficher que les vignettes visibles. Miniatures générées en arrière-plan (`QThreadPool`).
+- **`ui/`** : PySide6 (Qt Widgets). *Décidé le 2026-12-19 : l'interface passe à Qt Quick, QML (`quick/`), après un essai mesuré (voir CLAUDE.md) ; `ui/` reste l'application jusqu'à ce que `quick/` en fasse autant.* Grille en modèle-vue (`QAbstractListModel` + `QListView` en mode icônes, ou vue personnalisée) pour n'afficher que les vignettes visibles. Miniatures générées en arrière-plan (`QThreadPool`).
 - **Miniatures** : Pillow, plus pillow-heif pour le HEIC ; cache sur disque dans le dossier de cache de l'utilisateur, clé = chemin + taille + date de modification.
 - **Corbeille** : un dossier caché à la racine de chaque dossier ouvert (évite les copies entre disques) et un manifeste JSON (chemin d'origine, date) pour la restauration. Vidée seulement par « Vider la corbeille », avec confirmation.
 - **Annulation** : une pile d'annulation unique (`QUndoStack`) pour les actions et les changements de sélection.
