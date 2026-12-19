@@ -11,7 +11,7 @@ import QtQuick.Controls
 Item {
     id: tile
     objectName: "tile-" + t.i
-    property var t  // i, w, h, name, image, thumb, ext, checked, favorite, current
+    property var t  // i, w, h, name, image, thumb, ext, checked, stars, current
     signal focusGrid()
     signal menu(int i, Item anchor)
     width: t.w
@@ -101,9 +101,10 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 BarButton {
                     visible: !page.trashMode
-                    glyph: t.favorite ? "star" : "star_outline"; colour: colours.star
-                    tip: "Préférée"
-                    onClicked: page.actions.item(t.favorite ? "unfavorite" : "favorite").triggerOn(t.i)
+                    glyph: t.stars > 0 ? "star" : "star_outline"; colour: colours.star
+                    tip: (t.stars > 0 ? "★".repeat(t.stars) + " — " : "Pas encore notée — ")
+                         + page.actions.item("more_stars").tip
+                    onClicked: page.actions.item("more_stars").triggerOn(t.i)
                 }
                 BarButton { glyph: "expand"; tip: "Voir en grand"; onClicked: page.actions.item("large").triggerOn(t.i) }
                 BarButton {
@@ -144,13 +145,19 @@ Item {
         opacity: 0.55
     }
 
-    Image {  // ★
-        visible: t.favorite
-        source: t.favorite ? "image://icon/favorite/" + colours.star : ""
+    Row {  // Its stars, 0 to 3.
+        visible: t.stars > 0
         anchors.left: parent.left; anchors.top: parent.top
         anchors.margins: 8
-        sourceSize: Qt.size(44, 44)
-        width: 22; height: 22
+        spacing: 1
+        Repeater {
+            model: t.stars
+            Image {
+                source: "image://icon/favorite/" + colours.star
+                sourceSize: Qt.size(40, 40)
+                width: 20; height: 20
+            }
+        }
     }
 
     // The round mark: one click checks or unchecks.

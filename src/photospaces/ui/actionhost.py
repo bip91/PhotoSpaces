@@ -8,14 +8,22 @@ from pathlib import Path
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
 
+from photospaces.core.library import STARS
+
 
 class WindowHost:
     def __init__(self, window) -> None:
         self.window = window
         self.controller = window.controller
 
-    def set_favorite(self, paths: Sequence[Path], on: bool) -> None:
-        self.controller.set_favorite(list(paths), on)
+    def set_stars(self, paths: Sequence[Path], stars: int) -> None:
+        self.controller.set_stars(list(paths), stars)
+
+    def more_stars(self, paths: Sequence[Path]) -> None:
+        """One more star than the first photo has; after three, none."""
+        if paths:
+            library = self.controller.library
+            self.controller.set_stars(list(paths), (library.stars(paths[0]) + 1) % (STARS + 1))
 
     def add_to_album(self, album_id: str, paths: Sequence[Path]) -> None:
         self.controller.add_to_album(album_id, list(paths))

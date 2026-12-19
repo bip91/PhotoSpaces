@@ -11,7 +11,7 @@ def photo_schema() -> Schema:
         Trait("Named", (Field("name", "text", indexed=True),)),
         Trait("Datable", (Field("taken_at", "date", indexed=True), Field("precision")),
               verbs=("Décaler la date",)),
-        Trait("Rateable", (Field("rating", "int", indexed=True),), verbs=("Préférée",)),
+        Trait("Rateable", (Field("rating", "int", indexed=True),), verbs=("Noter",)),  # 0 to 3 stars.
         # A saved search: its criteria (as the search bar stores them) and
         # what it searches before them.
         Trait("Searching", (Field("query", "list"), Field("base"))),

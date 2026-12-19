@@ -44,7 +44,7 @@ def test_trash_is_an_operation_with_an_effect(lib, photos):
     # The file record says where the file is now; the element keeps its work.
     volume = lib.volume_of(photos.resolve())
     assert known_files(lib.engine, volume)[f"{TRASH_DIR_NAME}/{link.attributes['stored']}"].element == element
-    assert lib.engine.get(element).attributes == {"rating": 5}
+    assert lib.engine.get(element).attributes == {"rating": 3}
     assert lib.collections.get(album).members == (element,)
     (entry, shown), = lib.trashed()
     assert shown.id == element and shown.name == "Sapin.jpg" and lib.trash_count() == 1

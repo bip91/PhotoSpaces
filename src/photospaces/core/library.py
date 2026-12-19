@@ -25,7 +25,8 @@ from .trash import Trash, TrashEntry, TrashError
 from .trash_effects import TRASH_DESTROY, TRASH_MOVE, TrashDestroy, TrashMove
 
 
-FAVORITE = 5  # ★ of the POC: the top rating.
+FAVORITE = 5  # ★ of the POC: the top rating, read as STARS stars.
+STARS = 3  # A rating is 0 to 3 stars (decided 2026-12-19).
 IN_TRASH = "in_trash"  # Element → the space's Trash, while its file is in a trash folder.
 
 
@@ -287,9 +288,9 @@ class Library:
         return updated
 
     # -- marks (engine) -----------------------------------------------------
-    # ★ is the top rating of the element (trait Rateable, xmp:Rating 5): it
-    # belongs to the element, so it follows it through the trash, a restart,
-    # a change of the file's content (docs/05, migration step 2).
+    # The rating is the element's (trait Rateable): 0 to 3 stars. It belongs
+    # to the element, so it follows it through the trash, a restart, a change
+    # of the file's content (docs/05, migration step 2).
 
     def rating(self, path: Path) -> int | None:
         element = self._elements.get(path)
@@ -298,24 +299,34 @@ class Library:
         obj = self.engine.get(element.id)
         return obj.attributes.get("rating") if obj is not None else None
 
-    def is_favorite(self, path: Path) -> bool:
-        return self.rating(path) == FAVORITE
+    def stars(self, path: Path) -> int:
+        """0 to 3 stars; a higher rating (the POC's ★ was 5, xmp:Rating
+        goes to 5) counts as 3."""
+        return min(self.rating(path) or 0, STARS)
 
-    def set_favorite(self, paths: Iterable[Path], favorite: bool) -> int | None:
-        """Mark or unmark ★, as one operation of the person. Returns the
-        operation (for undo), or None when nothing changed."""
+    def set_stars(self, paths: Iterable[Path], stars: int) -> int | None:
+        """Give ``stars`` (0 to 3) to these elements, as one operation of the
+        person. Returns the operation (for undo), or None when nothing changed."""
+        stars = max(0, min(STARS, stars))
         paths = [p for p in paths if p in self._elements]
         self.ensure_identities(paths)
-        rating = FAVORITE if favorite else None
-        changes = [self._elements[p].id for p in paths if self.rating(p) != rating]
+        changes = [self._elements[p].id for p in paths if self.stars(p) != stars]
         if not changes:
             return None
-        name = "★ Préférées" if favorite else "Retrait des ★"
+        name = f"Note {'★' * stars}" if stars else "Retrait de la note"
         with self.engine.operation(name, self.author) as op:
             for element in changes:
                 obj = self.engine.get(element)
-                self.engine.update(element, {"rating": rating}, expected_rev=obj.rev)
+                self.engine.update(element, {"rating": stars or None}, expected_rev=obj.rev)
         return op
+
+    # The ★ of the Widgets interface: three stars, or none (until ui/ goes).
+
+    def is_favorite(self, path: Path) -> bool:
+        return self.stars(path) > 0
+
+    def set_favorite(self, paths: Iterable[Path], favorite: bool) -> int | None:
+        return self.set_stars(paths, STARS if favorite else 0)
 
     def _take_up_poc_collections(self) -> None:
         """The POC kept albums and rules in ``collections.json``: created once

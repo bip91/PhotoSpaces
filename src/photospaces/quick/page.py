@@ -54,7 +54,7 @@ class MainPage(QObject):
         self.settings = settings if settings is not None else QSettings()
         self.controller = Controller(library, self)
         self.keys = keys or ThumbKeys()
-        self.grid = GridModel(lambda: self.library.selection, library.is_favorite, self.keys, self)
+        self.grid = GridModel(lambda: self.library.selection, library.stars, self.keys, self)
         self.view = View(AllSource())
         self.query = Query()
         self.total = 0  # Elements of the view, before the query.

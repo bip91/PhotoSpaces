@@ -76,10 +76,10 @@ class GridModel(QAbstractListModel):
     trash_one = Signal(object)  # Path
     currentRowChanged = Signal(int)  # The row to bring into sight.
 
-    def __init__(self, selection, is_favorite, thumb_key, parent=None) -> None:
+    def __init__(self, selection, stars, thumb_key, parent=None) -> None:
         super().__init__(parent)
         self.selection = selection  # () -> Selection
-        self.is_favorite = is_favorite  # path -> bool
+        self.stars = stars  # path -> 0 to 3
         self.thumb_key = thumb_key  # path -> int, for the thumbnails' provider
         self.trash_mode = False
         self.elements: list[Element] = []
@@ -220,7 +220,7 @@ class GridModel(QAbstractListModel):
         return {"i": i, "w": w, "h": h, "name": e.name, "image": image,
                 "thumb": self.thumb_key(e.path) if image else -1,
                 "ext": e.extension.lstrip(".").upper() or "?",
-                "checked": e.path in self.selection(), "favorite": self.is_favorite(e.path),
+                "checked": e.path in self.selection(), "stars": self.stars(e.path),
                 "current": i == self.current}
 
     # -- the current photo ------------------------------------------------------
