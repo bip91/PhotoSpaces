@@ -14,7 +14,7 @@ Rectangle {
     color: colours.panel
     border.width: field.activeFocus ? 2 : 1
     border.color: field.activeFocus ? colours.accent : colours.border_strong
-    implicitHeight: 44
+    implicitHeight: Math.max(44, field.implicitHeight + 8)
 
     RowLayout {
         anchors.fill: parent

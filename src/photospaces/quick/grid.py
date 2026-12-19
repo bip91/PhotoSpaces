@@ -29,9 +29,11 @@ from photospaces.core.elements import Element
 from photospaces.core.views import group_by_day
 from photospaces.ui.text import day_title, plural
 
-ROW_HEIGHT = 180  # Height of a row of photos.
+ROW_HEIGHT = 180  # Height of a row of photos, by default (the « Affichage » slider).
+MIN_ROW_HEIGHT, MAX_ROW_HEIGHT = 100, 400
+GRID_STEP = 20  # One notch of the slider, the wheel or Ctrl +.
 GAP = 12  # Between tiles and between rows, as in the mockup.
-HEADER_HEIGHT = 64  # A day's card, and the gap under it.
+HEADER_HEIGHT = 64  # A day's card, and the gap under it, for 16 px text.
 PAGE_ROWS = 3  # Page up / page down.
 
 SHIFT = Qt.KeyboardModifier.ShiftModifier.value
@@ -44,10 +46,11 @@ class Row:
     kind: str  # « day » or « tiles »
     day: int  # Index in GridModel.days
     tiles: list[tuple[int, int, int]] = field(default_factory=list)  # (element, width, height)
+    header: int = HEADER_HEIGHT  # A day's card follows the text's size.
 
     @property
     def height(self) -> int:
-        return HEADER_HEIGHT if self.kind == "day" else self.tiles[0][2] + GAP
+        return self.header if self.kind == "day" else self.tiles[0][2] + GAP
 
 
 @dataclass
@@ -83,6 +86,8 @@ class GridModel(QAbstractListModel):
         self.days: list[Day] = []
         self.rows: list[Row] = []
         self.width = 0
+        self.row_height = ROW_HEIGHT
+        self.header_height = HEADER_HEIGHT
         self.current = -1
         self._row_of: list[int] = []
         self._x: list[float] = []  # Centre of each tile in its row.
@@ -111,14 +116,23 @@ class GridModel(QAbstractListModel):
         self._layout()
         return True
 
+    def set_sizes(self, row_height: int, header_height: int) -> bool:
+        """The photos' size (the « Affichage » slider) or the text's changed."""
+        row_height = max(MIN_ROW_HEIGHT, min(MAX_ROW_HEIGHT, row_height))
+        if (row_height, header_height) == (self.row_height, self.header_height):
+            return False
+        self.row_height, self.header_height = row_height, header_height
+        self._layout()
+        return True
+
     def _layout(self) -> None:
         rows: list[Row] = []
         row_of = [0] * len(self.elements)
         xs = [0.0] * len(self.elements)
         if self.width:
             for d, day in enumerate(self.days):
-                rows.append(Row("day", d))
-                sizes = justify(day.proportions, self.width, ROW_HEIGHT, GAP)
+                rows.append(Row("day", d, header=self.header_height))
+                sizes = justify(day.proportions, self.width, self.row_height, GAP)
                 row, x = None, 0
                 for i, (w, h) in enumerate(sizes, day.first):
                     if row is None or x + w > self.width + 1:

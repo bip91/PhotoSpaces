@@ -78,6 +78,12 @@ ListView {
 
     MenuPopup { id: tileMenu; menuWidth: 320 }  // « … » of the current photo: one for all.
 
+    // Ctrl + wheel: bigger or smaller photos.
+    WheelHandler {
+        acceptedModifiers: Qt.ControlModifier
+        onWheel: (event) => page.stepPhotoSize(event.angleDelta.y > 0 ? 1 : -1)
+    }
+
     // -- keys: Python decides --------------------------------------------------
     Keys.onPressed: (event) => {
         if (event.matches(StandardKey.SelectAll)) {

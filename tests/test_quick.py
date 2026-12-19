@@ -364,3 +364,21 @@ def test_seeing_large_opens_the_viewer_and_comes_back_on_the_last_photo(page):
     big.done(0)
     QtWidgets.QApplication.instance().processEvents()
     assert page.big_view is None and page.grid.current == 2
+
+
+def test_the_photos_size_lays_the_rows_out_again_and_stays(page):
+    rows = len(page.grid.rows)
+    page.setPhotoSize(400)
+    assert page.photoSize == 400 and len(page.grid.rows) > rows
+    assert page.grid.row_height == 400
+    page.setPhotoSize(10_000)  # Clamped.
+    assert page.photoSize == page.photoSizeMax
+    page.stepPhotoSize(-1)
+    assert page.photoSize == page.photoSizeMax - 20
+    assert int(page.settings.value("display/photo_size")) == page.photoSize
+
+
+def test_a_days_card_follows_the_text_size(page):
+    header = page.grid.rows[0].height
+    page.changeFontSize(2)
+    assert page.grid.rows[0].height > header

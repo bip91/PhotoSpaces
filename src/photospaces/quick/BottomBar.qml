@@ -13,18 +13,19 @@ Rectangle {
     readonly property bool some: page.checkedCount > 0
 
     color: colours.panel
-    implicitHeight: 118
+    implicitHeight: content.implicitHeight + 22
     Rectangle { width: parent.width; height: 1; color: colours.border }
 
     RowLayout {
+        id: content
         anchors.fill: parent
         anchors.leftMargin: 20; anchors.rightMargin: 20
         anchors.topMargin: 12; anchors.bottomMargin: 10
         spacing: 18
 
         ColumnLayout {
-            Layout.preferredWidth: 300
-            Layout.maximumWidth: 300
+            Layout.minimumWidth: 230
+            Layout.fillWidth: false  // A layout in a layout stretches by default.
             Layout.alignment: Qt.AlignTop
             spacing: 2
             Txt { text: page.checkedText; font.pixelSize: page.fontSize; font.weight: Font.Bold
@@ -69,7 +70,7 @@ Rectangle {
                 spacing: 8
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 38
+                    Layout.preferredHeight: Math.max(38, what.implicitHeight + 6)
                     radius: 10
                     color: colours.background
                     border.width: what.activeFocus ? 2 : 1

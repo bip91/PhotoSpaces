@@ -8,7 +8,7 @@ AbstractButton {
     property color tint: colours.text
     property string tip: ""
     implicitWidth: Math.max(72, word.implicitWidth + 16)
-    implicitHeight: 58
+    implicitHeight: 26 + 3 + word.implicitHeight + 10
     hoverEnabled: true
     focusPolicy: Qt.TabFocus
     opacity: enabled ? 1 : 0.4

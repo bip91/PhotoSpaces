@@ -24,7 +24,7 @@ ApplicationWindow {
         // -- the band across the top ------------------------------------------
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: 64
+            Layout.preferredHeight: Math.max(64, search.implicitHeight + 20)
             color: colours.panel
             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: colours.border }
             RowLayout {
@@ -48,8 +48,7 @@ ApplicationWindow {
                     Accessible.name: "Annuler la dernière action"
                     onClicked: page.undo()
                 }
-                Btn { text: "A−"; quiet: true; tip: "Texte plus petit"; onClicked: page.changeFontSize(-1) }
-                Btn { text: "A+"; quiet: true; tip: "Texte plus grand"; onClicked: page.changeFontSize(1) }
+                DisplayZone { Layout.leftMargin: 6 }
             }
         }
 
@@ -174,6 +173,8 @@ ApplicationWindow {
 
     Shortcut { sequences: [StandardKey.Undo]; context: Qt.ApplicationShortcut; onActivated: page.undo() }
     Shortcut { sequences: [StandardKey.Redo]; context: Qt.ApplicationShortcut; onActivated: page.redo() }
+    Shortcut { sequences: [StandardKey.ZoomIn, "Ctrl+="]; onActivated: page.stepPhotoSize(1) }
+    Shortcut { sequences: [StandardKey.ZoomOut]; onActivated: page.stepPhotoSize(-1) }
     Shortcut {
         sequence: "Ctrl+K"
         context: Qt.ApplicationShortcut
