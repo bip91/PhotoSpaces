@@ -30,6 +30,7 @@ from photospaces.core import (
 from photospaces.core.containers import column
 from photospaces.core.displays import justify, tile_proportions
 from photospaces.core.suggest import Suggester
+from photospaces.core.search import RatingCriterion
 from photospaces.core.views import collection_members
 
 random.seed(1)
@@ -123,6 +124,15 @@ def main() -> None:
     suggester = timed("Suggester, comptages", lambda: Suggester(shown, bound))
     timed("frappe « vac »", lambda: suggester.suggest("vac"))
     timed("frappe « img_12 »", lambda: suggester.suggest("img_12"))
+
+    # Ratings: 10 % of the photos have stars (1, 2 or 3).
+    elements = library.elements()
+    for stars in (1, 2, 3):
+        library.set_stars([e.path for e in elements[stars::30]], stars)
+    paths = frozenset(e.path for e in shown)
+    timed("valeurs de « Note » (3 recherches, comptes)",
+          lambda: [len(found & paths) for found in library.ratings().values()])
+    timed("Vue Toutes + Note : au moins ★★", search(AllSource(), RatingCriterion(2)))
 
     print("\n   grille justifiée (à chaque vue et à chaque redimensionnement)\n")
     by_day = [items for _, items in group_by_day(shown)]

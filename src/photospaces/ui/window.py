@@ -272,7 +272,8 @@ class MainWindow(QMainWindow):
             ]
             elements = self.model.elements()
             self._suggester = Suggester(elements, collections,
-                                        traits.element_traits(self.library, elements))
+                                        traits.element_traits(self.library, elements),
+                                        self.library.ratings)
         return self._suggester
 
     def _restore_position(self, index, old_top: int | None, scroll: int) -> None:
@@ -321,6 +322,10 @@ class MainWindow(QMainWindow):
         self.panel.rebuild(self.library, view_key(self.view))
 
     def _marks_changed(self) -> None:
+        if self.query.follows_marks or self.view.source.follows_marks(self.library):
+            self.refresh()  # « Note : au moins ★★ »: a photo may come in or go.
+            return
+        self._suggester = None  # The counts of « Note ».
         self.model.repaint_all()
         self._update_actions()
 

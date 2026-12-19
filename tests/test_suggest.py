@@ -63,12 +63,12 @@ def test_free_text_offers_values_of_every_kind(photos):
 
 
 def test_a_new_kind_of_filter_appears_by_itself(photos, monkeypatch):
-    stars = Facet("Note", ("note", "etoiles"),
-                  values=lambda s: [Suggestion(NameCriterion("x"), 1, label="Note : ★★★")])
-    monkeypatch.setattr("photospaces.core.suggest.FACETS", FACETS + [stars])
+    mood = Facet("Humeur", ("humeur",),
+                 values=lambda s: [Suggestion(NameCriterion("x"), 1, label="Humeur : gaie")])
+    monkeypatch.setattr("photospaces.core.suggest.FACETS", FACETS + [mood])
     s = suggester(photos)
-    assert "Note : …" in texts(s.suggest(""))
-    assert texts(s.suggest("Note : "))[0] == "Note : ★★★"
+    assert "Humeur : …" in texts(s.suggest(""))
+    assert texts(s.suggest("Humeur : "))[0] == "Humeur : gaie"
 
 
 def test_extension_criterion():

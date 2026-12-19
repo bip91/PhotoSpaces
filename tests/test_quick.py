@@ -438,3 +438,37 @@ def test_rating_the_checked_photos_offers_its_choices(page):
     assert [m["text"] for m in menu][0] == "Noter ★★★ (3 étoiles)" and len(menu) == 4
     page.menus.run(menu[1]["id"])  # ★★
     assert page.library.stars(page.grid.element(0).path) == 2
+
+
+def test_a_rating_filter_follows_the_stars(page):
+    path = page.grid.element(0).path
+    page.actions.item("more_stars").triggerOn(0)
+    page.actions.item("more_stars").triggerOn(0)  # ★★
+    page.search.typed("Note : ", False)
+    assert [l["text"] for l in page.suggestions.lines][:2] == ["Note : au moins ★", "Note : au moins ★★"]
+    page.suggestions.choose(1)
+    assert [e.path for e in page.grid.elements] == [path]
+    page.actions.item("more_stars").triggerOn(0)  # ★★★: still there.
+    assert [e.path for e in page.grid.elements] == [path]
+    page.actions.item("more_stars").triggerOn(0)  # None: it goes.
+    assert page.grid.elements == []
+    page.undo()
+    assert [e.path for e in page.grid.elements] == [path]
+
+
+def test_a_rule_on_ratings_is_saved_and_follows_the_stars(page):
+    from photospaces.core.search import RatingCriterion
+    path = page.grid.element(0).path
+    page.actions.item("more_stars").triggerOn(0)
+    page.set_query(page.query.add(RatingCriterion(1)))
+    page.search.save()
+    page.questions.answer(page.asked[-1][0], True, "Mes préférées")
+    rule = next(c for c in page.library.collections if c.name == "Mes préférées")
+    assert not rule.is_album
+    page.set_query(page.query.__class__())
+    page.column.choose(f"collection:{rule.id}")
+    assert [e.path for e in page.grid.elements] == [path]
+    page.actions.item("more_stars").triggerOn(0)  # ★★
+    page.actions.item("more_stars").triggerOn(0)  # ★★★
+    page.actions.item("more_stars").triggerOn(0)  # None: it leaves the rule.
+    assert page.grid.elements == []

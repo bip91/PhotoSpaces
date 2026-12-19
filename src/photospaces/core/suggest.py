@@ -33,7 +33,7 @@ from pathlib import Path
 from .elements import Element, Kind
 from .search import (
     _KIND_WORDS, CollectionCriterion, Criterion, DateCriterion, ExtensionCriterion,
-    FolderCriterion, KindCriterion, NameCriterion, NotCriterion, _fold, parse_term,
+    FolderCriterion, KindCriterion, NameCriterion, NotCriterion, RatingCriterion, _fold, parse_term,
 )
 from .traits import APPLICATION
 
@@ -102,6 +102,19 @@ def _collection_values(s: Suggester) -> list[Suggestion]:
     return albums + [Suggestion(c, None) for c in rules]
 
 
+def _rating_values(s: Suggester) -> list[Suggestion]:
+    """At least ★, ★★, ★★★, among the photos shown (one search each)."""
+    if s.ratings is None:
+        return []
+    paths = s.paths()
+    found = []
+    for stars, members in sorted(s.ratings().items()):
+        count = len(members & paths)
+        if count:
+            found.append(Suggestion(RatingCriterion(stars, members), count))
+    return found
+
+
 def _name_free(s: Suggester, text: str) -> Suggestion | None:
     folded = _fold(text)
     return Suggestion(NameCriterion(text), sum(1 for n in s.names if folded in n)) if text else None
@@ -114,6 +127,8 @@ FACETS: list[Facet] = [
     Facet("Type", ("type", "types", "format", "extension"), _type_values, trait="Stored"),
     Facet("Collection", ("collection", "collections", "album", "albums", "regle", "regles"),
           _collection_values, trait="Member"),
+    Facet("Note", ("note", "notes", "etoile", "etoiles", "prefere", "preferees", "favori", "favoris"),
+          _rating_values, in_free_text=False, trait="Rateable"),
     Facet("Nom", ("nom", "fichier"), free=_name_free, in_free_text=False, trait="Stored"),
 ]
 
@@ -121,11 +136,16 @@ FACETS: list[Facet] = [
 class Suggester:
     def __init__(self, elements: list[Element],
                  collections: list[CollectionCriterion] = (),
-                 traits: frozenset[str] | None = None) -> None:
+                 traits: frozenset[str] | None = None,
+                 ratings: Callable[[], dict[int, frozenset[Path]]] | None = None) -> None:
         """``collections``: album criteria bound to their photos, rule criteria
         (not bound: not counted); ``traits``:
-        those of the elements (traits.element_traits), None for all."""
+        those of the elements (traits.element_traits), None for all;
+        ``ratings()``: for 1, 2, 3, the photos with at least that many
+        stars (Library.ratings)."""
         self.elements = elements
+        self.ratings = ratings
+        self._paths: frozenset[Path] | None = None
         self.facet_list = [f for f in FACETS if traits is None or f.trait in traits]
         self.collections = list(collections)
         # One pass per field, reading what each element already holds
@@ -153,6 +173,12 @@ class Suggester:
                     break
                 folder = folder.parent
         self._values: dict[str, list[Suggestion]] = {}
+
+    def paths(self) -> frozenset[Path]:
+        """The paths of the elements, made once, when a facet needs them."""
+        if self._paths is None:
+            self._paths = frozenset(map(attrgetter("path"), self.elements))
+        return self._paths
 
     def extension_counts(self) -> list[tuple[str, int]]:
         """Extensions present, most frequent first."""

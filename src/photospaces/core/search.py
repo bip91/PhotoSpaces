@@ -15,6 +15,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date
 from enum import StrEnum
 from pathlib import Path
+from typing import Protocol
 
 from .elements import Element, Kind
 from .folding import fold
@@ -27,6 +28,7 @@ class Family(StrEnum):
     FOLDER = "folder"
     KIND = "kind"
     COLLECTION = "collection"
+    RATING = "rating"
     EXCLUDE = "exclude"
 
 
@@ -40,16 +42,27 @@ KIND_LABELS_FR = {Kind.PHOTO: "Photos", Kind.VIDEO: "Vidéos", Kind.OTHER: "Autr
 _fold = fold  # Kept for the modules that use it.
 
 
+class Resolver(Protocol):
+    """What the library tells a criterion whose photos it holds (``bind``):
+    core/views.LibraryResolver."""
+
+    def collection(self, collection_id: str) -> frozenset[Path]: ...
+    def rated(self, at_least: int) -> frozenset[Path]: ...
+
+
 class BaseCriterion:
-    """What every criterion can be asked, so nobody tests its type: most do
-    not follow a collection; those that do (CollectionCriterion, and an
-    exclusion of one) change with it."""
+    """What every criterion can be asked, so nobody tests its type: most
+    match an element by its own fields; some have their photos from the
+    library (``needs_library``: a collection, a rating), filled in by
+    ``bound``; those that follow a collection change with it."""
 
     __slots__ = ()
+    needs_library = False  # Its photos come from the library: bind before matching.
     follows_collections = False  # Its photos or its name come from a collection.
+    follows_marks = False  # Its photos change with the marks (a rating).
 
-    def bound(self, members: Callable[[str], frozenset[Path]]):
-        """Ready to match: the photos of its collection filled in."""
+    def bound(self, resolver: Resolver):
+        """Ready to match: its photos filled in."""
         return self
 
     def followed(self, collections):
@@ -128,13 +141,14 @@ class CollectionCriterion(BaseCriterion):
     is_album: bool = field(default=True, compare=False)
     members: frozenset[Path] = field(default=frozenset(), compare=False, repr=False)
     family = Family.COLLECTION
+    needs_library = True
     follows_collections = True
 
     def matches(self, element: Element) -> bool:
         return element.path in self.members
 
-    def bound(self, members: Callable[[str], frozenset[Path]]) -> CollectionCriterion:
-        return replace(self, members=members(self.collection_id))
+    def bound(self, resolver: Resolver) -> CollectionCriterion:
+        return replace(self, members=resolver.collection(self.collection_id))
 
     def followed(self, collections) -> CollectionCriterion | None:
         collection = collections.get(self.collection_id)
@@ -160,11 +174,35 @@ class KindCriterion(BaseCriterion):
         return f"Type : {KIND_LABELS_FR[self.kind]}"
 
 
+@dataclass(frozen=True)
+class RatingCriterion(BaseCriterion):
+    """At least ``at_least`` stars (1 to 3). Ratings live in the universe,
+    not in the element: its photos are filled in by ``bind``."""
+
+    at_least: int
+    members: frozenset[Path] = field(default=frozenset(), compare=False, repr=False)
+    family = Family.RATING
+    needs_library = True
+    follows_marks = True
+
+    def matches(self, element: Element) -> bool:
+        return element.path in self.members
+
+    def bound(self, resolver: Resolver) -> RatingCriterion:
+        return replace(self, members=resolver.rated(self.at_least))
+
+    @property
+    def label(self) -> str:
+        stars = "★" * self.at_least
+        return f"Note : {stars}" if self.at_least >= 3 else f"Note : au moins {stars}"
+
+
 @dataclass(frozen=True, slots=True)
 class NotCriterion(BaseCriterion):
     """« Sauf … »: leaves out what the inner criterion matches."""
 
-    inner: NameCriterion | DateCriterion | FolderCriterion | KindCriterion | ExtensionCriterion
+    inner: NameCriterion | DateCriterion | FolderCriterion | KindCriterion | ExtensionCriterion \
+        | CollectionCriterion | RatingCriterion
     family = Family.EXCLUDE
 
     def matches(self, element: Element) -> bool:
@@ -172,11 +210,19 @@ class NotCriterion(BaseCriterion):
         return self.inner.matches(element)
 
     @property
+    def needs_library(self) -> bool:
+        return self.inner.needs_library
+
+    @property
     def follows_collections(self) -> bool:
         return self.inner.follows_collections
 
-    def bound(self, members: Callable[[str], frozenset[Path]]) -> NotCriterion:
-        return NotCriterion(self.inner.bound(members))
+    @property
+    def follows_marks(self) -> bool:
+        return self.inner.follows_marks
+
+    def bound(self, resolver: Resolver) -> NotCriterion:
+        return NotCriterion(self.inner.bound(resolver))
 
     def followed(self, collections) -> NotCriterion | None:
         inner = self.inner.followed(collections)
@@ -234,11 +280,22 @@ class Query:
         """Some criterion changes with a collection (its photos, its name)."""
         return any(c.follows_collections for c in self.criteria)
 
-    def bind(self, members: Callable[[str], frozenset[Path]]) -> Query:
-        """Fill in the photos of each collection criterion (``members(id)``)."""
-        if not self.follows_collections:
+    @property
+    def follows_marks(self) -> bool:
+        """Some criterion changes with the marks: a rating changed, search again."""
+        return any(c.follows_marks for c in self.criteria)
+
+    @property
+    def needs_library(self) -> bool:
+        """Some criterion has its photos from the library: ``bind`` it."""
+        return any(c.needs_library for c in self.criteria)
+
+    def bind(self, resolver: Resolver) -> Query:
+        """Fill in the photos of the criteria that have them from the
+        library (a collection, a rating)."""
+        if not self.needs_library:
             return self
-        return Query(tuple(c.bound(members) for c in self.criteria))
+        return Query(tuple(c.bound(resolver) for c in self.criteria))
 
     def followed(self, collections) -> Query:
         """After a change of the collections: their tags renamed, those of
@@ -340,6 +397,8 @@ def criterion_to_dict(criterion: Criterion) -> dict:
             return {"extension": extension}
         case CollectionCriterion(collection_id=cid, name=name, is_album=is_album):
             return {"collection": cid, "text": name, "album": is_album}
+        case RatingCriterion(at_least=at_least):
+            return {"rating": at_least}
         case NotCriterion(inner=inner):
             return {"not": criterion_to_dict(inner)}
     raise TypeError(f"unknown criterion {criterion!r}")
@@ -359,6 +418,8 @@ def criterion_from_dict(data: dict) -> Criterion:
         return ExtensionCriterion(data["extension"])
     if "collection" in data:
         return CollectionCriterion(data["collection"], data.get("text", ""), data.get("album", True))
+    if "rating" in data:
+        return RatingCriterion(int(data["rating"]))
     if "not" in data:
         return NotCriterion(criterion_from_dict(data["not"]))
     raise ValueError(f"unknown criterion {data!r}")

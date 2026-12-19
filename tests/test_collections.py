@@ -263,5 +263,8 @@ def test_a_query_follows_its_collections_renamed_or_deleted(lib):
     store.delete(other)
     followed = query.followed(store)
     assert [c.label for c in followed.criteria] == ["Album : Mamie et Papi", "Nom : img"]
-    bound = followed.bind(lambda cid: frozenset({Path("/x.jpg")}))
+    class Resolver:
+        def collection(self, cid):
+            return frozenset({Path("/x.jpg")})
+    bound = followed.bind(Resolver())
     assert bound.criteria[0].members == {Path("/x.jpg")}

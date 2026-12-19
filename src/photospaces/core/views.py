@@ -38,6 +38,7 @@ class Source(Protocol):
     collection_id: str | None
 
     def shows(self, library: Library) -> str: ...
+    def follows_marks(self, library: Library) -> bool: ...
     def tag(self, library: Library) -> str | None: ...
     def empty_text(self, library: Library) -> str: ...
     def as_rule(self, library: Library, query: Query) -> tuple[str, Query] | None: ...
@@ -54,6 +55,10 @@ class BaseSource:
     def shows(self, library: Library) -> str:
         """The type of the container shown: its traits are in play (core/traits)."""
         return self.container
+
+    def follows_marks(self, library: Library) -> bool:
+        """Its elements change with the marks (a rule on ratings)."""
+        return False
 
     def tag(self, library: Library) -> str | None:
         """The tag that stands for it in the search bar (None: all photos)."""
@@ -183,6 +188,10 @@ class CollectionSource(BaseSource):
         collection = library.collections.get(self.collection_id)
         return "Album" if collection is None or collection.is_album else "SavedSearch"
 
+    def follows_marks(self, library: Library) -> bool:
+        collection = library.collections.get(self.collection_id)
+        return collection is not None and not collection.is_album and collection.query.follows_marks
+
     def tag(self, library: Library) -> str | None:
         collection = library.collections.get(self.collection_id)
         if collection is None:
@@ -217,7 +226,7 @@ class CollectionSource(BaseSource):
         try:
             base = {"recent": RecentSource(), "checked": CheckedSource()}.get(collection.base,
                                                                                 AllSource())
-            matches = collection.query.bind(lambda cid: collection_members(library, cid)).predicate()
+            matches = collection.query.bind(LibraryResolver(library)).predicate()
             return [e for e in base.elements(library) if matches(e)]
         finally:
             _resolving.discard(self.collection_id)
@@ -229,6 +238,20 @@ _resolving: set[str] = set()  # Rules being evaluated, against loops.
 def collection_members(library: Library, collection_id: str) -> frozenset[Path]:
     """The photos of a collection now, for ``Query.bind``."""
     return frozenset(e.path for e in CollectionSource(collection_id).elements(library))
+
+
+@dataclass(frozen=True)
+class LibraryResolver:
+    """What the library tells the criteria that have their photos from it
+    (core/search.Resolver)."""
+
+    library: Library
+
+    def collection(self, collection_id: str) -> frozenset[Path]:
+        return collection_members(self.library, collection_id)
+
+    def rated(self, at_least: int) -> frozenset[Path]:
+        return self.library.rated(at_least)
 
 
 @dataclass(frozen=True)
@@ -245,7 +268,7 @@ class View:
         return View(self.source, query, self.newest_first)
 
     def elements(self, library: Library) -> list[Element]:
-        query = self.query.bind(lambda cid: collection_members(library, cid))
+        query = self.query.bind(LibraryResolver(library))
         if query:
             matches = query.predicate()
             found = [e for e in self.source.elements(library) if matches(e)]
