@@ -204,8 +204,9 @@ class Controller(QObject):
         self.undo_stack.push(EngineCommand(self, change.operation, text, self.collections_changed))
         self.collections_changed.emit()
 
-    def create_album(self, name: str, paths: Iterable[Path] = ()) -> Collection:
-        change = self.library.collections.create_album(name, self.library.ids_of(paths))
+    def create_album(self, name: str, paths: Iterable[Path] = (), shown: dict | None = None) -> Collection:
+        """``shown``: how it is played, when a slideshow is kept as an album."""
+        change = self.library.collections.create_album(name, self.library.ids_of(paths), shown=shown)
         album = self.library.collections.get(change.id)
         self._collection_change(change, f"Nouvel album « {album.name} »")
         return album
@@ -215,6 +216,12 @@ class Controller(QObject):
         rule = self.library.collections.get(change.id)
         self._collection_change(change, f"Nouvelle règle « {rule.name} »")
         return rule
+
+    def present_collection(self, collection_id: str, presentation: str, seconds: int,
+                           grouping: str) -> None:
+        change = self.library.collections.present(collection_id, presentation, seconds, grouping)
+        name = self.library.collections.get(collection_id).name
+        self._collection_change(change, f"Garder le diaporama de « {name} »")
 
     def rename_collection(self, collection_id: str, name: str) -> None:
         change = self.library.collections.rename(collection_id, name)

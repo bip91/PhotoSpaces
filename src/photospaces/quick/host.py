@@ -75,8 +75,10 @@ class PageHost:
         page = self.page
         if paths:
             page.slideshow.open(list(paths), None, "Photos cochées")
-        else:
-            page.slideshow.open([e.path for e in page.grid.elements], None, page.view.label)
+        else:  # The view; an album or a rule as it was kept.
+            collection = page.collection_of(page.view)
+            page.slideshow.open([e.path for e in page.grid.elements], None, page.view.label,
+                                collection.id if collection is not None else None)
 
     def open_externally(self, path: Path) -> None:
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))

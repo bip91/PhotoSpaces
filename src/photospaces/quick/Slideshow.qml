@@ -162,6 +162,12 @@ Window {
                         onClicked: s.setSeconds(modelData)
                     }
                 }
+                Key {
+                    text: s.kept !== "" ? s.kept : s.keepText
+                    enabled: s.kept === ""
+                    tip: "Garder ce diaporama : ses photos, leur durée, leurs chapitres"
+                    onClicked: s.keep()
+                }
                 Key { text: "Fermer"; tip: "Revenir (Échap)"; onClicked: s.close() }
             }
         }

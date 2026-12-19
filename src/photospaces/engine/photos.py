@@ -61,6 +61,12 @@ def photo_schema() -> Schema:
         Trait("Bin", verbs=("Tout remettre en place", "Vider la corbeille")),
         Trait("Volumes", verbs=("Ouvrir un dossier",)),
         Trait("Collecting", verbs=("Enregistrer la recherche",)),
+        # How a collection is shown when it is played (docs/05 A15): the
+        # presentation (core/viewers: « slideshow »), its seconds a photo, the
+        # grouping that cuts it into chapters (« Datable.taken_at/month »).
+        # A slideshow kept is an album: decided 2026-12-19.
+        Trait("Presented", (Field("presentation"), Field("seconds", "int"), Field("grouping")),
+              verbs=("Diaporama",)),
         # Types.
         ObjectType("Element", None, ("Previewable", "Trashable", "Member", "Checkable")),
         ObjectType("Media", "Element", ("Datable", "Rateable", "Locatable")),
@@ -73,8 +79,8 @@ def photo_schema() -> Schema:
         ObjectType("Subject", None, ("Named", "Classifying")),
         ObjectType("Tag", "Subject"),
         ObjectType("Container", None, ("Named",)),
-        ObjectType("Album", "Container"),
-        ObjectType("SavedSearch", "Container", ("Searching",)),
+        ObjectType("Album", "Container", ("Presented",)),
+        ObjectType("SavedSearch", "Container", ("Searching", "Presented")),
         ObjectType("Trash", "Container", ("Bin",)),
         # The space's standard containers (step 6): what the left column lists.
         ObjectType("Everything", "Container"),

@@ -695,3 +695,36 @@ def test_the_slideshow_of_the_checked_photos_and_from_the_big_view(page):
     assert page.slideshow.card == "" and page.slideshow.where.endswith("5 sur 8")
     page.slideshow.close()
     assert page.viewer.shown  # Back to where it started.
+
+
+def test_a_slideshow_kept_is_an_album_and_plays_again_as_kept(page):
+    from photospaces.core.attributes import grouping
+    s, lib = page.slideshow, page.library
+    for i in (0, 1, 5):
+        page.grid.mark(i)
+    page.display.set_grouping(grouping("Datable.taken_at", "month"))
+    page.actions.item("slideshow").trigger()
+    s.setSeconds(8)
+    assert s.keepText == "Garder en album…"
+    s.keep()  # Checked photos: a new album, named in the main window.
+    assert not s.shown
+    token, kind, *_ = page.asked[-1]
+    page.questions.answer(token, True, "Vacances en diaporama")
+    album = next(c for c in lib.collections if c.name == "Vacances en diaporama")
+    assert len(album.members) == 3
+    assert (album.presentation, album.seconds, album.grouping) == ("slideshow", 8, "Datable.taken_at/month")
+
+    page.display.set_grouping(grouping("Datable.taken_at", "day"))  # The grid, by day again.
+    page.settings.setValue("slideshow/seconds", 3)
+    page.column.choose(next(k for k in page.column.entries if k.endswith(album.id)))
+    assert page.column.playable
+    page.column.playChosen()  # As it was kept: 8 s, by month.
+    assert s.seconds == 8 and s.show.grouping.key == "Datable.taken_at/month"
+    assert s.keepText == "Garder dans « Vacances en diaporama »"
+    s.setSeconds(12)
+    s.keep()  # Its own collection: kept there, one step to undo.
+    assert s.kept == "Gardé dans « Vacances en diaporama »" and s.shown
+    assert lib.collections.get(album.id).seconds == 12
+    page.undo()
+    assert lib.collections.get(album.id).seconds == 8
+    s.close()
