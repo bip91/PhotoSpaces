@@ -1,0 +1,86 @@
+"""Images for the QML page: thumbnails and the bar's icons."""
+
+from __future__ import annotations
+
+import hashlib
+import time
+from pathlib import Path
+
+from PySide6.QtCore import QRectF, Qt
+from PySide6.QtGui import QColor, QImage, QPainter, QPixmap
+from PySide6.QtQuick import QQuickImageProvider
+
+from photospaces.core import ThumbnailCache
+from photospaces.ui import icons, style
+
+
+class ThumbKeys:
+    """A number per file, for the thumbnails' addresses (image://thumb/<n>):
+    the same photo keeps its number from view to view, so Qt's cache serves it."""
+
+    def __init__(self) -> None:
+        self._keys: dict[Path, int] = {}
+        self.paths: list[Path] = []
+
+    def __call__(self, path: Path) -> int:
+        key = self._keys.get(path)
+        if key is None:
+            key = self._keys[path] = len(self.paths)
+            self.paths.append(path)
+        return key
+
+
+class Thumbnails(QQuickImageProvider):
+    """Asked by the grid's Image items with asynchronous: true: Qt then calls
+    this from its own loading threads, never from the main one."""
+
+    def __init__(self, keys: ThumbKeys, cache: ThumbnailCache, synthetic: bool = False) -> None:
+        super().__init__(QQuickImageProvider.ImageType.Image,
+                         QQuickImageProvider.Flag.ForceAsynchronousImageLoading)
+        self.keys = keys
+        self.cache = cache
+        self.synthetic = synthetic  # Photos that do not exist: a colour each.
+
+    def requestImage(self, id_, size, requested):
+        try:
+            path = self.keys.paths[int(id_.split("/")[0])]
+        except (ValueError, IndexError):
+            return QImage()
+        if self.synthetic:
+            image = QImage(240, 180, QImage.Format.Format_RGB32)
+            digest = hashlib.md5(str(path).encode()).digest()
+            image.fill(QColor.fromHsv(digest[0] * 360 // 256, 40 + digest[1] % 50,
+                                      150 + digest[2] % 70))
+            time.sleep(0.002)  # About what reading a cached thumbnail costs.
+        else:
+            thumb = self.cache.get(path)
+            image = QImage(str(thumb)) if thumb else QImage()
+        if size is not None:
+            size.setWidth(image.width())
+            size.setHeight(image.height())
+        return image
+
+
+class Icons(QQuickImageProvider):
+    """Icons drawn by ui/icons: « image://icon/trash/#8E3A17 »."""
+
+    def __init__(self) -> None:
+        super().__init__(QQuickImageProvider.ImageType.Pixmap)
+
+    def requestPixmap(self, id_, size, requested):
+        name, _, colour = id_.partition("/")
+        side = 56
+        pixmap = QPixmap(side, side)
+        pixmap.fill(Qt.GlobalColor.transparent)
+        draw = getattr(icons, name, None)
+        if name == "star_outline":  # The ★ of a photo that is not a favourite yet.
+            draw = lambda painter, rect, colour: icons.star(painter, rect, colour, False)  # noqa: E731
+        if draw is not None:
+            painter = QPainter(pixmap)
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            draw(painter, QRectF(2, 2, side - 4, side - 4), QColor(colour or style.TEXT))
+            painter.end()
+        if size is not None:
+            size.setWidth(side)
+            size.setHeight(side)
+        return pixmap

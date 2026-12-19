@@ -1,0 +1,60 @@
+// A menu built by Python (page.*Menu()): headings, greyed lines with their
+// reason, indented lines. A click runs page.runMenuItem(id).
+import QtQuick
+import QtQuick.Controls
+
+Popup {
+    id: menu
+    property var items: []
+    property bool above: false
+    property int menuWidth: 360
+
+    function show(list, anchor, upwards) {
+        items = list
+        above = !!upwards
+        parent = anchor
+        x = 0
+        y = above ? -implicitHeight - 6 : anchor.height + 6
+        open()
+    }
+
+    padding: 6
+    focus: true
+    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    implicitWidth: menuWidth + 2 * padding
+    implicitHeight: Math.min(list.contentHeight, 560) + 2 * padding
+    background: Rectangle { color: colours.panel; radius: 10; border.color: colours.border_strong }
+
+    contentItem: ListView {
+        id: list
+        clip: true
+        model: menu.items
+        boundsBehavior: Flickable.StopAtBounds
+        ScrollBar.vertical: ScrollBar {}
+        delegate: Rectangle {
+            width: ListView.view.width
+            height: modelData.heading ? 32 : 38
+            radius: 6
+            color: area.containsMouse && modelData.enabled ? colours.accent_light : "transparent"
+            Txt {
+                anchors.fill: parent
+                anchors.leftMargin: modelData.indent ? 30 : 12
+                anchors.rightMargin: 12
+                text: modelData.text
+                font.pixelSize: modelData.heading ? page.fontSize - 4 : page.fontSize - 1
+                font.weight: modelData.heading ? Font.Bold : Font.Normal
+                font.capitalization: modelData.heading ? Font.AllUppercase : Font.MixedCase
+                color: modelData.heading || !modelData.enabled ? colours.muted
+                       : (area.containsMouse ? colours.accent_dark : colours.text)
+            }
+            MouseArea {
+                id: area
+                anchors.fill: parent
+                hoverEnabled: true
+                enabled: modelData.enabled
+                cursorShape: modelData.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                onClicked: { menu.close(); page.runMenuItem(modelData.id) }
+            }
+        }
+    }
+}
