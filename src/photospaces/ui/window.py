@@ -70,20 +70,16 @@ class MainWindow(QMainWindow):
         central = QWidget()
         central.setObjectName("central")
         self.setCentralWidget(central)
-        outer = QHBoxLayout(central)
-        outer.setContentsMargins(0, 0, 0, 0)
-        outer.setSpacing(0)
+        # As the mockup: a band across the top, the bar across the bottom, the
+        # column of views and the photos between them.
+        main = QVBoxLayout(central)
+        main.setContentsMargins(0, 0, 0, 0)
+        main.setSpacing(0)
 
         self.panel = ViewsPanel()
         self.panel.view_chosen.connect(self.set_view)
         self.panel.open_folder.connect(self.ask_folder)
         self.panel.close_folder.connect(self.close_folder)
-        outer.addWidget(self.panel)
-
-        main = QVBoxLayout()
-        main.setContentsMargins(0, 0, 0, 0)
-        main.setSpacing(0)
-        outer.addLayout(main, 1)
 
         top = QWidget()
         top.setObjectName("topBar")
@@ -93,6 +89,7 @@ class MainWindow(QMainWindow):
         top_layout.setSpacing(12)
         title = QLabel("Photothèque")
         title.setObjectName("appTitle")
+        title.setFixedWidth(self.panel.width() - 32)  # Above the column of views.
         top_layout.addWidget(title)
         self.search = SearchBar()
         self.search.query_changed.connect(self.set_query)
@@ -107,11 +104,13 @@ class MainWindow(QMainWindow):
         self.undo_button.clicked.connect(self.controller.undo_stack.undo)
         top_layout.addWidget(self.undo_button)
         smaller = QPushButton("A−")
+        smaller.setObjectName("quiet")
         smaller.setToolTip("Texte plus petit")
         smaller.setAccessibleName("Texte plus petit")
         smaller.clicked.connect(lambda: self.change_font_size(-1))
         top_layout.addWidget(smaller)
         bigger = QPushButton("A+")
+        bigger.setObjectName("quiet")
         bigger.setToolTip("Texte plus grand")
         bigger.setAccessibleName("Texte plus grand")
         bigger.clicked.connect(lambda: self.change_font_size(1))
@@ -119,6 +118,12 @@ class MainWindow(QMainWindow):
         main.addWidget(top)
         self.progress = ProgressStrip()
         main.addWidget(self.progress)
+
+        body = QHBoxLayout()
+        body.setContentsMargins(0, 0, 0, 0)
+        body.setSpacing(0)
+        body.addWidget(self.panel)
+        main.addLayout(body, 1)
 
         self.stack = QStackedWidget()
         self.empty = self._make_empty_page()
@@ -132,7 +137,7 @@ class MainWindow(QMainWindow):
         self.nothing.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.nothing.setWordWrap(True)
         self.stack.addWidget(self.nothing)
-        main.addWidget(self.stack, 1)
+        body.addWidget(self.stack, 1)
 
         self.actions = ActionBar()
         main.addWidget(self.actions)

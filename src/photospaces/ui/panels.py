@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QLineEdit, QMenu, QProgressBar, QPushButton, QSizePolicy,
     QToolButton, QTreeWidget,
@@ -23,6 +23,8 @@ from .actionline import ActionLine
 from .suggestions import SuggestionList
 from .text import number, plural
 
+ROW_HEIGHT = 34  # A line of the column of views: easy to aim at.
+SECTION_HEIGHT = 38  # A section title, with air above it.
 VIEW_ROLE = Qt.ItemDataRole.UserRole + 1
 KEY_ROLE = Qt.ItemDataRole.UserRole + 2
 ENTRY_ROLE = Qt.ItemDataRole.UserRole + 3
@@ -46,18 +48,16 @@ class ViewsPanel(QWidget):
         layout.setContentsMargins(12, 16, 12, 12)
         layout.setSpacing(8)
 
-        self.tree = QTreeWidget()
-        self.tree.setObjectName("views")
-        self.tree.setHeaderHidden(True)
-        self.tree.setColumnCount(2)
-        self.tree.setIndentation(16)
-        self.tree.setRootIsDecorated(True)
-        self.tree.header().setStretchLastSection(False)
-        self.tree.header().setSectionResizeMode(0, self.tree.header().ResizeMode.Stretch)
-        self.tree.header().setSectionResizeMode(1, self.tree.header().ResizeMode.ResizeToContents)
-        self.tree.itemClicked.connect(self._clicked)
-        self.tree.currentItemChanged.connect(lambda item, _: self._clicked(item))
+        # The views, then the end of the list (the trash) kept at the bottom,
+        # under a rule, as in the mockup: two lists, one current line.
+        self.tree = self._make_tree()
         layout.addWidget(self.tree, 1)
+        self.end_tree = self._make_tree()
+        self.end_tree.setObjectName("viewsEnd")
+        self.end_tree.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        layout.addWidget(self.end_tree)
+        self._chosen: QTreeWidgetItem | None = None
+        self._dot = icons.make_icon(icons.dot, style.ACCENT, 14)
 
         self.close_button = QPushButton("Retirer ce dossier de la liste")
         self.close_button.setObjectName("small")
@@ -91,13 +91,43 @@ class ViewsPanel(QWidget):
         layout.addWidget(button)
         self._expanded: set[str] = set()
 
+    def _make_tree(self) -> QTreeWidget:
+        tree = QTreeWidget()
+        tree.setObjectName("views")
+        tree.setHeaderHidden(True)
+        tree.setColumnCount(2)
+        tree.setIndentation(16)
+        tree.setRootIsDecorated(False)  # Sections are titles, not folds.
+        tree.header().setStretchLastSection(False)
+        tree.header().setSectionResizeMode(0, tree.header().ResizeMode.Stretch)
+        tree.header().setSectionResizeMode(1, tree.header().ResizeMode.ResizeToContents)
+        tree.itemClicked.connect(self._clicked)
+        tree.currentItemChanged.connect(lambda item, _: self._clicked(item))
+        return tree
+
+    def _trees(self) -> tuple[QTreeWidget, QTreeWidget]:
+        return self.tree, self.end_tree
+
     def _clicked(self, item: QTreeWidgetItem | None) -> None:
-        self._update_close_button()
         if item is not None and item.data(0, VIEW_ROLE) is not None:
+            self._choose(item)
+            self._update_close_button()
             self.view_chosen.emit(item.data(0, VIEW_ROLE))
+        else:
+            self._update_close_button()
+
+    def _choose(self, item: QTreeWidgetItem) -> None:
+        """One current line for both lists."""
+        self._chosen = item
+        for tree in self._trees():
+            if tree is not item.treeWidget() and tree.currentItem() is not None:
+                tree.blockSignals(True)
+                tree.setCurrentItem(None)
+                tree.clearSelection()
+                tree.blockSignals(False)
 
     def _current_entry(self) -> Entry | None:
-        item = self.tree.currentItem()
+        item = self._chosen
         return item.data(0, ENTRY_ROLE) if item is not None else None
 
     def _current_root(self) -> Path | None:
@@ -131,11 +161,19 @@ class ViewsPanel(QWidget):
         item.setData(0, VIEW_ROLE, view)
         item.setData(0, KEY_ROLE, key)
         item.setTextAlignment(1, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        if view is None:
+        item.setForeground(1, QColor(style.MUTED))
+        item.setSizeHint(0, QSize(0, ROW_HEIGHT))
+        if view is None:  # A section title: small capitals, grey, not a view.
             item.setFlags(Qt.ItemFlag.ItemIsEnabled)
             font = QFont(self.font())
             font.setBold(True)
+            font.setPixelSize(12)
+            font.setCapitalization(QFont.Capitalization.AllUppercase)
+            font.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 106)
             item.setFont(0, font)
+            item.setForeground(0, QColor(style.MUTED))
+            item.setTextAlignment(0, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignBottom)
+            item.setSizeHint(0, QSize(0, SECTION_HEIGHT))
         return item
 
     def _entry_item(self, parent, entry: Entry) -> QTreeWidgetItem:
@@ -145,8 +183,12 @@ class ViewsPanel(QWidget):
             item.setIcon(0, self._icons[entry.icon])
         if entry.tooltip:
             item.setToolTip(0, entry.tooltip)
-        if entry.emphasis:
-            item.setForeground(0, Qt.GlobalColor.darkBlue)
+        if entry.emphasis:  # « Photos cochées »: the blue of the checks, and its dot.
+            item.setForeground(0, QColor(style.ACCENT_DARK))
+            item.setIcon(0, self._dot)
+            font = QFont(self.font())
+            font.setWeight(QFont.Weight.DemiBold)
+            item.setFont(0, font)
         for child in entry.children:
             self._entry_item(item, child)
         item.setExpanded(entry.expanded or entry.key in self._expanded)
@@ -155,13 +197,15 @@ class ViewsPanel(QWidget):
     def rebuild(self, library: Library, current_key: str | None) -> None:
         """Rebuild the list from the space's containers (core.containers),
         keeping what was open and what was chosen."""
-        for i in range(self.tree.topLevelItemCount()):
-            self._remember(self.tree.topLevelItem(i))
-        self.tree.blockSignals(True)
-        self.tree.clear()
+        for tree in self._trees():
+            for i in range(tree.topLevelItemCount()):
+                self._remember(tree.topLevelItem(i))
+            tree.blockSignals(True)
+            tree.clear()
+        self._chosen = None
 
         for section, entries in column(library):
-            parent = self.tree
+            parent = self.end_tree if section.key == "end" else self.tree
             if section.label:
                 parent = self._item(self.tree, section.label, None, section.key)
                 parent.setExpanded(True)
@@ -172,10 +216,16 @@ class ViewsPanel(QWidget):
                 hint.setFlags(Qt.ItemFlag.NoItemFlags)
                 hint.setToolTip(0, section.hint_tooltip)
 
+        lines = self.end_tree.topLevelItemCount()
+        self.end_tree.setFixedHeight(lines * ROW_HEIGHT + 2 * self.end_tree.frameWidth() + 6)
+        self.end_tree.setVisible(lines > 0)
+
         target = self._find(current_key) if current_key else None
         if target is not None:
-            self.tree.setCurrentItem(target)
-        self.tree.blockSignals(False)
+            target.treeWidget().setCurrentItem(target)
+            self._choose(target)
+        for tree in self._trees():
+            tree.blockSignals(False)
         self._update_close_button()
 
     def _remember(self, item: QTreeWidgetItem) -> None:
@@ -188,7 +238,8 @@ class ViewsPanel(QWidget):
             self._remember(item.child(i))
 
     def _find(self, key: str) -> QTreeWidgetItem | None:
-        stack = [self.tree.topLevelItem(i) for i in range(self.tree.topLevelItemCount())]
+        stack = [tree.topLevelItem(i) for tree in self._trees()
+                 for i in range(tree.topLevelItemCount())]
         while stack:
             item = stack.pop()
             if item.data(0, KEY_ROLE) == key:
@@ -205,7 +256,7 @@ class ViewsPanel(QWidget):
     def select(self, key: str) -> None:
         item = self._find(key)
         if item is not None:
-            self.tree.setCurrentItem(item)
+            item.treeWidget().setCurrentItem(item)
 
 
 class SearchBar(QFrame):
@@ -479,11 +530,11 @@ class ActionBar(QWidget):
         self.setObjectName("actionBar")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(20, 12, 20, 12)
+        layout.setContentsMargins(20, 10, 20, 10)
         layout.setSpacing(20)
 
         summary = QVBoxLayout()
-        summary.setSpacing(4)
+        summary.setSpacing(6)
         self.count = QLabel()
         self.count.setObjectName("bigCount")
         summary.addWidget(self.count)
@@ -498,18 +549,20 @@ class ActionBar(QWidget):
         outside.addWidget(self.see_checked)
         outside.addStretch()
         summary.addLayout(outside)
+        # The tools of the selection: small words, as in the mockup; the
+        # verbs on the right are what matters.
         tools = QHBoxLayout()
-        tools.setSpacing(2)
-        self.check_all_button = _tool("Tout cocher", icons.check_all, "Cocher toutes les photos affichées")
-        self.invert_button = _tool("Inverser", icons.invert,
-                                   "Cocher celles qui ne le sont pas, décocher les autres")
-        self.clear_button = _tool("Tout décocher", icons.uncheck_all, "Ne plus rien cocher, nulle part")
+        tools.setSpacing(6)
+        self.check_all_button = _small("Tout cocher", "Cocher toutes les photos affichées")
+        self.invert_button = _small("Inverser", "Cocher celles qui ne le sont pas, décocher les autres")
+        self.clear_button = _small("Tout décocher", "Ne plus rien cocher, nulle part")
         for button, signal in ((self.check_all_button, self.check_all),
                                (self.invert_button, self.invert), (self.clear_button, self.clear)):
             button.clicked.connect(signal)
             tools.addWidget(button)
         tools.addStretch()
         summary.addLayout(tools)
+        summary.addStretch()  # Count, note, tools: together at the top, as in the mockup.
         summary_widget = QWidget()
         summary_widget.setLayout(summary)
         summary_widget.setMinimumWidth(summary_widget.sizeHint().width())
@@ -580,6 +633,7 @@ class ActionBar(QWidget):
             self.count.setText(f"{plural(checked, 'photo')} {'cochées' if checked > 1 else 'cochée'}")
             self.outside.setText(f"dont {number(outside)} hors de cette vue" if outside else "")
             self.see_checked.setVisible(outside > 0)
+        self.outside.setVisible(bool(self.outside.text()))  # Empty: no blank line.
         for button in (self.check_all_button, self.invert_button, self.clear_button,
                        self.large_button, self.favorite_button, self.trash_button,
                        self.album_button):
@@ -608,6 +662,14 @@ class ActionBar(QWidget):
                 menu.addAction(f"Ajouter à « {album.name} »",
                                lambda a=album.id: self.add_to_album.emit(a))
         self.remove_album_button.setVisible(current_album is not None)
+
+
+def _small(text: str, tooltip: str) -> QPushButton:
+    button = QPushButton(text)
+    button.setObjectName("small")
+    button.setToolTip(tooltip)
+    button.setCursor(Qt.CursorShape.PointingHandCursor)
+    return button
 
 
 def _tool(text: str, draw, tooltip: str, colour: str = style.TEXT) -> QToolButton:

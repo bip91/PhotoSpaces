@@ -34,12 +34,13 @@ class ActionLine(QWidget):
         self.input = QLineEdit()
         self.input.setObjectName("actionInput")
         self.input.setPlaceholderText("Que faire ? Tapez : album, corbeille, grand…")
-        self.input.setFixedWidth(250)
+        self.input.setMinimumWidth(250)  # Takes the room there is: its hint must be read whole.
+        self.input.setMinimumHeight(36)
         self.input.setClearButtonEnabled(False)
         self.input.textEdited.connect(lambda text: self._update(text))
         self.input.returnPressed.connect(self._run_current)
         self.input.installEventFilter(self)
-        layout.addWidget(self.input)
+        layout.addWidget(self.input, 1)
 
         # « Toutes les actions »: the menu is filled here, its button (« Autres »)
         # sits with the icons of the bar.
@@ -58,8 +59,8 @@ class ActionLine(QWidget):
         self.repeat_button.setMenu(self.repeat_menu)
         self.repeat_button.clicked.connect(self._repeat_last)
         self.repeat_button.setMinimumWidth(150)  # Its text shortens to fit; never widens the window.
+        self.repeat_button.setMaximumWidth(340)
         layout.addWidget(self.repeat_button)
-        layout.addStretch(1)
         self._repeat_text = "Répéter"
         self._last = None
         self.refresh()

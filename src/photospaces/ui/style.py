@@ -5,6 +5,8 @@ and a style sheet for every kind of widget shown. Otherwise a dark GNOME or
 Cinnamon theme would leave white text on our light backgrounds.
 """
 
+from pathlib import Path
+
 BACKGROUND = "#F6F5F2"
 PANEL = "#FFFFFF"
 SIDEBAR = "#FBFAF8"
@@ -82,10 +84,14 @@ QPushButton#link {{ border: 0; background: transparent; color: {ACCENT}; padding
 QFrame#searchBox {{ border: 2px solid {ACCENT}; border-radius: 10px; background: {PANEL}; }}
 QLineEdit#searchInput {{ border: 0; background: transparent; min-height: 30px; }}
 
-QTreeWidget#views {{ border: 0; background: transparent; outline: 0; }}
-QTreeWidget#views::item {{ min-height: 34px; padding: 0 6px; }}
-QTreeWidget#views::item:selected {{ background: {ACCENT_LIGHT}; color: {ACCENT_DARK}; border: 0; }}
-QTreeWidget#views::item:hover:!selected {{ background: #F0EEE9; }}
+QTreeWidget#views, QTreeWidget#viewsEnd {{ border: 0; background: transparent; outline: 0; }}
+QTreeWidget#viewsEnd {{ border-top: 1px solid {BORDER}; padding-top: 4px; }}
+QTreeWidget#views::item, QTreeWidget#viewsEnd::item {{ padding: 0 4px; border: 0; }}
+QTreeWidget#views::item:selected, QTreeWidget#viewsEnd::item:selected {{
+    background: {ACCENT_LIGHT}; color: {ACCENT_DARK}; }}
+QTreeWidget#views::item:hover:!selected, QTreeWidget#viewsEnd::item:hover:!selected {{
+    background: #F0EEE9; }}
+QPushButton#quiet {{ min-width: 40px; padding: 0 8px; border-color: {BORDER}; color: {MUTED}; }}
 
 QWidget#progressStrip {{ background: {ACCENT_LIGHT}; border-bottom: 1px solid {BORDER}; }}
 QWidget#progressStrip QProgressBar {{ border: 0; border-radius: 4px; background: {PANEL}; }}
@@ -93,9 +99,10 @@ QWidget#progressStrip QProgressBar::chunk {{ border-radius: 4px; background: {AC
 
 QListView#grid {{ border: 0; background: {BACKGROUND}; outline: 0; }}
 
-QTreeWidget#views {{ show-decoration-selected: 1; }}
-QTreeWidget#views::item:focus {{ outline: 0; }}
-QTreeWidget#views::item:selected:!active {{ background: {ACCENT_LIGHT}; color: {ACCENT_DARK}; }}
+QTreeWidget#views, QTreeWidget#viewsEnd {{ show-decoration-selected: 1; }}
+QTreeWidget#views::item:focus, QTreeWidget#viewsEnd::item:focus {{ outline: 0; }}
+QTreeWidget#views::item:selected:!active, QTreeWidget#viewsEnd::item:selected:!active {{
+    background: {ACCENT_LIGHT}; color: {ACCENT_DARK}; }}
 
 QScrollBar:vertical {{ background: transparent; width: 14px; margin: 2px; }}
 QScrollBar:horizontal {{ background: transparent; height: 14px; margin: 2px; }}
@@ -184,6 +191,18 @@ def palette():
     return p
 
 
+FONTS_DIR = Path(__file__).parent / "fonts"
+
+
+def load_bundled_fonts() -> None:
+    """Inter, the mockup's font, shipped with the application (SIL Open
+    Font License, fonts/Inter-OFL.txt): the same letters on every system."""
+    from PySide6.QtGui import QFontDatabase
+
+    for path in sorted(FONTS_DIR.glob("*.ttf")):
+        QFontDatabase.addApplicationFont(str(path))
+
+
 def pick_font_family() -> str | None:
     from PySide6.QtGui import QFontDatabase
 
@@ -198,6 +217,7 @@ def setup_application(app) -> None:
     app.setStyle("Fusion")
     app.styleHints().setColorScheme(Qt.ColorScheme.Light)
     app.setPalette(palette())
+    load_bundled_fonts()
     family = pick_font_family()
     if family:
         font = app.font()
