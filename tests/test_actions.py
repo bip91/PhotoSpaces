@@ -66,3 +66,48 @@ def test_a_new_action_appears_by_itself(monkeypatch):
     spec = ActionSpec("print", "Imprimer", "Sortir", ("tirage",))
     monkeypatch.setattr("photospaces.core.actions.ACTIONS", ACTIONS + [spec])
     assert first("tira", checked=1).text == "Imprimer"
+
+
+class FakeHost:
+    """Records the verbs called, as the interface would do them."""
+
+    def __init__(self):
+        self.calls = []
+
+    def __getattr__(self, name):
+        def verb(*args):
+            self.calls.append((name, *args))
+            return ("a1", args[0]) if name == "create_album" else None
+        return verb
+
+
+def test_an_action_does_what_it_says_on_its_target():
+    from pathlib import Path
+    from photospaces.core.actions import Target, run
+    host, target = FakeHost(), Target((Path("a.jpg"), Path("b.jpg")))
+    assert run(Invocation("favorite"), host, target) == Invocation("favorite")
+    assert run(Invocation("album_add", "a2"), host, target).argument == "a2"
+    assert host.calls == [("set_favorite", target.paths, True), ("add_to_album", "a2", target.paths)]
+    assert run(Invocation("undo"), host, target) is None  # Not something to repeat.
+
+
+def test_a_new_album_asks_its_name_then_is_repeated_as_adding_to_it():
+    from pathlib import Path
+    from photospaces.core.actions import AskName, Target, answered, find, question, run
+    spec, target = find("album_new"), Target((Path("a.jpg"),))
+    asked = question(spec, Invocation("album_new"))
+    assert isinstance(asked, AskName) and "1 photo" in asked.label(target)
+    invocation = answered(Invocation("album_new"), "Été")
+    assert question(spec, invocation) is None and invocation.label == "Nouvel album « Été »"
+    kept = run(invocation, FakeHost(), target)
+    assert (kept.action, kept.argument) == ("album_add", "a1")
+
+
+def test_emptying_the_trash_asks_first_and_says_when_there_is_nothing():
+    from photospaces.core.actions import AskConfirm, find, question
+    asked = question(find("empty_trash"), Invocation("empty_trash"))
+    assert isinstance(asked, AskConfirm)
+    assert "3 éléments" in asked.text(ActionContext(trash_count=3))
+    empty = first("vider", trash_mode=True)
+    assert not empty.enabled and empty.detail == "la corbeille est vide"
+    assert first("vider", trash_mode=True, trash_count=2).enabled

@@ -21,7 +21,10 @@ from photospaces.core import (
 )
 
 from photospaces.core import traits
-from photospaces.core.actions import ActionContext, ActionSuggester, Invocation, remember
+from photospaces.core import actions
+from photospaces.core.actions import (ActionContext, ActionSuggester, AskConfirm, AskName,
+                                        Invocation, Target, find, remember)
+from photospaces.ui.actionhost import WindowHost
 from photospaces.core.suggest import Suggester
 from photospaces.core.views import collection_members
 
@@ -411,20 +414,8 @@ class MainWindow(QMainWindow):
             self.controller.restore(entries)
 
     def empty_trash(self) -> None:
-        count = self.library.trash_count()
-        if not count:
-            return
-        box = QMessageBox(self)
-        box.setIcon(QMessageBox.Icon.Warning)
-        box.setWindowTitle("Vider la corbeille")
-        box.setText(f"Détruire définitivement {plural(count, 'élément')} ?")
-        box.setInformativeText("Après cela, on ne peut plus les récupérer.")
-        destroy = box.addButton("Vider la corbeille", QMessageBox.ButtonRole.DestructiveRole)
-        keep = box.addButton("Ne pas vider", QMessageBox.ButtonRole.RejectRole)
-        box.setDefaultButton(keep)
-        box.exec()
-        if box.clickedButton() is destroy:
-            self.controller.empty_trash()
+        if self.library.trash_count():
+            self.run_action(Invocation("empty_trash"))
 
     def favorite_checked(self) -> None:
         checked = [p for p in self.library.selection if self.library.get(p) is not None]
@@ -524,60 +515,45 @@ class MainWindow(QMainWindow):
             else None,
             can_save_search=self.search.save_button.isVisibleTo(self.search),
             can_undo=self.controller.undo_stack.canUndo(),
+            trash_count=self.library.trash_count(),
             traits=traits.in_play(self.library, chosen),
         )
         return ActionSuggester(context, self.action_history)
 
-    def run_action(self, invocation: Invocation) -> None:
-        """Run what the action line, its menu or a quick button chose."""
-        c, paths = self.controller, self._checked_paths()
-        action, argument = invocation.action, invocation.argument
-        remembered: Invocation | None = invocation
-        if action == "large":
-            self.open_checked_large()
-        elif action == "show_checked":
-            self.panel.select("checked")
-        elif action in ("favorite", "unfavorite"):
-            c.set_favorite(paths, action == "favorite")
-        elif action == "album_add":
-            c.add_to_album(argument, paths)
-        elif action == "album_new":
-            name = argument or self._ask_name(
-                "Nouvel album", f"Nom de l'album ({plural(len(paths), 'photo')}) :", "",
-                "Créer l'album")
-            remembered = None
-            if name:
-                album = c.create_album(name, paths)
-                # Again later means « add to this album », not a second album.
-                remembered = Invocation("album_add", album.id, f"Ajouter à « {album.name} »")
-        elif action == "album_remove":
-            c.remove_from_album(argument, paths)
-        elif action == "save_search":
-            self.save_search()
-        elif action == "check_all":
-            c.check_all(e.path for e in self.model.elements())
-        elif action == "invert":
-            c.invert(e.path for e in self.model.elements())
-        elif action == "clear":
-            c.clear_selection()
-        elif action == "trash":
-            self.trash(list(self.library.selection))
-        elif action == "restore":
-            self.restore(None)
-        elif action == "empty_trash":
-            self.empty_trash()
-        elif action == "open_folder":
-            self.ask_folder()
-        elif action in ("bigger", "smaller"):
-            self.change_font_size(1 if action == "bigger" else -1)
-        elif action == "undo":
-            c.undo_stack.undo()
-            remembered = None
-        if remembered is not None:
-            self.action_history = remember(self.action_history, remembered)
+    def run_action(self, invocation: Invocation, target: Target | None = None) -> None:
+        """Run what the action line, its menu or a quick button chose; ask
+        first what the action declares."""
+        spec = find(invocation.action)
+        if spec is None:
+            return
+        if target is None:
+            target = Target(tuple(self._checked_paths()))
+        ask = actions.question(spec, invocation)
+        if isinstance(ask, AskName):
+            name = self._ask_name(ask.title, ask.label(target), "", ask.yes)
+            if not name:
+                return
+            invocation = actions.answered(invocation, name)
+        elif isinstance(ask, AskConfirm) and not self._confirm(ask):
+            return
+        kept = actions.run(invocation, WindowHost(self), target)
+        if kept is not None:
+            self.action_history = remember(self.action_history, kept)
             self.settings.setValue("actions/history",
                                    json.dumps([i.to_dict() for i in self.action_history]))
         self.actions.action_line.refresh()
+
+    def _confirm(self, ask: AskConfirm) -> bool:
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setWindowTitle(ask.title)
+        box.setText(ask.text(self.action_suggester().context))
+        box.setInformativeText(ask.detail)
+        yes = box.addButton(ask.yes, QMessageBox.ButtonRole.DestructiveRole)
+        no = box.addButton(ask.no, QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(no)
+        box.exec()
+        return box.clickedButton() is yes
 
     # -- collections ----------------------------------------------------------
 

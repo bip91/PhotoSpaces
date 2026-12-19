@@ -19,7 +19,9 @@ from photospaces.core import (
     FolderSource, KindCriterion, Library, Query, RecentSource, TrashSource, View,
 )
 from photospaces.core import traits
-from photospaces.core.actions import ActionContext, ActionSuggester, Invocation, find, remember
+from photospaces.core import actions
+from photospaces.core.actions import (ActionContext, ActionSuggester, AskConfirm, AskName,
+                                        Invocation, Target, find, remember)
 from photospaces.core.containers import column
 from photospaces.core.elements import Kind
 from photospaces.core.search import KIND_LABELS_FR, ExtensionCriterion, NotCriterion, parse_term
@@ -32,6 +34,7 @@ from photospaces.ui.text import number, plural, short_date
 from photospaces.core.displays import DISPLAYS
 
 from .grid import GRID_STEP, MAX_ROW_HEIGHT, MIN_ROW_HEIGHT, ROW_HEIGHT, GridModel
+from .host import PageHost
 from .providers import ThumbKeys
 
 FONT_SIZES = (14, 15, 16, 18, 20, 22)
@@ -98,6 +101,7 @@ class MainPage(QObject):
         self._progress_timer.timeout.connect(self._show_progress)
         self.big_view = None
         self.action_history = self._load_action_history()
+        self.host = PageHost(self)
         self._apply_sizes()
         self._connect()
         self.set_view(self.view)
@@ -555,6 +559,7 @@ class MainPage(QObject):
             else None,
             can_save_search=self.canSave,
             can_undo=self.controller.undo_stack.canUndo(),
+            trash_count=self.library.trash_count(),
             traits=traits.in_play(self.library, chosen),
         )
         return ActionSuggester(context, self.action_history)
@@ -569,63 +574,34 @@ class MainPage(QObject):
     def _checked_paths(self) -> list[Path]:
         return [e.path for e in View(CheckedSource()).elements(self.library)]
 
-    def run_action(self, invocation: Invocation) -> None:
-        """Run what the action line, a menu or a button chose."""
-        c, paths = self.controller, self._checked_paths()
-        action, argument = invocation.action, invocation.argument
-        remembered: Invocation | None = invocation
-        if action == "large":
-            self.openCheckedLarge()
-        elif action == "show_checked":
-            self.showChecked()
-        elif action in ("favorite", "unfavorite"):
-            c.set_favorite(paths, action == "favorite")
-        elif action == "album_add":
-            c.add_to_album(argument, paths)
-        elif action == "album_new":
-            remembered = None
-            if argument:
-                self._new_album(argument, paths)
-            else:
-                self._ask_name("Nouvel album", f"Nom de l'album ({plural(len(paths), 'photo')}) :",
-                               "", "Créer l'album", lambda name: self._new_album(name, paths))
-        elif action == "album_remove":
-            c.remove_from_album(argument, paths)
-        elif action == "save_search":
-            self.saveSearch()
-        elif action == "check_all":
-            self.checkAll()
-        elif action == "invert":
-            self.invert()
-        elif action == "clear":
-            c.clear_selection()
-        elif action == "trash":
-            self.trash(list(self.library.selection))
-        elif action == "restore":
-            self.restoreAll()
-        elif action == "empty_trash":
-            self.emptyTrash()
-        elif action == "open_folder":
-            self.askFolder()
-        elif action in ("bigger", "smaller"):
-            self.changeFontSize(1 if action == "bigger" else -1)
-        elif action == "undo":
-            c.undo_stack.undo()
-            remembered = None
-        if remembered is not None:
-            self._remember(remembered)
+    def run_action(self, invocation: Invocation, target: Target | None = None) -> None:
+        """Run what the action line, a menu or a button chose: on the checked
+        photos, or on ``target``; ask first what the action declares."""
+        spec = find(invocation.action)
+        if spec is None:
+            return
+        if target is None:
+            target = Target(tuple(self._checked_paths()))
+        ask = actions.question(spec, invocation)
+        if isinstance(ask, AskName):
+            self._ask_name(ask.title, ask.label(target), "", ask.yes,
+                           lambda name: self._run(actions.answered(invocation, name), target))
+        elif isinstance(ask, AskConfirm):
+            self._ask("confirm", ask.title, ask.text(self.action_suggester().context), ask.detail,
+                      ask.yes, ask.no, "", lambda yes, _: self._run(invocation, target) if yes else None)
+        else:
+            self._run(invocation, target)
+
+    def _run(self, invocation: Invocation, target: Target) -> None:
+        kept = actions.run(invocation, self.host, target)
+        if kept is not None:
+            self._remember(kept)
         self.stateChanged.emit()
 
     def _remember(self, invocation: Invocation) -> None:
         self.action_history = remember(self.action_history, invocation)
         self.settings.setValue("actions/history",
                                json.dumps([i.to_dict() for i in self.action_history]))
-
-    def _new_album(self, name: str, paths: list[Path]) -> None:
-        album = self.controller.create_album(name, paths)
-        # Again later means « add to this album », not a second album.
-        self._remember(Invocation("album_add", album.id, f"Ajouter à « {album.name} »"))
-        self.stateChanged.emit()
 
     def _last_action(self):
         recent = self.action_suggester().recent(1)
@@ -798,11 +774,11 @@ class MainPage(QObject):
 
     @Slot()
     def checkAll(self) -> None:
-        self.controller.check_all(e.path for e in self.grid.elements)
+        self.host.check_all()
 
     @Slot()
     def invert(self) -> None:
-        self.controller.invert(e.path for e in self.grid.elements)
+        self.host.invert()
 
     @Slot()
     def clearChecks(self) -> None:
@@ -829,7 +805,7 @@ class MainPage(QObject):
     def removeFromAlbum(self) -> None:
         album = self._collection_of(self.view)
         if album is not None and album.is_album:
-            self.controller.remove_from_album(album.id, self._checked_paths())
+            self.run_action(Invocation("album_remove", album.id, f"Retirer de l'album « {album.name} »"))
 
     def trash(self, paths: list[Path]) -> None:
         if not paths:
@@ -853,12 +829,8 @@ class MainPage(QObject):
 
     @Slot()
     def emptyTrash(self) -> None:
-        count = self.library.trash_count()
-        if not count:
-            return
-        self._ask("confirm", "Vider la corbeille", f"Détruire définitivement {plural(count, 'élément')} ?",
-                  "Après cela, on ne peut plus les récupérer.", "Vider la corbeille", "Ne pas vider",
-                  "", lambda yes, _: self.controller.empty_trash() if yes else None)
+        if self.library.trash_count():
+            self.run_action(Invocation("empty_trash"))
 
     # -- one photo: the bar of the current photo -----------------------------------------
 
@@ -870,7 +842,7 @@ class MainPage(QObject):
     def trashOne(self, i: int) -> None:
         path = self._path(i)
         if path is not None:
-            self.trash([path])
+            self.run_action(Invocation("trash"), Target((path,), one=True))
 
     @Slot(int)
     def favoriteOne(self, i: int) -> None:
