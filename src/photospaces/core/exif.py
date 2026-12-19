@@ -1,13 +1,15 @@
-"""Capture date from EXIF, read-only."""
+"""What a photo's header says, read-only: capture date (EXIF) and size as
+shown (orientation applied). One opening of the file, no decoding."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
 from PIL import Image
 
-from .imaging import ensure_heif_support
+from .imaging import ORIENTATION, QUARTER_TURNS, ensure_heif_support
 
 EXIF_IFD = 0x8769
 TAG_DATETIME = 0x0132
@@ -30,15 +32,24 @@ def parse_exif_datetime(value: object) -> datetime | None:
         return None
 
 
-def read_capture_date(path: Path) -> datetime | None:
-    """DateTimeOriginal, then DateTimeDigitized, then DateTime; None otherwise."""
+@dataclass(frozen=True)
+class Header:
+    taken_at: datetime | None = None
+    size: tuple[int, int] | None = None  # Width, height as shown; None if unreadable.
+
+
+def read_header(path: Path) -> Header:
+    """Capture date (DateTimeOriginal, then DateTimeDigitized, then DateTime)
+    and size as shown, from the file's header; empty for an unreadable file."""
     ensure_heif_support()
     try:
         with Image.open(path) as image:
+            width, height = image.size
             exif = image.getexif()
             sub = exif.get_ifd(EXIF_IFD)
-    except Exception:  # Any unreadable file simply has no EXIF date.
-        return None
+    except Exception:  # Any unreadable file simply has nothing to say.
+        return Header()
+    size = (height, width) if exif.get(ORIENTATION) in QUARTER_TURNS else (width, height)
     for raw in (
         sub.get(TAG_DATETIME_ORIGINAL),
         sub.get(TAG_DATETIME_DIGITIZED),
@@ -46,5 +57,9 @@ def read_capture_date(path: Path) -> datetime | None:
     ):
         parsed = parse_exif_datetime(raw)
         if parsed is not None:
-            return parsed
-    return None
+            return Header(parsed, size)
+    return Header(None, size)
+
+
+def read_capture_date(path: Path) -> datetime | None:
+    return read_header(path).taken_at

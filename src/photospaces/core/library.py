@@ -266,19 +266,22 @@ class Library:
         """Photos whose capture date has not been read yet."""
         return sorted(self._pending_dates)
 
-    def apply_dates(self, dates: Iterable[tuple[Path, datetime | None]]) -> list[Element]:
-        """Record capture dates read in the background (by ``exif.read_capture_date``).
-        Pass them in batches: each call is one index transaction."""
+    def apply_dates(self, dates: Iterable[tuple]) -> list[Element]:
+        """Record what the headers say, read in the background (by
+        ``exif.read_header``): (path, capture date) or (path, capture date,
+        size as shown). Pass them in batches: each call is one index
+        transaction."""
         updated, recorded = [], []
-        for path, taken_at in dates:
+        for path, taken_at, *rest in dates:
             self._pending_dates.discard(path)
             element = self._elements.get(path)
             if element is None:
                 continue
-            element = replace(element, taken_at=taken_at)
+            width, height = (rest[0] if rest and rest[0] else (None, None))
+            element = replace(element, taken_at=taken_at, width=width, height=height)
             self._elements[path] = element
             updated.append(element)
-            recorded.append((path, taken_at))
+            recorded.append((path, taken_at, width, height))
         if self.index is not None and recorded:
             self.index.set_dates(recorded)
         return updated

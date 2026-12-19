@@ -69,6 +69,11 @@ class Element:
     added: float
     taken_at: datetime | None = None
     id: str | None = None
+    # Size as shown (orientation applied), read from the header with the
+    # date; None until read, or without an image (docs/05, « Affichages et
+    # aperçus »: a display needs the proportions before the image).
+    width: int | None = None
+    height: int | None = None
     # Worked out from the fields above.
     date: datetime = field(init=False, repr=False, compare=False)  # Capture date, else modification.
     day: int = field(init=False, repr=False, compare=False)  # ``date``'s ordinal day.
@@ -104,12 +109,13 @@ def make_element(
     read_date: bool = True,
 ) -> Element:
     """Build an element from a file on disk. Reads only, never writes."""
-    from .exif import read_capture_date
+    from .exif import Header, read_header
 
     st = stat or path.stat()
     display_name = name or path.name
     kind = kind_for(Path(display_name))
-    taken_at = read_capture_date(path) if read_date and kind is Kind.PHOTO else None
+    header = read_header(path) if read_date and kind is Kind.PHOTO else Header()
+    width, height = header.size or (None, None)
     return Element(
         path=path,
         root=root,
@@ -119,5 +125,7 @@ def make_element(
         mtime=st.st_mtime,
         # Copy time: creation time on Windows, metadata change time on Linux.
         added=max(st.st_mtime, st.st_ctime),
-        taken_at=taken_at,
+        taken_at=header.taken_at,
+        width=width,
+        height=height,
     )
