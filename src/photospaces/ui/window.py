@@ -454,23 +454,13 @@ class MainWindow(QMainWindow):
         big.deleteLater()
 
     def more_menu(self, path: Path, position) -> None:
-        element = self.library.get(path)
-        if element is None:
+        """« … » of one photo: the actions offered on a photo (core.actions)."""
+        if self.library.get(path) is None:
             return
         menu = QMenu(self)
-        album = self._collection_of(self.view)
-        if album is not None and album.is_album:
-            menu.addAction(f"Retirer de l'album « {album.name} »",
-                           lambda: self.controller.remove_from_album(album.id, [path]))
-            menu.addSeparator()
-        menu.addAction("Ouvrir avec l'application habituelle",
-                       lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))))
-        menu.addAction("Montrer le dossier",
-                       lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.parent))))
-        menu.addAction("Cocher toute la journée", lambda: self.controller.check_all(
-            e.path for e in self.model.elements() if e.date.date() == element.date.date()))
-        menu.addSeparator()
-        menu.addAction("Informations…", lambda: self._info(path))
+        for suggestion in self.action_suggester().for_photo():
+            menu.addAction(suggestion.text, lambda inv=suggestion.invocation:
+                           self.run_action(inv, Target((path,), one=True)))
         menu.exec(position)
 
     def _info(self, path: Path) -> None:

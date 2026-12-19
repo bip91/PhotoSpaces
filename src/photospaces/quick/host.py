@@ -5,6 +5,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 from pathlib import Path
 
+from PySide6.QtCore import QUrl
+from PySide6.QtGui import QDesktopServices
+
 
 class PageHost:
     def __init__(self, page) -> None:
@@ -36,17 +39,30 @@ class PageHost:
     def trash(self, paths: Sequence[Path]) -> None:
         self.page.trash(list(paths))
 
-    def restore_all(self) -> None:
-        self.page.restore(None)
+    def restore(self, paths: Sequence[Path] | None) -> None:
+        self.page.restore(None if paths is None else list(paths))
 
     def empty_trash(self) -> None:
         self.controller.empty_trash()
 
-    def show_large(self, paths: Sequence[Path]) -> None:
-        if len(paths) == 1:
+    def show_large(self, paths: Sequence[Path], one: bool) -> None:
+        if one:
             self.page.open_large(paths[0])
         elif paths:
             self.page._show_big(list(paths), None, "Photos cochées")
+
+    def open_externally(self, path: Path) -> None:
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
+
+    def show_folder(self, path: Path) -> None:
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.parent)))
+
+    def check_days(self, paths: Sequence[Path]) -> None:
+        days = {e.day for e in map(self.page.library.get, paths) if e is not None}
+        self.controller.check_all(e.path for e in self.page.grid.elements if e.day in days)
+
+    def show_info(self, path: Path) -> None:
+        self.page.show_info(path)
 
     def show_checked(self) -> None:
         self.page.showChecked()

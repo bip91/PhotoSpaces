@@ -34,6 +34,7 @@ from photospaces.ui.text import number, plural, short_date
 from photospaces.core.displays import DISPLAYS
 
 from .grid import GRID_STEP, MAX_ROW_HEIGHT, MIN_ROW_HEIGHT, ROW_HEIGHT, GridModel
+from .actionitems import Actions
 from .host import PageHost
 from .providers import ThumbKeys
 
@@ -102,6 +103,7 @@ class MainPage(QObject):
         self.big_view = None
         self.action_history = self._load_action_history()
         self.host = PageHost(self)
+        self.actions = Actions(self)  # The buttons are given these (quick/actionitems.py).
         self._apply_sizes()
         self._connect()
         self.set_view(self.view)
@@ -704,27 +706,16 @@ class MainPage(QObject):
 
     @Slot(int, result="QVariantList")
     def tileMenu(self, i: int):
-        """« … » of the current photo."""
+        """« … » of one photo: the actions offered on a photo (core.actions)."""
         self._menu.clear()
         element = self.grid.element(i)
         if element is None:
             return []
-        path, items = element.path, []
-        album = self._collection_of(self.view)
-        if album is not None and album.is_album:
-            items.append(self._menu_item(f"Retirer de l'album « {album.name} »",
-                                         lambda: self.controller.remove_from_album(album.id, [path])))
-        items.append(self._menu_item("Ouvrir avec l'application habituelle",
-                                     lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))))
-        items.append(self._menu_item("Montrer le dossier", lambda: QDesktopServices.openUrl(
-            QUrl.fromLocalFile(str(path.parent)))))
-        day = element.day
-        items.append(self._menu_item("Cocher toute la journée", lambda: self.controller.check_all(
-            e.path for e in self.grid.elements if e.day == day)))
-        items.append(self._menu_item("Informations…", lambda: self._info(path)))
-        return items
+        target = Target((element.path,), one=True)
+        return [self._menu_item(s.text, lambda inv=s.invocation: self.run_action(inv, target))
+                for s in self.action_suggester().for_photo()]
 
-    def _info(self, path: Path) -> None:
+    def show_info(self, path: Path) -> None:
         element = self.library.get(path)
         if element is None:
             return
@@ -767,23 +758,6 @@ class MainPage(QObject):
     def trashCount(self) -> int:
         return self.library.trash_count()
 
-    @Property(bool, notify=stateChanged)
-    def inAlbum(self) -> bool:
-        current = self._collection_of(self.view)
-        return current is not None and current.is_album
-
-    @Slot()
-    def checkAll(self) -> None:
-        self.host.check_all()
-
-    @Slot()
-    def invert(self) -> None:
-        self.host.invert()
-
-    @Slot()
-    def clearChecks(self) -> None:
-        self.controller.clear_selection()
-
     @Slot(int)
     def toggleDay(self, row: int) -> None:
         paths = self.grid.day_paths(row)
@@ -791,21 +765,6 @@ class MainPage(QObject):
             self.controller.uncheck(paths)
         else:
             self.controller.check_all(paths)
-
-    @Slot()
-    def favoriteChecked(self) -> None:
-        self.run_action(Invocation("unfavorite" if self.allFavorite else "favorite", None,
-                                   "Retirer la ★" if self.allFavorite else "Marquer ★"))
-
-    @Slot()
-    def trashChecked(self) -> None:
-        self.run_action(Invocation("trash", None, "Mettre à la corbeille"))
-
-    @Slot()
-    def removeFromAlbum(self) -> None:
-        album = self._collection_of(self.view)
-        if album is not None and album.is_album:
-            self.run_action(Invocation("album_remove", album.id, f"Retirer de l'album « {album.name} »"))
 
     def trash(self, paths: list[Path]) -> None:
         if not paths:
@@ -816,51 +775,12 @@ class MainPage(QObject):
             self._tell("Corbeille", f"{plural(len(result.failed), 'fichier')} n'ont pas pu être "
                        "mis à la corbeille :", lines)
 
-    @Slot()
-    def restoreAll(self) -> None:
-        self.restore(None)
-
     def restore(self, stored: list[Path] | None) -> None:
         """Put back the given trash items (their stored paths), or all of them."""
         entries = [entry for entry, element in self.library.trashed()
                    if stored is None or element.path in stored]
         if entries:
             self.controller.restore(entries)
-
-    @Slot()
-    def emptyTrash(self) -> None:
-        if self.library.trash_count():
-            self.run_action(Invocation("empty_trash"))
-
-    # -- one photo: the bar of the current photo -----------------------------------------
-
-    def _path(self, i: int) -> Path | None:
-        element = self.grid.element(i)
-        return element.path if element is not None else None
-
-    @Slot(int)
-    def trashOne(self, i: int) -> None:
-        path = self._path(i)
-        if path is not None:
-            self.run_action(Invocation("trash"), Target((path,), one=True))
-
-    @Slot(int)
-    def favoriteOne(self, i: int) -> None:
-        path = self._path(i)
-        if path is not None:
-            self.controller.set_favorite([path], not self.library.is_favorite(path))
-
-    @Slot(int)
-    def restoreOne(self, i: int) -> None:
-        path = self._path(i)
-        if path is not None:
-            self.restore([path])
-
-    @Slot(int)
-    def largeOne(self, i: int) -> None:
-        path = self._path(i)
-        if path is not None:
-            self.open_large(path)
 
     # -- seeing large (still the Widgets viewer, until its QML turn) ------------------
 
@@ -869,12 +789,6 @@ class MainPage(QObject):
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
             return
         self._show_big([e.path for e in self.grid.elements], path, self.view.label, per_page=1)
-
-    @Slot()
-    def openCheckedLarge(self) -> None:
-        checked = View(CheckedSource()).elements(self.library)
-        if checked:
-            self._show_big([e.path for e in checked], None, "Photos cochées")
 
     def _show_big(self, paths: list[Path], start: Path | None, title: str,
                   per_page: int | None = None) -> None:

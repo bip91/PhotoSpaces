@@ -93,7 +93,7 @@ Item {
                 BarButton {
                     glyph: page.trashMode ? "restore_arrow" : "trash"
                     tip: page.trashMode ? "Remettre à sa place" : "Mettre à la corbeille"
-                    onClicked: page.trashMode ? page.restoreOne(t.i) : page.trashOne(t.i)
+                    onClicked: actions.item(page.trashMode ? "restore" : "trash").triggerOn(t.i)
                 }
             }
             Row {
@@ -103,9 +103,9 @@ Item {
                     visible: !page.trashMode
                     glyph: t.favorite ? "star" : "star_outline"; colour: colours.star
                     tip: "Préférée"
-                    onClicked: page.favoriteOne(t.i)
+                    onClicked: actions.item(t.favorite ? "unfavorite" : "favorite").triggerOn(t.i)
                 }
-                BarButton { glyph: "expand"; tip: "Voir en grand"; onClicked: page.largeOne(t.i) }
+                BarButton { glyph: "expand"; tip: "Voir en grand"; onClicked: actions.item("large").triggerOn(t.i) }
                 BarButton {
                     id: more
                     visible: !page.trashMode
