@@ -238,6 +238,12 @@ class Controller(QObject):
         self._collection_change(change, f"Nouvelle règle « {rule.name} »")
         return rule
 
+    def reorder_album(self, album_id: str, members: list[str]) -> None:
+        """The album's photos in this order (its book: « Avant », « Après »)."""
+        change = self.library.collections.reorder(album_id, members)
+        name = self.library.collections.get(album_id).name
+        self._collection_change(change, f"Changer l'ordre de « {name} »")
+
     def present_collection(self, collection_id: str, presentation: str, **settings) -> None:
         """Keep one view of a collection (its slideshow, its book)."""
         change = self.library.collections.present(collection_id, presentation, **settings)

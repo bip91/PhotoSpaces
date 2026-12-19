@@ -3,6 +3,7 @@
 import os
 import tempfile
 from datetime import datetime
+from pathlib import Path
 
 import pytest
 
@@ -788,7 +789,7 @@ def test_the_book_lays_out_the_view_and_is_kept_as_a_view_of_its_album(page):
     page.questions.answer(token, True, "Le livre de l'été")
     album = next(c for c in lib.collections if c.name == "Le livre de l'été")
     assert album.views == {"book": {"template": "book-four", "layout": PageLayout("4-grid").to_dict(),
-                                    "grouping": "Datable.taken_at/day"}}
+                                    "pages": {}, "grouping": "Datable.taken_at/day"}}
     assert book.kept == "Gardé dans « Le livre de l'été »" and book.captionable
     path = page.grid.elements[0].path
     book.caption(str(path))  # A click on a photo: its words in the album.
@@ -917,3 +918,38 @@ def test_the_person_makes_a_page_of_their_own_keeps_it_and_finds_it_again(page):
     assert list(lib.layouts) == [] and book.template == "" and book.choices["pattern"] == "1+2"
     page.controller.undo_stack.undo()
     assert book.template == own.id
+
+
+def test_a_page_of_the_book_is_laid_out_on_its_own_and_its_photos_moved(page):
+    from photospaces.core.viewers import PageLayout
+    lib, book = page.library, page.book
+    paths = [e.path for e in page.grid.elements]
+    album = page.controller.create_album("Été", paths)
+    page.book.open(paths, None, "Été", album.id)
+    book.togglePanel()
+    first = [len([f for f in p["frames"] if f["kind"] == "photo"]) for p in book.pages]
+    book.choosePage(1)  # The right page: the panel's choices are for it.
+    assert book.scope == 1 and book.scopeText == "Page 2" and book.pages[1]["chosen"]
+    book.choose("pattern", "1")
+    assert book.pageOwn and book.pages[1]["own"] and book.template == "book-one"
+    assert len([f for f in book.pages[1]["frames"] if f["kind"] == "photo"]) == 1
+    assert [len([f for f in p["frames"] if f["kind"] == "photo"]) for p in book.pages][0] == first[0]
+    book.wholeBook()
+    assert book.template == "book-two"  # The rest of the book.
+    # Moving a photo: the album's order, a step to undo.
+    second = book.pages[0]["frames"]
+    photos = [f["path"] for f in second if f["kind"] == "photo"]
+    book.choosePhoto(photos[0])
+    assert not book.canEarlier and book.canLater
+    book.move(+1)
+    members = lib.collections.get(album.id).members
+    assert lib.ids_of([Path(photos[1])])[0] == members[0] and lib.ids_of([Path(photos[0])])[0] == members[1]
+    assert [f["path"] for f in book.pages[0]["frames"] if f["kind"] == "photo"][:2] == photos[::-1]
+    page.controller.undo_stack.undo()
+    assert [f["path"] for f in book.pages[0]["frames"] if f["kind"] == "photo"][:2] == photos
+    book.keep()  # Its page of its own, kept with the album.
+    kept = lib.collections.get(album.id).view("book")
+    assert kept["pages"] == {"1": {"template": "book-one", "layout": PageLayout("1").to_dict()}}
+    book.close()
+    book.open(paths, None, "Été", album.id)
+    assert book.pages[1]["own"]

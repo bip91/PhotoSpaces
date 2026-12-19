@@ -61,6 +61,15 @@ class LayoutStore:
         own = self.get(key)
         return own.template() if own is not None else None
 
+    def page_templates(self, kept: dict) -> dict[int, Template]:
+        """A kept book's pages of their own ({"3": {template, layout}}) as templates."""
+        found = {}
+        for number, page in kept.items():
+            own = self.get(page.get("template", ""))
+            found[int(number)] = PageLayout.from_dict(page.get("layout") or {}).template(
+                page.get("template") or "mine", own.name if own is not None else "Ma page")
+        return found
+
     def create(self, name: str, layout: PageLayout) -> Change:
         name = name.strip()
         with self.engine.operation(f"Nouveau gabarit « {name} »", self.author) as op:

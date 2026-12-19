@@ -88,7 +88,33 @@ Rectangle {
             width: panel.width - 40
             spacing: 8
 
-            Heading { text: "Gabarit"; Layout.topMargin: 0 }
+            Heading { text: "S'applique à"; Layout.topMargin: 0 }
+            RowLayout {
+                spacing: 6
+                CardButton {
+                    text: "Tout le livre"
+                    fill: page.book.scope < 0 ? colours.dark_text : "transparent"
+                    ink: page.book.scope < 0 ? colours.dark_bg : colours.dark_text
+                    edgeColour: panel.edge
+                    onClicked: page.book.wholeBook()
+                }
+                CardButton {
+                    text: page.book.scope < 0 ? "Une page…" : page.book.scopeText
+                    enabled: page.book.scope >= 0
+                    fill: page.book.scope >= 0 ? colours.dark_text : "transparent"
+                    ink: page.book.scope >= 0 ? colours.dark_bg : colours.dark_text
+                    edgeColour: panel.edge
+                    tip: "Cliquez sur une page du livre pour lui donner sa propre mise en page"
+                }
+            }
+            CardButton {
+                visible: page.book.pageOwn
+                text: "Comme le reste du livre"
+                edgeColour: panel.edge
+                onClicked: page.book.likeTheBook()
+            }
+
+            Heading { text: "Gabarit" }
             Txt { text: page.book.templateName; color: colours.dark_text; font.weight: Font.Bold
                   Layout.fillWidth: true; elide: Text.ElideRight }
             Flow {
