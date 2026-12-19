@@ -34,8 +34,8 @@ Rectangle {
             Layout.bottomMargin: 6
             visible: page.column.folderChosen
             small: true
-            text: "Retirer ce dossier de la liste"
-            tip: "Le dossier et ses photos restent sur le disque, intacts."
+            text: "Retirer de la liste"
+            tip: "Retirer ce dossier de la liste : le dossier et ses photos restent sur le disque, intacts."
             onClicked: page.column.closeChosenFolder()
         }
         RowLayout {
