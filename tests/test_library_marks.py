@@ -148,7 +148,7 @@ def test_a_rating_is_zero_to_three_stars_and_an_old_star_counts_three(lib, photo
 def test_filter_by_rating_finds_at_least_that_many_stars(lib, photos):
     from photospaces.core.search import Query, RatingCriterion
     from photospaces.core.suggest import Suggester
-    from photospaces.core.views import AllSource, View
+    from photospaces.core.views import AllSource, LibraryResolver, View
     paths = [e.path for e in lib.elements()][:3]
     lib.set_stars(paths[:1], 1)
     lib.set_stars(paths[1:2], 3)
@@ -156,7 +156,7 @@ def test_filter_by_rating_finds_at_least_that_many_stars(lib, photos):
     two = View(AllSource(), Query((RatingCriterion(2),)))
     assert [e.path for e in two.elements(lib)] == [paths[1]]
     assert RatingCriterion(2).label == "Note : au moins ★★" and RatingCriterion(3).label == "Note : ★★★"
-    found = Suggester(lib.elements(), rated=lib.rated).suggest("Note : ")
+    found = Suggester(lib.elements(), resolver=LibraryResolver(lib)).suggest("Note : ")
     assert [(s.text, s.count) for s in found] == [("Note : au moins ★", 2), ("Note : au moins ★★", 1),
                                                    ("Note : ★★★", 1)]
 

@@ -39,6 +39,7 @@ class Source(Protocol):
 
     def shows(self, library: Library) -> str: ...
     def follows_marks(self, library: Library) -> bool: ...
+    def attributes(self, library: Library) -> frozenset[str]: ...
     def tag(self, library: Library) -> str | None: ...
     def empty_text(self, library: Library) -> str: ...
     def as_rule(self, library: Library, query: Query) -> tuple[str, Query] | None: ...
@@ -59,6 +60,10 @@ class BaseSource:
     def follows_marks(self, library: Library) -> bool:
         """Its elements change with the marks (a rule on ratings)."""
         return False
+
+    def attributes(self, library: Library) -> frozenset[str]:
+        """The attributes its elements are found by (a rule's)."""
+        return frozenset()
 
     def tag(self, library: Library) -> str | None:
         """The tag that stands for it in the search bar (None: all photos)."""
@@ -192,6 +197,12 @@ class CollectionSource(BaseSource):
         collection = library.collections.get(self.collection_id)
         return collection is not None and not collection.is_album and collection.query.follows_marks
 
+    def attributes(self, library: Library) -> frozenset[str]:
+        collection = library.collections.get(self.collection_id)
+        if collection is None or collection.is_album:
+            return frozenset()
+        return collection.query.expression.attributes()
+
     def tag(self, library: Library) -> str | None:
         collection = library.collections.get(self.collection_id)
         if collection is None:
@@ -242,16 +253,13 @@ def collection_members(library: Library, collection_id: str) -> frozenset[Path]:
 
 @dataclass(frozen=True)
 class LibraryResolver:
-    """What the library tells the criteria that have their photos from it
-    (core/search.Resolver)."""
+    """What the library tells the conditions whose values it holds or works
+    out (core/search.Resolver): asked of the origin of their attribute."""
 
     library: Library
 
-    def collection(self, collection_id: str) -> frozenset[Path]:
-        return collection_members(self.library, collection_id)
-
-    def rated(self, at_least: int) -> frozenset[Path]:
-        return self.library.rated(at_least)
+    def members(self, condition) -> frozenset[Path]:
+        return condition.origin.members(self.library, condition)
 
 
 @dataclass(frozen=True)

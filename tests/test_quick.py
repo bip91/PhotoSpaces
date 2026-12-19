@@ -472,3 +472,23 @@ def test_a_rule_on_ratings_is_saved_and_follows_the_stars(page):
     page.actions.item("more_stars").triggerOn(0)  # ★★★
     page.actions.item("more_stars").triggerOn(0)  # None: it leaves the rule.
     assert page.grid.elements == []
+
+
+def test_an_analysis_runs_in_the_background_and_its_photos_come_in(page, monkeypatch):
+    from PySide6.QtTest import QTest
+    from photospaces.core.origins import ORIGINS, Computed
+    from photospaces.core.search import LabelCriterion
+    seen = []
+    analysis = Computed("Analyse des photos",
+                        lambda path: ("voiture",) if path.name.startswith("v") else ())
+    monkeypatch.setitem(ORIGINS, "Detected.objects", analysis)
+    page.controller.progress.connect(lambda text, done, total: seen.append((text, done, total)))
+    page.set_query(page.query.add(LabelCriterion("voiture", "Detected.objects", "Contient")))
+    for _ in range(200):
+        if not page.controller.busy():
+            break
+        QTest.qWait(10)
+    assert sorted(e.name for e in page.grid.elements) == [f"v{i}.jpg" for i in range(6)]
+    assert any(text.startswith("Analyse des photos") and total == 8 for text, done, total in seen)
+    assert seen[-1] == ("", 0, 0)  # Done: the bar goes.
+    assert analysis.pending(page.library.elements()) == []

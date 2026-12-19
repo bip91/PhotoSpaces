@@ -94,7 +94,7 @@ def test_adding_a_trait_is_enough_for_its_verbs_and_filters(photos, monkeypatch)
     class PrintType(DataType):
         name = "print"
 
-        def values(self, s, level):
+        def values(self, s, attribute, level):
             return [Suggestion(NameCriterion("x"), 1, label="Tirage : 10×15")]
     monkeypatch.setattr("photospaces.core.actions.ACTIONS", ACTIONS + [verb])
     monkeypatch.setitem(DATA_TYPES, "print", PrintType())

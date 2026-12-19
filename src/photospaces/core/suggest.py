@@ -30,7 +30,7 @@ from pathlib import Path
 from .attributes import Filter, Suggestion, filters, parse_term
 from .elements import Element
 from .folding import fold
-from .search import CollectionCriterion, Not
+from .search import CollectionCriterion, Not, Resolver
 
 MAX_PER_FILTER = 4  # Free text: values shown per filter.
 MAX_VALUES = 50  # One filter chosen: values listed.
@@ -45,23 +45,37 @@ class Suggester:
     def __init__(self, elements: list[Element],
                  collections: list[CollectionCriterion] = (),
                  traits: frozenset[str] | None = None,
-                 rated: Callable[[int], frozenset[Path]] | None = None,
+                 resolver: Resolver | None = None,
                  schema=None) -> None:
-        """``collections``: album criteria bound to their photos, rule criteria
-        (not bound: not counted); ``traits``: those of the elements
-        (traits.element_traits), None for all; ``rated(n)``: the photos with
-        at least n stars (Library.rated); ``schema``: where the attributes
-        are declared (the photo library's by default)."""
+        """``collections``: the albums and rules (albums counted, rules not:
+        a rule's count is a whole search); ``traits``: those of the elements
+        (traits.element_traits), None for all; ``resolver``: what the library
+        tells of the values it holds (core/views.LibraryResolver; None: no
+        such value is counted); ``schema``: where the attributes are
+        declared (the photo library's by default)."""
         if schema is None:
             from photospaces.engine.photos import photo_schema
             schema = photo_schema()
         self.elements = elements
         self.collections = list(collections)
-        self.rated = rated
+        self.resolver = resolver
         self.filter_list = filters(schema, traits)
         self._paths: frozenset[Path] | None = None
         self._counts: dict[str, object] = {}
         self._values: dict[str, list[Suggestion]] = {}
+
+    def members(self, condition) -> frozenset[Path]:
+        """The elements a condition on a value of the library matches."""
+        return self.resolver.members(condition) if self.resolver is not None else frozenset()
+
+    def count(self, condition) -> int | None:
+        """How many of the elements shown it keeps (None: cannot tell here)."""
+        if condition.needs_library:
+            if self.resolver is None:
+                return None
+            return len(self.members(condition) & self.paths())
+        test = condition.test()
+        return sum(1 for e in self.elements if test(e))
 
     def counted(self, key: str, count: Callable[[Suggester], object]):
         """What a data type counts among the elements, once."""
@@ -123,7 +137,7 @@ class Suggester:
         reads_as = next((f.data for f in self.filter_list
                          if parsed is not None and f.data.name == parsed.data), None)
         if reads_as is not None and reads_as.name != "text":  # « 2024 », « .heic »: first.
-            found.append(Suggestion(parsed, sum(1 for e in self.elements if parsed.matches(e))))
+            found.append(Suggestion(parsed, self.count(parsed)))
         found += self.facets(term)
         for data in {f.data.name: f.data for f in self.filter_list}.values():
             found += data.hints(self, folded)  # « vid » → Vidéos, before other values.

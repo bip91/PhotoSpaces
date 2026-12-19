@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import calendar
 from collections.abc import Callable
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 from typing import Protocol
@@ -33,11 +33,10 @@ _fold = fold  # Kept for the modules that use it.
 
 
 class Resolver(Protocol):
-    """What the library tells a condition whose photos it holds (``bound``):
-    core/views.LibraryResolver."""
+    """What the library tells a condition whose values it holds or works
+    out (core/views.LibraryResolver): the elements it matches."""
 
-    def collection(self, collection_id: str) -> frozenset[Path]: ...
-    def rated(self, at_least: int) -> frozenset[Path]: ...
+    def members(self, condition: Condition) -> frozenset[Path]: ...
 
 
 SAVED: dict[str, type] = {}  # Key in a saved rule -> its kind of expression.
@@ -45,18 +44,26 @@ SAVED: dict[str, type] = {}  # Key in a saved rule -> its kind of expression.
 
 class Expression:
     """What every node of an expression can be asked, so nobody tests its
-    type: its test, compiled once to run on many elements; whether its
-    photos come from the library (``needs_library``: a collection, a
-    rating, filled in by ``bound``), follow the collections or the marks;
-    how it is saved; its label."""
+    type: its test, compiled once to run on many elements; whether some
+    values come from the library (``needs_library``: a fact, a computation,
+    filled in by ``bound``), follow the collections or the marks; the
+    attributes it uses; how it is saved; its label."""
 
     __slots__ = ()
-    # The attribute a condition is on: the bar's tags on the same one are
-    # combined with OR. None for a combination (All, Any, Not).
+    # The attribute a condition is on (« Datable.taken_at »): the bar's tags
+    # on the same one are combined with OR. None for a combination.
     attribute: str | None = None
-    needs_library = False  # Its photos come from the library: bind before matching.
     follows_collections = False  # Its photos or its name come from a collection.
     follows_marks = False  # Its photos change with the marks (a rating).
+
+    @property
+    def needs_library(self) -> bool:
+        """Some values come from the library: ``bound`` before ``test``."""
+        return False
+
+    def attributes(self) -> frozenset[str]:
+        """The attributes it uses (an analysis to start, a frontier to check)."""
+        return frozenset()
 
     def test(self) -> Callable[[Element], bool]:
         """The expression made into one test, to run on many elements."""
@@ -66,7 +73,7 @@ class Expression:
         return self.test()(element)
 
     def bound(self, resolver: Resolver) -> Expression:
-        """Ready to match: the photos it has from the library filled in."""
+        """Ready to test: the elements matched by what the library holds filled in."""
         return self
 
     def followed(self, collections) -> Expression | None:
@@ -101,22 +108,87 @@ class Expression:
 
 
 class Condition(Expression):
-    """A leaf: an attribute (« Datable.taken_at ») and a value; its own
-    ``matches`` is its test. ``data``: its attribute's data type
-    (core/attributes.py), which draws its tag."""
+    """A leaf: an attribute (its ``attribute`` field, « Datable.taken_at »
+    by default for a date) and the values it ``accepts``. How the elements
+    with those values are found depends on where the attribute's values
+    come from (core/origins.py): read from each element (a projection), or
+    the set the library gives (a fact, a computation), filled in by
+    ``bound``. ``data``: the attribute's data type, which draws its tag."""
 
     __slots__ = ()
     data = ""
+
+    def accepts(self, value) -> bool:
+        """Whether a value of its attribute is one it stands for."""
+        return self.accepting()(value)
+
+    def accepting(self) -> Callable[[object], bool]:
+        """``accepts`` made once, to run on many values."""
+        raise NotImplementedError
+
+    @property
+    def origin(self):
+        from .origins import origin_of
+        return origin_of(self.attribute)
+
+    @property
+    def needs_library(self) -> bool:
+        return self.origin.kind != "projection"
+
+    def attributes(self) -> frozenset[str]:
+        return frozenset({self.attribute})
+
+    def test(self) -> Callable[[Element], bool]:
+        origin = self.origin
+        if origin.kind != "projection":
+            raise ValueError(f"« {self.label} »: its values are in the library, bind it first")
+        read, accepts = origin.read, self.accepting()
+        return lambda element: accepts(read(element))
+
+    def bound(self, resolver: Resolver) -> Expression:
+        return Bound(self, resolver.members(self)) if self.needs_library else self
 
     @property
     def tag_style(self) -> str:
         return self.data
 
-    def test(self) -> Callable[[Element], bool]:
-        return self.matches
+    # Saved: its attribute only when it is not the usual one (rules saved
+    # before attributes existed read back unchanged).
+    def _with_attribute(self, data: dict) -> dict:
+        usual = type(self).__dataclass_fields__["attribute"].default
+        if self.attribute != usual:
+            data["on"] = self.attribute
+            if getattr(self, "title", ""):
+                data["title"] = self.title
+        return data
 
-    def matches(self, element: Element) -> bool:
-        raise NotImplementedError
+
+def _on(data: dict) -> dict:
+    """The attribute of a saved condition, if not the usual one."""
+    found = {"attribute": data["on"]} if "on" in data else {}
+    if "title" in data:
+        found["title"] = data["title"]
+    return found
+
+
+@dataclass(frozen=True, slots=True)
+class Bound(Expression):
+    """A condition with the elements it matches, from the library: what is
+    tested, never saved nor shown."""
+
+    condition: Condition
+    members: frozenset[Path] = field(default=frozenset(), compare=False, repr=False)
+
+    def test(self) -> Callable[[Element], bool]:
+        members = self.members
+        return lambda element: element.path in members
+
+    def attributes(self) -> frozenset[str]:
+        return self.condition.attributes()
+
+    @property
+    def label(self) -> str:
+        return self.condition.label
 
 
 class _Combination(Expression):
@@ -137,6 +209,9 @@ class _Combination(Expression):
     @property
     def follows_marks(self) -> bool:
         return any(p.follows_marks for p in self.parts)
+
+    def attributes(self) -> frozenset[str]:
+        return frozenset().union(*(p.attributes() for p in self.parts))
 
     def bound(self, resolver: Resolver) -> Expression:
         if not self.needs_library:
@@ -206,30 +281,36 @@ class Any(_Combination):
             return False
         return one
 
+
 @dataclass(frozen=True, slots=True)
 class NameCriterion(Condition):
+    """Text that contains these letters (accents and case aside): a file's
+    name by default, any text attribute otherwise (``title`` names it)."""
+
     text: str
+    attribute: str = "Stored.filename"
+    title: str = field(default="", compare=False)
     folded: str = field(init=False, repr=False, compare=False)
-    attribute = "Stored.filename"
     data = "text"
     saved_as = "name"
-
-    def saved(self) -> dict:
-        return {"name": self.text}
-
-    @classmethod
-    def restored(cls, data: dict) -> NameCriterion:
-        return cls(data["name"])
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "folded", fold(self.text))
 
-    def matches(self, element: Element) -> bool:
-        return self.folded in element.folded_name
+    def saved(self) -> dict:
+        return self._with_attribute({"name": self.text})
+
+    @classmethod
+    def restored(cls, data: dict) -> NameCriterion:
+        return cls(data["name"], **_on(data))
+
+    def accepting(self) -> Callable[[object], bool]:
+        folded = self.folded
+        return lambda value: value is not None and folded in value
 
     @property
     def label(self) -> str:
-        return f"Nom : {self.text}"
+        return f"{self.title or 'Nom'} : {self.text}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -238,21 +319,25 @@ class DateCriterion(Condition):
     end: date  # Inclusive.
     text: str
     unit: str = "Date"  # « Année », « Mois », « Jour »: the name of the filter chosen.
-    attribute = "Datable.taken_at"
+    attribute: str = "Datable.taken_at"
     data = "date"
     saved_as = "date"
 
     def saved(self) -> dict:
-        return {"date": [self.start.isoformat(), self.end.isoformat()], "text": self.text,
-                "unit": self.unit}
+        return self._with_attribute({"date": [self.start.isoformat(), self.end.isoformat()],
+                                     "text": self.text, "unit": self.unit})
 
     @classmethod
     def restored(cls, data: dict) -> DateCriterion:
         start, end = (date.fromisoformat(d) for d in data["date"])
-        return cls(start, end, data["text"], data.get("unit", "Date"))
+        on = _on(data)
+        on.pop("title", None)
+        return cls(start, end, data["text"], data.get("unit", "Date"), **on)
 
-    def matches(self, element: Element) -> bool:
-        return self.start.toordinal() <= element.day <= self.end.toordinal()
+    def accepting(self) -> Callable[[object], bool]:
+        """A value is a day (its ordinal)."""
+        first, last = self.start.toordinal(), self.end.toordinal()
+        return lambda day: day is not None and first <= day <= last
 
     @property
     def label(self) -> str:
@@ -276,7 +361,7 @@ class DateCriterion(Condition):
 @dataclass(frozen=True, slots=True)
 class FolderCriterion(Condition):
     folder: Path
-    attribute = "Stored.folder"
+    attribute: str = "Stored.folder"
     data = "path"
     saved_as = "folder"
 
@@ -287,26 +372,26 @@ class FolderCriterion(Condition):
     def restored(cls, data: dict) -> FolderCriterion:
         return cls(Path(data["folder"]))
 
-    def matches(self, element: Element) -> bool:
-        return is_within(element.path, self.folder)
+    def accepting(self) -> Callable[[object], bool]:
+        """A value is a file's path."""
+        folder = self.folder
+        return lambda path: is_within(path, folder)
 
     @property
     def label(self) -> str:
         return f"Dossier : {self.folder.name}"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class CollectionCriterion(Condition):
-    """In an album, or found by a rule. Its photos change with the
-    collection, so it is ``bound`` to the library before use."""
+    """In an album, or found by a rule: links of the universe, the
+    collection's elements when it is bound."""
 
     collection_id: str
     name: str = field(default="", compare=False)
     is_album: bool = field(default=True, compare=False)
-    members: frozenset[Path] = field(default=frozenset(), compare=False, repr=False)
-    attribute = "Member.collections"
+    attribute: str = "Member.collections"
     data = "collection"
-    needs_library = True
     follows_collections = True
     saved_as = "collection"
 
@@ -317,11 +402,10 @@ class CollectionCriterion(Condition):
     def restored(cls, data: dict) -> CollectionCriterion:
         return cls(data["collection"], data.get("text", ""), data.get("album", True))
 
-    def matches(self, element: Element) -> bool:
-        return element.path in self.members
-
-    def bound(self, resolver: Resolver) -> CollectionCriterion:
-        return replace(self, members=resolver.collection(self.collection_id))
+    def accepting(self) -> Callable[[object], bool]:
+        """A value is the identities of the collections an element is in."""
+        collection_id = self.collection_id
+        return lambda ids: ids is not None and collection_id in ids
 
     def followed(self, collections) -> CollectionCriterion | None:
         collection = collections.get(self.collection_id)
@@ -337,7 +421,7 @@ class CollectionCriterion(Condition):
 @dataclass(frozen=True, slots=True)
 class KindCriterion(Condition):
     kind: Kind
-    attribute = "Stored.type"
+    attribute: str = "Stored.type"
     data = "filetype"
     saved_as = "kind"
 
@@ -348,24 +432,23 @@ class KindCriterion(Condition):
     def restored(cls, data: dict) -> KindCriterion:
         return cls(Kind(data["kind"]))
 
-    def matches(self, element: Element) -> bool:
-        return element.kind is self.kind
+    def accepting(self) -> Callable[[object], bool]:
+        """A value is (kind, extension)."""
+        kind = self.kind
+        return lambda value: value[0] is kind
 
     @property
     def label(self) -> str:
         return f"Type : {KIND_LABELS_FR[self.kind]}"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class RatingCriterion(Condition):
-    """At least ``at_least`` stars (1 to 3). Ratings live in the universe,
-    not in the element: its photos are filled in by ``bind``."""
+    """At least ``at_least`` stars (1 to 3): a fact of the universe."""
 
     at_least: int
-    members: frozenset[Path] = field(default=frozenset(), compare=False, repr=False)
-    attribute = "Rateable.rating"
+    attribute: str = "Rateable.rating"
     data = "stars"
-    needs_library = True
     follows_marks = True
     saved_as = "rating"
 
@@ -376,16 +459,41 @@ class RatingCriterion(Condition):
     def restored(cls, data: dict) -> RatingCriterion:
         return cls(int(data["rating"]))
 
-    def matches(self, element: Element) -> bool:
-        return element.path in self.members
-
-    def bound(self, resolver: Resolver) -> RatingCriterion:
-        return replace(self, members=resolver.rated(self.at_least))
+    def accepting(self) -> Callable[[object], bool]:
+        at_least = self.at_least
+        return lambda stars: (stars or 0) >= at_least
 
     @property
     def label(self) -> str:
         stars = "★" * self.at_least
         return f"Note : {stars}" if self.at_least >= 3 else f"Note : au moins {stars}"
+
+
+@dataclass(frozen=True, slots=True)
+class LabelCriterion(Condition):
+    """One of the labels an element carries (an analysis: « voiture »):
+    ``attribute`` is required, ``title`` names it (« Contient »)."""
+
+    value: str
+    attribute: str = ""
+    title: str = field(default="", compare=False)
+    data = "labels"
+    saved_as = "label"
+
+    def saved(self) -> dict:
+        return self._with_attribute({"label": self.value})
+
+    @classmethod
+    def restored(cls, data: dict) -> LabelCriterion:
+        return cls(data["label"], **_on(data))
+
+    def accepting(self) -> Callable[[object], bool]:
+        wanted = fold(self.value)
+        return lambda labels: labels is not None and any(fold(label) == wanted for label in labels)
+
+    @property
+    def label(self) -> str:
+        return f"{self.title or 'Étiquette'} : {self.value}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -425,6 +533,9 @@ class Not(Expression):
     def follows_marks(self) -> bool:
         return self.part.follows_marks
 
+    def attributes(self) -> frozenset[str]:
+        return self.part.attributes()
+
     def bound(self, resolver: Resolver) -> Not:
         return Not(self.part.bound(resolver)) if self.needs_library else self
 
@@ -444,7 +555,7 @@ class ExtensionCriterion(Condition):
     « Vidéos »: one or the other is enough."""
 
     extension: str  # Lower case, with its dot.
-    attribute = "Stored.type"
+    attribute: str = "Stored.type"
     data = "filetype"
     saved_as = "extension"
 
@@ -455,8 +566,10 @@ class ExtensionCriterion(Condition):
     def restored(cls, data: dict) -> ExtensionCriterion:
         return cls(data["extension"])
 
-    def matches(self, element: Element) -> bool:
-        return element.extension == self.extension
+    def accepting(self) -> Callable[[object], bool]:
+        """A value is (kind, extension)."""
+        extension = self.extension
+        return lambda value: value[1] == extension
 
     @property
     def label(self) -> str:

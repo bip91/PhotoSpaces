@@ -66,10 +66,20 @@ def test_free_text_offers_values_of_every_kind(photos):
     assert readings(s.suggest("-vid"))[0] == (Not(KindCriterion(Kind.VIDEO)), 1)
 
 
+class Albums:
+    """What the library would tell of these albums."""
+
+    def __init__(self, members):
+        self.found = {k: frozenset(v) for k, v in members.items()}
+
+    def members(self, condition):
+        return self.found.get(getattr(condition, "collection_id", None), frozenset())
+
+
 class MoodType(DataType):
     name = "mood"
 
-    def values(self, s, level):
+    def values(self, s, attribute, level):
         return [Suggestion(NameCriterion("x"), 1, label="Humeur : gaie")]
 
 
@@ -99,10 +109,10 @@ def test_collections_are_a_kind_of_filter(photos):
     lib = Library()
     lib.open_folder(photos)
     root = photos.resolve()
-    members = frozenset({root / "Noël" / "Sapin.jpg", root / "Noël" / "clip.mp4"})
-    album = CollectionCriterion("a1", "Pour Mamie", True, members)
-    empty = CollectionCriterion("a2", "Vide", True, frozenset())
-    s = Suggester(lib.elements(), [album, empty])
+    album = CollectionCriterion("a1", "Pour Mamie", True)
+    empty = CollectionCriterion("a2", "Vide", True)
+    albums = Albums({"a1": {root / "Noël" / "Sapin.jpg", root / "Noël" / "clip.mp4"}})
+    s = Suggester(lib.elements(), [album, empty], resolver=albums)
     assert "Collection : …" in texts(s.suggest(""))
     assert readings(s.suggest("album:")) == [(album, 2)]  # Empty collections are not offered.
     assert readings(s.suggest("mamie"))[0] == (album, 2)
@@ -115,8 +125,8 @@ def test_rules_are_offered_without_a_count(photos):
     lib = Library()
     lib.open_folder(photos)
     root = photos.resolve()
-    album = CollectionCriterion("a1", "Pour Mamie", True, frozenset({root / "Noël" / "Sapin.jpg"}))
-    rule = CollectionCriterion("r1", "Vacances", False)  # Not bound: not computed.
-    s = Suggester(lib.elements(), [album, rule])
+    album = CollectionCriterion("a1", "Pour Mamie", True)
+    rule = CollectionCriterion("r1", "Vacances", False)  # Not computed: a whole search.
+    s = Suggester(lib.elements(), [album, rule], resolver=Albums({"a1": {root / "Noël" / "Sapin.jpg"}}))
     assert readings(s.suggest("Collection : ")) == [(album, 1), (rule, None)]
     assert readings(s.suggest("vacan"))[0] == (rule, None)

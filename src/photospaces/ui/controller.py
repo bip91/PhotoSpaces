@@ -14,7 +14,7 @@ from photospaces.core.collections import Change
 from photospaces.core.library import STARS
 
 from .text import plural
-from .workers import DatesJob, ScanJob
+from .workers import ComputeJob, DatesJob, ScanJob
 
 
 class _AppliedCommand(QUndoCommand):
@@ -103,6 +103,8 @@ class Controller(QObject):
     edits_changed = Signal()
     # Any wait: text ("" when nothing is going on), done, total (0: unknown).
     progress = Signal(str, int, int)
+    # An analysis gave results (core/origins.Computed): the attribute's key.
+    analysed = Signal(str)
 
     def __init__(self, library: Library, parent=None) -> None:
         super().__init__(parent)
@@ -121,6 +123,7 @@ class Controller(QObject):
         self._stopped = False
         self._dates_total = 0
         self._dates_done = 0
+        self._analyses: dict[str, list] = {}  # Key -> [job, done, total, label].
 
     # -- selection ----------------------------------------------------------
 
@@ -355,14 +358,46 @@ class Controller(QObject):
         self._start_dates()  # Folders opened meanwhile.
         self._update_status()
 
+    # -- analyses (attributes worked out from the files) ----------------------
+
+    def analyse(self, key: str, origin, elements) -> None:
+        """Work out attribute ``key`` for the elements not analysed yet, in
+        the background; ``analysed`` says when results come, the progress
+        bar how far it is."""
+        if key in self._analyses:
+            return
+        pending = origin.pending(elements)
+        if not pending:
+            return
+        job = ComputeJob(origin.compute, pending)
+        self._analyses[key] = [job, 0, len(pending), origin.label]
+
+        def batch(results, key=key, origin=origin) -> None:
+            origin.apply(results)
+            self._analyses[key][1] += len(results)
+            self._update_status()
+            self.analysed.emit(key)
+
+        def finished(key=key) -> None:
+            self._analyses.pop(key, None)
+            self._update_status()
+
+        job.signals.batch.connect(batch)
+        job.signals.finished.connect(finished)
+        self.pool.start(job)
+        self._update_status()
+
     def busy(self) -> bool:
-        return self._scanning > 0 or self._dates_job is not None or bool(self._identity_roots)
+        return (self._scanning > 0 or self._dates_job is not None or bool(self._identity_roots)
+                or bool(self._analyses))
 
     def stop(self) -> None:
         self._stopped = True
         self._identity_roots.clear()
         if self._dates_job is not None:
             self._dates_job.cancelled = True
+        for job, *_ in self._analyses.values():
+            job.cancelled = True
         self.pool.clear()
         self.pool.waitForDone()
 
@@ -375,5 +410,9 @@ class Controller(QObject):
         elif self._dates_job is not None and self._dates_total:
             self.progress.emit("Lecture des dates de prise de vue, les photos se rangeront ensuite",
                                self._dates_done, self._dates_total)
+        elif self._analyses:
+            _, done, total, label = next(iter(self._analyses.values()))
+            self.progress.emit(f"{label} : les photos trouvées s'ajoutent au fil de l'analyse",
+                               done, total)
         else:
             self.progress.emit("", 0, 0)

@@ -29,7 +29,7 @@ from .elements import Kind
 from .folding import fold
 from .search import (
     MONTHS_FR, CollectionCriterion, Condition, DateCriterion, ExtensionCriterion, Expression,
-    FolderCriterion, KindCriterion, NameCriterion, RatingCriterion,
+    FolderCriterion, KindCriterion, LabelCriterion, NameCriterion, RatingCriterion,
 )
 
 if TYPE_CHECKING:
@@ -81,7 +81,7 @@ class DataType:
     def levels(self, attribute: Attribute) -> tuple[Level, ...]:
         return (Level(attribute.label, attribute.words),)
 
-    def values(self, s: Suggester, level: Level) -> list[Suggestion]:
+    def values(self, s: Suggester, attribute: Attribute, level: Level) -> list[Suggestion]:
         """Its values among the elements shown, most useful first."""
         return []
 
@@ -89,7 +89,7 @@ class DataType:
         """A typed text read as a value of this type (« 2024 », « .heic »)."""
         return None
 
-    def free(self, s: Suggester, text: str) -> Suggestion | None:
+    def free(self, s: Suggester, attribute: Attribute, text: str) -> Suggestion | None:
         """Any text as a value (a name): None if the type takes no free text."""
         return None
 
@@ -107,7 +107,7 @@ class DateType(DataType):
         return (Level("Année", ("annee", "annees", "an", "date"), "year"),
                 Level("Mois", ("mois",), "month"))
 
-    def values(self, s: Suggester, level: Level) -> list[Suggestion]:
+    def values(self, s: Suggester, attribute: Attribute, level: Level) -> list[Suggestion]:
         years, months = s.counted("date", _count_dates)
         if level.key == "year":
             return [Suggestion(DateCriterion.year(y), n) for y, n in sorted(years.items(), reverse=True)]
@@ -148,7 +148,7 @@ class PathType(DataType):
     name = "path"
     rank = 0
 
-    def values(self, s: Suggester, level: Level) -> list[Suggestion]:
+    def values(self, s: Suggester, attribute: Attribute, level: Level) -> list[Suggestion]:
         folders = s.counted("path", _count_folders)
         ordered = sorted(folders, key=lambda f: (-folders[f], f.name.lower()))
         return [Suggestion(FolderCriterion(f), folders[f], detail=f.parent.name) for f in ordered]
@@ -175,7 +175,7 @@ class FileType(DataType):
     name = "filetype"
     rank = 2
 
-    def values(self, s: Suggester, level: Level) -> list[Suggestion]:
+    def values(self, s: Suggester, attribute: Attribute, level: Level) -> list[Suggestion]:
         kinds, extensions = s.counted("filetype", _count_types)
         return ([Suggestion(KindCriterion(k), kinds[k]) for k in Kind if kinds[k]]
                 + [Suggestion(ExtensionCriterion(e), n, group="Par extension")
@@ -206,12 +206,12 @@ class CollectionType(DataType):
     name = "collection"
     rank = 3
 
-    def values(self, s: Suggester, level: Level) -> list[Suggestion]:
+    def values(self, s: Suggester, attribute: Attribute, level: Level) -> list[Suggestion]:
         """Albums holding some of the photos shown, fullest first, then the
         rules, not counted: a rule's count is a whole search, made when it
         is chosen."""
         paths = s.paths()
-        albums = [Suggestion(c, len(c.members & paths)) for c in s.collections if c.is_album]
+        albums = [Suggestion(c, len(s.members(c) & paths)) for c in s.collections if c.is_album]
         albums = sorted((a for a in albums if a.count), key=lambda a: (-a.count, a.criterion.name.lower()))
         rules = sorted((c for c in s.collections if not c.is_album), key=lambda c: c.name.lower())
         return albums + [Suggestion(c, None) for c in rules]
@@ -222,17 +222,17 @@ class StarsType(DataType):
     rank = 4
     in_free_text = False
 
-    def values(self, s: Suggester, level: Level) -> list[Suggestion]:
+    def values(self, s: Suggester, attribute: Attribute, level: Level) -> list[Suggestion]:
         """At least ★, ★★, ★★★, among the photos shown (one search each)."""
-        if s.rated is None:
+        if s.resolver is None:
             return []
         paths = s.paths()
         found = []
         for stars in (1, 2, 3):
-            members = s.rated(stars)
-            count = len(members & paths)
+            condition = RatingCriterion(stars, attribute.key)
+            count = len(s.members(condition) & paths)
             if count:
-                found.append(Suggestion(RatingCriterion(stars, members), count))
+                found.append(Suggestion(condition, count))
         return found
 
 
@@ -244,16 +244,45 @@ class TextType(DataType):
     def parse(self, text: str) -> Condition | None:
         return NameCriterion(text.strip()) if text.strip() else None
 
-    def free(self, s: Suggester, text: str) -> Suggestion | None:
+    def free(self, s: Suggester, attribute: Attribute, text: str) -> Suggestion | None:
         if not text:
             return None
-        folded = fold(text)
-        names = s.counted("text", lambda s: list(map(attrgetter("folded_name"), s.elements)))
-        return Suggestion(NameCriterion(text), sum(1 for n in names if folded in n))
+        condition = NameCriterion(text, attribute.key, attribute.label)
+        return Suggestion(condition, s.count(condition))
+
+
+class LabelsType(DataType):
+    """Labels an element carries (what an analysis found: « voiture »)."""
+
+    name = "labels"
+    rank = 6
+    in_free_text = False
+
+    def values(self, s: Suggester, attribute: Attribute, level: Level) -> list[Suggestion]:
+        known = s.counted(attribute.key, lambda s: _count_labels(s, attribute))
+        return [Suggestion(LabelCriterion(label, attribute.key, attribute.label), n)
+                for label, n in known.most_common()]
+
+    def free(self, s: Suggester, attribute: Attribute, text: str) -> Suggestion | None:
+        if not text:
+            return None
+        condition = LabelCriterion(text, attribute.key, attribute.label)
+        return Suggestion(condition, s.count(condition))
+
+
+def _count_labels(s: Suggester, attribute: Attribute) -> Counter[str]:
+    """The labels found so far on the elements shown (an analysis may still
+    be under way: they are counted again when asked again)."""
+    from .origins import origin_of
+    origin, found = origin_of(attribute.key), Counter()
+    for e in s.elements:
+        found.update(origin.known(e.path) or ())
+    return found
 
 
 DATA_TYPES: dict[str, DataType] = {
-    t.name: t for t in (DateType(), PathType(), FileType(), CollectionType(), StarsType(), TextType())
+    t.name: t for t in (DateType(), PathType(), FileType(), CollectionType(), StarsType(), TextType(),
+                        LabelsType())
 }
 
 
@@ -297,10 +326,10 @@ class Filter:
         return self.attribute.data
 
     def values(self, s: Suggester) -> list[Suggestion]:
-        return self.attribute.data.values(s, self.level)
+        return self.attribute.data.values(s, self.attribute, self.level)
 
     def free(self, s: Suggester, text: str) -> Suggestion | None:
-        return self.attribute.data.free(s, text)
+        return self.attribute.data.free(s, self.attribute, text)
 
     @property
     def takes_free_text(self) -> bool:
