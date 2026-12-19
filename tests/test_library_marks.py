@@ -36,7 +36,7 @@ def test_star_is_the_top_rating_of_the_element(lib, photos):
     element = lib.get(sapin(photos)).id
     assert lib.engine.get(element).attributes == {"rating": 3}
     name, author, _, kind, before, after = lib.engine.history(element)[-1]
-    assert (name, author, kind, before, after) == ("Note ★★★", lib.author, "update",
+    assert (name, author, kind, before, after) == ("Note : 3 étoiles", lib.author, "update",
                                                     {"rating": None}, {"rating": 3})
     assert lib.engine.db.execute("SELECT author_kind FROM operation WHERE id = ?", (op,)).fetchone()[0] \
         == "human"

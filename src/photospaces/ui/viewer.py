@@ -13,7 +13,7 @@ from __future__ import annotations
 from collections import OrderedDict
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QRectF, QRunnable, QSettings, QThreadPool, QUrl, Qt, Signal
+from PySide6.QtCore import QObject, QRectF, QRunnable, QSettings, QSize, QThreadPool, QUrl, Qt, Signal
 from PySide6.QtGui import QColor, QDesktopServices, QImage, QPainter, QPen
 from PySide6.QtWidgets import (
     QButtonGroup, QDialog, QGridLayout, QHBoxLayout, QLabel, QMessageBox, QPushButton,
@@ -25,7 +25,9 @@ from photospaces.core.edits import render
 from photospaces.core.elements import is_decodable
 from photospaces.core.metadata import FileInfo, read_info
 
-from . import style
+from photospaces.core.library import STARS
+
+from . import icons, style
 from .text import number, plural, short_date
 from .viewerpanels import EditPanel, InfoPanel, dimensions
 
@@ -182,11 +184,9 @@ class Slot(QWidget):
         self.check.setMinimumWidth(140)
         self.check.clicked.connect(self._toggle)
         buttons.addWidget(self.check)
-        self.star = QPushButton("★")
+        self.star = QPushButton()  # Shows the rating; a click gives one more star.
         self.star.setObjectName("star")
-        self.star.setCheckable(True)
-        self.star.setToolTip("Préférée")
-        self.star.setAccessibleName("Préférée")
+        self.star.setToolTip("Un clic : une étoile de plus ; après trois, plus d'étoile")
         self.star.clicked.connect(self._star)
         buttons.addWidget(self.star)
         self.open_button = QPushButton("Ouvrir")
@@ -225,7 +225,11 @@ class Slot(QWidget):
         checked = element.path in lib.selection
         self.check.setChecked(checked)
         self.check.setText("✓ Cochée" if checked else "Cocher")
-        self.star.setChecked(lib.is_favorite(element.path))
+        stars = lib.stars(element.path)
+        self.star.setIcon(icons.make_icon(getattr(icons, f"stars_{stars}"), style.STAR, 28))
+        self.star.setIconSize(QSize(28, 28))
+        self.star.setAccessibleName(f"Note : {stars} étoile{'s' if stars > 1 else ''}" if stars
+                                    else "Pas de note")
         if not is_decodable(element.path):
             kind = {Kind.VIDEO: "Vidéo"}.get(element.kind, "Fichier")
             self.photo.show_image(None, f"{kind} : {element.name}\n\n"
@@ -255,7 +259,7 @@ class Slot(QWidget):
         if self.element is not None:
             path = self.element.path
             lib = self.viewer.controller.library
-            self.viewer.controller.set_favorite([path], not lib.is_favorite(path))
+            self.viewer.controller.set_stars([path], (lib.stars(path) + 1) % (STARS + 1))
 
     def _trash(self) -> None:
         if self.element is not None:

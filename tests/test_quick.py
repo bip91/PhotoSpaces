@@ -282,8 +282,8 @@ def test_a_narrow_photo_s_bar_keeps_what_fits_the_rest_in_its_menu(page):
     page.grid.tile_width = lambda k: 110
     page.library.set_stars([page.grid.element(i).path], 3)
     menu = [m["text"] for m in page.actions.photoMenu(i)]
-    assert menu[:5] == ["Noter ★★★ (3 étoiles)", "Noter ★★ (2 étoiles)", "Noter ★ (1 étoile)",
-                        "Retirer la note (aucune étoile)", "Voir en grand"]
+    assert menu[:5] == ["Noter : 3 étoiles", "Noter : 2 étoiles", "Noter : 1 étoile",
+                        "Retirer la note", "Voir en grand"]
     assert menu.count("Voir en grand") == 1
 
 
@@ -459,7 +459,7 @@ def test_rating_the_checked_photos_offers_its_choices(page):
     page.actions.refresh()
     assert rate.shown and rate.enabled and rate.choices
     menu = page.actions.item("rate").menu()
-    assert [m["text"] for m in menu][0] == "Noter ★★★ (3 étoiles)" and len(menu) == 4
+    assert [m["text"] for m in menu][0] == "Noter : 3 étoiles" and len(menu) == 4
     page.menus.run(menu[1]["id"])  # ★★
     assert page.library.stars(page.grid.element(0).path) == 2
 

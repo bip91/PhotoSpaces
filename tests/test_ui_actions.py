@@ -78,9 +78,9 @@ def test_repeat_needs_photos_and_lists_the_recent_ones(window):
     check(w, root / "Noël" / "c.jpg")
     run_typed(w, "étoile")
     w.controller.clear_selection()
-    assert line._repeat_text == "Répéter : Noter ★★★ (3 étoiles)"
+    assert line._repeat_text == "Répéter : Noter : 3 étoiles"
     line.repeat_button.click()  # Nothing checked: nothing happens.
     line._fill_repeat_menu()
     texts = [a.text() for a in line.repeat_menu.actions()]
     assert texts == ["Répéter, avec les photos cochées :",
-                     "Noter ★★★ (3 étoiles)  (cochez d'abord des photos)"]
+                     "Noter : 3 étoiles  (cochez d'abord des photos)"]

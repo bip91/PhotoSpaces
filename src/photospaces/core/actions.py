@@ -157,6 +157,11 @@ class ActionSpec:
     # When the photo is too narrow for it, it leaves the bar for « … »: there
     # this action stands for it, if it has one (the stars: « Noter… »).
     instead: str = ""
+    # The icon of each of its values in a menu (the stars of a rating), if any.
+    value_icon: Callable[[str], str] | None = None
+
+    def icon_of(self, argument: str) -> str:
+        return self.value_icon(argument) if self.value_icon is not None else ""
 
     def icon_in_bar(self, state: dict) -> str:
         if callable(self.bar_icon):
@@ -183,8 +188,8 @@ def _new_album(host: Host, target: Target, name: str) -> Invocation:
 
 
 def _ratings(c: ActionContext) -> list[tuple[str, str]]:
-    return [(str(n), f"Noter {'★' * n} ({_plural(n, 'étoile')})") for n in (3, 2, 1)] + \
-        [("0", "Retirer la note (aucune étoile)")]
+    return [(str(n), f"Noter : {_plural(n, 'étoile')}") for n in (3, 2, 1)] + \
+        [("0", "Retirer la note")]
 
 
 def _plural(n: int, word: str) -> str:
@@ -203,6 +208,7 @@ ACTIONS: list[ActionSpec] = [
     ActionSpec("rate", "Noter…", "Ranger",
                ("note", "etoile", "etoiles", "prefere", "favori", "favoris", "aime", "coeur"),
                trait="Rateable", values=_ratings, run=lambda h, t, a: h.set_stars(t.paths, int(a)),
+               value_icon=lambda a: f"stars_{a}", tint="star",
                word="Noter", icon="favorite", tip="Donner de 0 à 3 étoiles aux photos cochées"),
     # The stars of a photo's bar show its rating (none: one star in dashes);
     # a click gives one more, after three back to none.

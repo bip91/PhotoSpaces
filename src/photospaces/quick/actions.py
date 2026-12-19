@@ -258,16 +258,19 @@ class Actions(QObject):
     def _line(self, suggestion, indent: bool = False, target: Target | None = None) -> dict:
         text = suggestion.text if suggestion.enabled else f"{suggestion.text}  ({suggestion.detail})"
         invocation = suggestion.invocation
+        spec = core.find(suggestion.spec_id)
+        icon = spec.icon_of(invocation.argument) if spec and invocation else ""
         return self.page.menus.item(
             text, (lambda: self.run(invocation, target)) if invocation else None,
-            suggestion.enabled, indent)
+            suggestion.enabled, indent, icon, spec.tint if icon else "")
 
     def choices_menu(self, spec: ActionSpec) -> list[dict]:
         self.page.menus.start()
         suggester = self.suggester()
         reason = suggester.blocked(spec)
         return [self.page.menus.item(label, lambda inv=Invocation(spec.id, arg, label): self.run(inv),
-                                     not reason)
+                                     not reason, icon=spec.icon_of(arg),
+                                     tint=spec.tint if spec.value_icon else "")
                 for arg, label in spec.values(suggester.context)]
 
     @Slot(result="QVariantList")

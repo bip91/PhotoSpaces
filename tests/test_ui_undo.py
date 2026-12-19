@@ -71,5 +71,5 @@ def test_undo_star_through_the_engine_journal(app, tmp_path):
     assert not library.is_favorite(a) and len(repaints) == 4
     # The journal only grows: import, mark, undo, redo (undo of the undo), undo.
     names = [n for n, *_ in library.engine.history(library.get(a).id)][1:]
-    assert names == ["Note ★★★", "Annuler : Note ★★★", "Refaire : Note ★★★",
-                     "Annuler : Note ★★★"]
+    assert names == ["Note : 3 étoiles", "Annuler : Note : 3 étoiles", "Refaire : Note : 3 étoiles",
+                     "Annuler : Note : 3 étoiles"]
