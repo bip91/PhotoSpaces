@@ -18,15 +18,15 @@ def index_path(tmp_path):
 
 @pytest.fixture
 def exif_reads(monkeypatch):
-    """Count EXIF reads."""
+    """Count header reads (date and size: one opening of the file)."""
     calls = []
-    real = exif.read_capture_date
+    real = exif.read_header
 
     def counting(path):
         calls.append(path)
         return real(path)
 
-    monkeypatch.setattr(exif, "read_capture_date", counting)
+    monkeypatch.setattr(exif, "read_header", counting)
     return calls
 
 

@@ -23,6 +23,7 @@ Le modèle reprend les concepts d'openspaces (`~/src/openspaces`, `docs/spec.md`
 | A10 | Le moteur fait foi ; le XMP est sa projection durable et le format d'échange. En contrepartie : sauvegarde automatique de la base de l'univers, projection XMP suffisante pour reconstruire la base, divergences arbitrées (voir « Vérité et projection XMP ») | 18/12/2026 |
 | A11 | L'univers est celui de **la personne**, pas du poste : on le retrouve depuis n'importe quel appareil, comme un compte iCloud ou Google. Le poste n'était que le support de départ d'openspaces. Les univers globaux sont les univers de partage (famille, association). Le statut de l'appareil reste à creuser | 18/12/2026 |
 | A12 | Les faits sont à l'univers, une seule fois : un objet, un lien (« Marie est sur P ») n'appartient à aucun espace. Un espace **tient** des objets (`holds`) ou les **voit** par perméabilité ; ce qui est propre à son activité devient un objet de l'espace (événement, citation, album) qui pointe vers ceux de l'univers. Le contexte d'un changement (depuis quel espace) est noté dans l'opération, pas dans le lien. La perméabilité est toujours un filtre explicite, jamais une fuite par défaut, entre deux espaces d'un même univers. Entre deux univers, rien ne passe directement : seulement par une **frontière**, le lien entre les deux univers, portée pour chaque espace partagé par un calque de sortie (ce que je montre, vérifié à l'export) et un calque d'entrée (ce que j'accepte) ; c'est là le point de sécurité. Le mode de partage entre univers reste à définir (voir « Faits, espaces, perméabilité ») | 18/12/2026 |
+| A13 | Un affichage (grille, bande, liste…) est porté par la vue et demande ; l'aperçu est fourni par l'élément (trait `Previewable`, un décodeur par type) et ne donne que le contenu, jamais la mise en page. Voir « Affichages et aperçus » (à valider) | 19/12/2026 |
 | A8 | Les tags porteurs de rôles sont des objets : un nœud joue le rôle de classe pour ce qui est en dessous (prototypes), une feuille comme « Mamie » est une instance persistée | 17/12/2026 |
 
 ## Glossaire
@@ -142,6 +143,28 @@ Premiers traits :
 | `Trashable` | — | mettre à la corbeille, restaurer |
 | `Exportable` | — | exporter, envoyer |
 | `Member` (contenants) | — | ajouter à, retirer de |
+
+## Affichages et aperçus (A13, à valider)
+
+Deux notions séparées, qui ne relèvent pas du même objet.
+
+**L'affichage** (grille, bande, liste, chronologie, carte…) est porté par la vue : c'est une manière de présenter les membres d'un contenant. Il décide s'il montre un aperçu, à quelle taille, et comment il le loge (photo entière, ou rognée au carré pour une bande ou une liste compacte). C'est le méta-objet `ViewTemplate` ; dans le code, un registre des affichages (comme `CONTAINERS`, `ACTIONS`), où chacun déclare ce qu'il demande aux éléments. Un nouvel affichage s'ajoute sans toucher aux éléments.
+
+**L'aperçu** est fourni par l'élément, par le trait `Previewable`, au moyen du décodeur de son type (photo aujourd'hui ; vidéo, PDF, document en plugins, voir docs/01). Il ne sait rien de l'affichage qui l'appelle. Règle : **l'aperçu donne le contenu, jamais la mise en page** ; il rend toujours l'image entière, rogner est l'affaire de l'affichage.
+
+Un seul aperçu par élément, qui répond sous plusieurs formes ; chaque affichage demande celle qu'il lui faut :
+
+| Forme | Exemple | Qui s'en sert |
+| --- | --- | --- |
+| proportions | 4:3, 3:4, panorama | grille justifiée, bande |
+| image à une taille | 256 px, 1 024 px, pleine taille | grille, bande, vue en grand |
+| une partie | page 3 d'un PDF, image à 10 s d'une vidéo, une photo d'une rafale | vue en grand, survol |
+| icône de son type | un document sans décodeur | tous, en repli |
+| résumé en mots | nom, date, taille | liste sans aperçu, panneau Infos (étape 7) |
+
+La taille est un paramètre, pas un aperçu de plus : le cache des vignettes garde quelques paliers, clé = fichier, date de modification, palier. Les proportions doivent être connues **avant** l'image, pour composer une grille justifiée : les dimensions sont lues en arrière-plan avec les dates (en-tête du fichier, sans décoder, orientation EXIF comprise) et gardées dans l'index ; d'ici là l'affichage suppose 4:3 et recompose quand elles arrivent.
+
+Premier pas (19/12/2026) : la jointure seulement. Côté éléments, `Previewable` (proportions, image à une taille et partie, icône de repli) ; côté vue, la grille justifiée (rangées de même hauteur, largeur selon les proportions, rangée étirée à pleine largeur sauf la dernière d'un jour ; les éléments sans aperçu en cases carrées) comme premier affichage du registre. Aucun autre affichage n'est construit.
 
 ## L'arbre des sujets : classification et comportement
 

@@ -117,7 +117,8 @@ class DatesJob(QRunnable):
         for path in self.paths:
             if self.cancelled:
                 break
-            batch.append((path, exif.read_capture_date(path)))
+            header = exif.read_header(path)  # Date and size: one opening.
+            batch.append((path, header.taken_at, header.size))
             if len(batch) >= DATE_BATCH:
                 self.signals.batch.emit(batch)
                 batch = []
