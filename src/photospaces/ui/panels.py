@@ -450,7 +450,7 @@ class SearchBar(QFrame):
                 lambda _=False: self.view_removed.emit()))
         for criterion in query.criteria:
             self.tags.addWidget(self._tag(
-                criterion.label, criterion.family.value, "Retirer ce critère",
+                criterion.label, criterion.tag_style, "Retirer ce critère",
                 lambda _=False, c=criterion: self.set_query(self.query.remove(c))))
         self.clear_button.setEnabled(
             bool(query) or bool(self.input.text()) or self.view_label is not None)

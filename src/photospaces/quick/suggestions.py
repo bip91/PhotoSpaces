@@ -44,7 +44,7 @@ class Suggestions(QObject):
             if isinstance(s, Suggestion):
                 facet = s.criterion is None
                 colour = style.TEXT if facet else style.FAMILY_COLOURS.get(
-                    s.criterion.family.value, ("", style.TEXT))[1]
+                    s.criterion.tag_style, ("", style.TEXT))[1]
                 count = "›" if facet else (number(s.count) if s.count is not None else "")
                 detail = s.detail if facet or not s.detail else f"dans {s.detail}"
                 lines.append({"text": s.text, "detail": detail, "count": count, "colour": colour,

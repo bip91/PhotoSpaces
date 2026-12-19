@@ -50,7 +50,7 @@ class Search(QObject):
             tags.append({"index": -1, "label": label, "background": background, "colour": colour,
                          "tooltip": "Retirer : chercher dans toutes les photos"})
         for i, criterion in enumerate(page.query.criteria):
-            background, colour = style.FAMILY_COLOURS.get(criterion.family.value,
+            background, colour = style.FAMILY_COLOURS.get(criterion.tag_style,
                                                           style.FAMILY_COLOURS["name"])
             tags.append({"index": i, "label": criterion.label, "background": background,
                          "colour": colour, "tooltip": "Retirer ce critère"})

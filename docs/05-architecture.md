@@ -261,7 +261,7 @@ Constat (19/12/2026) : une même chose, la date, est décrite à cinq endroits t
 - [ ] Le regroupement sur un attribut à plusieurs valeurs (album, personne) : une photo dans deux groupes, alors que la grille suppose qu'elle n'y est qu'une fois. D'abord les attributs à valeur unique.
 - [ ] Les mots, au glossaire (⚠).
 
-Étapes proposées, sans travail de performance (on mesure, on optimise en fin d'étape) : E1, l'arbre d'expression remplace `Query`, les familles et `NotCriterion`, même comportement de la barre, règles enregistrées relues ; E2, les gestions par type de données et les attributs déclarés au schéma, les critères deviennent des conditions, les suggestions et la saisie en découlent ; E3, le regroupement de la grille passe par la date au niveau du jour, chaque groupe porte sa condition.
+Étapes proposées, sans travail de performance (on mesure, on optimise en fin d'étape) : E1 (fait le 19/12/2026), l'arbre d'expression (`Expression` : `Condition`, `All`, `Any`, `Not`) remplace les familles et `NotCriterion`, `Query` n'est plus que la forme canonique de la barre, même comportement, règles enregistrées relues ; E2, les gestions par type de données et les attributs déclarés au schéma, les critères deviennent des conditions, les suggestions et la saisie en découlent ; E3, le regroupement de la grille passe par la date au niveau du jour, chaque groupe porte sa condition.
 
 ## Perméabilité
 

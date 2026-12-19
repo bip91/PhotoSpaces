@@ -6,13 +6,16 @@ from .elements import Element, Kind, kind_for
 from .index import Index
 from .library import Library, RefreshResult, TrashResult
 from .search import (
+    All,
+    Any,
     CollectionCriterion,
+    Expression,
     DateCriterion,
     ExtensionCriterion,
     FolderCriterion,
     KindCriterion,
     NameCriterion,
-    NotCriterion,
+    Not,
     RatingCriterion,
     Query,
     parse_term,
@@ -33,10 +36,10 @@ from .views import (
 )
 
 __all__ = [
-    "AllSource", "CheckedSource", "Collection", "CollectionKind", "CollectionSource",
-    "CollectionStore", "CollectionCriterion", "DateCriterion", "EditStore", "Element", "ExtensionCriterion",
+    "All", "AllSource", "Any", "CheckedSource", "Collection", "CollectionKind", "CollectionSource",
+    "CollectionStore", "CollectionCriterion", "DateCriterion", "EditStore", "Element", "Expression", "ExtensionCriterion",
     "FolderCriterion", "FolderSource", "Index", "Kind", "KindCriterion", "Library",
-    "NameCriterion", "NotCriterion", "Query", "RatingCriterion", "Recipe", "Resize",
+    "NameCriterion", "Not", "Query", "RatingCriterion", "Recipe", "Resize",
     "RecentSource", "RefreshResult", "Selection", "ThumbnailCache", "Trash", "TrashEntry",
     "TrashError", "TrashResult", "TrashSource", "View", "group_by_day", "kind_for",
     "parse_term", "previews", "traits",

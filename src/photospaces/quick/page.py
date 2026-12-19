@@ -22,7 +22,6 @@ from photospaces.core import (
     Query, View,
 )
 from photospaces.core.actions import Invocation, Target
-from photospaces.core.search import NotCriterion
 from photospaces.ui.controller import Controller
 
 from .actions import Actions
