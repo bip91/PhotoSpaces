@@ -150,7 +150,9 @@ Deux notions séparées, qui ne relèvent pas du même objet.
 
 **L'affichage** (grille, bande, liste, chronologie, carte…) est porté par la vue : c'est une manière de présenter les membres d'un contenant. Il décide s'il montre un aperçu, à quelle taille, et comment il le loge (photo entière, ou rognée au carré pour une bande ou une liste compacte). C'est le méta-objet `ViewTemplate` ; dans le code, un registre des affichages (comme `CONTAINERS`, `ACTIONS`), où chacun déclare ce qu'il demande aux éléments. Un nouvel affichage s'ajoute sans toucher aux éléments.
 
-**L'aperçu** est fourni par l'élément, par le trait `Previewable`, au moyen du décodeur de son type (photo aujourd'hui ; vidéo, PDF, document en plugins, voir docs/01). Il ne sait rien de l'affichage qui l'appelle. Règle : **l'aperçu donne le contenu, jamais la mise en page** ; il rend toujours l'image entière, rogner est l'affaire de l'affichage.
+**L'aperçu** est fourni par l'élément, par le trait `Previewable`, au moyen d'un décodeur. Il ne sait rien de l'affichage qui l'appelle.
+
+**Un décodeur n'est pas un objet de l'univers** : c'est le code qui lit **un format de fichier** (Pillow pour JPEG, PNG, HEIC ; plus tard rawpy pour les RAW, ffmpeg pour les vidéos, un moteur de rendu pour les PDF, en plugins, voir docs/01). Il implémente un trait (`Previewable`) pour les formats qu'il lit, et déclare lesquels. Un objet n'a pas de décodeurs à lui : il a des traits ; le décodeur employé se choisit par le format du **fichier qui représente l'élément** (le `File`), pas par la catégorie de l'élément (une photo RAW et une photo JPEG ne se lisent pas pareil). Un même fichier sert plusieurs traits : son en-tête donne la date (`Datable`) et les proportions (`Previewable`), ses métadonnées le lieu (`Locatable`) ; ce sont des **lecteurs de format**, chacun au service d'un ou plusieurs traits. Aujourd'hui seul l'aperçu passe par le registre (`core/previews.py`, `DECODERS` par extension) ; la lecture de l'en-tête (`exif.read_header`) et des métadonnées (`metadata.read_info`) y viendront. Règle : **l'aperçu donne le contenu, jamais la mise en page** ; il rend toujours l'image entière, rogner est l'affaire de l'affichage.
 
 Un seul aperçu par élément, qui répond sous plusieurs formes ; chaque affichage demande celle qu'il lui faut :
 
@@ -164,7 +166,7 @@ Un seul aperçu par élément, qui répond sous plusieurs formes ; chaque affich
 
 La taille est un paramètre, pas un aperçu de plus : le cache des vignettes garde quelques paliers, clé = fichier, date de modification, palier. Les proportions doivent être connues **avant** l'image, pour composer une grille justifiée : les dimensions sont lues en arrière-plan avec les dates (en-tête du fichier, sans décoder, orientation EXIF comprise) et gardées dans l'index ; d'ici là l'affichage suppose 4:3 et recompose quand elles arrivent.
 
-Premier pas (19/12/2026) : la jointure seulement. Côté éléments, `Previewable` (proportions, image à une taille et partie, icône de repli) ; côté vue, la grille justifiée (rangées de même hauteur, largeur selon les proportions, rangée étirée à pleine largeur sauf la dernière d'un jour ; les éléments sans aperçu en cases carrées) comme premier affichage du registre. Aucun autre affichage n'est construit.
+Premier pas (19/12/2026, fait) : la jointure seulement. Côté éléments, `Previewable` (proportions, image à une taille et partie, icône de repli) ; côté vue, la grille justifiée (rangées de même hauteur, largeur selon les proportions, rangée étirée à pleine largeur sauf la dernière d'un jour ; les éléments sans aperçu en cases carrées) comme premier affichage du registre. Aucun autre affichage n'est construit.
 
 ## L'arbre des sujets : classification et comportement
 

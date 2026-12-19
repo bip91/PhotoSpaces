@@ -78,11 +78,20 @@ def test_a_raw_photo_has_no_preview_yet():
     assert not previews.has_preview(raw) and previews.icon(raw) == "photo"
 
 
+def test_a_raw_and_a_jpeg_are_photos_not_read_alike():
+    """The decoder goes by the file's format, not by the element's kind."""
+    jpeg = Element(Path("/p/IMG.JPG"), Path("/p"), "IMG.JPG", Kind.PHOTO, 1, 0.0, 0.0)
+    raw = Element(Path("/p/IMG.CR2"), Path("/p"), "IMG.CR2", Kind.PHOTO, 1, 0.0, 0.0)
+    assert isinstance(previews.decoder_of(jpeg), previews.PillowDecoder)
+    assert previews.decoder_of(raw) is None
+    assert "Previewable" in previews.decoder_of(jpeg).traits
+
+
 def test_a_new_decoder_appears_in_every_display(monkeypatch):
-    """A video decoder (a plugin, later) is one entry of DECODERS."""
+    """A video decoder (a plugin, later) registers its formats."""
     class Poster:
-        def accepts(self, element):
-            return True
+        extensions = frozenset({".mp4"})
+        traits = ("Previewable",)
 
         def proportions(self, element):
             return 16 / 9
@@ -90,7 +99,8 @@ def test_a_new_decoder_appears_in_every_display(monkeypatch):
         def image(self, element, max_side, part):
             return f"image at {part or 'start'}"
 
-    monkeypatch.setitem(previews.DECODERS, Kind.VIDEO, Poster())
+    monkeypatch.setattr(previews, "DECODERS", dict(previews.DECODERS))
+    previews.register(Poster())
     clip = Element(Path("/p/clip.mp4"), Path("/p"), "clip.mp4", Kind.VIDEO, 1, 0.0, 0.0)
     assert previews.has_preview(clip) and previews.proportions(clip) == 16 / 9
     assert previews.preview(clip, 256, part="10 s") == "image at 10 s"
