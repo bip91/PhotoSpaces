@@ -10,7 +10,12 @@ Photothèque de bureau locale, successeur de Picasa, pour un public âgé et peu
 
 ## Étape en cours : POC PySide6
 
-Python 3.12 + PySide6 (Qt Widgets), Linux (GNOME, KDE) et Windows 11.
+Python 3.12 + PySide6, Linux (GNOME, KDE) et Windows 11.
+
+L'interface passe de Qt Widgets (`ui/`) à Qt Quick, QML (`quick/`), décidé le 2026-12-19 : rendu proche de la maquette, défilement plus régulier, moins de mémoire. Mesures de l'essai sur ~/Images (2 938 éléments, 2 500 px/s) : QML 60 images/s et 2 saccades, en dessin logiciel 4, Widgets 21 ; mémoire 300 Mo contre 567 Mo. Le PC de développement est la machine la plus ancienne visée : ce qui y est fluide l'est partout. `ui/` reste l'application tant que `quick/` n'en fait pas autant (gestes, annulation, vue en grand, actions) ; `core/` et `engine/` ne changent pas. La charte est la nôtre, pas le thème du système (il n'y a pas de style QML natif sous GNOME).
+
+- `python -m photospaces.quick ~/Images` (ou `--synthetic N`) ; `--bench` fait défiler la grille et donne les temps d'image. La grille est une `ListView` de rangées (en-tête de jour, ou rangée justifiée par `core/displays.justify`) ; miniatures par un fournisseur d'images appelé dans les fils de chargement de Qt (`asynchronous: true`) ; icônes dessinées par `ui/icons`. Coins arrondis des vignettes : un cadre de la couleur du fond, pas de masque.
+- À 50 000 éléments, calculer la vue (172 ms) et les rangées (128 ms) dépasse le budget de 100 ms : à optimiser.
 
 ## Règles absolues
 
@@ -78,6 +83,7 @@ Python 3.12 + PySide6 (Qt Widgets), Linux (GNOME, KDE) et Windows 11.
 - Rien n'est masqué : un fichier non image apparaît avec une icône ; un filtre par type réduit la vue.
 - L'essentiel toujours visible, sans survol ni clic droit nécessaire ; le complémentaire derrière « … ».
 - Texte 15–16 px par défaut, interface en français, vocabulaire sans jargon.
+- Charte de la maquette (`docs/maquette/`, couleurs dans `ui/style.py`) : police Inter embarquée (`ui/fonts/`, licence OFL, chargée par `style.load_bundled_fonts`), bandeau du haut et barre du bas sur toute la largeur, colonne des vues entre les deux (titres de section gris en petites capitales, lignes de 34 px, Corbeille en bas sous un filet), 12 px entre les vignettes (décidé le 2026-12-19).
 
 ## Méthode
 

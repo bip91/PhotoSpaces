@@ -100,7 +100,7 @@ class GridModel(QAbstractListModel):
         if self.width <= 0:
             return
         for header, proportions in self._days:
-            tiles = justify(proportions, self.width, TILE, SPACING // 2)
+            tiles = justify(proportions, self.width, TILE, SPACING)
             self.sizes[header + 1:header + 1 + len(tiles)] = [QSize(w, h) for w, h in tiles]
 
     def elements(self) -> list[Element]:
@@ -440,7 +440,7 @@ class GridView(QListView):
         self.setWrapping(True)
         self.setResizeMode(QListView.ResizeMode.Adjust)
         self.setMovement(QListView.Movement.Static)
-        self.setSpacing(SPACING // 2)
+        self.setSpacing(SPACING)  # Between tiles and rows, as in the mockup.
         self.setUniformItemSizes(False)
         self.setLayoutMode(QListView.LayoutMode.Batched)
         self.setBatchSize(500)

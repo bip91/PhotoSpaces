@@ -212,6 +212,13 @@ def favorite(painter: QPainter, rect: QRectF, colour: QColor) -> None:
     star(painter, rect, QColor(style.STAR))
 
 
+def dot(painter: QPainter, rect: QRectF, colour: QColor) -> None:
+    """The round mark of a checked photo, alone: « Photos cochées »."""
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(colour)
+    painter.drawEllipse(rect.adjusted(1, 1, -1, -1))
+
+
 def make_icon(draw, colour: str, size: int = 20):
     """A QIcon from one of the drawing functions above."""
     from PySide6.QtGui import QIcon, QPixmap
