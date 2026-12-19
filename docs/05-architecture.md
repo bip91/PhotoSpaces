@@ -188,7 +188,8 @@ Le gabarit se remplit seul, page après page, depuis la suite (les cadres d'aper
 ```
 Presentation (générique : suite + gabarit → pages, position, chapitres)
 ├── Parcours        interactif : on avance aux flèches, chaque cadre porte les verbes de son élément, panneaux par trait
-│   └── Vue en grand    1 · 2 · 4 ; Comparer (deux d'une rafale), Page par page (PDF) selon les traits
+│   ├── Vue en grand    1 · 2 · 4 ; Comparer (deux d'une rafale), Page par page (PDF) selon les traits
+│   └── Retouche        une photo (ou les cochées), les opérations des traits `Editable`, avant / après
 ├── Défilement      passif : on avance au temps, plein écran, sans commandes
 │   └── Diaporama       durée, transition, cartons de chapitre ; plus tard musique
 └── Composition     fixe : toutes les pages d'un coup, à une taille physique
@@ -197,6 +198,8 @@ Presentation (générique : suite + gabarit → pages, position, chapitres)
     ├── PDF
     └── Page Web        par le calque de sortie
 ```
+
+**Éditer est un parcours.** La page de retouche n'est pas un programme à part : c'est un Parcours dont les panneaux sont les opérations que déclarent les traits des éléments (`Editable` : taille, recadrage, lumière… au registre `OPERATIONS`), avec un gabarit « avant / après » (deux cadres sur la même photo, l'un sans recette) et le « S'applique à » de la maquette (`docs/maquette/Retouche`) : cette photo ou les cochées, c'est-à-dire le choix de la suite ; elle s'ouvre depuis la vue en grand sans changer de suite ni de position. De même, mettre en page un livre, c'est parcourir ses pages en mode édition : déplacer une photo d'un cadre à l'autre, saisir une légende ; chaque geste est une opération de la personne, annulable (`EngineCommand`). Le mode édition est une capacité qu'un dérivé ajoute (le Parcours l'a, le Défilement non), pas une quatrième branche.
 
 Chaque dérivé déclare les traits qu'il demande à ses éléments (`Previewable` pour tous ; `Playable` pour lire une vidéo, `Paged` pour un PDF) et n'est offert que là où ils sont en jeu, comme les actions et les filtres ; il ajoute ses réglages (durée, format du papier) et ne redéfinit que ce qui change (avancer, rendre). Un nouveau visualiseur est un dérivé de plus, au registre ; les gabarits suivent la même idée (un gabarit générique à cadres, des dérivés : cadres fixes « Une, Deux, Quatre », rangées justifiées comme la grille pour une planche contact, page à textes).
 
@@ -213,7 +216,8 @@ Chaque dérivé déclare les traits qu'il demande à ses éléments (`Previewabl
 | Étape | Contenu |
 |---|---|
 | V1 | `core/viewers.py` : la présentation générique (suite depuis une vue ou les cochées, avec ses groupes ; gabarit générique et ses dérivés « Une », « Deux », « Quatre » ; pages, position, chapitres) et le registre des visualiseurs ; tests sans Qt |
-| V2 | Le premier dérivé, Parcours → Vue en grand, en QML, à la place de `ui/viewer.py` : 1, 2, 4 = gabarits ; barre de chaque cadre par les traits ; Cocher, note, Corbeille ; panneau Infos. Retoucher attend la reprise des retouches (décidée le 18/12/2026) |
+| V2 | Le premier dérivé, Parcours → Vue en grand, en QML, à la place de `ui/viewer.py` : 1, 2, 4 = gabarits ; barre de chaque cadre par les traits ; Cocher, note, Corbeille ; panneau Infos. Retoucher attend la reprise des retouches (décidée le 18/12/2026), voir V2b |
+| V2b | Parcours → Retouche, quand la reprise des retouches sera faite : la page d'édition sur la même suite, panneaux par les opérations des traits, avant / après |
 | V3 | Défilement → Diaporama : ne redéfinit qu'avancer (au temps) et l'habillage (plein écran, transition, cartons de chapitre) ; le type `Slideshow` dans l'univers pour en garder un |
 | V4 | Gabarits à textes (légende par un attribut, titre de groupe), gabarits de la personne dans l'univers ; Composition → album mis en page, livre (type `Book`, légendes sur un lien) |
 | V5 | Les dérivés de Composition : PDF, Impression, Page Web, par le calque de sortie |
