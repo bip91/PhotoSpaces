@@ -76,6 +76,19 @@ def justify_rows(proportions: Sequence[float], width: float, height: float,
     blown up. Widths of a full row add up to ``width`` minus its gaps, to
     the pixel.
     """
+    n = len(proportions)
+    if n and (width - gap * (n - 1)) >= height * sum(proportions):
+        # All of them fit at ``height``: one row, the last, not stretched.
+        # Most days (a few photos): no walk tile by tile (perf review,
+        # 2026-12-19). Exact: if all fit, every first part fits too, and the
+        # walk below would take them all.
+        return [_row_sizes(proportions, height, None)]
+    return _walk(proportions, width, height, gap)
+
+
+def _walk(proportions: Sequence[float], width: float, height: float,
+          gap: float) -> list[tuple[list[int], int]]:
+    """``justify_rows`` tile by tile."""
     rows: list[tuple[list[int], int]] = []
     start = 0
     n = len(proportions)
@@ -102,7 +115,11 @@ def justify_rows(proportions: Sequence[float], width: float, height: float,
 
 
 def _row_sizes(row: Sequence[float], height: float, fill: float | None) -> tuple[list[int], int]:
-    widths = [max(1, round(p * height)) for p in row]
+    # round(p * height) for each tile, in C (perf review, 2026-12-19); no
+    # tile narrower than a pixel, looked at once a row.
+    widths = list(map(round, map(float(height).__mul__, row)))
+    if min(widths) < 1:
+        widths = [max(1, w) for w in widths]
     if fill is not None:  # Rounding must not make the row wrap: the last tile takes the rest.
         widths[-1] = max(1, int(fill) - sum(widths[:-1]))
     return widths, max(1, round(height))
