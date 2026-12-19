@@ -24,12 +24,9 @@ from photospaces.core import actions as core
 from photospaces.core.actions import (ACTIONS, ActionContext, ActionSpec, ActionSuggester,
                                       AskConfirm, AskName, Invocation, Target, find, remember)
 
-from photospaces.ui import icons
-
 from .host import PageHost
 
-BAR_BUTTON = 36  # A button of a photo's bar: its square (wider for several stars).
-BAR_ICON = 20  # Its icon's height.
+BAR_BUTTON = 36  # A button of a photo's bar: its square.
 BAR_MARGIN = 2  # At each end of the bar.
 BAR_GAP = 24  # At least this much free between the trash and the other buttons.
 
@@ -333,7 +330,7 @@ class Actions(QObject):
     @Slot(int, int, int, result="QVariantList")
     def bar(self, i: int, stars: int, width: int):
         """The bar of photo ``i``, ``width`` pixels wide: its own verbs, by
-        its traits (in the trash: put back, see), each {key, icon, aspect,
+        its traits (in the trash: put back, see), each {key, icon,
         width, tint, tip, side, showsState}; then « … » if its menu has
         something. ``stars``: so QML asks again when they change."""
         element = self.page.grid.element(i)
@@ -347,9 +344,8 @@ class Actions(QObject):
 
     @staticmethod
     def _button(key: str, icon: str, tint: str, tip: str, side: str, shows_state=False) -> dict:
-        aspect = icons.aspect(icon)
-        return {"key": key, "icon": icon, "aspect": aspect, "tint": tint, "tip": tip, "side": side,
-                "width": max(BAR_BUTTON, round(BAR_ICON * aspect) + 16), "showsState": shows_state}
+        return {"key": key, "icon": icon, "tint": tint, "tip": tip, "side": side,
+                "width": BAR_BUTTON, "showsState": shows_state}
 
     def _fitted(self, suggester, stars: int, width: int) -> tuple[list[dict], list[ActionSpec]]:
         """The verbs of a photo's bar that fit in ``width``, and those left
