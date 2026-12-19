@@ -195,3 +195,47 @@ def test_trash_alone_on_the_left_and_the_middle_is_the_photo(grid):
     assert trash.left() <= bar.left() + 4
     assert delegate.hit(index, rect, trash.center()) is Button.TRASH
     assert buttons[1][1].left() - trash.right() >= 24  # A gap between the trash and the rest.
+
+
+def test_justified_rows_never_wrap(app, tmp_path):
+    """Tiles of mixed proportions: each row is laid on one line by Qt and ends
+    at the right edge, at every width (docs/05, A13)."""
+    shapes = [(640, 480), (480, 640), (1200, 400), (600, 600), (640, 360)] * 4
+    for i, size in enumerate(shapes):
+        make_photo(tmp_path / "photos" / f"p{i:02}.jpg", datetime(2024, 7, 1, 10, i), size=size)
+    library = Library()
+    library.open_folder(tmp_path / "photos")
+    loader = ThumbnailLoader(ThumbnailCache(tmp_path / "cache"))
+    view = GridView(loader, lambda: library.selection, library.is_favorite)
+    model = GridModel(view)
+    view.setModel(model)
+    model.set_elements(View(AllSource()).elements(library))
+    view.show()
+    try:
+        for width in (700, 931, 1200):
+            view.resize(width, 900)
+            app.processEvents()
+            view.doItemsLayout()
+            tops = {}
+            for row in range(1, len(model.rows)):
+                rect = view.visualRect(model.index(row))
+                assert rect.size() == model.sizes[row]
+                tops.setdefault(rect.top(), []).append(rect)
+            lines = sorted(tops.items())
+            for _, rects in lines[:-1]:  # Every full row ends at the right edge.
+                assert max(r.right() for r in rects) == view.spacing() + view.row_width() - 1
+            # Sizes in a line are all of the same height: rows were not split.
+            assert all(len({r.height() for r in rects}) == 1 for _, rects in lines)
+        # Down goes to the row below, Up comes back: rows of unequal counts.
+        view.setFocus()
+        view.setCurrentIndex(model.index(2))
+        top = view.visualRect(view.currentIndex()).top()
+        QTest.keyClick(view, Qt.Key.Key_Down)
+        below = view.visualRect(view.currentIndex()).top()
+        assert below > top
+        QTest.keyClick(view, Qt.Key.Key_Up)
+        assert view.visualRect(view.currentIndex()).top() == top
+    finally:
+        view.close()
+        loader.cancel_pending()
+        loader.wait(2000)

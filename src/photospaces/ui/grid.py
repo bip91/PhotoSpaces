@@ -1,8 +1,11 @@
-"""The contact sheet: thumbnails grouped by day.
+"""The contact sheet: thumbnails grouped by day, in justified rows.
 
 A virtualised model-view: Qt only asks for what is visible, and thumbnails
 are requested at paint time. Day headers are rows as wide as the view, so
-each day starts on a new line.
+each day starts on a new line. The first display of core/displays.py: rows
+of equal height, each tile as wide as its photo's proportions ask (read with
+the dates), each row stretched to the full width but the last one of a day;
+the whole photo, never cropped (docs/05, A13).
 
 - The round mark (top right) checks or unchecks, with one click.
 - For the advanced user, the gestures of a file manager (Windows Explorer),
@@ -32,12 +35,13 @@ from PySide6.QtGui import QColor, QFont, QKeySequence, QPainter, QPainterPath, Q
 from PySide6.QtWidgets import QAbstractItemView, QListView, QStyledItemDelegate, QToolTip
 
 from photospaces.core import Element, Kind, group_by_day
+from photospaces.core.displays import justify, tile_proportions
 from photospaces.core.elements import is_decodable
 
 from . import icons, style
 from .text import day_title, plural
 
-TILE = 176
+TILE = 176  # Height of a row of photos; a square card for a file without a preview.
 SPACING = 12
 HEADER_HEIGHT = 56
 MARK = 28
@@ -64,6 +68,11 @@ class GridModel(QAbstractListModel):
         super().__init__(parent)
         self.rows: list[Row] = []
         self._row_of: dict[Path, int] = {}
+        self.sizes: list[QSize] = []  # Of each row: tiles justified, headers unused.
+        self.width = 0  # What a row of tiles may fill (set by the view).
+        # Each day's tile proportions (header row, proportions), made with the
+        # rows: a resize only lays the rows out again.
+        self._days: list[tuple[int, list[float]]] = []
 
     def set_elements(self, elements: list[Element]) -> None:
         self.beginResetModel()
@@ -72,7 +81,27 @@ class GridModel(QAbstractListModel):
             self.rows.append(Row(day, None, items))
             self.rows.extend(Row(day, element) for element in items)
         self._row_of = {r.element.path: i for i, r in enumerate(self.rows) if r.element}
+        self._days = [(i, [tile_proportions(e) for e in r.day_elements])
+                      for i, r in enumerate(self.rows) if r.is_header]
+        self._justify()
         self.endResetModel()
+
+    def set_width(self, width: int) -> bool:
+        """The view's room for a row changed; True if the tiles must move."""
+        if width == self.width:
+            return False
+        self.width = width
+        self._justify()
+        return True
+
+    def _justify(self) -> None:
+        """Each day's tiles in justified rows (core.displays.justify)."""
+        self.sizes = [QSize(TILE, TILE)] * len(self.rows)
+        if self.width <= 0:
+            return
+        for header, proportions in self._days:
+            tiles = justify(proportions, self.width, TILE, SPACING // 2)
+            self.sizes[header + 1:header + 1 + len(tiles)] = [QSize(w, h) for w, h in tiles]
 
     def elements(self) -> list[Element]:
         return [r.element for r in self.rows if r.element is not None]
@@ -142,6 +171,9 @@ class GridDelegate(QStyledItemDelegate):
         row: Row = index.data(ROW_ROLE)
         if row is not None and row.is_header:
             return QSize(self.view.header_width(), HEADER_HEIGHT)
+        model = index.model()
+        if isinstance(model, GridModel) and index.row() < len(model.sizes):
+            return model.sizes[index.row()]
         return QSize(TILE, TILE)
 
     def photo_rect(self, rect: QRect, element: Element) -> QRect:
@@ -421,7 +453,18 @@ class GridView(QListView):
         loader.ready.connect(self._thumbnail_ready)
 
     def header_width(self) -> int:
-        return max(TILE, self.viewport().width() - 2 * self.spacing() - 2)
+        return max(TILE, self.row_width())
+
+    def row_width(self) -> int:
+        """What a row may fill: Qt's flow starts one spacing in, puts one
+        spacing between items, and wraps an item that would end closer than
+        one spacing (+1 px) from the right edge (measured)."""
+        return self.viewport().width() - 2 * self.spacing() - 2
+
+    def setModel(self, model) -> None:
+        super().setModel(model)
+        if isinstance(model, GridModel):
+            model.set_width(self.row_width())
 
     def element_at(self, index: QModelIndex) -> Element | None:
         row: Row | None = index.data(ROW_ROLE) if index.isValid() else None
@@ -462,6 +505,9 @@ class GridView(QListView):
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
+        model = self.model()
+        if isinstance(model, GridModel):
+            model.set_width(self.row_width())  # The rows are justified again.
         self.scheduleDelayedItemsLayout()  # Day headers follow the width.
 
     def currentChanged(self, current: QModelIndex, previous: QModelIndex) -> None:

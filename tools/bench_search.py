@@ -25,9 +25,10 @@ from pathlib import Path
 from photospaces.core import (
     AllSource, CollectionCriterion, CollectionSource, DateCriterion, ExtensionCriterion,
     FolderCriterion, FolderSource, Kind, KindCriterion, Library, NameCriterion, NotCriterion,
-    Query, View, traits,
+    Query, View, group_by_day, traits,
 )
 from photospaces.core.containers import column
+from photospaces.core.displays import justify, tile_proportions
 from photospaces.core.suggest import Suggester
 from photospaces.core.views import collection_members
 
@@ -122,6 +123,13 @@ def main() -> None:
     suggester = timed("Suggester, comptages", lambda: Suggester(shown, bound))
     timed("frappe « vac »", lambda: suggester.suggest("vac"))
     timed("frappe « img_12 »", lambda: suggester.suggest("img_12"))
+
+    print("\n   grille justifiée (à chaque vue et à chaque redimensionnement)\n")
+    by_day = [items for _, items in group_by_day(shown)]
+    ratios = timed("proportions (à chaque vue)",
+                   lambda: [[tile_proportions(e) for e in items] for items in by_day])
+    timed("rangées (à chaque vue et redimensionnement)",
+          lambda: [justify(r, 1100, 176, 6) for r in ratios])
 
     print("\n   colonne de gauche (comptes de chaque contenant)\n")
     timed("1 album, 1 règle", lambda: column(library))
