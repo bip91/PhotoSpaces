@@ -63,6 +63,7 @@ Seule référence du vocabulaire de PhotoSpaces : les autres documents et le cod
 | Type de données ⚠ | — | à proposer | — | la gestion d'un attribut : opérateurs, saisie, libellés, valeurs et comptes, niveaux, regroupement, tri (Date, Chemin, Échelle, Énumération, Texte, Lien) |
 | Condition | `Condition` (`NameCriterion`… à renommer) | à proposer | une étiquette de la barre | un attribut, un opérateur, une valeur (« Note : au moins ★★ ») |
 | Expression ⚠ | `Expression` (`All`, `Any`, `Not`) ; `Query` : la forme canonique de la barre | `query` (`filter`/`exclude`) | la recherche | arbre de conditions : ET, OU, Sauf, parenthèses ; la barre d'étiquettes en est la forme canonique |
+| Origine | `Origin` (`Projection`, `Fact`, `Computed`) | à proposer | — | d'où vient la valeur d'un attribut : lue sur l'élément, fait de l'univers, ou calculée depuis le fichier (en arrière-plan, gardée dans le cache jetable) ; à ne pas confondre avec la provenance d'un trait |
 | Niveau | — | à proposer | « Année », « Mois », « Jour » | degré d'un attribut hiérarchique (date, chemin, sujet) |
 | Regroupement | `group_by_day` (à généraliser) | exploration par attribut | « Regrouper par » | partage d'une vue par les valeurs d'un attribut à un niveau ; chaque groupe est une condition |
 

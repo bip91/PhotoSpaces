@@ -12,7 +12,7 @@ from photospaces.core import (
 from photospaces.core import traits
 from photospaces.core.attributes import parse_term
 from photospaces.core.suggest import Suggester
-from photospaces.core.views import collection_members
+from photospaces.core.views import LibraryResolver
 from photospaces.ui import style
 from photospaces.ui.text import number
 
@@ -99,16 +99,11 @@ class Search(QObject):
         """Suggestions count among the photos shown now."""
         if self._suggester is None:
             library = self.page.library
-            collections = [
-                CollectionCriterion(c.id, c.name, c.is_album,
-                                    collection_members(library, c.id) if c.is_album
-                                    else frozenset())
-                for c in library.collections
-            ]
+            collections = [CollectionCriterion(c.id, c.name, c.is_album) for c in library.collections]
             elements = self.page.grid.elements
             self._suggester = Suggester(elements, collections,
-                                        traits.element_traits(library, elements), library.rated,
-                                        library.engine.schema)
+                                        traits.element_traits(library, elements),
+                                        LibraryResolver(library), library.engine.schema)
         return self._suggester
 
     def add(self, criterion) -> None:

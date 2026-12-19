@@ -264,23 +264,25 @@ def test_a_query_follows_its_collections_renamed_or_deleted(lib):
     followed = query.followed(store)
     assert [c.label for c in followed.criteria] == ["Album : Mamie et Papi", "Nom : img"]
     class Resolver:
-        def collection(self, cid):
+        def members(self, condition):
             return frozenset({Path("/x.jpg")})
     bound = followed.expression.bound(Resolver())
-    assert bound.parts[0].members == {Path("/x.jpg")}
+    assert bound.parts[0].members == {Path("/x.jpg")}  # The album: a fact, filled in.
+    assert bound.parts[1] == NameCriterion("img")  # The name: read on each element.
 
 
 def test_every_kind_of_criterion_is_saved_and_read_back():
     from datetime import date
     from photospaces.core.search import (
         SAVED, All, Any, CollectionCriterion, Expression, DateCriterion, ExtensionCriterion, FolderCriterion,
-        Kind, KindCriterion, NameCriterion, Not, RatingCriterion, criterion_from_dict,
+        Kind, KindCriterion, LabelCriterion, NameCriterion, Not, RatingCriterion, criterion_from_dict,
         criterion_to_dict,
     )
     examples = [NameCriterion("img"), DateCriterion(date(2024, 1, 1), date(2024, 12, 31), "2024", "Année"),
                 FolderCriterion(Path("/p/Noël")), KindCriterion(Kind.VIDEO), ExtensionCriterion(".heic"),
                 CollectionCriterion("c1", "Mamie", False), RatingCriterion(2),
-                Not(RatingCriterion(1)),
+                Not(RatingCriterion(1)), LabelCriterion("voiture", "Detected.objects", "Contient"),
+                NameCriterion("gaie", "Moody.mood", "Humeur"),
                 All((Any((KindCriterion(Kind.PHOTO), ExtensionCriterion(".mp4"))), Not(NameCriterion("x")))),
                 Any((All((RatingCriterion(3), NameCriterion("a"))), NameCriterion("b")))]
     assert {type(c).saved_as for c in examples} == set(SAVED)  # Each kind has its example here.
@@ -293,5 +295,5 @@ def test_every_kind_of_criterion_is_saved_and_read_back():
             yield sub
             yield from kinds(sub)
     unsaved = {k.__name__ for k in kinds(Expression) if not k.saved_as}
-    assert unsaved == {"Condition", "_Combination"}
+    assert unsaved == {"Condition", "_Combination", "Bound"}
     assert criterion_to_dict(NameCriterion("x")) == {"name": "x"}  # The format of saved rules is kept.

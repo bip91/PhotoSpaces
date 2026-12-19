@@ -77,6 +77,7 @@ class MainPage(QObject):
         c.selection_changed.connect(self._selection_changed)
         c.content_changed.connect(self._content_changed)
         c.marks_changed.connect(self._marks_changed)
+        c.analysed.connect(self._analysed)
         c.collections_changed.connect(self._collections_changed)
         c.progress.connect(self._progress.set)
         c.undo_stack.canUndoChanged.connect(self.undoChanged)
@@ -128,7 +129,9 @@ class MainPage(QObject):
         current = self.grid.element(self.grid.current)
         elements = self.view.with_query(self.query).elements(self.library)
         self.grid.set_elements(elements, current.path if keep_position and current else None)
-        self.total = len(list(self.view.source.elements(self.library)))
+        source_elements = list(self.view.source.elements(self.library))
+        self.total = len(source_elements)
+        self._analyse(source_elements)
         self._search.forget()
         self.gridReset.emit(keep_position)
         self.viewChanged.emit()
@@ -248,6 +251,24 @@ class MainPage(QObject):
     def _content_changed(self) -> None:
         self.refresh()
         self._column.rebuild()
+
+    def _analyse(self, elements) -> None:
+        """The attributes the search uses that are worked out from the files
+        (core/origins.Computed): analysed in the background, if not yet."""
+        from photospaces.core.origins import origin_of
+        for key in self._attributes():
+            origin = origin_of(key)
+            if origin.kind == "computed":
+                self.controller.analyse(key, origin, elements)
+
+    def _analysed(self, key: str) -> None:
+        """Results of an analysis: the photos found so far come in."""
+        if key in self._attributes():
+            self.refresh()
+
+    def _attributes(self) -> frozenset[str]:
+        """What the view's elements are found by: the search, and a rule's criteria."""
+        return self.query.expression.attributes() | self.view.source.attributes(self.library)
 
     def _marks_changed(self) -> None:
         if self.query.follows_marks or self.view.source.follows_marks(self.library):

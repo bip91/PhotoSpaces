@@ -1,4 +1,4 @@
-"""Background work: thumbnails, folder scans, capture dates.
+"""Background work: thumbnails, folder scans, capture dates, analyses.
 
 Workers only read files and return results through signals; the library
 is changed on the main thread only.
@@ -120,6 +120,40 @@ class DatesJob(QRunnable):
             header = exif.read_header(path)  # Date and size: one opening.
             batch.append((path, header.taken_at, header.size))
             if len(batch) >= DATE_BATCH:
+                self.signals.batch.emit(batch)
+                batch = []
+        if batch:
+            self.signals.batch.emit(batch)
+        self.signals.finished.emit()
+
+
+COMPUTE_BATCH = 50
+
+
+class _ComputeSignals(QObject):
+    batch = Signal(object)  # list of (path, value)
+    finished = Signal()
+
+
+class ComputeJob(QRunnable):
+    """An analysis (core/origins.Computed): ``compute(path)`` for each file,
+    in a worker thread; the results go back by batches, applied on the
+    main thread."""
+
+    def __init__(self, compute, paths: list[Path]) -> None:
+        super().__init__()
+        self.compute = compute
+        self.paths = paths
+        self.cancelled = False
+        self.signals = _ComputeSignals()
+
+    def run(self) -> None:
+        batch = []
+        for path in self.paths:
+            if self.cancelled:
+                break
+            batch.append((path, self.compute(path)))
+            if len(batch) >= COMPUTE_BATCH:
                 self.signals.batch.emit(batch)
                 batch = []
         if batch:

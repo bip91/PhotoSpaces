@@ -26,7 +26,7 @@ from photospaces.core.actions import (ActionContext, ActionSuggester, AskConfirm
                                         Invocation, Target, find, remember)
 from photospaces.ui.actionhost import WindowHost
 from photospaces.core.suggest import Suggester
-from photospaces.core.views import collection_members
+from photospaces.core.views import LibraryResolver
 
 from .controller import Controller
 from .grid import GridModel, GridView
@@ -263,17 +263,12 @@ class MainWindow(QMainWindow):
     def suggester(self) -> Suggester:
         """Suggestions count among the photos shown now."""
         if self._suggester is None:
-            # Albums with their photos (a read of their links); rules unbound:
-            # their photos are looked for when chosen, not to count them.
-            collections = [
-                CollectionCriterion(c.id, c.name, c.is_album,
-                                    collection_members(self.library, c.id) if c.is_album else frozenset())
-                for c in self.library.collections
-            ]
+            collections = [CollectionCriterion(c.id, c.name, c.is_album)
+                           for c in self.library.collections]
             elements = self.model.elements()
             self._suggester = Suggester(elements, collections,
                                         traits.element_traits(self.library, elements),
-                                        self.library.rated, self.library.engine.schema)
+                                        LibraryResolver(self.library), self.library.engine.schema)
         return self._suggester
 
     def _restore_position(self, index, old_top: int | None, scroll: int) -> None:
