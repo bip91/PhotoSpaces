@@ -5,6 +5,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 from pathlib import Path
 
+from PySide6.QtCore import QUrl
+from PySide6.QtGui import QDesktopServices
+
 
 class WindowHost:
     def __init__(self, window) -> None:
@@ -36,14 +39,30 @@ class WindowHost:
     def trash(self, paths: Sequence[Path]) -> None:
         self.window.trash(list(paths))
 
-    def restore_all(self) -> None:
-        self.window.restore(None)
+    def restore(self, paths: Sequence[Path] | None) -> None:
+        self.window.restore(None if paths is None else list(paths))
 
     def empty_trash(self) -> None:
         self.controller.empty_trash()
 
-    def show_large(self, paths: Sequence[Path]) -> None:
-        self.window.open_checked_large()
+    def show_large(self, paths: Sequence[Path], one: bool) -> None:
+        if one:
+            self.window.open_large(paths[0])
+        else:
+            self.window.open_checked_large()
+
+    def open_externally(self, path: Path) -> None:
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
+
+    def show_folder(self, path: Path) -> None:
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.parent)))
+
+    def check_days(self, paths: Sequence[Path]) -> None:
+        days = {e.day for e in map(self.window.library.get, paths) if e is not None}
+        self.controller.check_all(e.path for e in self.window.model.elements() if e.day in days)
+
+    def show_info(self, path: Path) -> None:
+        self.window._info(path)
 
     def show_checked(self) -> None:
         self.window.panel.select("checked")

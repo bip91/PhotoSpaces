@@ -44,6 +44,7 @@ def load(page: MainPage, keys: ThumbKeys, cache: ThumbnailCache, synthetic: bool
     engine.addImageProvider("icon", Icons())
     context = engine.rootContext()
     context.setContextProperty("page", page)
+    context.setContextProperty("actions", page.actions)
     context.setContextProperty("colours", {
         k.lower(): v for k, v in vars(style).items() if isinstance(v, str) and v.startswith("#")})
     engine.load(QUrl.fromLocalFile(str(HERE / "Main.qml")))

@@ -94,7 +94,7 @@ def test_shift_arrows_check_a_range_that_follows_the_cursor(page):
 def test_ctrl_click_toggles_and_shift_click_from_an_unchecked_anchor_unchecks(page):
     g = page.grid
     g.checkAll = None
-    page.checkAll()
+    page.actions.item("check_all").trigger()
     assert len(page.library.selection) == 8
     g.press(1, CTRL)  # Unchecked: the anchor now unchecks.
     g.press(3, SHIFT)
@@ -134,7 +134,7 @@ def test_space_toggles_the_current_photo_and_delete_trashes_it(page, root):
 def test_the_mark_checks_and_nothing_is_checked_in_the_trash(page):
     page.grid.mark(0)
     assert len(page.library.selection) == 1
-    page.trashOne(1)
+    page.actions.item("trash").triggerOn(1)
     page.chooseView("trash")
     page.grid.mark(0)
     page.grid.key(K.Key_Space, 0)
@@ -231,25 +231,25 @@ def test_every_action_of_the_menu_is_offered_by_theme(page):
 
 
 def test_emptying_the_trash_asks_first_and_no_keeps_everything(page, root):
-    page.trashOne(0)
+    page.actions.item("trash").triggerOn(0)
     before = snapshot_tree(root)
     page.chooseView("trash")
-    page.emptyTrash()
+    page.actions.item("empty_trash").trigger()
     token, kind = page.questions[-1][:2]
     assert kind == "confirm"
     page.answer(token, False, "")
     assert snapshot_tree(root) == before and page.trashCount == 1
-    page.emptyTrash()
+    page.actions.item("empty_trash").trigger()
     page.answer(page.questions[-1][0], True, "")
     assert page.trashCount == 0
 
 
 def test_a_photo_trashed_from_the_bar_comes_back_from_the_trash(page, root):
-    page.trashOne(index(page, "n0.jpg"))
+    page.actions.item("trash").triggerOn(index(page, "n0.jpg"))
     assert not (root / "Noël" / "n0.jpg").exists()
     page.chooseView("trash")
     assert page.trashMode and page.checkedText == "1 élément dans la corbeille"
-    page.restoreOne(0)
+    page.actions.item("restore").triggerOn(0)
     assert (root / "Noël" / "n0.jpg").exists()
 
 
@@ -358,7 +358,7 @@ def test_clicks_and_keys_in_the_qml_reach_the_page(page, tmp_path):
 
 
 def test_seeing_large_opens_the_viewer_and_comes_back_on_the_last_photo(page):
-    page.largeOne(2)
+    page.actions.item("large").triggerOn(2)
     big = page.big_view
     assert big is not None and big.isVisible()
     big.done(0)
@@ -382,3 +382,26 @@ def test_a_days_card_follows_the_text_size(page):
     header = page.grid.rows[0].height
     page.changeFontSize(2)
     assert page.grid.rows[0].height > header
+
+
+def test_a_button_is_given_an_action_that_knows_where_it_is_offered(page):
+    item = page.actions.item
+    page.actions.item("clear").trigger()
+    assert item("trash").shown and not item("trash").enabled
+    assert item("trash").tip.endswith("cochez d'abord des photos")
+    assert item("check_all").enabled and not item("restore").shown
+    page.actions.item("trash").trigger()  # Refused: nothing checked, nothing trashed.
+    assert page.trashCount == 0
+    page.chooseView("trash")
+    assert not item("trash").shown and item("restore").shown and item("empty_trash").shown
+    assert not item("empty_trash").enabled and item("empty_trash").reason == "la corbeille est vide"
+
+
+def test_the_menu_of_one_photo_comes_from_the_actions(page):
+    texts = [i["text"] for i in page.tileMenu(0)]
+    assert texts == ["Ouvrir avec l'application habituelle", "Montrer le dossier",
+                     "Cocher toute la journée", "Informations…"]
+    page.actions.item("clear").trigger()
+    page.runMenuItem(page.tileMenu(0)[2]["id"])  # Cocher toute la journée.
+    day = page.grid.element(0).day
+    assert {e.path for e in page.grid.elements if e.day == day} <= set(page.library.selection)

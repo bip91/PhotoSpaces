@@ -47,18 +47,10 @@ Rectangle {
             // The tools of the checks; in the trash, putting everything back.
             RowLayout {
                 spacing: 2
-                Tool { visible: !page.trashMode; text: "Tout cocher"; glyph: "check_all"
-                       tip: "Cocher toutes les photos affichées"; onClicked: page.checkAll() }
-                Tool { visible: !page.trashMode; text: "Inverser"; glyph: "invert"
-                       tip: "Cocher celles qui ne le sont pas, décocher les autres"; onClicked: page.invert() }
-                Tool { visible: !page.trashMode; text: "Tout décocher"; glyph: "uncheck_all"; enabled: bar.some
-                       tip: "Ne plus rien cocher, nulle part"; onClicked: page.clearChecks() }
-                Tool {
-                    visible: page.trashMode; enabled: page.trashCount > 0
-                    text: "Tout remettre"; glyph: "restore_arrow"
-                    tip: "Remettre en place tout ce qui est dans la corbeille"
-                    onClicked: page.restoreAll()
-                }
+                ActionTool { verb: actions.item("check_all") }
+                ActionTool { verb: actions.item("invert") }
+                ActionTool { verb: actions.item("clear") }
+                ActionTool { verb: actions.item("restore") }
             }
         }
         Rectangle { Layout.fillHeight: true; Layout.preferredWidth: 1; color: colours.border }
@@ -136,14 +128,8 @@ Rectangle {
             }
             RowLayout {
                 spacing: 2
-                Tool { visible: !page.trashMode; text: "En grand"; glyph: "large"; enabled: bar.some
-                       tip: "Voir les photos cochées en grand"; onClicked: page.openCheckedLarge() }
-                Tool {
-                    visible: !page.trashMode; enabled: bar.some
-                    text: page.allFavorite ? "Plus ★" : "Préférées"; glyph: "favorite"
-                    tip: page.allFavorite ? "Retirer la ★ des photos cochées" : "Marquer les photos cochées ★"
-                    onClicked: page.favoriteChecked()
-                }
+                ActionTool { verb: actions.item("large") }
+                ActionTool { verb: actions.item(page.allFavorite ? "unfavorite" : "favorite") }
                 Tool {
                     id: albumTool
                     visible: !page.trashMode; enabled: bar.some
@@ -152,12 +138,7 @@ Rectangle {
                     onClicked: albumMenu.show(page.albumMenu(), albumTool, true)
                     MenuPopup { id: albumMenu }
                 }
-                Tool {
-                    visible: page.inAlbum; enabled: bar.some
-                    text: "Retirer"; glyph: "album_remove"
-                    tip: "Retirer de cet album : les photos restent partout ailleurs, intactes"
-                    onClicked: page.removeFromAlbum()
-                }
+                ActionTool { verb: actions.item("album_remove") }
                 Tool {
                     id: moreTool
                     text: "Autres ▾"; glyph: "dots"; tip: "Toutes les actions, par thème"
@@ -165,18 +146,8 @@ Rectangle {
                     MenuPopup { id: moreMenu; menuWidth: 400 }
                 }
                 Item { Layout.fillWidth: true }
-                Tool {
-                    visible: !page.trashMode; enabled: bar.some
-                    text: "Corbeille"; glyph: "trash"; tint: colours.trash_dark
-                    tip: "Mettre les photos cochées à la corbeille (récupérables)"
-                    onClicked: page.trashChecked()
-                }
-                Tool {
-                    visible: page.trashMode; enabled: page.trashCount > 0
-                    text: "Vider…"; glyph: "trash"; tint: colours.trash_dark
-                    tip: "Vider la corbeille : détruit définitivement, après confirmation"
-                    onClicked: page.emptyTrash()
-                }
+                ActionTool { verb: actions.item("trash"); tint: colours.trash_dark }
+                ActionTool { verb: actions.item("empty_trash"); tint: colours.trash_dark }
             }
         }
     }
