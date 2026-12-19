@@ -146,6 +146,9 @@ Rectangle {
                             tip: "Ce que le fichier dit de lui-même (touche I)"
                             onClicked: page.viewer.togglePanel("info")
                         }
+                        CardButton { text: "Diaporama"; edgeColour: big.edge
+                                     tip: "Ces photos en plein écran, une après l'autre, à partir de la photo courante"
+                                     onClicked: page.viewer.slideshow() }
                         CardButton { text: "Annuler"; edgeColour: big.edge; enabled: page.canUndo; tip: page.undoTip
                                      onClicked: page.undo() }
                         CardButton { text: "Fermer"; edgeColour: big.edge; tip: "Revenir aux vignettes (Échap)"

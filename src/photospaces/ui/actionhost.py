@@ -7,6 +7,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
+from PySide6.QtWidgets import QMessageBox
 
 from photospaces.core.library import STARS
 
@@ -58,6 +59,12 @@ class WindowHost:
             self.window.open_large(paths[0])
         else:
             self.window.open_checked_large()
+
+    def slideshow(self, paths: Sequence[Path]) -> None:
+        """Only in the QML page (« photospaces »): the Widgets one does not have it."""
+        QMessageBox.information(self.window, "Diaporama",
+                                "Le diaporama est dans la nouvelle présentation de la photothèque "
+                                "(commande « photospaces »).")
 
     def open_externally(self, path: Path) -> None:
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))

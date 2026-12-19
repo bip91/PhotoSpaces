@@ -32,6 +32,7 @@ from .grid import GridModel
 from .menus import Menus
 from .progress import Progress
 from .providers import LargeImages, ThumbKeys
+from .slideshow import SlideshowView
 from .viewer import Viewer
 from .questions import Questions
 from .search import Search
@@ -72,6 +73,7 @@ class MainPage(QObject):
         self._checks = Checks(self)
         self._actions = Actions(self)
         self._viewer = Viewer(self, self.large_images)
+        self._slideshow = SlideshowView(self, self.large_images)
         self._connect()
         self.set_view(self.view)
 
@@ -98,6 +100,7 @@ class MainPage(QObject):
     display = Property(QObject, lambda self: self._display, constant=True)
     column = Property(QObject, lambda self: self._column, constant=True)
     viewer = Property(QObject, lambda self: self._viewer, constant=True)
+    slideshow = Property(QObject, lambda self: self._slideshow, constant=True)
     search = Property(QObject, lambda self: self._search, constant=True)
     checks = Property(QObject, lambda self: self._checks, constant=True)
     actions = Property(QObject, lambda self: self._actions, constant=True)
@@ -267,6 +270,7 @@ class MainPage(QObject):
         self.refresh()
         self._column.rebuild()
         self._viewer.update()
+        self._slideshow.update()
 
     def _analyse(self, elements) -> None:
         """The attributes the search uses that are worked out from the files
@@ -319,4 +323,5 @@ class MainPage(QObject):
         self.benchFinished.emit()
 
     def stop(self) -> None:
+        self._slideshow.timer.stop()
         self.controller.stop()
