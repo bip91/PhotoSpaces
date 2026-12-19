@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Protocol
 
 from .elements import Element
 from .paths import within
-from .search import Query
+from .search import FolderCriterion, Query
 
 if TYPE_CHECKING:
     from .library import Library
@@ -33,34 +33,81 @@ class Source(Protocol):
 
     def elements(self, library: Library) -> Iterable[Element]: ...
 
+    # What the interface asks a view, answered by its source (``BaseSource``).
+    in_trash: bool
+    collection_id: str | None
+
+    def tag(self, library: Library) -> str | None: ...
+    def empty_text(self, library: Library) -> str: ...
+    def as_rule(self, library: Library, query: Query) -> tuple[str, Query] | None: ...
+
+
+class BaseSource:
+    """What a source says of itself, so the interface never asks its type:
+    the defaults; each source changes what differs."""
+
+    in_trash = False  # Its elements are in the trash.
+    collection_id: str | None = None  # The collection it shows, if any.
+
+    def tag(self, library: Library) -> str | None:
+        """The tag that stands for it in the search bar (None: all photos)."""
+        return self.label
+
+    def empty_text(self, library: Library) -> str:
+        """What the middle says when it shows nothing (no search)."""
+        return "Aucun fichier ici."
+
+    def as_rule(self, library: Library, query: Query) -> tuple[str, Query] | None:
+        """« Enregistrer » with ``query``: the rule's base (« all », « recent »,
+        « checked ») and its criteria; None when it cannot be a rule."""
+        return "all", query
+
 
 @dataclass(frozen=True)
-class AllSource:
+class AllSource(BaseSource):
     label: str = "Toutes les photos"
     key = "all"
+
+    def tag(self, library: Library) -> str | None:
+        return None
+
+    def empty_text(self, library: Library) -> str:
+        return "Les dossiers ouverts ne contiennent aucun fichier."
 
     def elements(self, library: Library) -> Iterable[Element]:
         return library.elements()
 
 
 @dataclass(frozen=True)
-class CheckedSource:
+class CheckedSource(BaseSource):
     """« Photos cochées »: the selection is a view like any other."""
 
     label: str = "Photos cochées"
     key = "checked"
+
+    def empty_text(self, library: Library) -> str:
+        return "Aucune photo cochée.\nCliquez sur la pastille ronde d'une photo pour la cocher."
+
+    def as_rule(self, library: Library, query: Query) -> tuple[str, Query] | None:
+        return "checked", query
 
     def elements(self, library: Library) -> Iterable[Element]:
         return library.checked()
 
 
 @dataclass(frozen=True)
-class RecentSource:
+class RecentSource(BaseSource):
     """« Derniers ajouts »: files copied in the last ``days`` days."""
 
     days: int = 30
     label: str = "Derniers ajouts"
     key = "recent"
+
+    def empty_text(self, library: Library) -> str:
+        return f"Aucune photo ajoutée ces {self.days} derniers jours."
+
+    def as_rule(self, library: Library, query: Query) -> tuple[str, Query] | None:
+        return "recent", query
 
     def elements(self, library: Library) -> Iterable[Element]:
         limit = time.time() - self.days * 86400
@@ -68,9 +115,18 @@ class RecentSource:
 
 
 @dataclass(frozen=True)
-class FolderSource:
+class FolderSource(BaseSource):
     folder: Path
     recursive: bool = True
+
+    def tag(self, library: Library) -> str | None:
+        return f"Dossier : {self.folder.name}"
+
+    def empty_text(self, library: Library) -> str:
+        return "Ce dossier ne contient aucun fichier."
+
+    def as_rule(self, library: Library, query: Query) -> tuple[str, Query] | None:
+        return "all", query.add(FolderCriterion(self.folder))  # The folder becomes a criterion.
 
     @property
     def label(self) -> str:
@@ -88,16 +144,23 @@ class FolderSource:
 
 
 @dataclass(frozen=True)
-class TrashSource:
+class TrashSource(BaseSource):
     label: str = "Corbeille"
     key = "trash"
+    in_trash = True
+
+    def empty_text(self, library: Library) -> str:
+        return "La corbeille est vide."
+
+    def as_rule(self, library: Library, query: Query) -> tuple[str, Query] | None:
+        return None
 
     def elements(self, library: Library) -> Iterable[Element]:
         return [element for _, element in library.trashed()]
 
 
 @dataclass(frozen=True)
-class CollectionSource:
+class CollectionSource(BaseSource):
     """An album (its photos) or a rule (the photos its criteria find)."""
 
     collection_id: str
@@ -106,6 +169,28 @@ class CollectionSource:
     @property
     def key(self) -> str:
         return f"collection:{self.collection_id}"
+
+    def tag(self, library: Library) -> str | None:
+        collection = library.collections.get(self.collection_id)
+        if collection is None:
+            return self.label
+        return f"{'Album' if collection.is_album else 'Règle'} : {collection.name}"
+
+    def empty_text(self, library: Library) -> str:
+        collection = library.collections.get(self.collection_id)
+        if collection is not None and collection.is_album:
+            return "Cet album est vide.\nCochez des photos, puis « Album » en bas pour les y mettre."
+        return "Aucune photo ne correspond à cette règle pour l'instant."
+
+    def as_rule(self, library: Library, query: Query) -> tuple[str, Query] | None:
+        """A rule refined: same base, its criteria and the new ones; an album
+        is not a search."""
+        rule = library.collections.get(self.collection_id)
+        if rule is None or rule.is_album:
+            return None
+        for criterion in rule.query.criteria:
+            query = query.add(criterion)
+        return rule.base, query
 
     def elements(self, library: Library) -> Iterable[Element]:
         collection = library.collections.get(self.collection_id)

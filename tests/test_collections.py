@@ -227,3 +227,23 @@ def test_poc_collections_are_taken_up_once(photos, universe, tmp_path):
     assert (data / "collections.json").read_bytes() == poc_file  # Never written, never erased.
     again.index.close()
     engine.close()
+
+
+def test_a_source_says_what_the_interface_asks_of_it(lib, photos):
+    from photospaces.core import AllSource, CheckedSource, FolderCriterion, FolderSource, TrashSource
+    year = Query((DateCriterion.year(2024),))
+    assert AllSource().tag(lib) is None and AllSource().as_rule(lib, year) == ("all", year)
+    assert CheckedSource().as_rule(lib, year) == ("checked", year)
+    folder = FolderSource(photos.resolve() / "Noël")
+    assert folder.tag(lib) == "Dossier : Noël"
+    base, query = folder.as_rule(lib, year)  # The folder becomes a criterion.
+    assert base == "all" and FolderCriterion(folder.folder) in query.criteria
+    trash = TrashSource()
+    assert trash.in_trash and trash.as_rule(lib, year) is None and "vide" in trash.empty_text(lib)
+    rule = lib.collections.create_rule("Été", year, base="recent").id
+    album = lib.collections.create_album("Mamie", []).id
+    assert CollectionSource(rule).tag(lib) == "Règle : Été"
+    assert CollectionSource(rule).as_rule(lib, Query()) == ("recent", year)  # A rule refined.
+    assert CollectionSource(album).tag(lib) == "Album : Mamie"
+    assert CollectionSource(album).as_rule(lib, year) is None  # An album is not a search.
+    assert CollectionSource(album).collection_id == album and AllSource().collection_id is None

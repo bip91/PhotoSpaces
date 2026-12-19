@@ -19,7 +19,7 @@ from PySide6.QtGui import QDesktopServices
 
 from photospaces.core import (
     AllSource, CheckedSource, CollectionCriterion, CollectionSource, FolderSource, Library,
-    Query, RecentSource, TrashSource, View,
+    Query, View,
 )
 from photospaces.core.actions import Invocation, Target
 from photospaces.core.search import NotCriterion
@@ -106,12 +106,11 @@ class MainPage(QObject):
 
     @property
     def trash_mode(self) -> bool:
-        return isinstance(self.view.source, TrashSource)
+        return self.view.source.in_trash
 
     def collection_of(self, view: View):
-        if isinstance(view.source, CollectionSource):
-            return self.library.collections.get(view.source.collection_id)
-        return None
+        collection_id = view.source.collection_id
+        return self.library.collections.get(collection_id) if collection_id else None
 
     def set_view(self, view: View) -> None:
         self.view = view
@@ -147,13 +146,7 @@ class MainPage(QObject):
     def nothingText(self) -> str:
         if self.query:
             return "Aucune photo ne correspond à la recherche.\nRetirez un critère pour en voir plus."
-        if self.trash_mode:
-            return "La corbeille est vide."
-        if isinstance(self.view.source, CheckedSource):
-            return "Aucune photo cochée.\nCliquez sur la pastille ronde d'une photo pour la cocher."
-        if isinstance(self.view.source, RecentSource):
-            return "Aucune photo ajoutée ces 30 derniers jours."
-        return "Ce dossier ne contient aucun fichier."
+        return self.view.source.empty_text(self.library)
 
     @Property(bool, notify=viewChanged)
     def trashMode(self) -> bool:
@@ -270,7 +263,7 @@ class MainPage(QObject):
             self.refresh()
         elif any(isinstance(c, (CollectionCriterion, NotCriterion)) for c in self.query.criteria):
             self.refresh()  # An album in the search gained or lost photos.
-        if isinstance(self.view.source, CollectionSource):
+        if self.view.source.collection_id is not None:
             collection = self.collection_of(self.view)
             if collection is None:  # Deleted.
                 self.set_view(View(AllSource()))

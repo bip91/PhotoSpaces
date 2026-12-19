@@ -15,9 +15,9 @@ from PySide6.QtWidgets import (
 )
 
 from photospaces.core import (
-    AllSource, CheckedSource, CollectionCriterion, CollectionSource, FolderCriterion, FolderSource,
+    AllSource, CheckedSource, CollectionCriterion, CollectionSource, FolderSource,
     Library, NotCriterion, Query,
-    RecentSource, ThumbnailCache, TrashSource, View,
+    ThumbnailCache, View,
 )
 
 from photospaces.core import traits
@@ -43,19 +43,6 @@ def view_key(view: View) -> str:
     """The view's line in the left column."""
     return view.source.key
 
-
-def view_tag(view: View) -> str | None:
-    """The tag that stands for the view in the search bar; None for all photos."""
-    source = view.source
-    if isinstance(source, AllSource):
-        return None
-    if isinstance(source, FolderSource):
-        return f"Dossier : {source.folder.name}"
-    return view.label
-
-
-def collection_tag(collection) -> str:
-    return f"{'Album' if collection.is_album else 'Règle'} : {collection.name}"
 
 
 class MainWindow(QMainWindow):
@@ -223,16 +210,13 @@ class MainWindow(QMainWindow):
 
     @property
     def trash_mode(self) -> bool:
-        return isinstance(self.view.source, TrashSource)
+        return self.view.source.in_trash
 
     def set_view(self, view: View) -> None:
         self.view = view
         self.loader.cancel_pending()
-        source = view.source
-        self.search.can_save = not isinstance(source, TrashSource) and not (
-            isinstance(source, CollectionSource) and self._collection_of(view).is_album)
-        collection = self._collection_of(view)
-        self.search.set_view_label(collection_tag(collection) if collection else view_tag(view))
+        self.search.can_save = view.source.as_rule(self.library, Query()) is not None
+        self.search.set_view_label(view.source.tag(self.library))
         self.grid.trash_mode = self.trash_mode
         self.refresh(keep_position=False)
         self.panel.rebuild(self.library, view_key(view))
@@ -302,13 +286,7 @@ class MainWindow(QMainWindow):
     def _nothing_text(self) -> str:
         if self.query:
             return "Aucune photo ne correspond à la recherche.\nRetirez un critère pour en voir plus."
-        if self.trash_mode:
-            return "La corbeille est vide."
-        if isinstance(self.view.source, CheckedSource):
-            return "Aucune photo cochée.\nCliquez sur la pastille ronde d'une photo pour la cocher."
-        if isinstance(self.view.source, RecentSource):
-            return "Aucune photo ajoutée ces 30 derniers jours."
-        return "Ce dossier ne contient aucun fichier."
+        return self.view.source.empty_text(self.library)
 
     def _update_actions(self) -> None:
         selection = self.library.selection
@@ -548,10 +526,8 @@ class MainWindow(QMainWindow):
     # -- collections ----------------------------------------------------------
 
     def _collection_of(self, view: View):
-        source = view.source
-        if isinstance(source, CollectionSource):
-            return self.library.collections.get(source.collection_id)
-        return None
+        collection_id = view.source.collection_id
+        return self.library.collections.get(collection_id) if collection_id else None
 
     def _ask_name(self, title: str, label: str, text: str, ok: str) -> str | None:
         dialog = QInputDialog(self)
@@ -587,19 +563,10 @@ class MainWindow(QMainWindow):
 
     def save_search(self) -> None:
         """The tags become a rule: its base is the view, folders become criteria."""
-        source, query = self.view.source, self.query
-        base = "all"
-        if isinstance(source, RecentSource):
-            base = "recent"
-        elif isinstance(source, CheckedSource):
-            base = "checked"
-        elif isinstance(source, FolderSource):
-            query = query.add(FolderCriterion(source.folder))
-        elif isinstance(source, CollectionSource):
-            rule = self._collection_of(self.view)
-            base = rule.base
-            for criterion in rule.query.criteria:
-                query = query.add(criterion)
+        rule = self.view.source.as_rule(self.library, self.query)
+        if rule is None:
+            return
+        base, query = rule
         default = ", ".join(c.label.split(" : ", 1)[-1] for c in query.criteria) or "Ma recherche"
         name = self._ask_name("Enregistrer la recherche",
                               "Nom de la règle (elle se remplira toute seule) :", default,
@@ -665,14 +632,13 @@ class MainWindow(QMainWindow):
             self.search.set_query(query)  # Refreshes the grid.
         elif any(isinstance(c, (CollectionCriterion, NotCriterion)) for c in self.query.criteria):
             self.refresh()  # An album in the search gained or lost photos.
-        source = self.view.source
-        if isinstance(source, CollectionSource):
+        if self.view.source.collection_id is not None:
             collection = self._collection_of(self.view)
             if collection is None:  # Deleted.
                 self.set_view(View(AllSource()))
                 return
             self.view = View(CollectionSource(collection.id, collection.name), self.view.query)
-            self.search.set_view_label(collection_tag(collection))
+            self.search.set_view_label(self.view.source.tag(self.library))
             self.refresh()
         self.panel.rebuild(self.library, view_key(self.view))
         self._update_actions()

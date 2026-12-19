@@ -7,8 +7,7 @@ from __future__ import annotations
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from photospaces.core import (
-    AllSource, CheckedSource, CollectionCriterion, CollectionSource, FolderCriterion,
-    FolderSource, KindCriterion, Query, RecentSource, TrashSource, View,
+    AllSource, CollectionCriterion, CollectionSource, KindCriterion, Query, View,
 )
 from photospaces.core import traits
 from photospaces.core.elements import Kind
@@ -19,20 +18,6 @@ from photospaces.ui import style
 from photospaces.ui.text import number
 
 SEARCH_HINT = "Chercher : nom, 2024, juillet 2024, vidéos… ; -nom pour exclure"
-
-
-def view_tag(view: View) -> str | None:
-    """The tag that stands for the view in the search bar; None for all photos."""
-    source = view.source
-    if isinstance(source, AllSource):
-        return None
-    if isinstance(source, FolderSource):
-        return f"Dossier : {source.folder.name}"
-    return view.label
-
-
-def collection_tag(collection) -> str:
-    return f"{'Album' if collection.is_album else 'Règle'} : {collection.name}"
 
 
 class Search(QObject):
@@ -49,15 +34,17 @@ class Search(QObject):
         """The photos shown changed: suggestions are counted again, when asked."""
         self._suggester = None
 
+    def _view_tag(self) -> str | None:
+        return self.page.view.source.tag(self.page.library)
+
     def _tagged(self) -> bool:
-        return bool(self.page.query) or view_tag(self.page.view) is not None
+        return bool(self.page.query) or self._view_tag() is not None
 
     @Property("QVariantList", notify=changed)
     def tags(self):
         """The view first (its cross searches everywhere), then the criteria."""
         page, tags = self.page, []
-        collection = page.collection_of(page.view)
-        label = collection_tag(collection) if collection else view_tag(page.view)
+        label = self._view_tag()
         if label is not None:
             background, colour = style.FAMILY_COLOURS["view"]
             tags.append({"index": -1, "label": label, "background": background, "colour": colour,
@@ -83,12 +70,7 @@ class Search(QObject):
     @Property(bool, notify=changed)
     def canSave(self) -> bool:
         page = self.page
-        if isinstance(page.view.source, TrashSource):
-            return False
-        collection = page.collection_of(page.view)
-        if collection is not None and collection.is_album:
-            return False
-        return self._tagged()
+        return self._tagged() and page.view.source.as_rule(page.library, page.query) is not None
 
     @Property(bool, notify=changed)
     def canClear(self) -> bool:
@@ -178,19 +160,10 @@ class Search(QObject):
     def save(self) -> None:
         """The tags become a rule: its base is the view, folders become criteria."""
         page = self.page
-        source, query = page.view.source, page.query
-        base = "all"
-        if isinstance(source, RecentSource):
-            base = "recent"
-        elif isinstance(source, CheckedSource):
-            base = "checked"
-        elif isinstance(source, FolderSource):
-            query = query.add(FolderCriterion(source.folder))
-        elif isinstance(source, CollectionSource):
-            rule = page.collection_of(page.view)
-            base = rule.base
-            for criterion in rule.query.criteria:
-                query = query.add(criterion)
+        rule = page.view.source.as_rule(page.library, page.query)
+        if rule is None:
+            return
+        base, query = rule
         default = ", ".join(c.label.split(" : ", 1)[-1] for c in query.criteria) or "Ma recherche"
 
         def save(name: str) -> None:
