@@ -170,8 +170,10 @@ Rectangle {
                                             id: picture
                                             visible: frame.f.kind === "photo"
                                             anchors.fill: parent
-                                            fillMode: Image.PreserveAspectFit
-                                            verticalAlignment: Image.AlignBottom  // Its caption just under it.
+                                            // Whole, on its cell's foot (its caption just under it), or filling its cell.
+                                            fillMode: frame.f.fill ? Image.PreserveAspectCrop : Image.PreserveAspectFit
+                                            verticalAlignment: frame.f.fill ? Image.AlignVCenter : Image.AlignBottom
+                                            clip: frame.f.fill === true
                                             asynchronous: true
                                             sourceSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio / 200) * 200,
                                                                 Math.ceil(height * Screen.devicePixelRatio / 200) * 200)

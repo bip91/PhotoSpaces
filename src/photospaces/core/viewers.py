@@ -90,27 +90,95 @@ def _grid(columns: int, rows: int) -> tuple[Frame, ...]:
                  for r in range(rows) for c in range(columns))
 
 
+# The patterns of a page, as in a photo collage: cells on a grid of
+# columns × rows, some spanning several (column, row, columns, rows).
+PATTERNS: dict[str, tuple[int, int, tuple[tuple[int, int, int, int], ...]]] = {
+    "1": (1, 1, ((0, 0, 1, 1),)),
+    "2-rows": (1, 2, ((0, 0, 1, 1), (0, 1, 1, 1))),
+    "2-cols": (2, 1, ((0, 0, 1, 1), (1, 0, 1, 1))),
+    "1+2": (2, 2, ((0, 0, 2, 1), (0, 1, 1, 1), (1, 1, 1, 1))),  # One wide, two under it.
+    "2+1": (2, 2, ((0, 0, 1, 1), (1, 0, 1, 1), (0, 1, 2, 1))),
+    "1|2": (2, 2, ((0, 0, 1, 2), (1, 0, 1, 1), (1, 1, 1, 1))),  # One tall, two beside it.
+    "3-rows": (1, 3, ((0, 0, 1, 1), (0, 1, 1, 1), (0, 2, 1, 1))),
+    "4-grid": (2, 2, ((0, 0, 1, 1), (1, 0, 1, 1), (0, 1, 1, 1), (1, 1, 1, 1))),
+    "1+3": (3, 3, ((0, 0, 3, 2), (0, 2, 1, 1), (1, 2, 1, 1), (2, 2, 1, 1))),
+    "6-grid": (2, 3, tuple((c, r, 1, 1) for r in range(3) for c in range(2))),
+}
+_BY_COUNT = {1: "1", 2: "2-rows", 3: "3-rows", 4: "4-grid", 6: "6-grid"}  # Older choices: a count.
+
+
+@dataclass(frozen=True)
+class PageLayout:
+    """A page of a book made from a few choices, as in a photo collage, not
+    drawn frame by frame: a pattern of cells (``PATTERNS``), the photos
+    whole or filling their cell, the space between them, their captions
+    under them or not, the chapter's title at the top or not, margins. The
+    book's templates are made by it, and so are the person's
+    (core/layouts: their choices are kept, the frames worked out again)."""
+
+    pattern: str = "2-rows"
+    captions: bool = True
+    titles: bool = True
+    margin: str = "normal"
+    spacing: str = "fine"
+    fill: bool = False  # True: each photo fills its cell, cropped around its centre.
+
+    MARGINS = {"narrow": 0.05, "normal": 0.08, "wide": 0.12}
+    SPACINGS = {"none": 0.0, "fine": 0.02, "wide": 0.045}
+
+    @property
+    def per_page(self) -> int:
+        return len(PATTERNS[self.pattern][2])
+
+    def frames(self) -> tuple[Frame, ...]:
+        columns, rows, cells = PATTERNS[self.pattern]
+        m, gap = self.MARGINS[self.margin], self.SPACINGS[self.spacing]
+        found: list[Frame] = []
+        top = m
+        if self.titles:  # The chapter's title, on its first page only (Presentation.text).
+            found.append(TextFrame(m, m / 2, 1 - 2 * m, 0.07, says="chapter"))
+            top = m / 2 + 0.09
+        unit_w = (1 - 2 * m - gap * (columns - 1)) / columns
+        unit_h = (1 - m - top - gap * (rows - 1)) / rows
+        words = (0.05 if columns == 1 else 0.045) if self.captions else 0.0
+        fit = "crop" if self.fill else "whole"
+        for k, (c, r, cs, rs) in enumerate(cells):
+            x, y = m + c * (unit_w + gap), top + r * (unit_h + gap)
+            w, h = cs * unit_w + (cs - 1) * gap, rs * unit_h + (rs - 1) * gap
+            found.append(PreviewFrame(x, y, w, h - words, fit=fit))
+            if self.captions:
+                found.append(TextFrame(x, y + h - words + 0.004, w, words - 0.004, of=k))
+        return tuple(found)
+
+    def template(self, key: str, label: str) -> Template:
+        return Template(key, label, self.frames())
+
+    def to_dict(self) -> dict:
+        return {"pattern": self.pattern, "captions": self.captions, "titles": self.titles,
+                "margin": self.margin, "spacing": self.spacing, "fill": self.fill}
+
+    @classmethod
+    def from_dict(cls, data: dict) -> PageLayout:
+        pattern = data.get("pattern") or _BY_COUNT.get(data.get("per_page", 2), "2-rows")
+        layout = cls(str(pattern), bool(data.get("captions", True)), bool(data.get("titles", True)),
+                     str(data.get("margin", "normal")), str(data.get("spacing", "fine")),
+                     bool(data.get("fill", False)))
+        if (layout.pattern not in PATTERNS or layout.margin not in cls.MARGINS
+                or layout.spacing not in cls.SPACINGS):
+            return cls()  # Something unknown (a later version): the usual page.
+        return layout
+
+
 TEMPLATES: dict[str, Template] = {t.key: t for t in (
     Template("one", "1", _grid(1, 1)),
     Template("two", "2", _grid(2, 1)),  # Side by side: to compare.
     Template("four", "4", _grid(2, 2)),
     # One photo, its caption over its foot (the slideshow).
     Template("captioned", "1", (PreviewFrame(0, 0, 1, 1), TextFrame(0.1, 0.86, 0.8, 0.1))),
-    # A book's pages: margins, the chapter's title at the top of its first
-    # page, each photo with its caption under it.
-    Template("book-one", "1", (
-        TextFrame(0.08, 0.04, 0.84, 0.07, says="chapter"),
-        PreviewFrame(0.08, 0.14, 0.84, 0.68), TextFrame(0.08, 0.84, 0.84, 0.08, of=0))),
-    Template("book-two", "2", (
-        TextFrame(0.08, 0.04, 0.84, 0.07, says="chapter"),
-        PreviewFrame(0.08, 0.13, 0.84, 0.33), TextFrame(0.08, 0.47, 0.84, 0.05, of=0),
-        PreviewFrame(0.08, 0.55, 0.84, 0.33), TextFrame(0.08, 0.89, 0.84, 0.05, of=1))),
-    Template("book-four", "4", (
-        TextFrame(0.08, 0.04, 0.84, 0.07, says="chapter"),
-        PreviewFrame(0.08, 0.14, 0.41, 0.30), TextFrame(0.08, 0.45, 0.41, 0.06, of=0),
-        PreviewFrame(0.51, 0.14, 0.41, 0.30), TextFrame(0.51, 0.45, 0.41, 0.06, of=1),
-        PreviewFrame(0.08, 0.55, 0.41, 0.30), TextFrame(0.08, 0.86, 0.41, 0.06, of=2),
-        PreviewFrame(0.51, 0.55, 0.41, 0.30), TextFrame(0.51, 0.86, 0.41, 0.06, of=3))),
+    # A book's pages, by the same choices a person makes (PageLayout).
+    PageLayout("1").template("book-one", "1"),
+    PageLayout("2-rows").template("book-two", "2"),
+    PageLayout("4-grid").template("book-four", "4"),
 )}
 
 
@@ -490,5 +558,5 @@ def offered(traits: frozenset[str] | None) -> list[type[Presentation]]:
     return [v for v in VIEWERS.values() if traits is None or v.trait in traits]
 
 
-__all__ = ["BigView", "Book", "Browse", "Composition", "Frame", "Page", "Presentation", "PreviewFrame", "Scroll",
+__all__ = ["BigView", "Book", "Browse", "Composition", "PATTERNS", "PageLayout", "Frame", "Page", "Presentation", "PreviewFrame", "Scroll",
            "Slideshow", "TEMPLATES", "Template", "TextFrame", "VIEWERS", "offered"]
