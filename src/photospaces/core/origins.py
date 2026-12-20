@@ -124,6 +124,7 @@ ORIGINS: dict[str, Origin] = {
     "Stored.folder": Projection(attrgetter("path")),
     "Stored.type": Projection(attrgetter("kind", "extension")),
     "Stored.filename": Projection(attrgetter("folded_name")),
+    "Captured.camera": Projection(attrgetter("camera")),
     "Rateable.rating": Fact(_rated),
     "Member.collections": Fact(_in_collection),
     "Depicts.people": Fact(_depicted),

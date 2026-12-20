@@ -76,10 +76,11 @@ class MainPage(QObject):
         self.perspective = Perspective("photos", View(AllSource()), Query(), library.selection)
         self.perspectives: dict[str, Perspective] = {"photos": self.perspective}
         # The kinds of tag the tab shows: those of the tree of tags (core/tags), ready when
-        # something proposes to them; then all the tags (to come).
+        # something proposes to them; the other data (core/records); then all the tags (to come).
         proposed = {r.proposes_to for r in (recognition or ())}
+        self._kinds = {k.key: k for k in (*library.tags, library.records)}
         self.tag_kinds = [(k.key, k.label, k.key in proposed) for k in library.tags] \
-            + [("all", "Toutes les étiquettes", False)]
+            + [("all", "Toutes les étiquettes", False), (library.records.key, library.records.label, True)]
         self.tag_kind = next((key for key, _, ready in self.tag_kinds if ready), self.tag_kinds[0][0])
         self._recognition = recognition
         self.keys = keys or ThumbKeys()
@@ -122,6 +123,7 @@ class MainPage(QObject):
         c.collections_changed.connect(self._collections_changed)
         c.people_changed.connect(self._people_changed)
         c.things_changed.connect(self._things_changed)
+        c.records_changed.connect(self._records_changed)
         c.progress.connect(self._progress.set)
         c.undo_stack.canUndoChanged.connect(self.undoChanged)
         c.undo_stack.undoTextChanged.connect(self.undoChanged)
@@ -188,7 +190,7 @@ class MainPage(QObject):
     @property
     def kind(self):
         """What takes care of the kind of tag shown (core/tags.TagKind)."""
-        return self.library.tags.get(self.tag_kind)
+        return self._kinds.get(self.tag_kind)
 
     @Slot(str)
     def setTab(self, tab: str) -> None:
@@ -204,7 +206,7 @@ class MainPage(QObject):
     def tag_view(self, kind: str) -> View:
         """What a kind of tag shows first (its ``first_source``: faces to name, things to confirm)."""
         recogniser = next((r for r in (self._recognition or ()) if r.proposes_to == kind), None)
-        return View(self.library.tags.get(kind).first_source(recogniser))
+        return View(self._kinds[kind].first_source(recogniser))
 
     def set_tag_kind(self, kind: str) -> None:
         if kind == self.tag_kind or kind not in {key for key, _, ready in self.tag_kinds if ready}:
@@ -226,6 +228,9 @@ class MainPage(QObject):
         self.set_view(View(AllSource()))
 
     def _face_picture(self, member) -> str:
+        """A member's picture: a face's extract, or (a camera) its photo's thumbnail."""
+        if not hasattr(member, "region"):
+            return f"image://thumb/{self.keys(member.element.path)}"
         x, y, w, h = member.region
         return f"image://face/{self.keys(member.element.path)}/{x:.4f},{y:.4f},{w:.4f},{h:.4f}"
 
@@ -483,6 +488,13 @@ class MainPage(QObject):
         self._viewer.update()  # Its captions.
         self._slideshow.update()
         self._book.update()
+        self.stateChanged.emit()
+
+    def _records_changed(self) -> None:
+        """A camera's owner, clock or name changed: its card, and the outings later."""
+        if self.tab == "tags":
+            self.refresh()
+            self._column.rebuild()
         self.stateChanged.emit()
 
     def _things_changed(self) -> None:

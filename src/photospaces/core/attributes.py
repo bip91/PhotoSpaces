@@ -385,9 +385,25 @@ def _count_labels(s: Suggester, attribute: Attribute) -> Counter[str]:
     return found
 
 
+class ChoiceType(DataType):
+    """A value among a few, read on the element (the camera): its values,
+    counted among the elements shown, most frequent first."""
+
+    name = "choice"
+    rank = 4
+
+    def values(self, s: Suggester, attribute: Attribute, level: Level) -> list[Suggestion]:
+        from .origins import origin_of
+        from .search import ChoiceCriterion
+        read = origin_of(attribute.key).read
+        known = s.counted(attribute.key, lambda s: Counter(v for v in map(read, s.elements) if v))
+        return [Suggestion(ChoiceCriterion(v, attribute.key, attribute.label), n)
+                for v, n in known.most_common()]
+
+
 DATA_TYPES: dict[str, DataType] = {
     t.name: t for t in (DateType(), PathType(), FileType(), CollectionType(), PersonType(), ThingType(), StarsType(),
-                        TextType(), LabelsType())
+                        ChoiceType(), TextType(), LabelsType())
 }
 
 

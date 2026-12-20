@@ -1117,7 +1117,8 @@ def test_the_kind_of_tag_is_chosen_from_a_list_the_kinds_to_come_greyed(face_pag
     assert page.column.tagKind == "Personnes"
     items = page.column.tagKindMenu()
     assert [(i["text"], i["enabled"]) for i in items] == [
-        ("✓ Personnes", True), ("Objets", True), ("Toutes les étiquettes  (bientôt)", False)]
+        ("✓ Personnes", True), ("Objets", True), ("Toutes les étiquettes  (bientôt)", False),
+        ("Autres données", True)]
 
 
 def entries(page):
@@ -1192,3 +1193,37 @@ def test_each_kind_of_tag_is_found_again_as_it_was_left(face_page):
     page.set_tag_kind("things")
     assert page.view.source.key == "thing:animal.n.01" and page.checks.count == 2  # As left.
     assert set(page.perspectives) == {"photos", "tags:people", "tags:things"}
+
+
+def test_other_data_shows_the_cameras_with_their_own_verbs(page):
+    """« Autres données » (core/records): cameras as cards, filtered, with their own verbs."""
+    from photospaces.core.actions import Invocation
+    from photospaces.core.search import Query
+    from photospaces.core.attributes import parse_term
+    lib = page.library
+    nikon = [e for e in lib.elements() if e.path.parent.name == "Vacances"]
+    phone = [e for e in lib.elements() if e.path.parent.name == "Noël"]
+    lib.apply_dates([(e.path, e.taken_at, (40, 30), "NIKON Z 5") for e in nikon]
+                    + [(e.path, e.taken_at, (40, 30), "Apple iPhone 12") for e in phone])
+    page.set_tag_kind("data")
+    page.setTab("tags")
+    assert page.view.source.key == "data:cameras"
+    assert [e.name for e in page.grid.elements] == ["NIKON Z 5", "Apple iPhone 12"]  # Most photos first.
+    assert page.grid.days[0].title == "Propriétaire à dire"
+    page.set_query(Query().add(parse_term("décembre 2019")))  # The filter still works: by their photos.
+    assert [e.name for e in page.grid.elements] == ["Apple iPhone 12"]
+    page.set_query(Query())
+    page.checks.toggleDay(0)
+    assert page.checks.text == "2 appareils cochés"
+    page.selection.uncheck([page.grid.elements[1].key])
+    page.actions.run(Invocation("camera_owner_new", "Papa", "Propriétaire : « Papa »"))
+    assert lib.cameras.owner("NIKON Z 5", lib.people)[1].name == "Papa"
+    assert page.grid.days[0].title == "Appareils de Papa"
+    page.actions.run(Invocation("camera_clock", "-1 h", "Horloge : -1 h"))
+    assert lib.cameras.get("NIKON Z 5").offset == -3600
+    assert "horloge −1 h" in page.grid.elements[0].caption
+    page.controller.undo_stack.undo()
+    assert lib.cameras.get("NIKON Z 5").offset == 0
+    page.actions.run(Invocation("camera_photos", "", "Voir ses photos"))
+    assert page.tab == "photos" and [c.label for c in page.query.criteria] == ["Appareil : NIKON Z 5"]
+    assert sorted(e.name for e in page.grid.elements) == sorted(e.name for e in nikon)

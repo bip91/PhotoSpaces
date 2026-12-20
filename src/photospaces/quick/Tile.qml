@@ -11,7 +11,7 @@ import QtQuick.Controls
 Item {
     id: tile
     objectName: "tile-" + t.i
-    property var t  // i, w, h, name, image, src, ext, checked, checkable, stars, current
+    property var t  // i, w, h, name, image, src, ext, checked, checkable, stars, caption, current
     signal focusGrid()
     signal menu(int i, Item anchor)
     width: t.w
@@ -60,8 +60,28 @@ Item {
         onDoubleClicked: page.rows.doubleClick(t.i)
     }
 
+    Loader {  // A card (a camera): its name and what it says, always shown (above the bar if current).
+        active: !!t.caption
+        anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+        anchors.bottomMargin: t.current ? 40 : 0
+        height: 58
+        sourceComponent: Rectangle {
+            gradient: Gradient {
+                GradientStop { position: 0; color: "#00000000" }
+                GradientStop { position: 0.35; color: "#99000000" }
+                GradientStop { position: 1; color: "#CC000000" }
+            }
+            Column {
+                anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+                anchors.margins: 10
+                Txt { width: parent.width; text: t.name; color: "white"; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                Txt { width: parent.width; text: t.caption; color: "#DDFFFFFF"; font.pixelSize: page.display.fontSize - 3; elide: Text.ElideRight }
+            }
+        }
+    }
+
     Loader {  // Hover: the name, on a shade.
-        active: t.image && body.containsMouse && !t.current
+        active: t.image && body.containsMouse && !t.current && !t.caption
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
         height: 36
         sourceComponent: Rectangle {
