@@ -131,11 +131,14 @@ Rectangle {
                     anchors.leftMargin: 72; anchors.rightMargin: 72
                     anchors.topMargin: 20; anchors.bottomMargin: page.retouch.shown ? 66 : 12
                     Repeater {
-                        model: page.viewer.frames
+                        // By number, not by the list: another page, another photo
+                        // chosen, the frames stay and only what they show changes
+                        // (a new list made them again: the photos blinked).
+                        model: page.viewer.frames.length
                         delegate: Item {
                             id: frame
-                            required property var modelData
-                            readonly property var f: modelData
+                            required property int index
+                            readonly property var f: page.viewer.frames[index] || {}
                             // 24 px between the frames, as in the mockup.
                             x: f.x * (sheet.width + 24); y: f.y * (sheet.height + 24)
                             width: f.w * (sheet.width + 24) - 24; height: f.h * (sheet.height + 24) - 24
@@ -143,12 +146,15 @@ Rectangle {
 
                             Item {  // Where the photo goes: all but its caption.
                                 id: area
+                                clip: !!f.crop  // A photo turned: its corners stay inside.
                                 anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
                                 anchors.bottom: words.top; anchors.bottomMargin: words.visible ? 10 : 0
                                 Image {
                                     id: picture
                                     anchors.fill: parent
                                     anchors.margins: 6  // Room for the ring.
+                                    // Retouching: turned on the screen, the dial held as it moves.
+                                    rotation: f.crop ? (dial.pressed ? dial.value : f.crop.degrees) : 0
                                     fillMode: Image.PreserveAspectFit
                                     asynchronous: true
                                     cache: false
@@ -169,14 +175,12 @@ Rectangle {
                                 }
                                 MouseArea {
                                     anchors.fill: parent
-                                    onClicked: { page.viewer.choose(f.path); big.forceActiveFocus() }
+                                    onClicked: { big.forceActiveFocus(); page.viewer.choose(f.path) }
                                 }
 
                                 // The photo's marks and bar, on the photo as it is drawn.
                                 Item {
                                     id: shot
-                                    // The dial held: the photo turns as it will (let go: the recipe).
-                                    rotation: f.crop && dial.pressed ? dial.value - page.retouch.values.degrees : 0
                                     readonly property bool ready: picture.status === Image.Ready || !f.image
                                     anchors.centerIn: picture
                                     width: f.image ? picture.paintedWidth : Math.min(picture.width, 360)
@@ -242,6 +246,17 @@ Rectangle {
                                         property real y1: 1
                                         readonly property var given: f.crop
                                         readonly property real ratio: page.retouch.ratioValue
+                                        // The part the straightening keeps (core/edits.inner_scale): the
+                                        // frame's parts are of it, centred on the photo turned.
+                                        readonly property real angle: picture.rotation
+                                        readonly property real inner: {
+                                            const a = Math.abs(angle) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a)
+                                            return Math.min(width / (width * c + height * s), height / (width * s + height * c))
+                                        }
+                                        readonly property real innerW: width * inner
+                                        readonly property real innerH: height * inner
+                                        readonly property real innerX: (width - innerW) / 2
+                                        readonly property real innerY: (height - innerH) / 2
                                         function reset() {
                                             if (!given) return
                                             x0 = given.x; y0 = given.y; x1 = given.x + given.w; y1 = given.y + given.h
@@ -257,20 +272,20 @@ Rectangle {
                                             if (sy < 0) y0 = Math.max(0, Math.min(py, y1 - least))
                                             if (sy > 0) y1 = Math.min(1, Math.max(py, y0 + least))
                                             if (ratio > 0 && sx !== 0 && sy !== 0) {  // Its proportions kept.
-                                                const h = (x1 - x0) * width / ratio / height
+                                                const h = (x1 - x0) * innerW / ratio / innerH
                                                 if (sy < 0) y0 = Math.max(0, y1 - h); else y1 = Math.min(1, y0 + h)
                                             }
                                         }
-                                        readonly property real edgeL: x0 * width
-                                        readonly property real edgeT: y0 * height
-                                        readonly property real edgeR: x1 * width
-                                        readonly property real edgeB: y1 * height
-                                        // Outside the frame, shaded.
-                                        Rectangle { x: 0; y: 0; width: parent.width; height: cropper.edgeT; color: "#73141412" }
-                                        Rectangle { x: 0; y: cropper.edgeB; width: parent.width; height: parent.height - cropper.edgeB; color: "#73141412" }
-                                        Rectangle { x: 0; y: cropper.edgeT; width: cropper.edgeL; height: cropper.edgeB - cropper.edgeT; color: "#73141412" }
-                                        Rectangle { x: cropper.edgeR; y: cropper.edgeT; width: parent.width - cropper.edgeR
-                                                    height: cropper.edgeB - cropper.edgeT; color: "#73141412" }
+                                        readonly property real edgeL: innerX + x0 * innerW
+                                        readonly property real edgeT: innerY + y0 * innerH
+                                        readonly property real edgeR: innerX + x1 * innerW
+                                        readonly property real edgeB: innerY + y1 * innerH
+                                        // Outside the frame, shaded (the turned photo's corners too).
+                                        Rectangle { x: -2000; y: -2000; width: parent.width + 4000; height: cropper.edgeT + 2000; color: "#8C141412" }
+                                        Rectangle { x: -2000; y: cropper.edgeB; width: parent.width + 4000; height: 2000; color: "#8C141412" }
+                                        Rectangle { x: -2000; y: cropper.edgeT; width: cropper.edgeL + 2000; height: cropper.edgeB - cropper.edgeT; color: "#8C141412" }
+                                        Rectangle { x: cropper.edgeR; y: cropper.edgeT; width: 2000
+                                                    height: cropper.edgeB - cropper.edgeT; color: "#8C141412" }
                                         Rectangle {  // The frame, its thirds.
                                             id: box
                                             x: cropper.edgeL; y: cropper.edgeT
@@ -294,8 +309,8 @@ Rectangle {
                                                 onPositionChanged: (m) => {
                                                     const p = mapToItem(cropper, m.x, m.y)
                                                     const w = cropper.x1 - cropper.x0, h = cropper.y1 - cropper.y0
-                                                    const nx = Math.max(0, Math.min(1 - w, fx + (p.x - from.x) / cropper.width))
-                                                    const ny = Math.max(0, Math.min(1 - h, fy + (p.y - from.y) / cropper.height))
+                                                    const nx = Math.max(0, Math.min(1 - w, fx + (p.x - from.x) / cropper.innerW))
+                                                    const ny = Math.max(0, Math.min(1 - h, fy + (p.y - from.y) / cropper.innerH))
                                                     cropper.x0 = nx; cropper.x1 = nx + w; cropper.y0 = ny; cropper.y1 = ny + h
                                                 }
                                                 onReleased: cropper.commit()
@@ -320,7 +335,8 @@ Rectangle {
                                                                  : (sx === sy ? Qt.SizeFDiagCursor : Qt.SizeBDiagCursor)
                                                     onPositionChanged: (m) => {
                                                         const p = mapToItem(cropper, m.x, m.y)
-                                                        cropper.drag(sx, sy, p.x / cropper.width, p.y / cropper.height)
+                                                        cropper.drag(sx, sy, (p.x - cropper.innerX) / cropper.innerW,
+                                                                     (p.y - cropper.innerY) / cropper.innerH)
                                                     }
                                                     onReleased: cropper.commit()
                                                 }
@@ -350,7 +366,7 @@ Rectangle {
                                             anchors.margins: -6
                                             hoverEnabled: true
                                             cursorShape: Qt.PointingHandCursor
-                                            onClicked: { page.viewer.toggleCheck(f.path); big.forceActiveFocus() }
+                                            onClicked: { big.forceActiveFocus(); page.viewer.toggleCheck(f.path) }
                                         }
                                     }
 
@@ -546,7 +562,7 @@ Rectangle {
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: { page.viewer.showAt(index); big.forceActiveFocus() }
+                            onClicked: { big.forceActiveFocus(); page.viewer.showAt(index) }
                         }
                     }
                 }
@@ -587,9 +603,9 @@ Rectangle {
         property string path
         property int frameWidth: 0
         onClicked: {
+            big.forceActiveFocus()  // First: the verb may change the page under it.
             if (verb.key) page.viewer.trigger(verb.key, path)
             else menu.show(page.viewer.menu(path, frameWidth), bb, true)
-            big.forceActiveFocus()
         }
         width: Math.max(verb.width, 40); height: 38
         hoverEnabled: true
