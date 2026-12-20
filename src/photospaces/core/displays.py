@@ -34,7 +34,11 @@ class Display:
     crops: bool  # Fits the preview into a fixed shape (a band), or shows it whole.
 
 
-DISPLAYS = {"grid": Display("grid", "Grille", uses_preview=True, crops=False)}
+# The page's displays (docs/05, « Accès aux vues », 2026-12-20): the same
+# view, the column and the search kept; chosen at the top right.
+DISPLAYS = {"grid": Display("grid", "Grille", uses_preview=True, crops=False),
+            "large": Display("large", "En grand", uses_preview=True, crops=False),
+            "map": Display("map", "Carte", uses_preview=True, crops=True)}
 
 
 def tile_proportions(element: Element) -> float:

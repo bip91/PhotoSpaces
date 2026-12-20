@@ -1550,3 +1550,35 @@ def test_the_map_shows_the_checked_photos_by_place_warned_first(page):
     page.map.choose(page.map.points[0]["place"])
     assert not page.map.shown and page.currentTab == "photos"
     assert {e.path for e in page.grid.elements} == {e.path for e in elements[:2]}
+
+
+def test_the_page_shows_its_view_as_grid_large_or_map(page):
+    """« Grille | En grand | Carte » (docs/05, « Accès aux vues »): the same view, the
+    column and the search kept; another view or search, the display shown follows."""
+    from photospaces.core import FolderSource, View
+    from photospaces.core.online import OnlineServices, OpenStreetMapTiles
+    page.online.services = OnlineServices([OpenStreetMapTiles()])
+    d = page.display
+    assert [k["label"] for k in d.kinds] == ["Grille", "En grand", "Carte"] and d.kind == "grid"
+    page.grid.set_current(2)
+    chosen = page.grid.elements[2]
+    d.setKind("large")
+    assert d.kind == "large" and page.viewer.presentation.current_element().path == chosen.path
+    folder = page.library.roots[0] / "sub" if (page.library.roots[0] / "sub").is_dir() else page.library.roots[0]
+    page.set_view(View(FolderSource(folder)))  # Another view: seen large in its turn.
+    assert page.viewer.shown and {f["path"] for f in page.viewer.frames} <= {str(e.path) for e in page.grid.elements}
+    d.setKind("map")  # Warned first: still large until then.
+    assert page.asked[-1][1] == "warn" and d.kind == "large"
+    page.questions.answer(page.asked[-1][0], True, "")
+    assert d.kind == "map" and not page.viewer.shown
+    page.set_view(View(FolderSource(page.library.roots[0])))
+    assert page.map.shown and page.map.title == page.view.label  # Followed, not warned again.
+    d.setKind("grid")
+    assert d.kind == "grid" and not page.map.shown and not page.viewer.shown
+
+
+def test_see_offers_the_presentations_on_the_checked_or_the_view(page):
+    items = page.actions.seeMenu()
+    assert [i["text"] for i in items] == ["Diaporama", "Livre"]
+    page.menus.run(items[0]["id"])
+    assert page.slideshow.shown

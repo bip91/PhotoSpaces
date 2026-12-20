@@ -8,7 +8,7 @@ import QtQuick.Layouts
 
 Rectangle {
     id: big
-    color: "#5E5C57"  // The page behind, dimmed.
+    color: colours.dark_bg
     visible: page.viewer.shown
     focus: visible
 
@@ -22,7 +22,7 @@ Rectangle {
         else if (event.key === Qt.Key_Space) v.toggleCurrent()
         else if (event.key === Qt.Key_Delete) v.trashCurrent()
         else if (event.key === Qt.Key_I) v.togglePanel("info")
-        else if (event.key === Qt.Key_Escape) v.close()
+        else if (event.key === Qt.Key_Escape) page.display.setKind("grid")
         else if (event.key === Qt.Key_1) v.setTemplate("one")
         else if (event.key === Qt.Key_2) v.setTemplate("two")
         else if (event.key === Qt.Key_4) v.setTemplate("four")
@@ -33,8 +33,6 @@ Rectangle {
 
     Rectangle {  // The card.
         anchors.fill: parent
-        anchors.margins: 24
-        radius: 12
         color: colours.dark_bg
         clip: true
 
@@ -102,10 +100,6 @@ Rectangle {
                         CardButton { text: "Diaporama"; edgeColour: big.edge
                                      tip: "Ces photos en plein écran, une après l'autre, à partir de la photo courante"
                                      onClicked: page.viewer.slideshow() }
-                        CardButton { text: "Annuler"; edgeColour: big.edge; enabled: page.canUndo; tip: page.undoTip
-                                     onClicked: page.undo() }
-                        CardButton { text: "Fermer"; edgeColour: big.edge; tip: "Revenir aux vignettes (Échap)"
-                                     onClicked: page.viewer.close() }
                     }
                 }
             }

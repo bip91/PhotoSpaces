@@ -157,7 +157,6 @@ Rectangle {
                     MenuPopup { id: placeMenu; menuWidth: 320 }
                 }
                 ActionTool { verb: page.actions.item("locate_proposed"); visible: page.shownKind === "places" && verb.shown }
-                ActionTool { verb: page.actions.item("map"); visible: page.shownKind === "places" && verb.shown }
                 ActionTool { verb: page.actions.item("unlocate"); visible: page.shownKind === "places" && verb.shown }
                 Tool {
                     id: eventTool
@@ -176,7 +175,15 @@ Rectangle {
                 ActionTool { verb: page.actions.item("not_person") }
                 ActionTool { verb: page.actions.item("unidentify") }
                 ActionTool { verb: page.actions.item("face_photo") }
-                ActionTool { verb: page.actions.item("large") }
+                Tool {
+                    id: seeTool
+                    // The presentations: the photos checked, or else those of the view.
+                    visible: page.actions.item("slideshow").shown
+                    text: "Voir ▾"; glyph: "large"
+                    tip: "Présenter les photos cochées, ou toutes celles de la vue : diaporama, livre"
+                    onClicked: seeMenu.show(page.actions.seeMenu(), seeTool, true)
+                    MenuPopup { id: seeMenu }
+                }
                 ActionTool { verb: page.actions.item("rate") }
                 Tool {
                     id: albumTool

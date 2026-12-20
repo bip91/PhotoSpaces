@@ -90,9 +90,11 @@ ApplicationWindow {
                 Layout.preferredWidth: 264
                 Layout.fillHeight: true
             }
+            Item {  // The page's displays, in the same place: « Grille | En grand | Carte ».
+            Layout.fillWidth: true
+            Layout.fillHeight: true
             StackLayout {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
+                anchors.fill: parent
                 currentIndex: page.screen === "empty" ? 0 : (page.screen === "nothing" ? 1 : 2)
                 Item {  // No folder yet.
                     ColumnLayout {
@@ -124,6 +126,16 @@ ApplicationWindow {
                     }
                 }
                 PhotoGrid { id: grid }
+            }
+            BigView {  // « En grand »: the same view, a photo or a few at a time.
+                id: bigView
+                anchors.fill: parent
+                onVisibleChanged: visible ? forceActiveFocus() : grid.forceActiveFocus()
+            }
+            MapView {  // « Carte »: the same view, by its places.
+                anchors.fill: parent
+                onVisibleChanged: visible ? forceActiveFocus() : grid.forceActiveFocus()
+            }
             }
         }
 
@@ -159,24 +171,13 @@ ApplicationWindow {
         onChosen: (i) => { bottom.actionInput.text = page.suggestions.choose(i) }
     }
 
-    // -- seeing large: over everything, in this window -------------------------
-    BigView {
-        id: bigView
-        anchors.fill: parent
-        z: 20
-        onVisibleChanged: visible ? forceActiveFocus() : grid.forceActiveFocus()
-    }
+    // -- the book: over everything, in this window --------------------------------
     Book {  // « Livre »: the same dark card, pages side by side.
         anchors.fill: parent
         z: 21
         onVisibleChanged: visible ? forceActiveFocus() : grid.forceActiveFocus()
     }
 
-    MapView {  // « Carte »: the same place over the page, in the page's charter.
-        anchors.fill: parent
-        z: 22
-        onVisibleChanged: visible ? forceActiveFocus() : grid.forceActiveFocus()
-    }
 
     // -- the slideshow: a window of its own, full screen --------------------------
     Slideshow { }

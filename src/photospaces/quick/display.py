@@ -111,4 +111,11 @@ class Display(QObject):
 
     @Property(str, notify=changed)
     def kind(self) -> str:
-        return "grid"
+        page = self.parent()
+        return page.display_kind if page is not None and hasattr(page, "display_kind") else "grid"
+
+    @Slot(str)
+    def setKind(self, key: str) -> None:
+        page = self.parent()
+        if key in DISPLAYS and page is not None:
+            page.show_as(key)

@@ -68,17 +68,33 @@ RowLayout {
         MenuPopup { id: groupMenu; menuWidth: 220 }
     }
 
-    // The kind of display: grid, band, list… when there is a choice.
-    Row {
+    // The page's displays: « Grille | En grand | Carte », the same view.
+    Rectangle {
         visible: page.display.kinds.length > 1
         Layout.leftMargin: 8
-        spacing: 0
-        Repeater {
-            model: page.display.kinds
-            delegate: Btn {
-                small: true
-                text: modelData.label
-                primary: modelData.key === page.display.kind
+        implicitWidth: kindRow.width + 2; implicitHeight: 34
+        radius: 8; color: "transparent"; border.color: colours.border
+        clip: true
+        Row {
+            id: kindRow
+            x: 1; y: 1
+            Repeater {
+                model: page.display.kinds
+                delegate: AbstractButton {
+                    readonly property bool chosen: modelData.key === page.display.kind
+                    width: label.implicitWidth + 24; height: 32
+                    focusPolicy: Qt.NoFocus
+                    hoverEnabled: true
+                    background: Rectangle { color: chosen ? colours.accent : (parent.hovered ? colours.accent_light : "transparent") }
+                    contentItem: Txt {
+                        id: label
+                        text: modelData.label
+                        horizontalAlignment: Text.AlignHCenter
+                        color: chosen ? "white" : colours.text
+                        font.weight: chosen ? Font.Bold : Font.Normal
+                    }
+                    onClicked: page.display.setKind(modelData.key)
+                }
             }
         }
     }

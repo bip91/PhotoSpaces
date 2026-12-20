@@ -128,6 +128,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--speed", type=int, default=2500, help="px/s while benching")
     parser.add_argument("--shot", type=Path, help="save a picture of the window and quit")
     parser.add_argument("--tab", choices=("photos", "tags"), default="photos", help="the tab shown first")
+    parser.add_argument("--display", choices=("grid", "large", "map"), default="grid",
+                        help="open on this display of the page")
     parser.add_argument("--kind", choices=("people", "things", "places", "events", "data"), default="people",
                         help="the kind of tag the tab « Étiquettes » shows first")
     args = parser.parse_args(argv)
@@ -219,6 +221,8 @@ def main(argv: list[str] | None = None) -> int:
     timings[f"bibliothèque ({len(library.elements())} éléments, ms)"] = (time.perf_counter() - t) * 1000
 
     page.set_tag_kind(args.kind)
+    if args.display != "grid":
+        QTimer.singleShot(800, lambda: page.show_as(args.display))
     page.setTab(args.tab)
     engine = load(page, keys, cache, bool(args.synthetic))
     if not engine.rootObjects():
