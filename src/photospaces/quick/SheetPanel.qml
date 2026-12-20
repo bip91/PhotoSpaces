@@ -19,32 +19,6 @@ Rectangle {
         anchors.leftMargin: 1
         spacing: 0
 
-        // -- in the big view: « Fiche | Retouche » -------------------------------------
-        RowLayout {
-            visible: page.display.kind === "large"
-            Layout.fillWidth: true
-            Layout.leftMargin: 18; Layout.rightMargin: 18; Layout.topMargin: 14
-            spacing: 6
-            Repeater {
-                model: [{key: "facts", label: "Fiche", tip: "Ce qu'est la photo (touche I)"},
-                        {key: "retouch", label: "Retouche", tip: "Retoucher la photo ; l'original n'est jamais modifié (touche R)"}]
-                AbstractButton {
-                    id: tab
-                    readonly property bool on: page.sheet.mode === modelData.key
-                    Layout.fillWidth: true
-                    implicitHeight: 34
-                    focusPolicy: Qt.NoFocus
-                    hoverEnabled: true
-                    ToolTip.visible: hovered; ToolTip.text: modelData.tip; ToolTip.delay: 600
-                    background: Rectangle { radius: 8; color: tab.on ? colours.accent_light : colours.panel
-                                            border.color: tab.on ? colours.accent : colours.border }
-                    contentItem: Txt { text: modelData.label; horizontalAlignment: Text.AlignHCenter
-                                       color: tab.on ? colours.accent_dark : colours.muted; font.weight: Font.DemiBold }
-                    onClicked: modelData.key === "retouch" ? page.retouch.open() : page.sheet.setMode("facts")
-                }
-            }
-        }
-
         // -- its head: which photo; the other checked photos, mentioned -----------
         Column {
             Layout.fillWidth: true

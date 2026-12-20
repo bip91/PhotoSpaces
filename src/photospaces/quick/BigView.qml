@@ -49,52 +49,19 @@ Rectangle {
                 Txt { text: page.viewer.title; font.weight: Font.Bold }
                 Txt { text: page.viewer.where; color: colours.muted; Layout.fillWidth: true }
                 Txt { text: "Afficher"; color: colours.muted; visible: !page.retouch.shown }
-                Rectangle {  // 1 · 2 · 4, side by side (retouching: one photo).
+                Segmented {  // 1 · 2 · 4, side by side (retouching: one photo).
                     visible: !page.retouch.shown
-                    implicitWidth: choices.width + 2; implicitHeight: 34
-                    radius: 8; color: colours.panel
-                    border.color: colours.border_strong
-                    clip: true
-                    Row {
-                        id: choices
-                        x: 1; y: 1
-                        Repeater {
-                            model: page.viewer.templates
-                            AbstractButton {
-                                width: 42; height: 32
-                                focusPolicy: Qt.NoFocus
-                                hoverEnabled: true
-                                readonly property bool chosen: modelData.key === page.viewer.template
-                                ToolTip.visible: hovered
-                                ToolTip.text: modelData.label === "1" ? "Une photo à la fois (1)"
-                                              : modelData.label + " photos à la fois (" + modelData.label + ")"
-                                ToolTip.delay: 600
-                                background: Rectangle { color: parent.chosen ? colours.accent_light : "transparent" }
-                                contentItem: Txt {
-                                    text: modelData.label
-                                    horizontalAlignment: Text.AlignHCenter
-                                    color: parent.chosen ? colours.accent_dark : colours.muted
-                                    font.weight: Font.DemiBold
-                                }
-                                onClicked: page.viewer.setTemplate(modelData.key)
-                            }
-                        }
-                    }
+                    itemWidth: 42
+                    choices: page.viewer.templates.map(t => ({key: t.key, label: t.label,
+                        tip: t.label === "1" ? "Une photo à la fois (1)" : t.label + " photos à la fois (" + t.label + ")"}))
+                    current: page.viewer.template
+                    onPicked: (key) => page.viewer.setTemplate(key)
                 }
-                Btn {
-                    visible: !page.retouch.shown  // Retouching: the panel's tabs say it.
-                    text: "Fiche"
-                    small: true
-                    primary: page.sheet.shown
-                    tip: "Ce qu'est la photo courante : quand, où, qui, quoi ; à écrire ici (touche I)"
-                    onClicked: page.sheet.toggle()
-                }
-                Btn {
-                    visible: !page.retouch.shown
-                    text: "Retoucher"
-                    small: true
-                    tip: "Retoucher la photo courante (touche R)"
-                    onClicked: page.viewer.editCurrent()
+                Segmented {  // The panel on the right; the lit choice closes it.
+                    choices: [{key: "facts", label: "Fiche", tip: "Ce qu'est la photo courante : quand, où, qui, quoi ; à écrire ici (touche I)"},
+                              {key: "retouch", label: "Retouche", tip: "Retoucher la photo courante ; l'original n'est jamais modifié (touche R)"}]
+                    current: page.sheet.panel
+                    onPicked: (key) => page.sheet.choose(key)
                 }
                 Btn {  // Held: the original.
                     visible: page.retouch.shown

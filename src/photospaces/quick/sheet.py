@@ -80,6 +80,21 @@ class Sheet(QObject):
             self.page.retouch.refresh()
             self.page.viewer.marks_changed()  # The frame: uncropped while retouching.
 
+    @Property(str, notify=changed)
+    def panel(self) -> str:
+        """Which choice of « Fiche | Retouche » is lit: none when the panel is hidden."""
+        return self.mode if self.shown else ""
+
+    @Slot(str)
+    def choose(self, mode: str) -> None:
+        """« Fiche | Retouche » in the big view's head: the lit choice closes the panel."""
+        if self.shown and self.mode == mode:
+            self.toggle()
+        elif mode == "retouch":
+            self.page.retouch.open()
+        else:
+            self.show_mode("facts")
+
     def show_mode(self, mode: str) -> None:
         """Shown, on that tab (« Retoucher »)."""
         if not self.shown:
