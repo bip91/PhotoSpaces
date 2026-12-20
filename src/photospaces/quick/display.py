@@ -103,11 +103,18 @@ class Display(QObject):
             self.rowsChanged.emit()
         self.changed.emit()
 
-    @Property("QVariantList", constant=True)
+    @Property("QVariantList", notify=changed)
     def kinds(self):
         """The kinds of display there are (core/displays.DISPLAYS): the choice
-        shows only when there is more than one."""
-        return [{"key": d.key, "label": d.label} for d in DISPLAYS.values()]
+        shows only when there is more than one; one that cannot show now is
+        greyed, with its reason."""
+        page = self.parent()
+        why = page.display_refused if page is not None and hasattr(page, "display_refused") else (lambda k: "")
+        kinds = []
+        for d in DISPLAYS.values():
+            reason = why(d.key)
+            kinds.append({"key": d.key, "label": d.label, "enabled": not reason, "tip": reason})
+        return kinds
 
     @Property(str, notify=changed)
     def kind(self) -> str:

@@ -38,7 +38,6 @@ class Sheet(QObject):
         self._infos: dict[Path, object] = {}
         self._file_open = False
         self._faces: list = []  # The faces shown, by their place in the section.
-        self._mode = "facts"  # Large: « Fiche » or « Retouche » (quick/retouch.py).
         # A gesture sends several signals: worked out once, said once a turn (as quick/checks).
         self._sections: list | None = None
         self._soon = QTimer(self)
@@ -66,40 +65,6 @@ class Sheet(QObject):
         if kind in SHOWN_AT_FIRST:
             self.settings.setValue(f"sheet/{kind}", not self.shown)
             self._now()
-
-    @Property(str, notify=changed)
-    def mode(self) -> str:
-        """« facts » (the sheet) or « retouch » (its other tab, in the big view only)."""
-        return self._mode if self._display() == "large" else "facts"
-
-    @Slot(str)
-    def setMode(self, mode: str) -> None:
-        if mode in ("facts", "retouch") and mode != self._mode:
-            self._mode = mode
-            self._now()
-            self.page.retouch.refresh()
-            self.page.viewer.marks_changed()  # The frame: uncropped while retouching.
-
-    @Property(str, notify=changed)
-    def panel(self) -> str:
-        """Which choice of « Fiche | Retouche » is lit: none when the panel is hidden."""
-        return self.mode if self.shown else ""
-
-    @Slot(str)
-    def choose(self, mode: str) -> None:
-        """« Fiche | Retouche » in the big view's head: the lit choice closes the panel."""
-        if self.shown and self.mode == mode:
-            self.toggle()
-        elif mode == "retouch":
-            self.page.retouch.open()
-        else:
-            self.show_mode("facts")
-
-    def show_mode(self, mode: str) -> None:
-        """Shown, on that tab (« Retoucher »)."""
-        if not self.shown:
-            self.toggle()
-        self.setMode(mode)
 
     def refresh(self) -> None:
         """Something changed: worked out again when read, said on the next turn."""

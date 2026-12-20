@@ -26,6 +26,7 @@ Rectangle {
             AbstractButton {
                 id: choice
                 readonly property bool lit: modelData.key === seg.current
+                readonly property bool allowed: modelData.enabled !== false  // Else greyed, its reason on hover.
                 width: seg.itemWidth > 0 ? seg.itemWidth : word.implicitWidth + 26
                 height: 32
                 focusPolicy: Qt.NoFocus
@@ -34,7 +35,7 @@ Rectangle {
                 ToolTip.text: modelData.tip || ""
                 ToolTip.delay: 600
                 background: Rectangle {
-                    color: choice.lit ? colours.accent_light : (choice.hovered ? "#F0EEE9" : "transparent")
+                    color: choice.lit ? colours.accent_light : (choice.hovered && choice.allowed ? "#F0EEE9" : "transparent")
                     Rectangle {  // A thin rule between two choices.
                         visible: index > 0
                         width: 1; height: parent.height
@@ -45,10 +46,11 @@ Rectangle {
                     id: word
                     text: modelData.label
                     horizontalAlignment: Text.AlignHCenter
-                    color: choice.lit ? colours.accent_dark : colours.text
+                    color: choice.lit ? colours.accent_dark : (choice.allowed ? colours.text : colours.muted)
+                    opacity: choice.allowed ? 1 : 0.6
                     font.weight: choice.lit ? Font.DemiBold : Font.Normal
                 }
-                onClicked: seg.picked(modelData.key)
+                onClicked: if (allowed) seg.picked(modelData.key)
             }
         }
     }

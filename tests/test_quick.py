@@ -352,7 +352,7 @@ def test_the_qml_page_loads_without_a_warning(page, tmp_path):
         page.retouch.setRatio("4x3")
         for _ in range(20):
             app.processEvents()
-        page.sheet.setMode("facts")
+        page.display.setKind("large")
         page.viewer.slideshow()  # Full screen, its own window.
         for _ in range(20):
             app.processEvents()
@@ -445,7 +445,7 @@ def test_retouching_is_the_big_views_panel_one_step_each(page):
     assert page.viewer.shown and page.big_view is None  # In this window, no other.
     page.viewer.editCurrent()
     r, path = page.retouch, page.grid.elements[2].path
-    assert r.shown and page.viewer.template == "one" and page.sheet.mode == "retouch"
+    assert r.shown and page.viewer.template == "one" and page.display_kind == "retouch"
     r.turn(1)
     r.adjust("light", 12)
     r.straighten(2.5)
@@ -467,8 +467,39 @@ def test_retouching_is_the_big_views_panel_one_step_each(page):
     assert not page.library.edits.get(path)
     page.undo()
     assert page.library.edits.get(path)
-    page.sheet.setMode("facts")
+    page.display.setKind("large")
     assert not r.shown and page.viewer.frames[0]["crop"] is None
+
+
+def test_retouche_is_a_display_greyed_on_the_map(page):
+    """« Grille | En grand | Carte | Retouche » (decided 2026-12-20): from the grid,
+    the current photo alone, its tools on the right (not the sheet); Échap goes
+    back where it came from, « En grand » to the big view as it was; greyed on
+    the map, which has no current photo."""
+    kinds = {k["key"]: k for k in page.display.kinds}
+    assert kinds["retouch"]["label"] == "Retouche" and kinds["retouch"]["enabled"]
+    page.grid.set_current(2)
+    page.display.setKind("retouch")
+    assert page.display_kind == "retouch" and page.retouch.shown and not page.sheet.shown
+    assert page.retouch.path() == page.grid.elements[2].path
+    assert page.retouch.title == page.grid.elements[2].name
+    page.retouch.leave()  # Échap: back to the grid.
+    assert page.display_kind == "grid" and not page.retouch.shown
+    page.open_large(page.grid.elements[1].path)
+    page.viewer.setTemplate("four")
+    page.display.setKind("retouch")
+    assert page.viewer.template == "one"
+    page.display.setKind("large")
+    assert page.display_kind == "large" and page.viewer.template == "four" and page.sheet.shown
+    page.display.setKind("retouch")
+    page.display.setKind("grid")
+    assert page.display_kind == "grid" and not page.retouch.on
+    page._map.show([page.grid.elements[0].path], "Toutes")
+    assert page.display_kind == "map"
+    kinds = {k["key"]: k for k in page.display.kinds}
+    assert not kinds["retouch"]["enabled"] and "carte" in kinds["retouch"]["tip"]
+    page.display.setKind("retouch")
+    assert page.display_kind == "map"
 
 
 def test_the_same_retouching_on_the_other_checked_photos(page):
@@ -733,16 +764,6 @@ def test_the_sheet_says_the_current_photos_facts_in_the_grid_and_large(page):
     assert sheet.shown and sheet.title == page.grid.elements[3].name  # … open large.
     page.viewer.next()
     assert sheet.title == page.grid.elements[4].name
-    # « Fiche | Retouche » in the head: one lit; the lit one closes the panel.
-    assert sheet.panel == "facts"
-    sheet.choose("retouch")
-    assert sheet.panel == "retouch" and page.retouch.shown
-    sheet.choose("facts")
-    assert sheet.panel == "facts" and not page.retouch.shown
-    sheet.choose("facts")
-    assert sheet.panel == "" and not sheet.shown
-    sheet.choose("facts")
-    assert sheet.panel == "facts"
 
 
 def test_the_sheet_writes_on_its_photo_alone(page):
@@ -1669,7 +1690,7 @@ def test_the_page_shows_its_view_as_grid_large_or_map(page):
     from photospaces.core.online import OnlineServices, OpenStreetMapTiles
     page.online.services = OnlineServices([OpenStreetMapTiles()])
     d = page.display
-    assert [k["label"] for k in d.kinds] == ["Grille", "En grand", "Carte"] and d.kind == "grid"
+    assert [k["label"] for k in d.kinds] == ["Grille", "En grand", "Carte", "Retouche"] and d.kind == "grid"
     page.grid.set_current(2)
     chosen = page.grid.elements[2]
     d.setKind("large")
