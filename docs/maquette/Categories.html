@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Photothèque — catégories des objets, colonne en arbre (maquette, à valider)</title>
+<style>
+  body { margin: 0; padding: 32px; background: #DAD8D2; font-family: Inter, system-ui, sans-serif; color: #1C1C1A; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  .lead { max-width: 1440px; font-size: 15px; color: #3C3C38; margin: 0 0 28px; line-height: 1.5; }
+  h2 { font-size: 18px; margin: 40px 0 10px; }
+  .screen { width: 1440px; height: 820px; box-sizing: border-box; display: flex; flex-direction: column;
+            background: #F6F5F2; font-size: 14px; border-radius: 10px; overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,.18); position: relative; }
+  .band { height: 60px; flex-shrink: 0; display: flex; align-items: center; gap: 16px; padding: 0 20px;
+          background: #FFF; border-bottom: 1px solid #E2E0DA; }
+  .tabs { display: flex; width: 230px; gap: 4px; }
+  .tab { padding: 7px 14px; border-radius: 8px; font-weight: 600; font-size: 15px; color: #5F5F5A; }
+  .tab.on { background: #E6EDFB; color: #1A3F8F; }
+  .search { flex: 1; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px;
+            border: 1px solid #C9C6BE; border-radius: 10px; background: #FFF; color: #5F5F5A; }
+  .chip { display: inline-flex; gap: 6px; padding: 4px 10px; border-radius: 999px; background: #E6EDFB;
+          color: #1A3F8F; font-weight: 500; white-space: nowrap; }
+  .btn { height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid #C9C6BE; background: #FFF;
+         font: inherit; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .btn.primary { background: #2457C5; border-color: #2457C5; color: #FFF; font-weight: 600; }
+  .body { flex: 1; display: flex; min-height: 0; }
+  .column { width: 264px; flex-shrink: 0; background: #FBFAF8; border-right: 1px solid #E2E0DA; padding: 12px;
+            box-sizing: border-box; display: flex; flex-direction: column; }
+  .section { font-size: 11px; font-weight: 700; letter-spacing: .08em; color: #5F5F5A; margin: 14px 8px 4px; }
+  .line { height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: 8px; }
+  .line .n { margin-left: auto; color: #5F5F5A; font-size: 12px; }
+  .line.on { background: #E6EDFB; color: #1A3F8F; font-weight: 600; }
+  .line .dot { width: 18px; height: 18px; border-radius: 50%; flex-shrink: 0; }
+  .grid { flex: 1; padding: 16px 20px; overflow: hidden; }
+  .group { background: #FFF; border: 1px solid #E2E0DA; border-radius: 10px; height: 48px; display: flex;
+           align-items: center; gap: 10px; padding: 0 14px; margin-bottom: 12px; }
+  .group b { font-size: 15px; }
+  .group .sub { color: #5F5F5A; }
+  .group .maybe { color: #1A3F8F; background: #E6EDFB; border-radius: 999px; padding: 2px 10px; font-weight: 600; }
+  .group .btn { margin-left: auto; height: 30px; }
+  .tiles { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+  .tile { width: 112px; height: 112px; border-radius: 10px; position: relative; overflow: hidden; }
+  .tile svg { position: absolute; inset: 0; }
+  .tile .pastille { position: absolute; top: 7px; right: 7px; width: 22px; height: 22px; border-radius: 50%;
+                    border: 2px solid #FFF; background: rgba(0,0,0,.18); box-sizing: border-box; }
+  .tile.checked .pastille { background: #2457C5; }
+  .tile.checked .pastille::after { content: "✓"; color: #FFF; font-size: 13px; position: absolute; left: 4px; top: 0; }
+  .tile.checked { outline: 3px solid #2457C5; outline-offset: -3px; }
+  .tile.current .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 34px; background: rgba(20,20,18,.55);
+                       display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 0 8px; color: #FFF; font-size: 16px; }
+  .photo { height: 150px; border-radius: 6px; }
+  .bottom { height: 116px; flex-shrink: 0; display: flex; background: #FFF; border-top: 1px solid #E2E0DA; }
+  .checks { width: 380px; padding: 12px 20px; box-sizing: border-box; border-right: 1px solid #E2E0DA; }
+  .checks b { font-size: 15px; }
+  .checks .tools { display: flex; gap: 18px; white-space: nowrap; margin-top: 12px; color: #1C1C1A; }
+  .act { flex: 1; padding: 10px 16px; display: flex; flex-direction: column; gap: 8px; position: relative; }
+  .que { height: 36px; flex-shrink: 0; border: 1px solid #C9C6BE; border-radius: 8px; display: flex; align-items: center;
+         padding: 0 12px; gap: 8px; color: #5F5F5A; background: #F6F5F2; }
+  .que.typing { border: 2px solid #2457C5; background: #FFF; color: #1C1C1A; }
+  .buttons { display: flex; gap: 26px; align-items: flex-end; }
+  .ab { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 13px; }
+  .ab i { font-style: normal; font-size: 18px; }
+  .ab.off { color: #B5B2AA; }
+  .popup { position: absolute; left: 16px; bottom: 112px; width: 470px; background: #FFF; border: 1px solid #C9C6BE;
+           border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.16); padding: 8px; }
+  .popup div { padding: 8px 10px; border-radius: 6px; }
+  .popup .hl { background: #E6EDFB; color: #1A3F8F; font-weight: 600; }
+  .popup .muted { color: #5F5F5A; font-size: 12px; }
+  .note { position: absolute; width: 28px; height: 28px; border-radius: 50%; background: #E0522D; color: #FFF;
+          font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 15px;
+          box-shadow: 0 2px 6px rgba(0,0,0,.3); z-index: 9; }
+  .legend { max-width: 1440px; margin: 14px 0 0; padding: 0; list-style: none; font-size: 15px; line-height: 1.55; }
+  .legend li { display: flex; gap: 10px; margin-bottom: 6px; }
+  .legend b.k { flex-shrink: 0; width: 24px; height: 24px; border-radius: 50%; background: #E0522D; color: #FFF;
+                display: inline-flex; align-items: center; justify-content: center; font-size: 13px; }
+  .progress { height: 30px; background: #E6EDFB; display: flex; align-items: center; gap: 14px; padding: 0 22px;
+              color: #5F5F5A; font-size: 13px; }
+  .progress .track { flex: 1; height: 6px; background: #C9D6F2; border-radius: 3px; }
+  .progress .fill { width: 62%; height: 6px; background: #2457C5; border-radius: 3px; }
+  .line .tw { width: 12px; color: #5F5F5A; font-size: 11px; flex-shrink: 0; }
+  .line.on .tw { color: #1A3F8F; }
+  .line .more { margin-left: 6px; width: 24px; height: 24px; border-radius: 6px; display: inline-flex;
+                align-items: center; justify-content: center; background: #FFF; border: 1px solid #C9D6F2; font-weight: 700; }
+  .line.also { color: #3C3C38; }
+  .line.also::after { content: ""; }
+  .menu { position: absolute; width: 250px; background: #FFF; border: 1px solid #C9C6BE; border-radius: 10px;
+          box-shadow: 0 8px 24px rgba(0,0,0,.16); padding: 6px; z-index: 8; font-size: 14px; }
+  .menu div { padding: 7px 10px; border-radius: 6px; }
+  .menu .hl { background: #E6EDFB; color: #1A3F8F; font-weight: 600; }
+  .menu .muted { color: #8A877F; font-size: 12px; }
+  .menu hr { border: 0; border-top: 1px solid #E2E0DA; margin: 4px 0; }
+  .soon { border: 2px dashed #E0522D !important; }
+</style>
+</head>
+<body>
+<h1>Catégories des objets : la colonne en arbre, maquette à valider</h1>
+<p class="lead">Onglet « Étiquettes », type « Objets ». Les catégories du reconnaisseur sont rangées en arbre (docs/05, A16, « Les catégories des objets ») :
+une douzaine de racines, trois niveaux au plus. La page garde son squelette, ses gestes et sa barre du bas ; seule la colonne devient un arbre.
+Les photos sont figurées par des blocs de couleur ; les comptes sont ceux de l'essai sur ~/Images.</p>
+
+<!-- ============================== 1. À l'ouverture ============================== -->
+<h2>1. À l'ouverture : les racines seules, fermées</h2>
+<div class="screen">
+  <div class="band">
+    <div class="tabs"><span class="tab">Photos</span><span class="tab on">Étiquettes</span></div>
+    <div class="search"><span class="chip">Objets : à confirmer ×</span><span>Chercher : 2024, oiseau, église…</span></div>
+    <button class="btn">Annuler</button><button class="btn">A−</button><button class="btn">A+</button>
+  </div>
+  <div class="body">
+    <div class="column">
+      <button class="btn" style="justify-content:space-between">Type : Objets <span>▾</span></button>
+      <div class="line on" style="margin-top:10px">À confirmer<span class="n">2 045</span></div>
+      <div class="section">CATÉGORIES</div>
+      <div class="line"><span class="tw">▸</span>Paysages<span class="n">598</span></div>
+      <div class="line"><span class="tw">▸</span>Constructions<span class="n">503</span></div>
+      <div class="line"><span class="tw">▸</span>Animaux<span class="n">254</span></div>
+      <div class="line"><span class="tw">▸</span>Vêtements<span class="n">192</span></div>
+      <div class="line"><span class="tw">▸</span>Objets<span class="n">168</span></div>
+      <div class="line"><span class="tw"></span>Captures d'écran<span class="n">160</span></div>
+      <div class="line"><span class="tw">▸</span>Loisirs<span class="n">70</span></div>
+      <div class="line"><span class="tw">▸</span>Transports<span class="n">67</span></div>
+      <div class="line"><span class="tw">▸</span>Nourriture<span class="n">33</span></div>
+      <div class="line"><span class="tw">▸</span>Maison<span class="n">22</span></div>
+      <div class="line"><span class="tw"></span>Champignons<span class="n">13</span></div>
+      <div style="flex:1"></div>
+      <button class="btn" style="justify-content:center">Reconnaître les objets…</button>
+    </div>
+    <div class="grid">
+      <div class="group" style="border-style:dashed"><b>Peut-être : Rivages</b><span class="sub">480 photos</span><button class="btn">Tout cocher</button></div>
+      <div class="tiles" id="g1"></div>
+      <div class="group" style="border-style:dashed"><b>Peut-être : Constructions</b><span class="sub">271 photos</span><button class="btn">Tout cocher</button></div>
+      <div class="tiles" id="g2"></div>
+    </div>
+  </div>
+  <div class="bottom">
+    <div class="checks"><b>0 photo cochée</b><div class="tools"><span>☑ Tout cocher</span><span>◩ Inverser</span><span style="color:#B5B2AA">☐ Tout décocher</span></div></div>
+    <div class="act"><div class="que">› Que faire ? Tapez : c'est, pas…</div>
+      <div class="buttons"><span class="ab off"><i>✓</i>C'est ▾</span><span class="ab off"><i>✕</i>Pas cela</span><span class="ab off"><i>⛶</i>En grand</span><span class="ab"><i>…</i>Autres ▾</span></div></div>
+  </div>
+  <span class="note" style="left:238px;top:148px">1</span>
+  <span class="note" style="left:238px;top:500px">2</span>
+  <span class="note" style="left:540px;top:74px">3</span>
+</div>
+<ul class="legend">
+  <li><b class="k">1</b><span><b>Seules les racines</b>, fermées à chaque ouverture (rien n'est gardé d'une fois sur l'autre). Le compte est celui de toutes les photos de la branche, sous-catégories comprises, proposées ou confirmées : rien n'est caché, seulement replié.</span></li>
+  <li><b class="k">2</b><span><b>Une racine sans sous-catégorie n'a pas de ▸</b> (Captures d'écran, Champignons). Une branche sans photo n'apparaît pas : pas de « Motos 0 ».</span></li>
+  <li><b class="k">3</b><span><b>« À confirmer »</b> : chaque photo sous la catégorie la plus fine que le modèle propose avec assez de certitude, un groupe par catégorie, le plus grand d'abord (comme aujourd'hui).</span></li>
+</ul>
+
+<!-- ============================== 2. Une catégorie profonde ============================== -->
+<h2>2. Un clic sur « Animaux », puis sur « Oiseaux » : ses photos, ses parents ouverts</h2>
+<div class="screen">
+  <div class="band">
+    <div class="tabs"><span class="tab">Photos</span><span class="tab on">Étiquettes</span></div>
+    <div class="search"><span class="chip">Objet : Oiseaux ×</span><span>Chercher : 2024, mésange…</span></div>
+    <button class="btn">Annuler</button><button class="btn">A−</button><button class="btn">A+</button>
+  </div>
+  <div class="body">
+    <div class="column">
+      <button class="btn" style="justify-content:space-between">Type : Objets <span>▾</span></button>
+      <div class="line" style="margin-top:10px">À confirmer<span class="n">2 045</span></div>
+      <div class="section">CATÉGORIES</div>
+      <div class="line"><span class="tw">▸</span>Paysages<span class="n">598</span></div>
+      <div class="line"><span class="tw">▸</span>Constructions<span class="n">503</span></div>
+      <div class="line"><span class="tw">▾</span>Animaux<span class="n">254</span></div>
+      <div class="line on" style="padding-left:26px"><span class="tw">▾</span>Oiseaux<span class="n">126</span><span class="more soon">…</span></div>
+      <div class="line" style="padding-left:44px"><span class="tw"></span>Passereaux<span class="n">60</span></div>
+      <div class="line" style="padding-left:44px"><span class="tw"></span>Oiseaux d'eau<span class="n">32</span></div>
+      <div class="line" style="padding-left:26px"><span class="tw">▸</span>Mammifères<span class="n">57</span></div>
+      <div class="line" style="padding-left:26px"><span class="tw">▸</span>Animaux domestiques<span class="n">13</span></div>
+      <div class="line" style="padding-left:26px"><span class="tw"></span>Insectes<span class="n">26</span></div>
+      <div class="line"><span class="tw">▸</span>Vêtements<span class="n">192</span></div>
+      <div class="line" style="color:#5F5F5A">… 7 autres racines</div>
+      <div style="flex:1"></div>
+      <button class="btn" style="justify-content:center">Reconnaître les objets…</button>
+    </div>
+    <div class="grid">
+      <div class="group"><b>Passereaux</b><span class="sub">8 photos confirmées</span><button class="btn">Tout cocher</button></div>
+      <div class="tiles" id="g3"></div>
+      <div class="group" style="border-style:dashed"><b>Peut-être : Passereaux</b><span class="sub">52 photos à confirmer</span><button class="btn">Tout cocher</button></div>
+      <div class="tiles" id="g4"></div>
+    </div>
+  </div>
+  <div class="bottom">
+    <div class="checks"><b>6 photos cochées</b><div class="tools"><span>☑ Tout cocher</span><span>◩ Inverser</span><span>☐ Tout décocher</span></div></div>
+    <div class="act">
+      <div class="menu" style="left:16px;bottom:112px;width:330px">
+        <div class="muted">C'EST…</div>
+        <div class="hl">Passereaux</div>
+        <div>Oiseaux d'eau</div>
+        <div>Oiseaux (sans préciser)</div>
+        <hr>
+        <div class="muted">PLUS PRÉCIS, SOUS PASSEREAUX</div>
+        <div>Mésange bleue <span class="muted" style="float:right">3 photos</span></div>
+        <div>Nouvelle catégorie sous Passereaux…</div>
+        <hr>
+        <div>Autre catégorie…</div>
+      </div>
+      <div class="que">› Que faire ? Tapez : c'est mésange…</div>
+      <div class="buttons"><span class="ab"><i>✓</i>C'est ▾</span><span class="ab"><i>✕</i>Pas cela</span><span class="ab"><i>⛶</i>En grand</span><span class="ab"><i>…</i>Autres ▾</span></div></div>
+  </div>
+  <span class="note" style="left:238px;top:206px">4</span>
+  <span class="note" style="left:272px;top:282px">5</span>
+  <span class="note" style="left:860px;top:96px">6</span>
+  <span class="note" style="left:360px;top:420px">7</span>
+</div>
+<ul class="legend">
+  <li><b class="k">4</b><span><b>Un seul geste</b> : un clic sur une ligne montre ses photos et ouvre ses sous-catégories, sans petit triangle à viser ; un second clic sur la ligne ouverte la referme. La catégorie montrée a ses parents ouverts : on voit où l'on est.</span></li>
+  <li><b class="k">5</b><span><b>À prévoir, pas maintenant</b> : la ligne choisie montre son « … », qui ouvre le menu de la catégorie (voir 3). Le clic droit ouvrira le même menu, mais jamais seul.</span></li>
+  <li><b class="k">6</b><span><b>Les photos de la catégorie</b>, une catégorie fine après l'autre (Passereaux, Oiseaux d'eau, puis « Oiseaux » sans plus de précision) ; pour chacune, les confirmées puis « Peut-être : … ».</span></li>
+  <li><b class="k">7</b><span><b>« C'est ▾ » suit l'arbre</b> : la catégorie montrée et ses voisines d'abord, puis plus précis (les catégories que la personne a créées dessous, « Nouvelle catégorie sous Passereaux… »), puis « Autre catégorie… ». « Que faire ? » complète : « c'est més » trouve « Mésange bleue ». Un pas d'annulation.</span></li>
+</ul>
+
+<!-- ============================== 3. Deux parents, et le menu à venir ============================== -->
+<h2>3. Une catégorie à deux parents ; le menu de la ligne (à venir)</h2>
+<div class="screen">
+  <div class="band">
+    <div class="tabs"><span class="tab">Photos</span><span class="tab on">Étiquettes</span></div>
+    <div class="search"><span class="chip">Objet : Chiens ×</span><span>Chercher : 2024, anniv…</span></div>
+    <button class="btn">Annuler</button><button class="btn">A−</button><button class="btn">A+</button>
+  </div>
+  <div class="body">
+    <div class="column">
+      <button class="btn" style="justify-content:space-between">Type : Objets <span>▾</span></button>
+      <div class="line" style="margin-top:10px">À confirmer<span class="n">2 045</span></div>
+      <div class="section">CATÉGORIES</div>
+      <div class="line"><span class="tw">▸</span>Paysages<span class="n">598</span></div>
+      <div class="line"><span class="tw">▸</span>Constructions<span class="n">503</span></div>
+      <div class="line"><span class="tw">▾</span>Animaux<span class="n">254</span></div>
+      <div class="line" style="padding-left:26px"><span class="tw">▸</span>Oiseaux<span class="n">126</span></div>
+      <div class="line" style="padding-left:26px"><span class="tw">▾</span>Mammifères<span class="n">57</span></div>
+      <div class="line on" style="padding-left:44px"><span class="tw"></span>Chiens<span class="n">10</span><span class="more soon">…</span></div>
+      <div class="line" style="padding-left:44px"><span class="tw"></span>Chevaux<span class="n">9</span></div>
+      <div class="line" style="padding-left:26px"><span class="tw">▸</span>Animaux domestiques<span class="n">13</span></div>
+      <div class="line" style="padding-left:26px"><span class="tw"></span>Insectes<span class="n">26</span></div>
+      <div class="line"><span class="tw">▸</span>Vêtements<span class="n">192</span></div>
+      <div class="line" style="color:#5F5F5A">… 7 autres racines</div>
+      <div style="flex:1"></div>
+      <button class="btn" style="justify-content:center">Reconnaître les objets…</button>
+    </div>
+    <div class="grid">
+      <div class="group"><b>Chiens</b><span class="sub">4 photos confirmées</span><button class="btn">Tout cocher</button></div>
+      <div class="tiles" id="g5"></div>
+      <div class="group" style="border-style:dashed"><b>Peut-être : Chiens</b><span class="sub">6 photos à confirmer</span><button class="btn">Tout cocher</button></div>
+      <div class="tiles" id="g6"></div>
+    </div>
+  </div>
+  <div class="menu soon" style="left:252px;top:330px">
+    <div class="muted">CHIENS — À VENIR</div>
+    <div>Renommer…</div>
+    <div>Nouvelle catégorie dessous…</div>
+    <div>Déplacer vers…</div>
+    <div>Aussi dans… <span class="muted" style="float:right">Animaux domestiques</span></div>
+    <hr>
+    <div>Voir ses photos</div>
+  </div>
+  <div class="bottom">
+    <div class="checks"><b>0 photo cochée</b><div class="tools"><span>☑ Tout cocher</span><span>◩ Inverser</span><span style="color:#B5B2AA">☐ Tout décocher</span></div></div>
+    <div class="act"><div class="que">› Que faire ? Tapez : c'est, pas…</div>
+      <div class="buttons"><span class="ab off"><i>✓</i>C'est ▾</span><span class="ab off"><i>✕</i>Pas cela</span><span class="ab off"><i>⛶</i>En grand</span><span class="ab"><i>…</i>Autres ▾</span></div></div>
+  </div>
+  <span class="note" style="left:238px;top:350px">8</span>
+  <span class="note" style="left:520px;top:330px">9</span>
+</div>
+<ul class="legend">
+  <li><b class="k">8</b><span><b>Chiens est sous Mammifères et sous Animaux domestiques</b> : la même catégorie, les mêmes photos, une ligne sous chaque parent. Elle est ouverte ici sous Mammifères (le chemin par lequel on l'a choisie) ; « Animaux domestiques » reste fermé : ouvrir l'une n'ouvre pas l'autre.</span></li>
+  <li><b class="k">9</b><span><b>Le menu de la ligne, à prévoir</b> (cadre en pointillé : pas dans cette étape) : Renommer…, Nouvelle catégorie dessous…, Déplacer vers…, « Aussi dans… » (les autres parents), Voir ses photos (onglet Photos avec le filtre). Ouvert par « … » sur la ligne choisie, et par le clic droit sur n'importe quelle ligne.</span></li>
+</ul>
+
+<script>
+  const tints = ["#C4CFE0", "#B9D7C4", "#D9CFB9", "#E6D9B3", "#CFE0C4", "#D7B9D9", "#E8C9A8", "#E0C4C4"];
+  function photos(id, ws, checked) {
+    document.getElementById(id).innerHTML = ws.map((w, i) =>
+      `<div class="tile ${checked && checked(i) ? "checked" : ""}" style="width:${w}px;height:150px;background:${tints[(i * 3 + id.length) % tints.length]}"><span class="pastille"></span></div>`).join("");
+  }
+  photos("g1", [200, 200, 112, 200, 200, 150]);
+  photos("g2", [150, 200, 200, 112, 200]);
+  photos("g3", [200, 150, 200, 200, 112]);
+  photos("g4", [200, 200, 150, 112, 200, 200], i => i < 6);
+  photos("g5", [200, 150, 200, 200]);
+  photos("g6", [150, 200, 200, 112, 200]);
+</script>
+</body>
+</html>
