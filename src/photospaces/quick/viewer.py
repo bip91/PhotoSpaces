@@ -5,7 +5,7 @@ and its translucent bar (its own verbs, by its traits), nothing under it
 but its caption; the checked photos are the bottom bar's. A strip below
 shows the whole sequence. All the deciding is here, testable without QML:
 which photos, which page, what each frame shows and which verbs it
-carries, the Infos panel; QML draws the page and passes clicks and keys on.
+carries, QML draws the page and passes clicks and keys on.
 """
 
 from __future__ import annotations
@@ -14,12 +14,9 @@ from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, QSettings, Signal, Slot
 
-from photospaces.core import traits
 from photospaces.core.elements import is_decodable
-from photospaces.core.metadata import read_info
 from photospaces.core.viewers import TEMPLATES, BigView
 from photospaces.ui.text import number, short_date
-from photospaces.ui.viewerpanels import describe
 
 from .strip import StripModel
 
@@ -36,8 +33,6 @@ class Viewer(QObject):
         self.presentation: BigView | None = None
         self.title_text = ""
         self.collection_id: str | None = None  # The album or rule shown, if it is one.
-        self._panel = str(self.settings.value("viewer/panel", ""))
-        self._infos: dict[Path, object] = {}
         self._strip = StripModel(page.keys, lambda p: p in self.library.selection, self)
 
     # -- opening and closing ---------------------------------------------------
@@ -299,48 +294,6 @@ class Viewer(QObject):
         self.page._show_big([e.path for e in p.elements], path, self.title_text, per_page=1)
         if self.page.big_view is not None:
             self.page.big_view.show_panel("edit")
-
-    # -- the Infos panel --------------------------------------------------------------------
-
-    @Property(str, notify=changed)
-    def panel(self) -> str:
-        return self._panel if self.presentation is not None else ""
-
-    @Slot(str)
-    def togglePanel(self, key: str) -> None:
-        """« Infos »: shown or hidden (I); kept for the next time."""
-        self._panel = "" if self._panel == key else key
-        self.settings.setValue("viewer/panel", self._panel)
-        self.changed.emit()
-
-    @Property("QVariantList", notify=changed)
-    def info(self):
-        """The current photo's sections (one per trait, then « Propriétés »):
-        [{title, rows: [{label, value}]}]."""
-        if self.panel != "info":
-            return []
-        path = self._current_path()
-        element = self.library.get(path) if path is not None else None
-        if element is None:
-            return []
-        if path not in self._infos:
-            try:
-                self._infos[path] = read_info(path)
-            except OSError:
-                self._infos[path] = None
-        info = self._infos[path]
-        if info is None:
-            return [{"title": element.name, "rows": [{"label": "", "value": "Ce fichier n'a pas pu être lu."}]}]
-        sections = describe(info, element, self.library.edits.get(path),
-                            traits.provenance(self.library, element))
-        return [{"title": title, "rows": [{"label": label, "value": value} for label, value in rows]}
-                for title, rows in sections]
-
-    @Property(str, notify=changed)
-    def subject(self) -> str:
-        """The photo the panel speaks of."""
-        path = self._current_path()
-        return path.name if path is not None and self.panel else ""
 
     @Property(str, notify=changed)
     def counts(self) -> str:

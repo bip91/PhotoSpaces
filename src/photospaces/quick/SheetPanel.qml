@@ -1,0 +1,272 @@
+// « Fiche » (docs/maquette/VueEnGrand.html): on the right, the current
+// photo's facts, said and written here (a chip and its cross, « Ajouter… »,
+// a proposal settled), on it alone; the other checked photos only
+// mentioned. Python (quick/sheet.py) decides; this draws and passes clicks on.
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+
+Rectangle {
+    id: panel
+    visible: page.sheet.shown
+    color: colours.panel
+    readonly property int inner: width - 36
+
+    Rectangle { anchors.left: parent.left; width: 1; height: parent.height; color: colours.border }
+
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.leftMargin: 1
+        spacing: 0
+
+        // -- its head: which photo; the other checked photos, mentioned -----------
+        Column {
+            Layout.fillWidth: true
+            Layout.margins: 18
+            Layout.bottomMargin: 10
+            spacing: 8
+            RowLayout {
+                width: panel.inner
+                spacing: 10
+                Txt { text: "Fiche"; font.pixelSize: page.display.fontSize + 1; font.weight: Font.Bold }
+                Txt { text: page.sheet.title; color: colours.muted; elide: Text.ElideMiddle; Layout.fillWidth: true }
+                Link { text: "Masquer ›"; onClicked: page.sheet.toggle() }
+            }
+            Rectangle {
+                visible: page.sheet.others > 0
+                width: panel.inner
+                height: others.implicitHeight + 20
+                radius: 8
+                color: colours.background
+                Column {
+                    id: others
+                    x: 12; y: 10
+                    width: parent.width - 24
+                    spacing: 6
+                    Txt { width: parent.width; text: page.sheet.othersText; wrapMode: Text.Wrap; elide: Text.ElideNone
+                          font.pixelSize: page.display.fontSize - 2 }
+                    Link {
+                        id: writeLink
+                        text: "Écrire sur les " + (page.sheet.others + 1) + "…"
+                        onClicked: menu.show(page.sheet.writeMenu(), writeLink, false)
+                    }
+                }
+            }
+        }
+        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: colours.border }
+
+        // -- its facts, one section each ---------------------------------------------
+        ScrollView {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            contentWidth: availableWidth
+            Column {
+                x: 18
+                width: panel.inner
+                topPadding: 4
+                bottomPadding: 18
+                spacing: 0
+                Repeater {
+                    model: page.sheet.sections
+                    delegate: Column {
+                        id: section
+                        required property var modelData
+                        readonly property var s: modelData
+                        width: panel.inner
+                        spacing: 6
+                        topPadding: 16
+
+                        // Its title, and how to add to it.
+                        RowLayout {
+                            width: parent.width
+                            Txt {
+                                text: s.key === "file" ? s.title + (s.open ? " ▾" : " ▸") : s.title.toUpperCase()
+                                color: s.key === "file" ? colours.accent : colours.muted
+                                font.pixelSize: s.key === "file" ? page.display.fontSize - 2 : page.display.fontSize - 5
+                                font.weight: Font.Bold
+                                font.letterSpacing: s.key === "file" ? 0 : 1
+                                Layout.fillWidth: true
+                                MouseArea { anchors.fill: parent; enabled: s.key === "file"
+                                            cursorShape: s.key === "file" ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                            onClicked: page.sheet.toggleFile() }
+                            }
+                            Link {
+                                id: addLink
+                                visible: s.add !== ""
+                                text: s.add
+                                onClicked: {
+                                    const items = page.sheet.addMenu(s.key)
+                                    if (items.length) menu.show(items, addLink, false)
+                                    else page.sheet.add(s.key)
+                                }
+                            }
+                        }
+
+                        Txt { visible: s.text !== ""; width: parent.width; text: s.text; wrapMode: Text.Wrap; elide: Text.ElideNone }
+                        Txt { visible: s.sub !== ""; width: parent.width; text: s.sub; color: colours.muted
+                              font.pixelSize: page.display.fontSize - 2; wrapMode: Text.Wrap; elide: Text.ElideNone }
+
+                        // Its facts: a chip each, its cross takes this photo out (nothing destroyed).
+                        Flow {
+                            visible: s.chips.length > 0
+                            width: parent.width
+                            spacing: 6
+                            Repeater {
+                                model: s.chips
+                                Rectangle {
+                                    height: chipRow.implicitHeight + 8
+                                    width: Math.min(chipRow.implicitWidth + 20, panel.inner)
+                                    radius: height / 2
+                                    color: colours.accent_light
+                                    Row {
+                                        id: chipRow
+                                        anchors.centerIn: parent
+                                        spacing: 6
+                                        Txt { text: modelData.text; color: colours.accent_dark; font.weight: Font.Medium
+                                              font.pixelSize: page.display.fontSize - 2
+                                              width: Math.min(implicitWidth, panel.inner - 52) }
+                                        Txt {
+                                            text: "✕"; color: colours.muted
+                                            font.pixelSize: page.display.fontSize - 3
+                                            MouseArea { anchors.fill: parent; anchors.margins: -6
+                                                        cursorShape: Qt.PointingHandCursor
+                                                        onClicked: page.sheet.remove(s.key, modelData.id) }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Txt {
+                            visible: s.chips.length === 0 && s.maybe.length === 0 && s.faces.length === 0
+                                     && s.stars < 0 && s.text === "" && s.key !== "file"
+                            text: "Rien encore"
+                            color: colours.muted
+                            font.pixelSize: page.display.fontSize - 2
+                        }
+
+                        // What is proposed: settled here.
+                        Repeater {
+                            model: s.maybe
+                            Rectangle {
+                                width: section.width
+                                height: maybeRow.implicitHeight + 12
+                                radius: 8
+                                color: "transparent"
+                                border.color: colours.border_strong
+                                RowLayout {
+                                    id: maybeRow
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 10; anchors.rightMargin: 6
+                                    spacing: 6
+                                    Txt { Layout.fillWidth: true; text: "<i>Peut-être :</i> " + modelData.text
+                                          textFormat: Text.StyledText; font.pixelSize: page.display.fontSize - 2 }
+                                    Btn { small: true; text: "C'est cela"; onClicked: page.sheet.settle(modelData.id, true) }
+                                    Btn { small: true; text: "Pas cela"; onClicked: page.sheet.settle(modelData.id, false) }
+                                }
+                            }
+                        }
+
+                        // Who is on it: the faces named, those to name.
+                        Flow {
+                            visible: s.faces.length > 0
+                            width: parent.width
+                            spacing: 10
+                            Repeater {
+                                model: s.faces
+                                Column {
+                                    width: 76
+                                    spacing: 4
+                                    Rectangle {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        width: 56; height: 56; radius: 28
+                                        color: colours.tile
+                                        border.width: modelData.unnamed ? 2 : 0
+                                        border.color: colours.warning_text
+                                        Image {
+                                            anchors.fill: parent; anchors.margins: modelData.unnamed ? 3 : 0
+                                            source: modelData.image
+                                            visible: modelData.image !== ""
+                                            fillMode: Image.PreserveAspectCrop
+                                            sourceSize: Qt.size(112, 112)
+                                            asynchronous: true
+                                        }
+                                        // Round: the panel's colour over the corners.
+                                        Rectangle { anchors.fill: parent; anchors.margins: -10; radius: 38
+                                                    color: "transparent"; border.width: 10; border.color: colours.panel }
+                                        MouseArea {  // A face to name: to the faces to name.
+                                            anchors.fill: parent
+                                            visible: modelData.unnamed
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: page.sheet.add("people")
+                                        }
+                                    }
+                                    Row {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        spacing: 4
+                                        Txt { text: modelData.name; width: Math.min(implicitWidth, modelData.unnamed ? 76 : 60)
+                                              font.pixelSize: page.display.fontSize - 3
+                                              color: modelData.unnamed ? colours.warning_text : colours.text
+                                              font.weight: modelData.unnamed ? Font.DemiBold : Font.Normal }
+                                        Txt {
+                                            visible: !modelData.unnamed
+                                            text: "✕"; color: colours.muted
+                                            font.pixelSize: page.display.fontSize - 4
+                                            MouseArea { anchors.fill: parent; anchors.margins: -6
+                                                        cursorShape: Qt.PointingHandCursor
+                                                        onClicked: page.sheet.remove("people", modelData.id) }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Its stars: a click gives that many; on the ones it has, none.
+                        Row {
+                            visible: s.stars >= 0
+                            spacing: 4
+                            Repeater {
+                                model: 3
+                                Image {
+                                    required property int index
+                                    source: "image://icon/star/" + (index < s.stars ? colours.star : colours.border_strong)
+                                    sourceSize: Qt.size(52, 52)
+                                    width: 26; height: 26
+                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                                onClicked: page.sheet.setStars(index + 1) }
+                                }
+                            }
+                        }
+
+                        // The file's properties, when unfolded.
+                        Repeater {
+                            model: s.rows
+                            Row {
+                                spacing: 10
+                                topPadding: modelData.heading ? 6 : 0
+                                Txt { visible: !modelData.heading; width: modelData.label ? 110 : 0; text: modelData.label
+                                      color: colours.muted; wrapMode: Text.Wrap; elide: Text.ElideNone
+                                      font.pixelSize: page.display.fontSize - 2 }
+                                Txt { width: modelData.heading || !modelData.label ? panel.inner : panel.inner - 120
+                                      text: modelData.value; wrapMode: Text.Wrap; elide: Text.ElideNone
+                                      font.pixelSize: page.display.fontSize - 2
+                                      font.weight: modelData.heading ? Font.Bold : Font.Normal }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    MenuPopup { id: menu; menuWidth: 320 }
+
+    // A word to click, in the accent's colour.
+    component Link: Txt {
+        signal clicked()
+        color: colours.accent
+        font.weight: Font.DemiBold
+        font.pixelSize: page.display.fontSize - 2
+        MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor
+                    onClicked: parent.clicked() }
+    }
+}

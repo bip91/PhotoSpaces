@@ -343,8 +343,8 @@ def test_the_qml_page_loads_without_a_warning(page, tmp_path):
         page.column.choose("all")
         for _ in range(10):
             app.processEvents()
-        page.open_large(page.grid.elements[0].path)  # The big view, in this window.
-        page.viewer.togglePanel("info")
+        page.open_large(page.grid.elements[0].path)  # The big view, in this window, its sheet open.
+        page.sheet.toggleFile()
         page.viewer.setTemplate("four")
         for _ in range(20):
             app.processEvents()
@@ -363,7 +363,7 @@ def test_the_qml_page_loads_without_a_warning(page, tmp_path):
         for _ in range(10):
             app.processEvents()
         page.book.close()
-        page.viewer.togglePanel("info")
+        page.sheet.toggleFile()
         page.viewer.close()
         for _ in range(10):
             app.processEvents()
@@ -674,18 +674,61 @@ def test_the_strip_shows_the_whole_sequence_with_its_marks(page):
     assert seen and seen[-1] == [CHECKED] and strip.data(strip.index(5), CHECKED)
 
 
-def test_the_infos_panel_follows_the_current_photo(page):
-    v = page.viewer
-    page.open_large(page.grid.elements[0].path)
-    v.setTemplate("two")
-    if v.panel != "info":
-        v.togglePanel("info")
-    assert v.subject == page.grid.elements[0].name
-    assert [s["title"] for s in v.info][0] == "Fichier" and v.info[-1]["title"] == "Propriétés"
-    v.choose(v.frames[1]["path"])
-    assert v.subject == page.grid.elements[1].name
-    v.togglePanel("info")
-    assert v.info == [] and page.settings.value("viewer/panel") == ""
+def test_the_sheet_says_the_current_photos_facts_in_the_grid_and_large(page):
+    """« Fiche » (I): closed at first in the grid, open in the big view; on the
+    current photo alone, which it follows; its file's properties folded."""
+    sheet = page.sheet
+    assert not sheet.shown and sheet.sections == []
+    sheet.toggle()
+    assert sheet.shown and page.settings.value("sheet/grid") in (True, "true")
+    page.grid.set_current(1)
+    assert sheet.title == page.grid.elements[1].name
+    keys = [s["key"] for s in sheet.sections]
+    assert keys[:4] == ["when", "where", "events", "people"] and keys[-2:] == ["albums", "file"]
+    assert sheet.sections[0]["text"]  # « Samedi 15 août 2024, 16 h 21 ».
+    assert sheet.sections[-1]["rows"] == []
+    sheet.toggleFile()
+    assert sheet.sections[-1]["rows"][0]["heading"]
+    sheet.toggle()  # Closed in the grid…
+    page.open_large(page.grid.elements[3].path)
+    assert sheet.shown and sheet.title == page.grid.elements[3].name  # … open large.
+    page.viewer.next()
+    assert sheet.title == page.grid.elements[4].name
+
+
+def test_the_sheet_writes_on_its_photo_alone(page):
+    """Each fact written on the current photo alone, one undo step each; the
+    other checked photos only mentioned."""
+    from photospaces.core.online import Candidate
+    lib, sheet = page.library, page.sheet
+    first, second = page.grid.elements[0], page.grid.elements[1]
+    page.selection.check_all([first.path, second.path])
+    page.open_large(first.path)
+    assert sheet.others == 1 and "pour écrire sur les 2" in sheet.othersText
+    sheet.setStars(2)
+    assert lib.stars(first.path) == 2 and lib.stars(second.path) == 0
+    sheet.setStars(2)  # The same again: none.
+    assert lib.stars(first.path) == 0
+    album = page.controller.create_album("Été", [])
+    menu = sheet.addMenu("albums")
+    page.menus.run(next(m for m in menu if m["text"] == "Ajouter à « Été »")["id"])
+    albums = next(s for s in sheet.sections if s["key"] == "albums")
+    assert albums["chips"] == [{"id": album.id, "text": "Été"}]
+    assert lib.collections.get(album.id).members == (first.id,)
+    sheet.remove("albums", album.id)
+    assert lib.collections.get(album.id).members == ()
+    page.undo()
+    assert lib.collections.get(album.id).members == (first.id,)
+    lib.places.locate_found([first.id], Candidate("Cancale", "Cancale", 48.68, -1.85,
+                                                  (("France", "country"), ("Cancale", "town")), {"osm": "1"}))
+    where = next(s for s in sheet.sections if s["key"] == "where")
+    assert [c["text"] for c in where["chips"]] == [lib.places.title(lib.places.located()[first.id])]
+    sheet.remove("where", where["chips"][0]["id"])
+    assert first.id not in lib.places.located()
+    items = sheet.writeMenu()  # « Écrire sur les 2… »: the bar's menus, on both.
+    assert [i["text"] for i in items if i["heading"]] == ["Localiser", "Événement", "Album", "Noter"]
+    page.menus.run(next(i for i in items if i["text"] == "★★★")["id"])
+    assert lib.stars(first.path) == 3 and lib.stars(second.path) == 3
 
 
 def test_the_checked_photos_are_seen_large_with_the_last_template(page):

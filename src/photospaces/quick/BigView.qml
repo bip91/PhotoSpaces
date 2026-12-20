@@ -21,7 +21,7 @@ Rectangle {
         else if (event.key === Qt.Key_Right) v.next()
         else if (event.key === Qt.Key_Space) v.toggleCurrent()
         else if (event.key === Qt.Key_Delete) v.trashCurrent()
-        else if (event.key === Qt.Key_I) v.togglePanel("info")
+        else if (event.key === Qt.Key_I) page.sheet.toggle()
         else if (event.key === Qt.Key_R) v.editCurrent()
         else if (event.key === Qt.Key_Escape) page.display.setKind("grid")
         else if (event.key === Qt.Key_1) v.setTemplate("one")
@@ -81,11 +81,11 @@ Rectangle {
                     }
                 }
                 Btn {
-                    text: "Infos"
+                    text: "Fiche"
                     small: true
-                    primary: page.viewer.panel === "info"
-                    tip: "Ce que le fichier dit de lui-même (touche I)"
-                    onClicked: page.viewer.togglePanel("info")
+                    primary: page.sheet.shown
+                    tip: "Ce qu'est la photo courante : quand, où, qui, quoi ; à écrire ici (touche I)"
+                    onClicked: page.sheet.toggle()
                 }
                 Btn {
                     text: "Retoucher"
@@ -295,47 +295,6 @@ Rectangle {
                     enabled: page.viewer.canOn
                     tip: "Photos suivantes (→)"
                     onClicked: page.viewer.next()
-                }
-            }
-
-            // -- the Infos panel: one section per trait of the current photo ----------
-            Rectangle {
-                visible: page.viewer.panel === "info"
-                Layout.preferredWidth: 360
-                Layout.fillHeight: true
-                color: colours.panel
-                Rectangle { anchors.left: parent.left; width: 1; height: parent.height; color: colours.border }
-                ScrollView {
-                    anchors.fill: parent
-                    anchors.margins: 18
-                    clip: true
-                    Column {
-                        width: 320
-                        spacing: 6
-                        Txt { text: "Infos"; font.pixelSize: page.display.fontSize + 2; font.weight: Font.Bold }
-                        Txt { text: page.viewer.subject; color: colours.muted; width: 320; elide: Text.ElideMiddle }
-                        Repeater {
-                            model: page.viewer.info
-                            Column {
-                                width: 320
-                                spacing: 4
-                                topPadding: 12
-                                Txt { text: modelData.title.toUpperCase(); color: colours.muted
-                                      font.pixelSize: page.display.fontSize - 4; font.weight: Font.Bold
-                                      font.letterSpacing: 1 }
-                                Repeater {
-                                    model: modelData.rows
-                                    Row {
-                                        spacing: 10
-                                        Txt { width: modelData.label ? 116 : 0; text: modelData.label
-                                              color: colours.muted; wrapMode: Text.Wrap; elide: Text.ElideNone }
-                                        Txt { width: modelData.label ? 194 : 320; text: modelData.value
-                                              wrapMode: Text.Wrap; elide: Text.ElideNone }
-                                    }
-                                }
-                            }
-                        }
-                    }
                 }
             }
         }

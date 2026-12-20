@@ -106,6 +106,11 @@ ListView {
             event.accepted = true
             return
         }
+        if (event.key === Qt.Key_I && !event.modifiers) {  // « Fiche ».
+            page.sheet.toggle()
+            event.accepted = true
+            return
+        }
         const pageRows = Math.max(1, Math.floor(height / 200))
         event.accepted = page.rows.key(event.key, event.modifiers, pageRows)
     }
