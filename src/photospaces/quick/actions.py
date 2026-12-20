@@ -14,6 +14,8 @@ The states follow the page's (``stateChanged``, ``viewChanged``): one
 
 from __future__ import annotations
 
+import dataclasses
+
 import json
 from pathlib import Path
 
@@ -347,8 +349,11 @@ class Actions(QObject):
             target = Target(tuple(self._checked_paths()))
         ask, questions = core.question(spec, invocation), self.page.questions
         if isinstance(ask, AskName):
+            known = None
+            if ask.known is not None:  # The people named, wherever the faces are named from (the sheet).
+                known = ask.known(dataclasses.replace(self.suggester().context, people=self._people()))
             questions.name(ask.title, ask.label(target), "", ask.yes,
-                           lambda name: self._run(core.answered(invocation, name), target))
+                           lambda name: self._run(core.answered(invocation, name), target), known)
         elif isinstance(ask, AskConfirm):
             questions.confirm(ask.title, ask.text(self.suggester().context), ask.detail,
                               ask.yes, ask.no, lambda: self._run(invocation, target))

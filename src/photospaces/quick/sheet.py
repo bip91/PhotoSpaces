@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Property, QObject, Signal, Slot
+from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
 from photospaces.core.actions import Invocation, Target
 from photospaces.core.attributes import day_title
@@ -38,6 +38,12 @@ class Sheet(QObject):
         self._infos: dict[Path, object] = {}
         self._file_open = False
         self._faces: list = []  # The faces shown, by their place in the section.
+        # A gesture sends several signals: worked out once, said once a turn (as quick/checks).
+        self._sections: list | None = None
+        self._soon = QTimer(self)
+        self._soon.setSingleShot(True)
+        self._soon.setInterval(0)
+        self._soon.timeout.connect(self.changed)
 
     # -- shown or not, by display -------------------------------------------------------
 
@@ -58,9 +64,16 @@ class Sheet(QObject):
         kind = self._display()
         if kind in SHOWN_AT_FIRST:
             self.settings.setValue(f"sheet/{kind}", not self.shown)
-            self.changed.emit()
+            self._now()
 
     def refresh(self) -> None:
+        """Something changed: worked out again when read, said on the next turn."""
+        self._sections = None
+        self._soon.start()
+
+    def _now(self) -> None:
+        self._sections = None
+        self._soon.stop()
         self.changed.emit()
 
     # -- its photo: the current one, of the big view or of the grid ------------------------
@@ -110,6 +123,11 @@ class Sheet(QObject):
     def sections(self):
         """[{key, title, add, text, sub, chips: [{id, text}], maybe: [{id, text}],
         faces: [{image, name, unnamed}], stars, rows: [{label, value}]}]."""
+        if self._sections is None:
+            self._sections = self._work_out()
+        return self._sections
+
+    def _work_out(self) -> list[dict]:
         if not self.shown:
             return []
         element = self.element()
@@ -209,8 +227,8 @@ class Sheet(QObject):
         if member.state == "named":
             items.append(menus.item(f"Pas {member.person.name}",
                                     run("not_person", member.person.id, member.person.name)))
-        items.append(menus.item("Nouvelle personne…", run("name_new", "", "Nouvelle personne")))
-        people = [(p, n) for p, n in actions.suggester().context.people
+        items.append(menus.item("Nommer…", run("name_new", "", "Nommer")))  # Completes the people named.
+        people = [(p, n) for p, n in actions._people()
                   if member.person is None or p != member.person.id]
         if people:
             items.append(menus.heading("C'est…"))
@@ -257,7 +275,7 @@ class Sheet(QObject):
     @Slot()
     def toggleFile(self) -> None:
         self._file_open = not self._file_open
-        self.changed.emit()
+        self._now()
 
     # -- what it writes, on this photo alone ----------------------------------------------
 

@@ -15,7 +15,7 @@ from PySide6.QtCore import QSettings, Qt  # noqa: E402
 
 from photospaces.core import Library, ThumbnailCache  # noqa: E402
 from photospaces.quick.page import MainPage  # noqa: E402
-from photospaces.core.actions import Invocation, find as core_find  # noqa: E402
+from photospaces.core.actions import Invocation, Target, find as core_find  # noqa: E402
 
 from conftest import make_photo, snapshot_tree  # noqa: E402
 
@@ -1687,15 +1687,21 @@ def test_a_face_on_the_sheet_is_named_by_the_bars_menu_on_it_alone(face_page):
     people = next(s for s in page.sheet.sections if s["key"] == "people")
     assert [(f["name"], f["unnamed"]) for f in people["faces"]] == [("À nommer", True)]
     menu = page.sheet.faceMenu(people["faces"][0]["id"])
-    assert [i["text"] for i in menu] == ["Nouvelle personne…", "Non identifié"]
+    assert [i["text"] for i in menu] == ["Nommer…", "Non identifié"]
     page.menus.run(menu[0]["id"])
+    assert page.questions.known == []  # Nobody named yet.
     page.questions.answer(page.asked[-1][0], True, "Mamie")
     mamie = lib.people.find("Mamie")
     assert [p.id for p, _ in lib.people.on(photo.id)] == [mamie.id]  # That face alone.
     assert page.sheet.title == photo.name
     people = next(s for s in page.sheet.sections if s["key"] == "people")
     assert [f["name"] for f in people["faces"]] == ["Mamie"]
-    assert [i["text"] for i in page.sheet.faceMenu(0)][:2] == ["Pas Mamie", "Nouvelle personne…"]
+    assert [i["text"] for i in page.sheet.faceMenu(0)][:2] == ["Pas Mamie", "Nommer…"]
+    other = next(m for m in lib.faces.members(lib) if m.state == "unnamed")  # Another face: Mamie offered.
+    page.actions.run(Invocation("name_new", "", "Nommer"), Target((other.key,)))
+    assert page.questions.known == ["Mamie"]
+    page.questions.answer(page.asked[-1][0], True, "Mamie")  # Taken from the list: the same person.
+    assert len(list(lib.people)) == 1 and len(lib.people.tags(mamie.id)) == 2
 
 
 def test_the_files_properties_are_what_the_file_says(page):
