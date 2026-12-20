@@ -24,6 +24,7 @@ from photospaces.core import (
 from photospaces.core.actions import Invocation, Target
 from photospaces.core.naming import FaceIndex, FacesSource
 from photospaces.core.perspectives import Perspective, key_of
+from photospaces.quick.online import Online
 from photospaces.core.selection import Selection
 from photospaces.ui.controller import Controller
 
@@ -57,11 +58,12 @@ class MainPage(QObject):
 
     def __init__(self, library: Library, keys: ThumbKeys | None = None,
                  settings: QSettings | None = None, parent=None, outputs: Path | None = None,
-                 recognition=None) -> None:
+                 recognition=None, online=None) -> None:
         """``outputs``: where PDFs and Web pages are written (by default the
         application's « Sorties », never next to the photos); ``recognition``:
         the recognisers the application made (core/recognition; without it,
-        nothing is recognised)."""
+        nothing is recognised); ``online``: the person's online services
+        (core/online.OnlineServices; without them, nothing is sent)."""
         super().__init__(parent)
         self.library = library
         self.settings = settings if settings is not None else QSettings()
@@ -91,6 +93,7 @@ class MainPage(QObject):
         self.big_view = None
         # Services the zones use.
         self._questions = Questions(self)
+        self.online = Online(self, online)  # « Chercher le lieu en ligne… » (quick/online.py).
         self._menus = Menus(self)
         self._suggestions = Suggestions(self)
         self._progress = Progress(self, self.controller.recognising)

@@ -1291,3 +1291,40 @@ def test_a_located_photo_proposes_its_place_to_its_outing(page):
     assert [d.title.split(" · ")[0] for d in page.grid.days] == ["Lundi 1 juillet 2019, 10 h 00 – 12 h 00",
                                                                 "Peut-être"]
     assert len(page.grid.elements) == 5  # Three said, two proposed.
+
+
+def test_a_place_is_searched_online_only_after_a_warning(page):
+    """« Chercher le lieu en ligne… » (quick/online.py): warned, chosen, put in its place; never online here."""
+    import json
+    from photospaces.core.actions import Invocation
+    from photospaces.core.online import Nominatim, OnlineServices
+    sent = []
+    cancale = {"name": "Cancale", "addresstype": "town", "lat": "48.676", "lon": "-1.852",
+               "osm_type": "relation", "osm_id": 74823, "extratags": {"wikidata": "Q211385"},
+               "address": {"town": "Cancale", "county": "Ille-et-Vilaine", "state": "Bretagne", "country": "France"}}
+    page.online.services = OnlineServices([Nominatim(lambda url, h: sent.append(url) or json.dumps([cancale]).encode())])
+    page.online.background = False
+    lib = page.library
+    page.set_tag_kind("places")
+    page.setTab("tags")
+    paths = [e.path for e in page.grid.elements[:2]]
+    page.selection.check_all(paths)
+    page.actions.run(Invocation("locate_online", "Cancale", "Chercher « Cancale » en ligne"))
+    token, kind, *_ = page.asked[-1]
+    assert kind == "warn" and "OpenStreetMap" in page.asked[-1][3] and not sent  # Nothing left yet.
+    page.questions.answer(token, False, "")  # « Ne rien envoyer ».
+    assert not sent
+    page.actions.run(Invocation("locate_online", "Cancale", "Chercher « Cancale » en ligne"))
+    page.questions.answer(page.asked[-1][0], True, "remember")  # Sent, and not warned again.
+    assert len(sent) == 1
+    token, kind, *_, choices = page.asked[-1]
+    assert kind == "choose" and choices == "Cancale, Ille-et-Vilaine, Bretagne, France"
+    page.questions.answer(token, True, "0")
+    place = lib.places.find("Cancale")
+    assert [p.name for p in lib.places.chain(place.id)] == ["France", "Bretagne", "Ille-et-Vilaine", "Cancale"]
+    assert {lib.places.located()[i] for i in lib.ids_of(paths)} == {place.id}
+    page.selection.check_all([page.grid.elements[0].path])
+    page.actions.run(Invocation("locate_online", "Cancale", "Chercher « Cancale » en ligne"))
+    assert page.asked[-1][1] == "choose" and len(sent) == 2  # « Ne plus me prévenir » kept.
+    page.controller.undo_stack.undo()
+    assert lib.places.find("Cancale") is None

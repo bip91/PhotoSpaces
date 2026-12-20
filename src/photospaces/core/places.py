@@ -131,6 +131,42 @@ class PlaceStore(TagKind):
                 self.engine.link(TAGGED, element, place_id, {"by": by} if by else None)
         return Change(place_id, op)
 
+    def by_ref(self, name: str, value: str):
+        """The place whose reference ``name`` (« osm », « wikidata ») is ``value``."""
+        for place in self:
+            node = self.engine.subjects.get(place.id)
+            if node is not None and node.attributes.get("refs", {}).get(name) == value:
+                return place
+        return None
+
+    def locate_found(self, elements: Iterable[str], found, by: str | None = None) -> Change:
+        """A place found online (core/online.Candidate) put in its place in
+        the base, the missing levels made (« France › Bretagne › Ille-et-
+        Vilaine › Cancale »), its coordinates and references kept, the photos
+        linked to it. One operation."""
+        elements = list(dict.fromkeys(elements))
+        known = next((p for name, value in found.refs.items() if (p := self.by_ref(name, value))), None)
+        located = self.located()
+        with self.engine.operation(f"Localiser : {found.name}", self.author) as op:
+            if known is not None:
+                place_id = known.id
+            else:
+                parent = None
+                for i, (name, level) in enumerate(found.chain):
+                    last = i == len(found.chain) - 1
+                    more = {"latitude": found.latitude, "longitude": found.longitude,
+                            "refs": dict(found.refs) or None} if last else {}
+                    parent = self._place(name, parent, level, **{k: v for k, v in more.items() if v is not None})
+                place_id = parent
+            for element in elements:
+                if located.get(element) == place_id:
+                    continue
+                if element in located:
+                    for link in self.engine.links(TAGGED, source=element, target=located[element]):
+                        self.engine.unlink(link.id)
+                self.engine.link(TAGGED, element, place_id, {"by": by} if by else None)
+        return Change(place_id, op)
+
     def locate_each(self, places: dict[str, list[str]], by: str | None = BY) -> Change:
         """« C'est bien ici »: each photo at the place proposed to it (place →
         its photos), what proposed it kept on the link. One operation."""

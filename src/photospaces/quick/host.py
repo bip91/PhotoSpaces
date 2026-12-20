@@ -199,6 +199,11 @@ class PageHost:
             self.controller.locate(paths, place)
         self._gone(paths)
 
+    def locate_online(self, paths: Sequence, text: str) -> None:
+        """« Chercher le lieu en ligne… »: warned first, then the places found to choose from."""
+        if paths:
+            self.page.online.locate(paths, text)
+
     def unlocate(self, paths: Sequence) -> None:
         if paths:
             self.controller.unlocate(paths)

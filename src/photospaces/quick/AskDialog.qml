@@ -1,4 +1,5 @@
-// A question from the page: a name to give, a yes or no, or a message.
+// A question from the page: a name to give, a yes or no, a message, a warning
+// before something leaves the machine (« Ne plus me prévenir »), a choice in a list.
 // Its buttons say what they do; nothing closes by a cross.
 import QtQuick
 import QtQuick.Controls
@@ -13,10 +14,21 @@ Popup {
     property string detail
     property string yes
     property string no
+    property var choices: []
+    property int chosen: 0
+
+    function answer() {
+        const t = token; token = 0; close()
+        page.questions.answer(t, true, kind === "choose" ? String(chosen)
+                                       : kind === "warn" ? (quiet.checked ? "remember" : "") : name.text)
+    }
 
     function ask(t, k, title, text, d, y, n, value) {
         token = t; kind = k; title_ = title; text_ = text; detail = d; yes = y; no = n
-        name.text = value
+        choices = k === "choose" ? value.split("\n") : []
+        chosen = 0
+        quiet.checked = false
+        name.text = k === "name" ? value : ""
         open()
         // A destructive question waits on the safe answer.
         if (kind === "name") { name.forceActiveFocus(); name.selectAll() }
@@ -57,7 +69,30 @@ Popup {
                 implicitHeight: 40
             }
             leftPadding: 10
-            onAccepted: if (text.trim() !== "") { const t = dialog.token; dialog.token = 0; dialog.close(); page.questions.answer(t, true, text) }
+            onAccepted: if (text.trim() !== "") dialog.answer()
+        }
+        Column {  // « choose »: one line per choice, the one chosen marked.
+            visible: dialog.kind === "choose"
+            Layout.fillWidth: true
+            spacing: 4
+            Repeater {
+                model: dialog.choices
+                Rectangle {
+                    width: parent.width; height: line.implicitHeight + 16; radius: 8
+                    color: index === dialog.chosen ? colours.accent_light : (pick.containsMouse ? colours.background : "transparent")
+                    border.color: index === dialog.chosen ? colours.accent : colours.border
+                    Txt { id: line; anchors.fill: parent; anchors.margins: 8; text: modelData
+                          wrapMode: Text.WordWrap; elide: Text.ElideNone }
+                    MouseArea { id: pick; anchors.fill: parent; hoverEnabled: true
+                                onClicked: dialog.chosen = index; onDoubleClicked: dialog.answer() }
+                }
+            }
+        }
+        CheckBox {  // « warn »: kept for this service, on this computer.
+            id: quiet
+            visible: dialog.kind === "warn"
+            text: "Ne plus me prévenir pour ce service"
+            font.family: "Inter"; font.pixelSize: page.display.fontSize - 1
         }
         RowLayout {
             Layout.topMargin: 8
@@ -76,7 +111,7 @@ Popup {
                 primary: dialog.kind !== "confirm"
                 danger: dialog.kind === "confirm"
                 enabled: dialog.kind !== "name" || name.text.trim() !== ""
-                onClicked: { const t = dialog.token; dialog.token = 0; dialog.close(); page.questions.answer(t, true, name.text) }
+                onClicked: dialog.answer()
                 Keys.onReturnPressed: clicked()
             }
         }
