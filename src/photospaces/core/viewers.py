@@ -431,6 +431,19 @@ class Browse(Presentation):
             return None
         return page.elements[min(self.current, len(page.elements) - 1)]
 
+    def set_template(self, template: str | Template) -> None:
+        """Another template, the current element kept: still on the page if it fits
+        (1 → 4: the same page, from the same photo), else first on its page (4 → 1:
+        the photo chosen, not the first of the four)."""
+        page = self.page()
+        i = self.position + min(self.current, len(page.elements) - 1) if page is not None and page.elements \
+            else self.position
+        self.template = self._template(template)
+        if self.position <= i < self.position + self.template.per_page:
+            self.current = i - self.position
+        else:
+            self.position, self.current = i, 0
+
     def choose(self, path: Path) -> None:
         """Make an element of the page the current one."""
         page = self.page()
