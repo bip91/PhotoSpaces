@@ -167,6 +167,8 @@ Rectangle {
                     onClicked: eventMenu.show(page.actions.eventMenu(), eventTool, true)
                     MenuPopup { id: eventMenu; menuWidth: 320 }
                 }
+                ActionTool { verb: page.actions.item("event_proposed"); visible: page.shownKind === "events" && verb.shown }
+                ActionTool { verb: page.actions.item("event_refuse"); visible: page.shownKind === "events" && verb.shown }
                 ActionTool { verb: page.actions.item("event_remove"); visible: page.shownKind === "events" && verb.shown }
                 ActionTool { verb: page.actions.item("refuse_thing") }
                 ActionTool { verb: page.actions.item("confirm_person") }

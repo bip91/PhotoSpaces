@@ -307,6 +307,19 @@ class Controller(QObject):
         change = self.library.events.create(self.library.ids_of(paths), name, category, parent)
         self._records_change(change, f"Nouvel événement : {name.strip()}")
 
+    def _proposed_events(self, paths) -> list:
+        events = self.library.events
+        proposed = events.proposals(self.library)
+        return [proposed[i] for i in self.library.ids_of(paths) if i in proposed]
+
+    def confirm_events(self, paths) -> None:
+        """« C'est bien cela »: each photo in the event proposed to it."""
+        self._records_change(self.library.events.confirm(self._proposed_events(paths)), "C'est bien cela")
+
+    def refuse_events(self, paths) -> None:
+        """« Pas cet événement »: never proposed again."""
+        self._records_change(self.library.events.refuse(self._proposed_events(paths)), "Pas cet événement")
+
     def remove_from_event(self, paths, event_id: str) -> None:
         change = self.library.events.remove(self.library.ids_of(paths), event_id)
         self._records_change(change, f"Retirer de « {self.library.events.get(event_id).name} »")
