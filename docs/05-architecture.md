@@ -26,7 +26,7 @@ Le modèle reprend les concepts d'openspaces (`~/src/openspaces`, `docs/spec.md`
 | A13 | Un affichage (grille, bande, liste…) est porté par la vue et demande ; l'aperçu est fourni par l'élément (trait `Previewable`, un décodeur par type) et ne donne que le contenu, jamais la mise en page. Voir « Affichages et aperçus » (à valider) | 19/12/2026 |
 | A14 | Un seul langage de critères sur les attributs : une expression (conditions, ET, OU, Sauf, parenthèses) sur des attributs déclarés par les traits, chacun géré selon son type de données. Il sert la barre de recherche, les règles, le regroupement de la grille, et demain la perméabilité et les calques. Voir « Critères : un langage sur les attributs » (à valider) | 19/12/2026 |
 | A15 | Vue en grand, diaporama, album mis en page, livre et sorties sont un même mécanisme en trois objets : une **suite** (une vue ou les cochées, son ordre et ses groupes), un **gabarit** (une page à cadres : aperçus, textes par attribut, titres de groupe) et une **présentation**, générique, dont dérivent Parcours (vue en grand), Défilement (diaporama) et Composition (impression, livre, PDF, Web) ; un diaporama ou un livre gardé est un objet de l'univers. Les verbes d'une page viennent des traits de ses éléments ; une sortie passe par le calque de sortie. Voir « Visualiseurs et gabarits » (à valider) | 19/12/2026 |
-| A16 | La reconnaissance **propose des liens d'une photo vers un sujet**, et rien de plus : une personne (« Lucie », par la ressemblance des visages), une étiquette (« bateau », « voiture », par un classement de la photo entière). On ne descend pas dans la compréhension de la photo : pas d'objet « partie », pas de hiérarchie de détections ; un visage n'est que la zone portée par le lien. Les membres de vue restent les photos. Chaque reconnaisseur est un calcul d'un registre (comme les décodeurs), qui propose vers les sujets sous un nœud ; ses propositions se **recalculent** (cache jetable) et deviennent des faits quand on les confirme. Tout se fait sur la page principale. Voir « Sujets et reconnaissance » (à valider) | 20/12/2026 |
+| A16 | La reconnaissance **propose des liens d'une photo vers un sujet**, et rien de plus : une personne (« Lucie », par la ressemblance des visages), une étiquette (« bateau », « voiture », par un classement de la photo entière). On ne descend pas dans la compréhension de la photo : pas d'objet « partie », pas de hiérarchie de détections ; un visage n'est que la zone portée par le lien. Les membres de vue restent les photos. Chaque reconnaisseur est un objet (`Recogniser`), construit par l'application et composé, pas l'entrée d'un registre ; il propose vers les sujets sous un nœud ; ses propositions se **recalculent** (cache jetable) et deviennent des faits quand on les confirme. Tout se fait sur la page principale. Voir « Sujets et reconnaissance » (à valider) | 20/12/2026 |
 | A8 | Les tags porteurs de rôles sont des objets : un nœud joue le rôle de classe pour ce qui est en dessous (prototypes), une feuille comme « Mamie » est une instance persistée | 17/12/2026 |
 
 ## Glossaire
@@ -264,9 +264,9 @@ Arbre des sujets (dans l'univers ; un rôle sur un nœud donne un comportement)
 ├── Lieux            rôle Lieu
 └── Étiquettes       bateau, voiture, plage…             lien photo → étiquette, sur la photo entière
 
-Reconnaisseurs (dans le code, un registre comme DECODERS ; des calculs, jamais dans l'univers)
+Reconnaisseurs (dans le code, des objets composés par l'application ; des calculs, jamais dans l'univers)
 ├── Visages          YuNet + SFace : trouve les visages, propose vers les Personnes par ressemblance
-└── Objets           (plus tard) un classeur d'images : propose vers des Étiquettes par classe
+└── Objets           MobileNet V2 : classe la photo entière, propose vers les catégories d'Objets
 ```
 
 - Un **fait** est un lien de la photo vers un sujet (`tagged`), posé ou confirmé par la personne. Il porte ce qui appartient au couple : pour un visage, sa zone (`region`, MWG Regions dans le XMP) ; pour une étiquette, rien. « Ce n'est pas Lucie », « Non identifié » sont aussi des faits, pour que la proposition ne revienne pas.
@@ -278,6 +278,25 @@ Reconnaisseurs (dans le code, un registre comme DECODERS ; des calculs, jamais d
 - Un **sujet** (« Lucie », « Bateau », dans la colonne) montre ses photos ; un regroupement sépare les liens confirmés et les propositions (« Peut-être Lucie »), chacun avec « Tout cocher » ; les verbes des photos cochées : « C'est Lucie », « Ce n'est pas Lucie ». Le même mécanisme sert aux étiquettes.
 - **À nommer** (colonne) montre les photos qui portent un visage sans lien, regroupées par ressemblance ; la vignette met le visage en avant ; « Nommer… » se complète comme « Que faire ? » ; « Non identifié » écarte. Une photo à deux visages inconnus apparaît dans deux groupes : c'est le regroupement sur un attribut à plusieurs valeurs (question ouverte plus bas), à régler pour cette vue.
 - Le **fond sombre** reste aux présentations (vue en grand, planche contact, diaporama, livre : on regarde) ; le travail se fait sur la page principale. La carte « Visages à nommer » de décembre 2026 est provisoire.
+
+### Les catégories des objets (décidé le 20/12/2026)
+
+Le classeur d'objets connaît 1 000 catégories (ImageNet), trop fines et en anglais (« chickadee », « promontory »). On les range dans un **arbre de catégories** en français, resserré : environ 75 catégories, trois niveaux au plus sous une douzaine de racines (Animaux, Plantes, Paysages, Nourriture, Transports, Constructions, Vêtements, Maison, Loisirs, Objets, Champignons, Captures d'écran).
+
+- **Squelette : WordNet.** Les catégories d'ImageNet sont des entrées de WordNet : chacune y a déjà sa place, et parfois plusieurs parents. L'arbre est produit une fois par `tools/build_categories.py` (WordNet lu par nltk, à la construction seulement) ; l'application n'emporte que le fichier produit, avec les notices de licence (WordNet 3.0, Princeton : libre, notice gardée ; noms français du WOLF : CeCILL-C).
+- **Retouches à la main, écrites dans l'outil** : les noms français des catégories (ceux du WOLF sont savants ou faux), les racines lisibles (Maison, Loisirs ne sont pas dans WordNet), les liens absurdes coupés (une voiture est un « contenant » dans WordNet), quelques catégories du modèle replacées d'après de vraies photos (« web_site » → Captures d'écran, clocher → Lieux de culte, promontoire → Reliefs et Rivages).
+- **Multi-catégorisation** : une catégorie a un parent (l'héritage de l'arbre des sujets) et peut être **aussi dans** d'autres (Chiens sous Mammifères et Animaux domestiques ; Fruits sous Plantes et Nourriture) ; une catégorie du modèle peut aller dans deux catégories (palais : Bâtiments et Habitations).
+- **Score** : celui d'une catégorie est la somme des probabilités de tout ce qu'elle contient ; on propose la catégorie la plus fine qui dépasse le seuil (une photo incertaine pour « Passereaux » reste proposée en « Oiseaux »). Un fourre-tout (« Objets » seul) n'est jamais proposé. Essai sur ~/Images : 2 045 photos sur 2 717 reçoivent une proposition (Rivages 480, Constructions 271, Captures d'écran 159, Passereaux 60, Lieux de culte 49…) ; « Vêtements » (177) attrape surtout des portraits : le modèle voit les habits, pas les personnes.
+- **La personne complète** : elle crée, déplace, renomme ses catégories, et qualifie plus fin (« Mésange bleue » sous Passereaux) ; plus tard, un classement des espèces (GBIF, noms vernaculaires français) pour descendre jusqu'à l'espèce, et Places365 pour les scènes. Le vocabulaire de départ n'est pas figé : rien n'empêche d'en changer.
+
+**La colonne en arbre** (onglet « Étiquettes », type Objets) :
+
+- À l'ouverture, seules les racines (fermées), chacune avec le compte de toutes ses photos, sous-catégories comprises : rien n'est caché, seulement replié. Fermé à chaque ouverture, rien de gardé.
+- Un clic sur une ligne montre ses photos et ouvre ses sous-catégories (un seul geste, pas de petit triangle à viser) ; un second clic sur une ligne ouverte la referme.
+- La catégorie montrée a ses parents ouverts, pour qu'on voie où l'on est.
+- Une catégorie à deux parents apparaît sous chacun : la même ligne, les mêmes photos ; ouvrir l'une n'ouvre pas l'autre.
+- Une branche sans photo, proposée ou confirmée, n'apparaît pas.
+- **À prévoir** : un menu par ligne (renommer, déplacer, « aussi dans… », nouvelle sous-catégorie). Le clic droit l'ouvrira, mais jamais seul : la ligne choisie montre aussi son « … », qui ouvre le même menu (l'essentiel visible sans clic droit).
 
 ## Variantes et versions
 
