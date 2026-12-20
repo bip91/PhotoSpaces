@@ -14,24 +14,39 @@ RowLayout {
     Rectangle { Layout.preferredWidth: 1; Layout.preferredHeight: 24; color: colours.border
                 Layout.leftMargin: 6; Layout.rightMargin: 6 }
 
-    // The photos' size: a small photo, the slider, a big photo.
-    Rectangle {
-        width: 12; height: 10; radius: 2
-        color: "transparent"; border.color: colours.muted; border.width: 1.5
-        MouseArea { anchors.fill: parent; anchors.margins: -8; cursorShape: Qt.PointingHandCursor
-                    onClicked: page.display.stepPhotoSize(-1) }
+    // The photos' size: a small photo, the slider, a big photo. On the map,
+    // its zoom: a small map, the slider, a big one.
+    readonly property bool onMap: page.display.kind === "map"
+    Item {
+        width: 22; height: 22
+        Rectangle {
+            visible: !onMap
+            anchors.centerIn: parent
+            width: 12; height: 10; radius: 2
+            color: "transparent"; border.color: colours.muted; border.width: 1.5
+        }
+        Image {
+            visible: onMap
+            anchors.centerIn: parent
+            source: "image://icon/folded_map/" + colours.muted
+            sourceSize: Qt.size(28, 28); width: 14; height: 14
+        }
+        MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor
+                    onClicked: onMap ? page.map.stepZoom(-1) : page.display.stepPhotoSize(-1) }
     }
     Slider {
         id: size
         Layout.preferredWidth: 120
-        from: page.display.photoSizeMin; to: page.display.photoSizeMax; stepSize: 20
+        from: onMap ? 2 : page.display.photoSizeMin
+        to: onMap ? 18 : page.display.photoSizeMax
+        stepSize: onMap ? 0.5 : 20
         snapMode: Slider.SnapAlways
-        value: page.display.photoSize
+        value: onMap ? page.map.zoom : page.display.photoSize
         focusPolicy: Qt.NoFocus
-        onMoved: page.display.setPhotoSize(value)
+        onMoved: onMap ? page.map.setZoom(value) : page.display.setPhotoSize(value)
         hoverEnabled: true
         ToolTip.visible: hovered || pressed
-        ToolTip.text: "Taille des photos (Ctrl + molette)"
+        ToolTip.text: onMap ? "Plus près, plus loin (molette sur la carte)" : "Taille des photos (Ctrl + molette)"
         ToolTip.delay: 600
         background: Rectangle {
             x: size.leftPadding
@@ -49,11 +64,22 @@ RowLayout {
             border.color: colours.accent; border.width: 2
         }
     }
-    Rectangle {
-        width: 20; height: 16; radius: 3
-        color: "transparent"; border.color: colours.muted; border.width: 1.5
-        MouseArea { anchors.fill: parent; anchors.margins: -6; cursorShape: Qt.PointingHandCursor
-                    onClicked: page.display.stepPhotoSize(1) }
+    Item {
+        width: 26; height: 22
+        Rectangle {
+            visible: !onMap
+            anchors.centerIn: parent
+            width: 20; height: 16; radius: 3
+            color: "transparent"; border.color: colours.muted; border.width: 1.5
+        }
+        Image {
+            visible: onMap
+            anchors.centerIn: parent
+            source: "image://icon/folded_map/" + colours.muted
+            sourceSize: Qt.size(48, 48); width: 24; height: 24
+        }
+        MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor
+                    onClicked: onMap ? page.map.stepZoom(1) : page.display.stepPhotoSize(1) }
     }
 
     // How the photos are grouped: by day, month, year (core/attributes.groupings).

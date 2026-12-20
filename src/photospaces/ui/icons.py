@@ -219,6 +219,29 @@ def place(painter: QPainter, rect: QRectF, colour: QColor) -> None:
     painter.restore()
 
 
+def folded_map(painter: QPainter, rect: QRectF, colour: QColor) -> None:
+    """A map folded in three panels."""
+    s = min(rect.width(), rect.height())
+    x, y = rect.center().x() - s / 2, rect.center().y() - s / 2
+    painter.save()
+    painter.setPen(_pen(colour, max(1.4, s / 11), round_join=True))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    xs = [x + s * k for k in (0.08, 0.36, 0.64, 0.92)]
+    top, bottom, step = y + s * 0.2, y + s * 0.8, s * 0.08
+    outline = QPainterPath()
+    outline.moveTo(xs[0], top + step)
+    for i, px in enumerate(xs[1:], 1):
+        outline.lineTo(px, top + (step if i % 2 == 0 else 0))
+    for i, px in reversed(list(enumerate(xs))):
+        outline.lineTo(px, bottom + (step if i % 2 == 0 else 0))
+    outline.closeSubpath()
+    painter.drawPath(outline)
+    for i in (1, 2):
+        painter.drawLine(QPointF(xs[i], top + (step if i % 2 == 0 else 0)),
+                         QPointF(xs[i], bottom + (step if i % 2 == 0 else 0)))
+    painter.restore()
+
+
 def clock(painter: QPainter, rect: QRectF, colour: QColor) -> None:
     """A clock: its face, two hands."""
     s = min(rect.width(), rect.height())

@@ -18,9 +18,14 @@ from photospaces.core.search import Query, TagCriterion
 from photospaces.ui.text import number, plural
 
 
+MIN_ZOOM, MAX_ZOOM = 2.0, 18.0  # The world, a street.
+
+
 class MapView(QObject):
     changed = Signal()  # Its points.
     shownChanged = Signal()
+    refit = Signal()  # Other points, or other photos checked: look again so that they show.
+    zoomChanged = Signal()
 
     def __init__(self, page, cache: Path | None = None) -> None:
         super().__init__(page)
@@ -31,6 +36,8 @@ class MapView(QObject):
         self._paths: list[Path] = []
         self._points: MapPoints | None = None
         self._shown = False
+        self._zoom = 5.0
+        self._ids: frozenset[str] = frozenset()
 
     def _service(self):
         return self.page.online.services.for_data("map-tiles")
@@ -57,17 +64,50 @@ class MapView(QObject):
     def _compute(self) -> None:
         elements = [e for e in (self.library.get(p) for p in self._paths) if e is not None]
         self._points = map_points(self.library, elements)
+        ids = frozenset(p.place for p in self._points.points)
+        moved, self._ids = ids != self._ids, ids
         self.changed.emit()
+        if moved:  # Other places: all of them in sight, those that overlap apart.
+            self.refit.emit()
 
     def update(self) -> None:
         """The library changed (a place said, a photo to the trash): the points again."""
         if self._shown:
             self._compute()
 
+    def marks_changed(self) -> None:
+        """Other photos checked: their points marked, and in sight."""
+        if self._shown:
+            self.changed.emit()
+            self.refit.emit()
+
+    def _checked(self, point) -> bool:
+        selection = self.library.selection
+        return any(e.path in selection for e in point.elements)
+
+    # -- the zoom: the display zone's slider, the wheel, a pinch -------------------------
+
+    @Property(float, notify=zoomChanged)
+    def zoom(self) -> float:
+        return self._zoom
+
+    @Slot(float)
+    def setZoom(self, zoom: float) -> None:
+        zoom = max(MIN_ZOOM, min(MAX_ZOOM, zoom))
+        if abs(zoom - self._zoom) > 1e-3:
+            self._zoom = zoom
+            self.zoomChanged.emit()
+
+    @Slot(int)
+    def stepZoom(self, step: int) -> None:
+        """« + » and « − »: one level closer or farther."""
+        self.setZoom(round(self._zoom) + step)
+
     @Slot()
     def close(self) -> None:
         if self._shown:
             self._shown = False
+            self._ids = frozenset()
             self.shownChanged.emit()
 
     @Property(bool, notify=shownChanged)
@@ -97,14 +137,19 @@ class MapView(QObject):
             return []
         keys = self.page.keys
         return [{"place": p.place, "name": p.name, "latitude": p.latitude, "longitude": p.longitude,
-                 "area": p.area, "count": len(p.elements),
+                 "area": p.area, "count": len(p.elements), "checked": self._checked(p),
                  "image": f"image://thumb/{keys(p.picture.path)}" if p.picture is not None else ""}
                 for p in self._points.points]
 
-    @Slot(int, int, result="QVariantMap")
-    def fit(self, width: int, height: int):
-        """Where to look so that every point shows: {latitude, longitude, zoom}."""
+    @Slot(int, int, bool, result="QVariantMap")
+    def fit(self, width: int, height: int, every: bool = False):
+        """Where to look so that the points show, apart: those of the photos
+        checked if there are, else (or ``every``: « Tout voir ») all of them;
+        {latitude, longitude, zoom}."""
         points = self._points or MapPoints([], 0)
+        checked = [p for p in points.points if self._checked(p)] if not every else []
+        if checked:
+            points = MapPoints(checked, 0)
         latitude, longitude, zoom = points.view(max(width, 1), max(height, 1))
         return {"latitude": latitude, "longitude": longitude, "zoom": zoom}
 

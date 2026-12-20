@@ -1602,3 +1602,30 @@ def test_see_offers_the_presentations_on_the_checked_or_the_view(page):
     page.open_large(page.grid.elements[3].path)  # Seen large: from the current photo.
     page.menus.run(page.actions.seeMenu()[0]["id"])
     assert page.slideshow.show.page().elements[0].path == page.grid.elements[3].path
+
+
+def test_the_map_zooms_by_the_slider_and_looks_again_at_what_changes(page):
+    """The display zone's slider is the map's zoom; other places, or other photos
+    checked, and the map looks again so that they show (the checked ones first)."""
+    from photospaces.core.online import Candidate, OnlineServices, OpenStreetMapTiles
+    page.online.services = OnlineServices([OpenStreetMapTiles()])
+    lib = page.library
+    elements = lib.elements()
+    for i, (name, lat, lon) in enumerate((("Cancale", 48.68, -1.85), ("Nice", 43.7, 7.27))):
+        lib.places.locate_found([elements[i].id], Candidate(name, name, lat, lon, (("France", "country"),
+                                                                                  (name, "town")), {"osm": name}))
+    page.display.setKind("map")
+    page.questions.answer(page.asked[-1][0], True, "")
+    m = page.map
+    m.setZoom(30)
+    assert m.zoom == 18
+    m.stepZoom(-1)
+    assert m.zoom == 17
+    fitted = []
+    m.refit.connect(lambda: fitted.append(True))
+    whole = m.fit(800, 600, False)
+    page.selection.check_all([elements[1].path])
+    page._selection_changed()
+    assert fitted and sorted(p["checked"] for p in m.points) == [False, True]
+    near = m.fit(800, 600, False)  # The checked one alone: closer.
+    assert near["zoom"] > whole["zoom"] and m.fit(800, 600, True) == whole
