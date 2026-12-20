@@ -435,7 +435,7 @@ def test_clicks_and_keys_in_the_qml_reach_the_page(page, tmp_path):
 def test_seeing_large_opens_in_this_window_and_retouching_in_the_widgets_view(page):
     page.actions.item("large").triggerOn(2)
     assert page.viewer.shown and page.big_view is None  # In this window, no other.
-    page.viewer.edit(page.viewer.frames[0]["path"])  # Until the editing page (V2b).
+    page.viewer.editCurrent()  # Until the editing page (V2b).
     big = page.big_view
     assert big is not None and big.isVisible() and big.panel == "edit"
     big.done(0)
@@ -638,24 +638,40 @@ def test_the_big_view_checks_rates_and_trashes_and_moves_on(page):
     assert v.counts.startswith("1 cochée")
 
 
-def test_under_a_photo_what_does_not_fit_goes_to_its_menu(page):
+def test_a_photo_seen_large_has_the_grids_bar_and_nothing_under_it(page):
+    """Two levels, as in the grid: the photo's translucent bar (the trash on the
+    left, the stars and « … » on the right; no « Voir en grand », we are in it);
+    what does not fit goes to « … », after « Retoucher… »."""
     v = page.viewer
     page.open_large(page.grid.elements[0].path)
     path = v.frames[0]["path"]
-
-    def kinds(width):
-        return [(b["kind"], b.get("key", ""), b.get("text", "")) for b in v.buttons(path, 0, width)]
-    # As in the mockup: Cocher, the stars, the trash with its word, Retoucher, « … ».
-    assert kinds(700) == [("check", "", ""), ("verb", "more_stars", ""), ("verb", "trash", "Corbeille"),
-                          ("edit", "", ""), ("more", "", "")]
-    assert "large" not in [b.get("key") for b in v.buttons(path, 0, 700)]  # We are in it.
-    assert kinds(400) == [("check", "", ""), ("verb", "more_stars", ""), ("verb", "trash", ""),
-                          ("more", "", "")]
-    for width in (300, 400, 560, 700):
-        assert sum(b["width"] + 10 for b in v.buttons(path, 0, width)) <= max(width, 120 + 66 + 66)
-    assert v.menu(path, 400)[0]["text"] == "Retoucher…"
-    assert [m["text"] for m in v.menu(path, 230)][:5] == [
+    assert v.frames[0]["current"] and not v.frames[0]["ring"]  # Alone: no ring to say which.
+    assert [(b["key"], b["side"]) for b in v.bar(path, 0, 700)] == [
+        ("trash", "left"), ("more_stars", "right"), ("", "right")]
+    assert [b["key"] for b in v.bar(path, 0, 130)] == ["trash", ""]  # The stars have left.
+    assert [m["text"] for m in v.menu(path, 130)][:5] == [
         "Retoucher…", "Noter : 3 étoiles", "Noter : 2 étoiles", "Noter : 1 étoile", "Retirer la note"]
+    assert v.menu(path, 700)[0]["text"] == "Retoucher…"
+
+
+def test_the_strip_shows_the_whole_sequence_with_its_marks(page):
+    from photospaces.quick.strip import CHECKED, DAY, IMAGE
+    v = page.viewer
+    page.grid.mark(3)
+    page.open_large(page.grid.elements[0].path)
+    strip = v.strip
+    assert strip.rowCount() == 8 and v.stripIndex == 0
+    assert strip.data(strip.index(3), CHECKED) and not strip.data(strip.index(0), CHECKED)
+    assert strip.data(strip.index(0), DAY) != "" and strip.data(strip.index(0), IMAGE).startswith("image://thumb/")
+    v.setTemplate("two")
+    v.showAt(1)  # On the page: chosen there.
+    assert v.stripIndex == 1 and v.frames[0]["name"] == page.grid.elements[0].name
+    v.showAt(5)  # Elsewhere: the first of its page.
+    assert v.stripIndex == 5 and v.frames[0]["name"] == page.grid.elements[5].name
+    seen = []
+    strip.dataChanged.connect(lambda a, b, roles: seen.append(list(roles)))
+    v.toggleCurrent()
+    assert seen and seen[-1] == [CHECKED] and strip.data(strip.index(5), CHECKED)
 
 
 def test_the_infos_panel_follows_the_current_photo(page):
@@ -1582,3 +1598,7 @@ def test_see_offers_the_presentations_on_the_checked_or_the_view(page):
     assert [i["text"] for i in items] == ["Diaporama", "Livre"]
     page.menus.run(items[0]["id"])
     assert page.slideshow.shown
+    page.slideshow.close()
+    page.open_large(page.grid.elements[3].path)  # Seen large: from the current photo.
+    page.menus.run(page.actions.seeMenu()[0]["id"])
+    assert page.slideshow.show.page().elements[0].path == page.grid.elements[3].path

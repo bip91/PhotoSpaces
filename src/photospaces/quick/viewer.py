@@ -1,8 +1,11 @@
-"""« Voir en grand » in the QML page (docs/05 A15, step V2): a presentation
-of core/viewers (BigView) drawn in the same window, over the grid. All the
-deciding is here, testable without QML: which photos, which page, what each
-frame shows and which verbs it carries, the Infos panel; QML draws the page
-and passes clicks and keys on.
+"""« En grand », a display of the page (docs/05 A15, « Accès aux vues »): a
+presentation of core/viewers (BigView) in the grid's place, in the page's
+charter. Two levels only, as in the grid: each photo has the grid's marks
+and its translucent bar (its own verbs, by its traits), nothing under it
+but its caption; the checked photos are the bottom bar's. A strip below
+shows the whole sequence. All the deciding is here, testable without QML:
+which photos, which page, what each frame shows and which verbs it
+carries, the Infos panel; QML draws the page and passes clicks and keys on.
 """
 
 from __future__ import annotations
@@ -12,21 +15,13 @@ from pathlib import Path
 from PySide6.QtCore import Property, QObject, QSettings, Signal, Slot
 
 from photospaces.core import traits
-from photospaces.core.actions import Target
 from photospaces.core.elements import is_decodable
 from photospaces.core.metadata import read_info
 from photospaces.core.viewers import TEMPLATES, BigView
 from photospaces.ui.text import number, short_date
 from photospaces.ui.viewerpanels import describe
 
-# Under each photo, its buttons (docs/maquette/Zoom), in pixels: Cocher
-# takes the room left, at least CHECK_MIN.
-GAP = 10
-CHECK_MIN = 120
-VERB = 56  # A verb as an icon (the stars, « … »).
-TRASH_WORD = 130  # The trash with its word; as an icon: VERB.
-EDIT = 116  # « Retoucher ».
-
+from .strip import StripModel
 
 class Viewer(QObject):
     changed = Signal()  # The page, its frames, its marks.
@@ -43,6 +38,7 @@ class Viewer(QObject):
         self.collection_id: str | None = None  # The album or rule shown, if it is one.
         self._panel = str(self.settings.value("viewer/panel", ""))
         self._infos: dict[Path, object] = {}
+        self._strip = StripModel(page.keys, lambda p: p in self.library.selection, self)
 
     # -- opening and closing ---------------------------------------------------
 
@@ -59,6 +55,7 @@ class Viewer(QObject):
         self.title_text = title
         self.collection_id = collection_id
         self._read_captions()
+        self._strip.set_elements(self.presentation.elements)
         self.changed.emit()
         self.shownChanged.emit()
 
@@ -69,6 +66,7 @@ class Viewer(QObject):
             return
         seen = self.presentation.current_element()
         self.presentation = None
+        self._strip.set_elements(())
         self.shownChanged.emit()
         if seen is not None:
             self.page.grid.set_current(self.page.grid.index_of(seen.path))
@@ -84,6 +82,7 @@ class Viewer(QObject):
         self.presentation.update(e for e in (self.library.get(x.path) for x in self.presentation.order)
                                  if e is not None)
         self._read_captions()
+        self._strip.set_elements(self.presentation.elements)
         self.changed.emit()
 
     def album(self):
@@ -97,6 +96,7 @@ class Viewer(QObject):
 
     def marks_changed(self) -> None:
         if self.presentation is not None:
+            self._strip.marks_changed()
             self.changed.emit()
 
     # -- the page -------------------------------------------------------------------
@@ -154,7 +154,8 @@ class Viewer(QObject):
                     "checked": path in self.library.selection,
                     "checkable": self.page.grid.checks,
                     "stars": self.library.stars(path),
-                    "current": len(page.elements) > 1 and element == current,
+                    "current": element == current,
+                    "ring": len(page.elements) > 1 and element == current,  # Which one, among several.
                     "caption": p.captions.get(element.id, ""),
                 })
             found.append(item)
@@ -168,71 +169,42 @@ class Viewer(QObject):
     def canOn(self) -> bool:
         return self.presentation is not None and self.presentation.can_go_on()
 
-    def _row(self, element, stars: int, width: int) -> tuple[list[dict], list, bool]:
-        """The buttons under a photo ``width`` pixels wide, in the mockup's
-        order: Cocher, the photo's own verbs (by its traits: the stars, then
-        the trash), Retoucher, « … ». What does not fit goes to « … »: first
-        the trash's word, then Retoucher, then the verbs from the last.
-        Returns (buttons, verbs left for « … », Retoucher left for it)."""
-        actions = self.page.actions
-        left, right = (
-            [s for s in side if s.id != BigView.action]
-            for side in actions.photo_suggester(element).for_bar())
-        verbs = right + left
-        state = {"stars": stars}
-        has_menu = bool(actions.photo_suggester(element).for_photo())
-
-        def size(shown, word, edit, out):
-            n = 1 + len(shown) + edit + (1 if (out or not edit or has_menu) else 0)
-            return (CHECK_MIN + sum(TRASH_WORD if word and s.id == "trash" else VERB for s in shown)
-                    + (EDIT if edit else 0) + VERB * (n - 1 - len(shown) - edit) + GAP * n)
-
-        shown, out, word, edit = list(verbs), [], True, True
-        while size(shown, word, edit, out) > width:
-            if word and any(s.id == "trash" for s in shown):
-                word = False
-            elif edit:
-                edit = False
-            elif shown:
-                out.insert(0, shown.pop())
-            else:
-                break
-        found = [{"kind": "check", "width": CHECK_MIN}]
-        for s in shown:
-            trash = s.id == "trash"
-            found.append({"kind": "verb", "key": s.id, "icon": s.icon_in_bar(state), "tint": s.tint,
-                          "tip": s.tip or s.name, "text": "Corbeille" if trash and word else "",
-                          "width": TRASH_WORD if trash and word else VERB})
-        if edit:
-            found.append({"kind": "edit", "width": EDIT})
-        if out or not edit or has_menu:
-            found.append({"kind": "more", "width": VERB})
-        return found, out, not edit
-
     @Slot(str, int, int, result="QVariantList")
-    def buttons(self, path: str, stars: int, width: int):
-        """The buttons under a photo (``_row``). ``stars``: so QML asks again
-        when they change."""
-        element = self.library.get(Path(path))
-        return self._row(element, stars, width)[0] if element is not None else []
+    def bar(self, path: str, stars: int, width: int):
+        """A photo's translucent bar, as in the grid (``Actions.bar_of``),
+        without « Voir en grand »: we are in it. ``stars``: so QML asks
+        again when they change."""
+        return self.page.actions.bar_of(self.library.get(Path(path)), stars, width, frozenset({BigView.action}))
 
     @Slot(str, int, result="QVariantList")
     def menu(self, path: str, width: int):
-        """« … » under a photo: what had no room first, then the actions on a photo."""
+        """« … » of a photo: its caption in an album, Retoucher, then what its
+        bar had no room for and the actions on a photo, as in the grid."""
         element = self.library.get(Path(path))
-        menus, actions = self.page.menus, self.page.actions
-        menus.start()
         if element is None:
             return []
-        _, out, edit_out = self._row(element, self.library.stars(element.path), width)
-        items = [menus.item("Retoucher…", lambda: self._edit(element.path))] if edit_out else []
-        album = self.album()
-        if album is not None:  # Its words in this album.
-            items.insert(0, menus.item("Légende…", lambda: self.caption(str(element.path))))
-        target = Target((element.path,), one=True)
-        items += [actions._line(s, target=target)
-                  for s in actions.photo_suggester(element).for_photo(out)]
-        return items
+        menus = self.page.menus
+        items = self.page.actions.menu_of(element, width, frozenset({BigView.action}))  # Starts the menu.
+        first = [menus.item("Retoucher…", lambda: self._edit(element.path))]
+        if self.album() is not None:  # Its words in this album.
+            first.insert(0, menus.item("Légende…", lambda: self.caption(str(element.path))))
+        return first + items
+
+    # -- the strip: the whole sequence in small ---------------------------------------------
+
+    strip = Property(QObject, lambda self: self._strip, constant=True)
+
+    @Property(int, notify=changed)
+    def stripIndex(self) -> int:
+        """The photo shown (the current one) in the strip."""
+        return self.presentation.current_index() if self.presentation is not None else -1
+
+    @Slot(int)
+    def showAt(self, i: int) -> None:
+        """A click in the strip: that photo, the page around it."""
+        if self.presentation is not None:
+            self.presentation.show(i)
+            self.changed.emit()
 
     @Slot(str)
     def caption(self, path: str) -> None:
@@ -311,10 +283,12 @@ class Viewer(QObject):
             self.page.slideshow.open([e.path for e in p.elements], self._current_path(), self.title_text,
                                      self.collection_id)
 
-    @Slot(str)
-    def edit(self, path: str) -> None:
-        """« Retoucher » under a photo."""
-        self._edit(Path(path))
+    @Slot()
+    def editCurrent(self) -> None:
+        """« Retoucher » (R): the current photo."""
+        path = self._current_path()
+        if path is not None:
+            self._edit(path)
 
     def _edit(self, path: Path) -> None:
         """The Widgets view and its panel, until the editing page (step V2b)

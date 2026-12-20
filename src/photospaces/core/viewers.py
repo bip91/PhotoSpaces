@@ -444,6 +444,24 @@ class Browse(Presentation):
         else:
             self.position, self.current = i, 0
 
+    def show(self, i: int) -> None:
+        """Element ``i`` the current one: chosen on the page if it is there,
+        else the first of its page (a click in the strip)."""
+        if not 0 <= i < len(self.elements):
+            return
+        page = self.page()
+        if page is not None and self.position <= i < self.position + len(page.elements):
+            self.current = i - self.position
+        else:
+            self.position, self.current = i, 0
+
+    def current_index(self) -> int:
+        """The current element in the whole sequence; -1 without any."""
+        page = self.page()
+        if page is None or not page.elements:
+            return -1
+        return self.position + min(self.current, len(page.elements) - 1)
+
     def choose(self, path: Path) -> None:
         """Make an element of the page the current one."""
         page = self.page()
