@@ -292,6 +292,11 @@ ACTIONS: list[ActionSpec] = [
                needs_checked=False, trait="Checkable",
                run=lambda h, t, a: h.show_checked()),
     # Outputs (core/outputs): through the output layer, into « Sorties ».
+    ActionSpec("save_version", "Enregistrer comme version", "Partager",
+               ("version", "enregistrer", "copie", "exporter", "jpeg", "retouchée", "lzn"),
+               trait="Editable",  # In « Que faire ? », « Autres », and the retouching's head.
+               run=lambda h, t, a: h.save_versions(t.paths),
+               tip="La photo telle que retouchée, en une image à part ; l'original n'est pas modifié"),
     ActionSpec("pdf", "Faire un PDF…", "Partager", ("pdf", "fichier", "envoyer", "livre", "exporter"),
                needs_checked=False, trait="Previewable",
                run=lambda h, t, a: h.output("pdf", t.paths),

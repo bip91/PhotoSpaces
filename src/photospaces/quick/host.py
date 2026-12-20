@@ -71,6 +71,9 @@ class PageHost:
         elif paths:
             self.page.viewer.open(list(paths), None, "Photos cochées")
 
+    def save_versions(self, paths: Sequence[Path]) -> None:
+        self.page.versions.save(list(paths))
+
     def output(self, output: str, paths: Sequence[Path]) -> None:
         page = self.page
         if paths:
