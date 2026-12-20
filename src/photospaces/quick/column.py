@@ -16,7 +16,8 @@ from photospaces.ui.text import number
 
 def _line(kind: str, label: str = "", **values) -> dict:
     line = {"kind": kind, "key": "", "label": label, "depth": 0, "count": "", "icon": "",
-            "tooltip": "", "emphasis": False, "children": False, "open": False, "hint": "", "menu": False}
+            "tooltip": "", "emphasis": False, "children": False, "open": False, "hint": "", "menu": False,
+            "menuTip": ""}
     line.update(values)
     line.setdefault("line", line["key"])  # Which line: a category under two parents is two lines.
     return line
@@ -48,7 +49,8 @@ class Column(QObject):
                 "entry", entry.label, key=entry.key, line=line, depth=depth,
                 count=number(entry.count) if entry.count is not None else "",
                 icon=entry.icon or "", tooltip=entry.tooltip, emphasis=entry.emphasis,
-                children=bool(entry.children), open=open_, menu=entry.menu))
+                children=bool(entry.children), open=open_, menu=entry.menu,
+                menuTip=self._menu_tip(entry) if entry.menu else ""))
             if open_:
                 for child in entry.children:
                     add(target, child, depth + 1, line)
@@ -116,6 +118,15 @@ class Column(QObject):
         return entry is not None and "delete" in entry.verbs
 
     # -- a line's own « … » menu (a place's: core/places.PlaceStore.row_verbs) ------------------
+
+    def _menu_tip(self, entry) -> str:
+        """What its « … » holds, said on hover: the verbs of what the line stands for."""
+        subject, kind = getattr(entry.source, "subject", None), self.page.kind
+        if subject is None or kind is None:
+            return ""
+        texts = [text.rstrip("…") for _key, text, _possible in kind.row_verbs(subject)]
+        said = ", ".join([texts[0]] + [t[0].lower() + t[1:] for t in texts[1:]]) if texts else ""
+        return said + "…" if said else ""
 
     @Slot(str, result="QVariantList")
     def lineMenu(self, line: str):

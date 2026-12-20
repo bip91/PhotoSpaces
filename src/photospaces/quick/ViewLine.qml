@@ -35,9 +35,13 @@ Item {
             if (mouse.button === Qt.RightButton) { if (data_.menu) line.menu(data_.line, dots) }
             else page.column.choose(data_.line)
         }
-        ToolTip.visible: containsMouse && data_.tooltip !== ""
-        ToolTip.text: data_.tooltip
-        ToolTip.delay: 800
+        // Its whole name when cut (a deep branch), with what it shows.
+        readonly property bool cut: label.truncated
+        ToolTip.visible: containsMouse && !dotsArea.containsMouse && (data_.tooltip !== "" || cut)
+        ToolTip.text: cut && data_.tooltip.indexOf(data_.label) < 0
+                      ? (data_.tooltip !== "" ? data_.label + "\n" + data_.tooltip : data_.label)
+                      : data_.tooltip
+        ToolTip.delay: cut ? 300 : 800
     }
 
     Txt {  // A hint where a section is empty.
@@ -90,6 +94,7 @@ Item {
             Layout.preferredWidth: 18; Layout.preferredHeight: 18
         }
         Txt {
+            id: label
             Layout.fillWidth: true
             Layout.alignment: data_.kind === "section" ? Qt.AlignBottom : Qt.AlignVCenter
             Layout.bottomMargin: data_.kind === "section" ? 6 : 0
@@ -123,7 +128,7 @@ Item {
                 cursorShape: Qt.PointingHandCursor
                 onClicked: line.menu(data_.line, dots)
                 ToolTip.visible: containsMouse
-                ToolTip.text: "Voir sur Wikipédia, sur la carte, ranger, renommer…"
+                ToolTip.text: data_.menuTip
                 ToolTip.delay: 600
             }
         }
