@@ -116,6 +116,11 @@ LINK_KINDS = ("link", "unlink", "relink")  # Events whose target is a link, not 
 AUTHOR_KINDS = ("human", "agent", "system")
 SYSTEM = "PhotoSpaces"
 HOLDS = "holds"
+# « Aussi dans » (docs/05, « La hiérarchie de classement », rule 6): a subject
+# classed under another node besides its parent. It classes (what is under a
+# node, for filters and counts: ``descendants(…, also_in=True)``), it brings
+# no behaviour: inheritance and roles follow ``parent`` only.
+ALSO_IN = "also_in"
 
 
 class ConflictError(RuntimeError):
@@ -487,10 +492,16 @@ class Engine:
     def ancestors(self, node_id: str) -> list[Obj]:
         return self.lineage(node_id)[1:]
 
-    def descendants(self, node_id: str) -> set[str]:
+    def descendants(self, node_id: str, also_in: bool = False) -> set[str]:
+        """The node and every node under it; ``also_in``: and those classed
+        under one of them by « aussi dans » (with theirs)."""
         found, stack = {node_id}, [node_id]
         while stack:
-            for child in self.children.get(stack.pop(), ()):
+            node = stack.pop()
+            under = set(self.children.get(node, ()))
+            if also_in:
+                under |= {link.source for link in self.links(ALSO_IN, target=node)}
+            for child in under - found:
                 found.add(child)
                 stack.append(child)
         return found
@@ -605,6 +616,30 @@ class Engine:
                               self._traits_for(node.type, node.parent))
         return obj.rev + 1
 
+    def move(self, object_id: str, parent: str | None) -> None:
+        """Put a subject under another node (None: at the top): it and every
+        node under it take the roles of their new place (their traits are
+        made again, as when a role is set). Never under itself."""
+        obj = self.subjects.get(object_id)
+        if obj is None:
+            raise SchemaError("only subjects move in the tree")
+        if parent is not None and parent not in self.subjects:
+            raise SchemaError(f"unknown parent {parent}")
+        if parent is not None and parent in self.descendants(object_id):
+            raise SchemaError("a subject does not go under itself")
+        if obj.parent == parent:
+            return
+        n = self.subject_keys[object_id]
+        self.db.execute("UPDATE object SET parent = ?, rev = ? WHERE n = ?",
+                        (self.subject_keys[parent] if parent is not None else None, obj.rev + 1, n))
+        self._event("move", n, {"parent": obj.parent}, {"parent": parent})
+        self._remember(Obj(obj.id, obj.type, parent, obj.attributes, obj.rev + 1), n)
+        for node_id in self.descendants(object_id):
+            node = self.subjects[node_id]
+            traits = self._traits_for(node.type, node.parent)
+            self.schema.validate(node.type, node.attributes, traits)
+            self._project(self.subject_keys[node_id], node.attributes, traits)
+
     def delete(self, object_id: str) -> None:
         obj = self.get(object_id)
         if obj is None:
@@ -701,6 +736,8 @@ class Engine:
                             object_id=before["id"], _key=target)
             elif kind == "update":
                 self.update(self._uuid(target), before, expected_rev=None)
+            elif kind == "move":
+                self.move(self._uuid(target), before["parent"])
             elif kind == "link":
                 self.unlink(target)
             elif kind == "unlink":

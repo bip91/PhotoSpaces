@@ -284,7 +284,7 @@ Constat : à mesure que les types d'étiquettes arrivent (Personnes, Objets, Lie
 
 **Ce que cela demande**
 
-- Moteur : une opération « déplacer un nœud » (changer `parent`, journalisée, annulable ; les traits se recalculent comme pour un rôle posé), pour ranger « Personnes » et « Objets » des univers existants sous « Étiquettes », et pour « Déplacer vers… » du menu de ligne ; le lien `also_in`.
+- Moteur (fait le 20/12/2026 : `Engine.move`, événement « move », `ALSO_IN`, `descendants(…, also_in=True)`) : une opération « déplacer un nœud » (changer `parent`, journalisée, annulable ; les traits se recalculent comme pour un rôle posé), pour ranger « Personnes » et « Objets » des univers existants sous « Étiquettes », et pour « Déplacer vers… » du menu de ligne ; le lien `also_in`.
 - Cœur : la base `TagKind` (de `SubjectStore`), ses dérivées ; `Tags`, la composition ; `MainPage.tag_kinds` lu de `Tags` ; chaque `Recogniser` nomme le type vers lequel il propose.
 - Rien ne change à l'écran : l'onglet « Étiquettes » et sa liste déroulante « Type » restent ce qu'ils sont.
 

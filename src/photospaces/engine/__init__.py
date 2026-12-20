@@ -9,7 +9,7 @@ from pathlib import Path
 from .backup import BackupError, BackupPolicy, backup_now, backups, maybe_backup, restore
 from .engine import (
     SCHEMA_VERSION, ConflictError, EffectError, EffectHandler, Engine, EngineError, IrreversibleError, Link,
-    NewerUniverseError, Obj, Outcome, current_author,
+    ALSO_IN, NewerUniverseError, Obj, Outcome, current_author,
 )
 from .media import Known, forget, known_files, mount_of, register, volume_for
 from .model import Field, ObjectType, Provenance, Role, Schema, SchemaError, Trait
@@ -39,7 +39,7 @@ def default_backup_policy(data_dir: Path) -> BackupPolicy:
 
 
 __all__ = [
-    "BACKUP_FOLDER", "CACHE_FILE", "SCHEMA_VERSION", "UNIVERSE_FILE", "BackupError", "BackupPolicy",
+    "ALSO_IN", "BACKUP_FOLDER", "CACHE_FILE", "SCHEMA_VERSION", "UNIVERSE_FILE", "BackupError", "BackupPolicy",
     "ConflictError", "EffectError", "EffectHandler", "Engine", "EngineError", "IrreversibleError",
     "Outcome", "Field", "Known", "Link", "NewerUniverseError", "Obj",
     "ObjectType", "Provenance", "Role", "Schema", "SchemaError", "Trait", "backup_now", "backups",

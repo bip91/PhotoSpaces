@@ -5,7 +5,7 @@ import sqlite3
 
 import pytest
 
-from photospaces.engine import ConflictError, Engine, EngineError, SchemaError, photo_schema
+from photospaces.engine import ALSO_IN, ConflictError, Engine, EngineError, SchemaError, photo_schema
 
 
 @pytest.fixture
@@ -146,3 +146,53 @@ def test_reopen_reads_the_tree_back(tmp_path, family, engine):
     names = {r[0] for r in sqlite3.connect(tmp_path / "cache.db").execute(
         "SELECT name FROM sqlite_master WHERE type = 'table'")}
     assert names and all(n.startswith("p_") for n in names)
+
+
+# -- the classification hierarchy (docs/05, « La hiérarchie de classement ») -------------
+
+def traits(engine, node):
+    return {p.trait for p in engine.traits_of(node)}
+
+
+def test_a_moved_node_takes_the_roles_of_its_new_place_and_undo_puts_it_back(tmp_path, engine, family):
+    with engine.operation("Racine", "test"):
+        tags = engine.create("Tag", {"name": "Étiquettes"})
+    with engine.operation("Ranger", "test") as op:
+        engine.move(family["people"], tags)  # Under the root: still people.
+        engine.move(family["beach"], family["people"])  # « Plage » becomes a person.
+    assert engine.subjects[family["people"]].parent == tags
+    assert "Person" in traits(engine, family["mamie"]) and "Person" in traits(engine, family["beach"])
+    assert set(engine.find("Photo", tagged=[tags])) == {family["p1"], family["p2"]}  # The whole subtree.
+    engine.close()
+    again = Engine(tmp_path / "universe.db", tmp_path / "cache.db", photo_schema())
+    try:  # Read back moved.
+        assert again.subjects[family["people"]].parent == tags
+        again.undo(op, "test")
+        assert again.subjects[family["people"]].parent is None
+        assert "Person" not in traits(again, family["beach"])
+        assert [kind for _, _, _, kind, _, _ in again.history(family["beach"])][-2:] == ["move", "move"]
+    finally:
+        again.close()
+
+
+def test_a_node_never_goes_under_itself_nor_where_its_values_do_not_hold(engine, family):
+    with engine.operation("Essai", "test"):
+        with pytest.raises(SchemaError):
+            engine.move(family["people"], family["mamie"])
+        with pytest.raises(SchemaError):
+            engine.move(family["p1"], family["people"])  # Not a subject.
+    with pytest.raises(SchemaError):
+        with engine.operation("Sortir Mamie", "test"):
+            engine.move(family["mamie"], None)  # « born » holds only for a person.
+    assert engine.subjects[family["mamie"]].parent == family["family"]  # Nothing done.
+
+
+def test_also_in_classes_without_bringing_behaviour(engine, family):
+    with engine.operation("Classer", "test"):
+        pets = engine.create("Tag", {"name": "Animaux domestiques"})
+        engine.link(ALSO_IN, family["mamie"], pets)  # Classed there too (a test of the rule).
+        engine.link(ALSO_IN, family["beach"], family["people"])
+    assert engine.descendants(pets) == {pets}
+    assert engine.descendants(pets, also_in=True) == {pets, family["mamie"]}
+    assert family["beach"] in engine.descendants(family["people"], also_in=True)
+    assert "Person" not in traits(engine, family["beach"])  # Classed, not a person.
