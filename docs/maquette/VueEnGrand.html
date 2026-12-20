@@ -95,7 +95,8 @@
   .foot .n { font-weight: 700; }
   .foot .keys { margin-left: auto; color: #5F5F5A; font-size: 12.5px; }
   .note { width: 1440px; font-size: 14px; color: #3C3C38; line-height: 1.5; margin-top: 10px; }
-  .screen { height: 880px; }
+  .screen { height: 940px; }
+  .body { min-height: 0; overflow: hidden; }
   .band { gap: 12px; }
   .tabs { display: flex; gap: 4px; }
   .tab { padding: 7px 14px; border-radius: 8px; font-weight: 600; font-size: 15px; color: #5F5F5A; }
@@ -141,7 +142,7 @@
   .credit { position: absolute; right: 0; bottom: 0; background: rgba(255,255,255,.8); padding: 3px 8px; font-size: 11.5px; color: #5F5F5A; }
   .bottom .count .sel { display: flex; gap: 2px; margin-left: -10px; }
   .bottom .count .sel .tool { min-width: 0; padding: 2px 8px; }
-  .bottom { height: 96px; }
+  .bottom { height: 96px; position: relative; }
   .paneltabs { display: flex; gap: 4px; margin-bottom: 10px; }
   .paneltabs span { flex: 1; text-align: center; padding: 7px 0; border-radius: 8px; font-weight: 600; color: #5F5F5A; border: 1px solid #E2E0DA; }
   .paneltabs span.on { background: #E6EDFB; color: #1A3F8F; border-color: #2457C5; }
@@ -173,6 +174,13 @@
   .history div.now { background: #E6EDFB; color: #1A3F8F; font-weight: 600; }
   .history div.undone { color: #A5A39C; }
   .chip.off { background: #FFF; border: 1px solid #C9C6BE; color: #1C1C1A; }
+  .photo .tilebar { position: absolute; left: 0; right: 0; bottom: 0; height: 46px; background: rgba(20,20,18,.55);
+                    display: flex; align-items: center; gap: 6px; padding: 0 10px; color: #FFF; font-size: 18px; }
+  .photo .tilebar span { width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border-radius: 8px; }
+  .photo .tilebar .gap { flex: 1; width: auto; }
+  .photo .tilebar .star { color: #F5C451; }
+  .others { margin-top: 12px; padding: 10px 12px; background: #F6F5F2; border-radius: 8px; font-size: 13px; color: #3C3C38; }
+  .others a { color: #2457C5; font-weight: 600; text-decoration: none; }
 </style>
 </head><body>
 <h1>« En grand », un affichage de la page — maquette (20/12/2026, deuxième version)</h1>
@@ -180,7 +188,8 @@
 <ul>
 <li><b>Les affichages de la page : Grille | En grand | Carte</b>, un sélecteur en haut à droite. Ils montrent les mêmes photos (la vue : la colonne et la recherche restent), gardent la photo courante et les coches. Double clic ou Entrée sur une photo : en grand ; Échap : la grille. Plus de « Fermer » : on change d'affichage.</li>
 <li><b>Les présentations : Diaporama, Livre</b>, par « Voir ▾ » dans la barre du bas : sur les cochées, sinon la vue (en grand : depuis la photo courante). Sous un album, ses présentations gardées restent.</li>
-<li><b>La fiche</b>, à droite (touche I), dit et écrit ce qu'est la photo courante, ou les cochées (« S'applique à ») ; la même fiche sert dans la grille.</li>
+<li><b>Deux niveaux, les mêmes que dans la grille</b> (décidé le 20/12/2026) : <i>la photo</i>, avec sa pastille et sa barre translucide (Corbeille à gauche ; note et « … » à droite), rien dessous ; <i>les cochées</i>, avec la barre du bas, seul endroit qui agit sur plusieurs photos.</li>
+<li><b>La fiche</b>, à droite (touche I), dit et écrit ce qu'est la photo courante, et elle seule ; elle signale les autres cochées et renvoie à la barre du bas (« Écrire sur les 6… »). La même fiche sert dans la grille.</li>
 <li><b>Retoucher</b> n'est pas un affichage : c'est le volet de droite de la vue en grand (« Fiche | Retouche »), ouvert par « Retoucher » sous la photo, la touche R, ou depuis la grille (qui passe en grand). Le cadre et la rotation sont sur la photo ; les réglages, les effets et l'historique dans le volet.</li>
 <li>Les photos gardent leurs marques de la grille : pastille, contour bleu de la cochée, la courante cernée ; la colonne se replie (« » ») pour laisser la place.</li>
 </ul></div>
@@ -199,10 +208,8 @@
     <div class="stage"><div class="stagehead"><b>Vacances en Bretagne 2024</b><span class="where">Photo 37 sur 212 · Samedi 15 août 2024</span>
       <span style="color:#5F5F5A">Afficher</span><span class="seg"><span class="on">1</span><span>2</span><span>4</span></span></div>
       <div class="frames"><div class="arrow l">‹</div><div class="shot">
-        <div class="photo checked" style="width:600px;height:400px;background:linear-gradient(160deg,#9FB7C6 0%,#7E95A4 45%,#C9B48E 46%,#B39C72 100%)"><span class="pastille"></span></div>
-        <div class="caption">« Le port de la Houle, à marée basse »</div><div class="tools"><span class="tool on"><i>✓</i>Cochée</span>
-      <span class="tool"><i style="color:#F5C451">★★</i>Note</span><span class="tool"><i>✎</i>Retoucher</span>
-      <span class="tool"><i>⋯</i>Autres</span><span class="tool trash sep"><i>🗑</i>Corbeille</span></div></div><div class="arrow r">›</div></div>
+        <div class="photo checked" style="width:600px;height:400px;background:linear-gradient(160deg,#9FB7C6 0%,#7E95A4 45%,#C9B48E 46%,#B39C72 100%)"><span class="pastille"></span><div class="tilebar"><span>🗑</span><span class="gap"></span><span class="star">★★</span><span>⋯</span></div></div>
+        <div class="caption">« Le port de la Houle, à marée basse »</div></div><div class="arrow r">›</div></div>
       <div class="strip"><span class="day">15 AOÛT</span>
         <span class="thumb" style="background:#A8B9C2"></span><span class="thumb checked" style="background:#8FA6B5"></span>
         <span class="thumb" style="background:#B9A47E"></span><span class="thumb checked shown" style="background:#7E95A4"></span>
@@ -210,7 +217,7 @@
         <span class="thumb" style="background:#8E9C8A"></span><span class="day">16 AOÛT</span>
         <span class="thumb" style="background:#6F8796"></span><span class="thumb checked" style="background:#90A39A"></span>
         <span class="thumb" style="background:#B6AFA0"></span></div></div><div class="sheet"><div class="head"><b>Fiche</b>
-        <div class="applies">S'applique à <button class="btn small on">Cette photo</button><button class="btn small">Les 6 cochées</button></div></div>
+        <div class="others">5 autres photos cochées. Pour écrire sur les 6 : la barre du bas (Localiser ▾, Événement ▾…) ou <a>Écrire sur les 6…</a></div></div>
       <div class="scroll">
         <div class="sec">QUAND</div><div class="fact">Samedi 15 août 2024, 16 h 21<br><span class="sub">NIKON Z 5 · appareil de Bruno</span></div>
         <div class="sec">OÙ <span class="add">Localiser…</span></div><div class="chips"><span class="chip">📍 Port de la Houle (Cancale) <span class="x">✕</span></span></div>
@@ -232,8 +239,8 @@
     </div>
     <span class="tool trash"><i>🗑</i>Corbeille</span>
   </div></div>
-<div class="note">La barre du bas est celle de la page : ses actions valent pour les cochées, « Voir ▾ » ouvre les présentations.</div>
-<h2>2. En grand, deux photos, la colonne repliée, la fiche sur les cochées, « Voir ▾ » ouvert</h2><div class="screen"><div class="band">
+<div class="note">Deux niveaux seulement, les mêmes que dans la grille : la photo (sa pastille, sa barre translucide, sa fiche) et les cochées (la barre du bas). Rien sous la photo : sa légende seule.</div>
+<h2>2. En grand, deux photos, la colonne repliée, la fiche sur la photo courante, « Voir ▾ » ouvert</h2><div class="screen"><div class="band">
     <div class="tabs"><span class="tab on">Photos</span><span class="tab">Étiquettes</span></div>
     <div class="search">🔍 <span class="chip">Événement : Vacances en Bretagne 2024 ✕</span> Ajouter un critère…</div>
     <button class="btn">Annuler</button>
@@ -243,12 +250,8 @@
     <div class="stage"><div class="stagehead"><b>Vacances en Bretagne 2024</b><span class="where">Photos 37 et 38 sur 212 · Samedi 15 août 2024</span>
       <span style="color:#5F5F5A">Afficher</span><span class="seg"><span>1</span><span class="on">2</span><span>4</span></span></div>
       <div class="frames"><div class="arrow l">‹</div>
-        <div class="shot"><div class="photo checked" style="width:420px;height:315px;background:linear-gradient(160deg,#9FB7C6,#7E95A4)"><span class="pastille"></span></div><div class="tools"><span class="tool on"><i>✓</i>Cochée</span>
-      <span class="tool"><i style="color:#F5C451">★★</i>Note</span>
-      <span class="tool"><i>⋯</i>Autres</span><span class="tool trash sep"><i>🗑</i></span></div></div>
-        <div class="shot"><div class="photo current" style="width:420px;height:315px;background:linear-gradient(160deg,#B9C9D2,#8FA6B5)"><span class="pastille"></span></div><div class="tools"><span class="tool "><i>○</i>Cocher</span>
-      <span class="tool"><i style="color:#F5C451">★★</i>Note</span>
-      <span class="tool"><i>⋯</i>Autres</span><span class="tool trash sep"><i>🗑</i></span></div></div>
+        <div class="shot"><div class="photo checked" style="width:420px;height:315px;background:linear-gradient(160deg,#9FB7C6,#7E95A4)"><span class="pastille"></span></div></div>
+        <div class="shot"><div class="photo current" style="width:420px;height:315px;background:linear-gradient(160deg,#B9C9D2,#8FA6B5)"><span class="pastille"></span><div class="tilebar"><span>🗑</span><span class="gap"></span><span class="star">★★</span><span>⋯</span></div></div></div>
         <div class="arrow r">›</div></div><div class="strip"><span class="day">15 AOÛT</span>
         <span class="thumb" style="background:#A8B9C2"></span><span class="thumb checked" style="background:#8FA6B5"></span>
         <span class="thumb" style="background:#B9A47E"></span><span class="thumb checked shown" style="background:#7E95A4"></span>
@@ -256,15 +259,15 @@
         <span class="thumb" style="background:#8E9C8A"></span><span class="day">16 AOÛT</span>
         <span class="thumb" style="background:#6F8796"></span><span class="thumb checked" style="background:#90A39A"></span>
         <span class="thumb" style="background:#B6AFA0"></span></div></div><div class="sheet"><div class="head"><b>Fiche</b>
-        <div class="applies">S'applique à <button class="btn small">Cette photo</button><button class="btn small on">Les 6 cochées</button></div></div>
+        <div class="others">5 autres photos cochées. Pour écrire sur les 6 : la barre du bas (Localiser ▾, Événement ▾…) ou <a>Écrire sur les 6…</a></div></div>
       <div class="scroll">
-        <div class="sec">QUAND</div><div class="fact">Du 15 au 16 août 2024<br><span class="sub">2 appareils · NIKON Z 5, Apple iPhone 12</span></div>
-        <div class="sec">OÙ <span class="add">Localiser…</span></div><div class="chips"><span class="chip">📍 Cancale (Bretagne) · 4 sur 6 <span class="x">✕</span></span></div>
-        <div class="maybe"><span class="what"><i>Peut-être, les 2 autres :</i> Cancale</span><button class="btn small">C'est cela</button><button class="btn small">Pas cela</button></div>
-        <div class="sec">ÉVÉNEMENTS <span class="add">Ajouter…</span></div><div class="chips"><span class="chip">Vacances en Bretagne 2024 · toutes <span class="x">✕</span></span></div>
-        <div class="sec">PERSONNES <span class="add">Nommer…</span></div><div class="chips"><span class="chip">Lucie · 5 sur 6</span><span class="chip">Mamie · 2 sur 6</span></div>
-        <div class="sec">OBJETS <span class="add">Ajouter…</span></div><div class="chips"><span class="chip">Mer · 6 sur 6 <span class="x">✕</span></span><span class="chip">Bateaux · 3 sur 6 <span class="x">✕</span></span></div>
-        <div class="sec">NOTE</div><div class="fact sub">Différentes : de aucune à ★★★ · <span style="color:#2457C5;font-weight:600">Noter les 6…</span></div></div></div></div><div class="bottom">
+        <div class="sec">QUAND</div><div class="fact">Samedi 15 août 2024, 16 h 24<br><span class="sub">NIKON Z 5 · appareil de Bruno</span></div>
+        <div class="sec">OÙ <span class="add">Localiser…</span></div>
+        <div class="maybe"><span class="what"><i>Peut-être :</i> Cancale (sa sortie)</span><button class="btn small">C'est cela</button><button class="btn small">Pas cela</button></div>
+        <div class="sec">ÉVÉNEMENTS <span class="add">Ajouter…</span></div><div class="chips"><span class="chip">Vacances en Bretagne 2024 <span class="x">✕</span></span></div>
+        <div class="sec">PERSONNES <span class="add">Nommer…</span></div><div class="faces"><div class="face"><div class="pic" style="background:#C9A890"></div>Lucie</div></div>
+        <div class="sec">OBJETS <span class="add">Ajouter…</span></div><div class="chips"><span class="chip">Mer <span class="x">✕</span></span></div>
+        <div class="sec">NOTE</div><div class="stars">★★<span class="off">★</span></div></div></div></div></div><div class="bottom">
     <div class="count"><b>6 photos cochées</b><div class="sel">
       <span class="tool"><i>☑</i>Tout cocher</span><span class="tool"><i>◩</i>Inverser</span><span class="tool"><i>☐</i>Tout décocher</span></div></div>
     <div class="ask">› Que faire ? Tapez : album, corbeille, lieu…</div>
@@ -273,10 +276,10 @@
       <span class="tool"><i>📍</i>Localiser ▾</span><span class="tool"><i>📅</i>Événement ▾</span>
       <span class="tool on"><i>▶</i>Voir ▾</span><span class="tool"><i>⋯</i>Autres ▾</span>
     </div>
-    <span class="tool trash"><i>🗑</i>Corbeille</span><div class="popup" style="left:1010px;bottom:76px;width:220px"><div class="h">VOIR LES 6 COCHÉES</div>
+    <span class="tool trash"><i>🗑</i>Corbeille</span><div class="popup" style="left:1010px;bottom:84px;width:220px"><div class="h">VOIR LES 6 COCHÉES</div>
       <div class="hl">▶ Diaporama</div><div>📖 Livre</div></div>
   </div></div>
-<div class="note">Sur les cochées, la fiche dit ce qu'elles ont en commun (« toutes ») et la part du reste (« 5 sur 6 ») ; ajouter vaut pour toutes, la croix retire de toutes celles qui l'ont.</div>
+<div class="note">La photo de gauche est cochée (contour bleu, pastille) ; celle de droite est la courante (cernée, sa barre) : la fiche parle d'elle. « Voir ▾ » ouvre les présentations sur les 6 cochées.</div>
 <h2>3. Carte : les photos de la vue, par lieu</h2><div class="screen"><div class="band">
     <div class="tabs"><span class="tab on">Photos</span><span class="tab">Étiquettes</span></div>
     <div class="search">🔍 <span class="chip">Événement : Vacances en Bretagne 2024 ✕</span> Ajouter un critère…</div>
@@ -308,7 +311,7 @@
   </div></div>
 <div class="note">Un point par lieu, sa dernière photo, son nombre, le contour bleu s'il a des photos cochées ; un clic filtre la vue par ce lieu (« Lieu : Cancale ») et revient à la grille.</div>
 <h2>4. Retoucher : le même affichage, le volet « Retouche » à la place de la fiche</h2>
-<div class="screen" style="height:1050px"><div class="band">
+<div class="screen" style="height:1100px"><div class="band">
     <div class="tabs"><span class="tab on">Photos</span><span class="tab">Étiquettes</span></div>
     <div class="search">🔍 <span class="chip">Événement : Vacances en Bretagne 2024 ✕</span> Ajouter un critère…</div>
     <button class="btn">Annuler</button>
@@ -320,7 +323,7 @@
         <span class="thumb" style="background:#9CB0A0"></span><span class="thumb checked" style="background:#C2B89A"></span>
         <span class="thumb" style="background:#8E9C8A"></span><span class="day">16 AOÛT</span>
         <span class="thumb" style="background:#6F8796"></span><span class="thumb checked" style="background:#90A39A"></span>
-        <span class="thumb" style="background:#B6AFA0"></span></div></div><div class="sheet"><div class="head"><div class="paneltabs"><span>ⓘ Fiche</span><span class="on">✎ Retouche</span></div><div class="applies">S'applique à <button class="btn small on">Cette photo</button><button class="btn small">Les 6 cochées</button></div></div><div class="scroll"><div class="sec">CADRAGE</div><div class="chips"><span class="chip ">Libre</span><span class="chip off">Comme l'original</span><span class="chip off">Carré</span><span class="chip off">4 × 3</span><span class="chip off">16 × 9</span></div><div style="display:flex;gap:6px;margin-top:8px"><button class="btn small">↺ Tourner à gauche</button><button class="btn small">↻ À droite</button><button class="btn small">⇋ Miroir</button></div><div class="sec">LUMIÈRE ET COULEURS</div><div class="slider"><span>Lumière</span><div class="track"><u style="left:50%;width:12%"></u><i style="left:calc(62% - 9px)"></i></div><em>+12</em></div><div class="slider"><span>Contraste</span><div class="track"><i style="left:calc(50% - 9px)"></i></div><em>0</em></div><div class="slider"><span>Couleurs</span><div class="track"><u style="left:50%;width:8%"></u><i style="left:calc(58% - 9px)"></i></div><em>+8</em></div><div class="slider"><span>Chaleur</span><div class="track"><i style="left:calc(50% - 9px)"></i></div><em>0</em></div><div class="sec">EFFETS <span class="add" style="color:#5F5F5A;font-weight:400">un seul réglage chacun</span></div><div class="effects"><div class="effect "><div class="pic" style="background:linear-gradient(160deg,#9FB7C6 45%,#C9B48E 46%)"></div>Aucun</div><div class="effect on"><div class="pic" style="background:linear-gradient(160deg,#8C8C8C 45%,#B5B5B5 46%)"></div>Noir et blanc</div><div class="effect "><div class="pic" style="background:linear-gradient(160deg,#A89276 45%,#CDB38E 46%)"></div>Sépia</div><div class="effect "><div class="pic" style="background:linear-gradient(160deg,#7FB3D6 45%,#E0B868 46%)"></div>Éclatant</div><div class="effect "><div class="pic" style="background:linear-gradient(160deg,#B7C5CC 45%,#D8CBB2 46%)"></div>Doux</div><div class="effect "><div class="pic" style="background:linear-gradient(160deg,#9AA69A 45%,#C2B190 46%)"></div>Ancien</div><div class="effect "><div class="pic" style="background:radial-gradient(circle,#9FB7C6 40%,#4A5258 100%)"></div>Vignette</div><div class="effect "><div class="pic" style="background:linear-gradient(160deg,#A9C0CE 45%,#D3BE96 46%)"></div>Net</div></div><div class="slider"><span>Noir et blanc</span><div class="track"><u style="left:0;width:80%"></u><i style="left:calc(80% - 9px)"></i></div><em>80 %</em></div><div class="sec">TAILLE</div><div class="chips"><span class="chip ">Originale</span><span class="chip off">Grande</span><span class="chip off">Moyenne</span><span class="chip off">Pour courriel</span></div><div class="sec">HISTORIQUE <span class="add">Revenir à l'original</span></div><div class="history"><div>Original</div><div>Recadrer</div><div>Redresser <span>+2,5°</span></div><div>Lumière <span>+12</span></div><div class="now">Noir et blanc <span>80 %</span></div><div class="undone">Couleurs <span>+8</span></div></div></div></div></div><div class="bottom">
+        <span class="thumb" style="background:#B6AFA0"></span></div></div><div class="sheet"><div class="head"><div class="paneltabs"><span>ⓘ Fiche</span><span class="on">✎ Retouche</span></div><div class="others">La retouche porte sur cette photo. <a>Faire de même sur les 5 autres cochées…</a></div></div><div class="scroll"><div class="sec">CADRAGE</div><div class="chips"><span class="chip ">Libre</span><span class="chip off">Comme l'original</span><span class="chip off">Carré</span><span class="chip off">4 × 3</span><span class="chip off">16 × 9</span></div><div style="display:flex;gap:6px;margin-top:8px"><button class="btn small">↺ Tourner à gauche</button><button class="btn small">↻ À droite</button><button class="btn small">⇋ Miroir</button></div><div class="sec">LUMIÈRE ET COULEURS</div><div class="slider"><span>Lumière</span><div class="track"><u style="left:50%;width:12%"></u><i style="left:calc(62% - 9px)"></i></div><em>+12</em></div><div class="slider"><span>Contraste</span><div class="track"><i style="left:calc(50% - 9px)"></i></div><em>0</em></div><div class="slider"><span>Couleurs</span><div class="track"><u style="left:50%;width:8%"></u><i style="left:calc(58% - 9px)"></i></div><em>+8</em></div><div class="slider"><span>Chaleur</span><div class="track"><i style="left:calc(50% - 9px)"></i></div><em>0</em></div><div class="sec">EFFETS <span class="add" style="color:#5F5F5A;font-weight:400">un seul réglage chacun</span></div><div class="effects"><div class="effect "><div class="pic" style="background:linear-gradient(160deg,#9FB7C6 45%,#C9B48E 46%)"></div>Aucun</div><div class="effect on"><div class="pic" style="background:linear-gradient(160deg,#8C8C8C 45%,#B5B5B5 46%)"></div>Noir et blanc</div><div class="effect "><div class="pic" style="background:linear-gradient(160deg,#A89276 45%,#CDB38E 46%)"></div>Sépia</div><div class="effect "><div class="pic" style="background:linear-gradient(160deg,#7FB3D6 45%,#E0B868 46%)"></div>Éclatant</div><div class="effect "><div class="pic" style="background:linear-gradient(160deg,#B7C5CC 45%,#D8CBB2 46%)"></div>Doux</div><div class="effect "><div class="pic" style="background:linear-gradient(160deg,#9AA69A 45%,#C2B190 46%)"></div>Ancien</div><div class="effect "><div class="pic" style="background:radial-gradient(circle,#9FB7C6 40%,#4A5258 100%)"></div>Vignette</div><div class="effect "><div class="pic" style="background:linear-gradient(160deg,#A9C0CE 45%,#D3BE96 46%)"></div>Net</div></div><div class="slider"><span>Noir et blanc</span><div class="track"><u style="left:0;width:80%"></u><i style="left:calc(80% - 9px)"></i></div><em>80 %</em></div><div class="sec">TAILLE</div><div class="chips"><span class="chip ">Originale</span><span class="chip off">Grande</span><span class="chip off">Moyenne</span><span class="chip off">Pour courriel</span></div><div class="sec">HISTORIQUE <span class="add">Revenir à l'original</span></div><div class="history"><div>Original</div><div>Recadrer</div><div>Redresser <span>+2,5°</span></div><div>Lumière <span>+12</span></div><div class="now">Noir et blanc <span>80 %</span></div><div class="undone">Couleurs <span>+8</span></div></div></div></div></div><div class="bottom">
     <div class="count"><b>6 photos cochées</b><div class="sel">
       <span class="tool"><i>☑</i>Tout cocher</span><span class="tool"><i>◩</i>Inverser</span><span class="tool"><i>☐</i>Tout décocher</span></div></div>
     <div class="ask">› Que faire ? Tapez : album, corbeille, lieu…</div>
