@@ -101,6 +101,7 @@ class Controller(QObject):
     marks_changed = Signal()
     collections_changed = Signal()
     layouts_changed = Signal()  # The person's page templates.
+    people_changed = Signal()  # Who is on the photos (core/people).
     edits_changed = Signal()
     # Any wait: text ("" when nothing is going on), done, total (0: unknown).
     progress = Signal(str, int, int)
@@ -218,6 +219,27 @@ class Controller(QObject):
     def delete_layout(self, template_id: str) -> None:
         name = self.library.layouts.get(template_id).name
         self._layout_change(self.library.layouts.delete(template_id), f"Supprimer le gabarit « {name} »")
+
+    def _people_change(self, change: Change, text: str) -> None:
+        if change.operation is None:
+            return
+        self.undo_stack.push(EngineCommand(self, change.operation, text, self.people_changed))
+        self.people_changed.emit()
+
+    def name_faces(self, name: str, tags) -> str:
+        """These faces are ``name`` (core/people.Tag); the person's identity."""
+        change = self.library.people.name(name, tags)
+        self._people_change(change, f"Nommer « {name.strip()} »")
+        return change.id
+
+    def untag_person(self, person_id: str, paths: Iterable[Path]) -> None:
+        person = self.library.people.get(person_id)
+        change = self.library.people.untag(person_id, self.library.ids_of(paths))
+        self._people_change(change, f"Retirer « {person.name if person else ''} »")
+
+    def rename_person(self, person_id: str, name: str) -> None:
+        change = self.library.people.rename(person_id, name)
+        self._people_change(change, f"Renommer « {name.strip()} »")
 
     def _collection_change(self, change: Change, text: str) -> None:
         if change.operation is None:

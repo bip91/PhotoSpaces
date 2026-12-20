@@ -70,9 +70,23 @@ def test_column_layout(photos):
     assert layout(library) == [
         ("top", [("Toutes les photos", 7), ("Photos cochées", 0), ("Derniers ajouts", 7)]),
         ("folders", [("Photos", 7), ("  2024 Bretagne", 3), ("  Noël", 4)]),
+        ("people", []),  # Nobody named yet: the column does not show the section.
         ("collections", [("Été", 1)]),
         ("end", [("Corbeille", 0)]),
     ]
+
+
+def test_people_named_are_listed_in_the_column_with_their_photos(photos):
+    from photospaces.core.people import Tag
+    library = Library()
+    library.open_folder(photos)
+    sapin = library.get(photos.resolve() / "Noël" / "Sapin.jpg")
+    library.people.name("Mamie", [Tag(sapin.id, (0.1, 0.1, 0.2, 0.2))])
+    (people,) = [entries for section, entries in column(library) if section.key == "people"]
+    (mamie,) = people
+    assert (mamie.label, mamie.count, mamie.icon, mamie.verbs) == ("Mamie", 1, "person", ("rename",))
+    assert [e.path for e in mamie.source.elements(library)] == [sapin.path]
+    assert mamie.source.tag(library) == "Personne : Mamie"
 
 
 def test_a_closed_folder_leaves_the_column(photos):

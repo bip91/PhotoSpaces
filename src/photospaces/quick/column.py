@@ -50,7 +50,7 @@ class Column(QObject):
 
         for section, section_entries in column(self.page.library):
             target = end if section.key == "end" else lines
-            if section.label:
+            if section.label and (section_entries or section.empty_hint):
                 target.append(_line("section", section.label))
                 if not section_entries and section.empty_hint:
                     hint = section.empty_hint.replace("« ", "« ").replace(" »", " »")
@@ -90,8 +90,14 @@ class Column(QObject):
 
     @Property(bool, notify=changed)
     def collectionChosen(self) -> bool:
+        """An entry one can rename (a collection, a person): its verbs under the list."""
         entry = self.chosen()
         return entry is not None and "rename" in entry.verbs
+
+    @Property(bool, notify=changed)
+    def canDelete(self) -> bool:
+        entry = self.chosen()
+        return entry is not None and "delete" in entry.verbs
 
     @Slot(str)
     def choose(self, key: str) -> None:
@@ -153,6 +159,13 @@ class Column(QObject):
     @Slot()
     def renameChosen(self) -> None:
         collection, page = self._chosen_collection(), self.page
+        entry = self.chosen()
+        if collection is None and entry is not None and entry.source.person_id:
+            person = page.library.people.get(entry.source.person_id)
+            page.questions.name("Renommer", "Nouveau nom de la personne :", person.name, "Renommer",
+                                lambda name: page.controller.rename_person(person.id, name)
+                                if name.strip() and name != person.name else None)
+            return
         if collection is None:
             return
         kind = "l'album" if collection.is_album else "la règle"

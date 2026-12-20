@@ -91,9 +91,32 @@ def in_play(library: Library, elements: Iterable[Element] = (),
 def element_traits(library: Library, elements: Iterable[Element]) -> frozenset[str]:
     """The traits of the elements alone (search filters apply to them)."""
     found: set[str] = {APPLICATION}
+    elements = elements if isinstance(elements, list) else list(elements)
     for kind in {e.kind for e in elements}:
         found |= kind_traits(library, kind)
-    return frozenset(found)
+    return frozenset(found | grafted(library, elements))
+
+
+def grafted(library: Library, elements: list[Element]) -> set[str]:
+    """The traits some of the elements have by a link to a node of the
+    tree that carries a role (a photo of a person: Depicts)."""
+    engine, found, ids = library.engine, set(), None
+    for nature in {r.nature for r in engine.schema.roles.values() if r.graft_trait}:
+        by_target: dict[str, set[str]] = {}
+        for link in engine.links(nature):
+            by_target.setdefault(link.target, set()).add(link.source)
+        for target, sources in by_target.items():
+            if target not in engine.subjects:
+                continue
+            if ids is None:
+                ids = {e.id for e in elements}
+            if sources.isdisjoint(ids):
+                continue
+            for name, _ in engine.roles(target):
+                role = engine.schema.roles[name]
+                if role.graft_trait and role.nature == nature:
+                    found.add(role.graft_trait)
+    return found
 
 
 def provenance(library: Library, element: Element) -> list[tuple[str, str]]:

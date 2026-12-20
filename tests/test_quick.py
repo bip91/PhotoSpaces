@@ -195,6 +195,32 @@ def test_a_search_saved_becomes_a_rule(page):
     assert any(line["label"] == "Une seule" for line in page.column.lines)
 
 
+def test_a_person_named_is_a_line_of_the_column_a_filter_and_undone_in_one_step(page):
+    from photospaces.core.people import Tag
+    lib = page.library
+    v0, v1 = (lib.get(next(e.path for e in page.grid.elements if e.name == n)) for n in ("v0.jpg", "v1.jpg"))
+    assert not any(line["label"] == "Personnes" for line in page.column.lines)  # Nobody yet.
+    person = page.controller.name_faces("Mamie", [Tag(v0.id, (0.1, 0.1, 0.2, 0.2)), Tag(v1.id)])
+    line = next(line for line in page.column.lines if line["label"] == "Mamie")
+    assert line["count"] == "2" and line["icon"] == "person"
+    # In the search: « Personne : Mamie », among the filters of the photos shown.
+    page.search.typed("mam", True)
+    found = next(s for s in page.suggestions.items if s.criterion is not None and s.text == "Personne : Mamie")
+    assert found.count == 2
+    page.suggestions.hide()
+    page.column.choose(line["key"])
+    assert names(page, [e.path for e in page.grid.elements]) == ["v0.jpg", "v1.jpg"]
+    assert page.search.tags[0]["label"] == "Personne : Mamie" and page.column.collectionChosen
+    page.column.renameChosen()
+    page.questions.answer(page.asked[-1][0], True, "Mamie Jeanne")
+    assert lib.people.get(person).name == "Mamie Jeanne"
+    assert page.search.tags[0]["label"] == "Personne : Mamie Jeanne"
+    page.undo()  # The new name,
+    page.undo()  # then the naming: nobody, and back to all the photos.
+    assert list(lib.people) == [] and page.view.source.key == "all"
+    assert not any(line["label"] == "Personnes" for line in page.column.lines)
+
+
 # -- actions -------------------------------------------------------------------------------
 
 def test_a_new_album_asks_its_name_and_repeat_adds_to_it(page):

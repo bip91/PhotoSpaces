@@ -38,7 +38,11 @@ def photo_schema() -> Schema:
         Trait("Person", (Field("born", "date", indexed=True), Field("died", "date"),
                          Field("full_name")),
               verbs=("Toutes ses photos", "Sa frise")),
-        Trait("Depicts", verbs=("Âge sur la photo", "Qui d'autre ?")),
+        # Who is on it: links (``tagged``) to the people, not a stored field.
+        Trait("Depicts", (Field("people", "list", data="person", label="Personne",
+                                words=("personne", "personnes", "qui", "visage", "visages"),
+                                stored=False),),
+              verbs=("Âge sur la photo", "Qui d'autre ?")),
         Trait("Place", (Field("latitude", "real"), Field("longitude", "real")),
               verbs=("Voir sur la carte",)),
         Trait("Located", verbs=("Voir sur la carte",)),
