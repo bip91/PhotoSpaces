@@ -117,6 +117,13 @@ class Retouch(QObject):
         self.page.sheet.refresh()
         self.page.viewer.marks_changed()  # The frame: uncropped while retouching.
 
+    @Slot()
+    def saveVersion(self) -> None:
+        """« Enregistrer comme version », in the head: this photo as edited."""
+        path = self.path() if self.shown else None
+        if path is not None:
+            self.page.versions.save([path])
+
     def frame_recipe(self, path: Path, recipe: Recipe) -> tuple[Recipe, dict | None]:
         """What the frame of ``path`` shows while retouching: the photo uncropped
         and not straightened (QML turns it by ``degrees``), so the crop frame

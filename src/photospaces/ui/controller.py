@@ -487,6 +487,17 @@ class Controller(QObject):
         self.pool.start(job)
         return root
 
+    def rescan(self, root: Path) -> None:
+        """Look at an opened folder again (a file written there: a version)."""
+        if root not in self.library.roots:
+            return
+        job = ScanJob(root)
+        job.signals.scanned.connect(self._on_scanned)
+        self._jobs.add(job)
+        self._scanning += 1
+        self._update_status()
+        self.pool.start(job)
+
     def close_folder(self, root: Path) -> None:
         self.library.close_folder(root)
         self.undo_stack.clear()

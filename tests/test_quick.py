@@ -1861,3 +1861,33 @@ def test_a_sidecar_not_written_is_said_once(page):
     page.write_sidecars()
     assert len(page.asked) == asked  # Said once.
     assert sidecar.sidecar_path(path).read_bytes() == b"not xml"
+
+
+def test_a_version_is_saved_in_sorties_unless_beside_is_allowed(page, tmp_path):
+    """« Enregistrer comme version »: the photo as edited, a picture of its own;
+    beside its original only where writing beside the photos is allowed (« --xmp
+    DOSSIER »), else in « Sorties »; a photo not edited, said."""
+    from PySide6.QtCore import QCoreApplication
+    from photospaces.core import sidecar
+    from photospaces.core.paths import within
+    path = page.grid.elements[0].path
+    page.open_large(path)
+    page.versions.save([path])
+    assert page.asked[-1][2] == "Enregistrer comme version"  # Not edited: nothing written.
+    page.show_as("retouch")
+    page.retouch.turn(1)
+    page.retouch.saveVersion()
+    page.versions.wait()
+    for _ in range(5):
+        QCoreApplication.instance().processEvents()
+    (made,) = page.versions.last
+    assert made.parent == page.outputs.folder and made.name.endswith("_ps.jpg")
+    page.sidecars = sidecar.SidecarWriter(page.library, within(path.parent))
+    page.show_as("grid")
+    page.actions.item("save_version").triggerOn(0)  # By the action, on this photo.
+    page.versions.wait()
+    for _ in range(5):
+        QCoreApplication.instance().processEvents()
+    (beside,) = page.versions.last
+    assert beside == path.with_name(path.stem + "_ps.jpg")
+    assert page.asked[-1][2] == "Version enregistrée" and "à côté de l'original" in page.asked[-1][4]

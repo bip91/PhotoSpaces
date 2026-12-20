@@ -43,6 +43,7 @@ from .recognising import Recognising
 from .slideshow import SlideshowView
 from .mapview import MapView
 from .retouch import Retouch
+from .versions import Versions
 from .sheet import Sheet
 from .viewer import Viewer
 from .questions import Questions
@@ -136,6 +137,7 @@ class MainPage(QObject):
         # Each presentation one can open on the page's photos (core/viewers.VIEWERS).
         self.presenters = {"slideshow": self._slideshow, "book": self._book}
         self._outputs = OutputsView(self, outputs)
+        self.versions = Versions(self)  # « Enregistrer comme version » (core/versions.py).
         # Looking at the photos, one per recogniser (quick/recognising.py).
         self.recognisers = {r.key: Recognising(self, r) for r in (recognition or ())}
         for work in self.recognisers.values():
