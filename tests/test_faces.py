@@ -146,8 +146,14 @@ def test_a_person_has_her_faces_then_those_that_look_like_her(photos):
     assert [g.title for g in mine.groups(shown)] == ["Lucie", "Peut-être Lucie"]
     library.people.not_person(lucie, tags(shown[2:3]))  # « Pas Lucie »: not proposed again.
     assert len(mine.elements(library)) == 4
-    library.people.name("Lucie", tags(shown[3:4]))  # « C'est Lucie ».
+    proposal = shown[3].proposal
+    assert (proposal.subject, proposal.name, proposal.by) == (lucie, "Lucie", "faces:1")
+    assert proposal.score == 1.0 and proposal.region == shown[3].face.region
+    library.people.name("Lucie", tags(shown[3:4], lucie))  # « C'est Lucie »: the proposal confirmed.
     assert [m.state for m in mine.elements(library)] == ["named"] * 3 + ["unnamed"]
+    links = {l.source: l.attributes for l in library.engine.links("tagged", target=lucie)}
+    assert links[shown[3].element.id]["by"] == "faces:1"  # Where the fact came from.
+    assert "by" not in links[shown[0].element.id]  # Named by hand.
 
 
 def test_faces_left_unidentified_have_their_view_and_can_be_named_from_it(photos):

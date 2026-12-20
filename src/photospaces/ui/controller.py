@@ -266,9 +266,9 @@ class Controller(QObject):
         change = self.library.people.not_person(person_id, tags)
         self._people_change(change, f"Pas « {person.name if person else ''} »")
 
-    def confirm_thing(self, key: str, name: str, paths: Iterable[Path]) -> None:
-        """« C'est : Bateau »: these photos show it (core/things)."""
-        change = self.library.things.confirm(key, name, self.library.ids_of(paths))
+    def confirm_thing(self, key: str, name: str, paths: Iterable[Path], by: str | None = None) -> None:
+        """« C'est : Bateau »: these photos show it (core/things); ``by``: what proposed it."""
+        change = self.library.things.confirm(key, name, self.library.ids_of(paths), by)
         self._things_change(change, f"C'est : {name}")
 
     def refuse_thing(self, key: str, name: str, paths: Iterable[Path]) -> None:

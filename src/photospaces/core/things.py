@@ -74,8 +74,9 @@ class ThingStore(TagKind):
             return None
         return {"recognised": None, "refs": {**attributes.get("refs", {}), Categories.name: LEGACY.get(old, old)}}
 
-    def confirm(self, key: str, name: str, elements: Iterable[str]) -> Change:
-        """« C'est un bateau »: these photos show it (a refusal goes)."""
+    def confirm(self, key: str, name: str, elements: Iterable[str], by: str | None = None) -> Change:
+        """« C'est un bateau »: these photos show it (a refusal goes); ``by``:
+        what proposed it, if the person confirmed a proposal (provenance)."""
         elements = list(dict.fromkeys(elements))
         with self.engine.operation(f"C'est : {name}", self.author) as op:
             thing_id = self._made(key, name)
@@ -85,7 +86,7 @@ class ThingStore(TagKind):
                     self.engine.unlink(link.id)
             for element in elements:
                 if element not in known:
-                    self.engine.link(TAGGED, element, thing_id)
+                    self.engine.link(TAGGED, element, thing_id, {"by": by} if by else None)
         return Change(thing_id, op)
 
     def refuse(self, key: str, name: str, elements: Iterable[str]) -> Change:
@@ -135,7 +136,9 @@ if TYPE_CHECKING:
 def proposals(library: Library, recogniser: ObjectRecogniser) -> dict:
     """What to propose on each photo, the person's word taken: nothing under
     a category refused, nothing above or at one confirmed (something finer
-    may be); of what is left, the finest. By element, the likeliest first."""
+    may be); of what is left, the finest. By element, the likeliest first
+    (core/proposals.Proposal)."""
+    from .proposals import Proposal
     categories = library.things.categories
     confirmed, refused = library.things.said()
     found = {}
@@ -146,10 +149,12 @@ def proposals(library: Library, recogniser: ObjectRecogniser) -> dict:
         no = set().union(*(categories.below(k) for k in refused.get(element.id, ())))
         for k in confirmed.get(element.id, ()):
             no |= {k} | categories.ancestors(k)
-        keys = [k for k, _ in sorted((kv for kv in likely if kv[0] not in no), key=lambda kv: -kv[1])]
-        keys = categories.finest(keys)
+        score = dict(likely)
+        keys = categories.finest(k for k, _ in sorted((kv for kv in likely if kv[0] not in no),
+                                                      key=lambda kv: -kv[1]))
         if keys:
-            found[element] = keys
+            found[element] = [Proposal(element, k, categories.get(k).name, score[k], recogniser.provenance)
+                              for k in keys]
     return found
 
 
@@ -157,7 +162,7 @@ def shown(library: Library, recogniser: ObjectRecogniser) -> dict:
     """Each element the column counts, with its categories: those confirmed
     and those proposed (only these; their parents count them by ``below``)."""
     confirmed, _ = library.things.said()
-    found = {e: list(keys) for e, keys in proposals(library, recogniser).items()}
+    found = {e: [p.subject for p in made] for e, made in proposals(library, recogniser).items()}
     for element in library.elements_of(list(confirmed)):
         found.setdefault(element, []).extend(confirmed[element.id])
     return found
@@ -201,8 +206,8 @@ class ThingsSource(BaseSource):
         proposed = proposals(library, self.recogniser)
         if self.thing is None:  # Each photo once, under its likeliest finest category.
             by_key: dict[str, list] = {}
-            for element, keys in proposed.items():
-                by_key.setdefault(keys[0], []).append(element)
+            for element, made in proposed.items():
+                by_key.setdefault(made[0].subject, []).append(element)
             order = sorted(by_key, key=lambda k: (-len(by_key[k]), fold_name(self._name(k))))
             found = []
             for key in order:
@@ -222,7 +227,8 @@ class ThingsSource(BaseSource):
                 key = min(mine, key=lambda k: rank.get(k, len(rank)))
                 self._said[element.id] = (rank.get(key, len(rank)), 0, key, self._name(key))
                 placed.append(element)
-        for element, keys in proposed.items():
+        for element, made in proposed.items():
+            keys = [p.subject for p in made]
             mine = [k for k in keys if k in under]
             if mine and element.id not in self._said:
                 key = mine[0]
