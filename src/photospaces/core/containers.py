@@ -64,6 +64,7 @@ class Entry:
     emphasis: bool = False
     children: tuple[Entry, ...] = ()
     expanded: bool = False
+    menu: bool = False  # Its line has a « … » menu (and a right click): its own verbs (a place's).
 
 
 @dataclass(frozen=True)

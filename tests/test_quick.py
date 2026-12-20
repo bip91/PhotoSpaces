@@ -1354,3 +1354,49 @@ def test_a_new_place_typed_asks_whether_to_look_it_up_online(page):
     page.actions.run(Invocation("locate_new", "chez Mamie", "Localiser : « chez Mamie »"))
     page.questions.answer(page.asked[-1][0], True, "1")  # Kept as one's own: nothing sent.
     assert lib.places.find("chez Mamie").parent is None
+
+
+def test_a_place_line_has_its_own_menu(page):
+    """« … » on a place's line (core/places.row_verbs): Wikipédia and the map in the browser,
+    warned first; « Chercher en ligne pour le ranger… » puts a place named by hand in the base."""
+    import json
+    from photospaces.core.online import Nominatim, OnlineServices, OpenStreetMapMap, Wikipedia
+    fougeres = {"name": "Fougères", "addresstype": "town", "lat": "48.35", "lon": "-1.2",
+                "osm_type": "relation", "osm_id": 1, "extratags": {"wikidata": "Q214564"},
+                "address": {"town": "Fougères", "county": "Ille-et-Vilaine", "state": "Bretagne", "country": "France"}}
+    page.online.services = OnlineServices([Nominatim(lambda url, h: json.dumps([fougeres]).encode()),
+                                           Wikipedia(), OpenStreetMapMap()])
+    page.online.background = False
+    opened = []
+    page.online.opener = opened.append
+    lib = page.library
+    elements = lib.elements()
+    lib.places.locate([e.id for e in elements[:3]], name="Fougères")  # Named by hand, as before.
+    fougeres_id = lib.places.find("Fougères").id
+    page.set_tag_kind("places")
+    page.setTab("tags")
+    page.column.rebuild()
+    line = f"place:{fougeres_id}"
+    assert next(l for l in page.column.lines if l.get("line") == line)["menu"]
+
+    def menu():
+        return {i["text"]: i for i in page.column.lineMenu(line)}
+    assert list(menu()) == ["Voir sur Wikipédia", "Voir sur la carte", "Chercher en ligne pour le ranger…", "Renommer…"]
+    assert not menu()["Voir sur la carte"]["enabled"]  # No coordinates yet.
+    page.menus.run(menu()["Voir sur Wikipédia"]["id"])
+    assert page.asked[-1][1] == "warn" and not opened
+    page.questions.answer(page.asked[-1][0], True, "")
+    assert opened == ["https://fr.wikipedia.org/w/index.php?search=Foug%C3%A8res"]
+    page.menus.run(menu()["Chercher en ligne pour le ranger…"]["id"])
+    page.questions.answer(page.asked[-1][0], True, "")  # Warned.
+    page.questions.answer(page.asked[-1][0], True, "0")  # Chosen.
+    assert [p.name for p in lib.places.chain(fougeres_id)] == ["France", "Bretagne", "Ille-et-Vilaine", "Fougères"]
+    assert len(lib.places.tagged(fougeres_id)) == 3
+    for above in lib.places.chain(fougeres_id)[:-1]:  # Its branches opened, as the person would.
+        page.column.toggleOpen(f"place:{above.id}")
+    page.menus.run(menu()["Voir sur Wikipédia"]["id"])
+    page.questions.answer(page.asked[-1][0], True, "remember")
+    assert opened[-1].endswith("GoToLinkedPage/frwiki/Q214564")  # By its Wikidata identifier now.
+    page.menus.run(menu()["Voir sur la carte"]["id"])
+    page.questions.answer(page.asked[-1][0], True, "")
+    assert opened[-1].startswith("https://www.openstreetmap.org/?mlat=48.35000&mlon=-1.20000")

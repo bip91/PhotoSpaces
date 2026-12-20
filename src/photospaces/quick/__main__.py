@@ -28,7 +28,7 @@ from PySide6.QtQml import QQmlApplicationEngine  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from photospaces.core import Library, ThumbnailCache  # noqa: E402
-from photospaces.core.online import Nominatim, OnlineServices  # noqa: E402
+from photospaces.core.online import the_services  # noqa: E402
 from photospaces.core.index import Index  # noqa: E402
 from photospaces.ui import style  # noqa: E402
 from photospaces.ui.gcguard import MainThreadGarbageCollector  # noqa: E402
@@ -198,7 +198,7 @@ def main(argv: list[str] | None = None) -> int:
     ])
     # Apart or synthetic: PDFs and Web pages beside the separate index, not in the real « Sorties ».
     page = MainPage(library, keys, settings, outputs=cache.folder.parent / "quick-sorties" if apart else None,
-                    recognition=recognition, online=OnlineServices([Nominatim()]))
+                    recognition=recognition, online=the_services())
     if apart and not args.synthetic:
         for folder in args.folders:  # Read at once: the measurements start from a full grid.
             root = library.add_folder(folder.expanduser())
