@@ -181,7 +181,7 @@ Rectangle {
                     anchors.margins: 16
                     anchors.leftMargin: 28; anchors.rightMargin: 28
                     spacing: 12
-                    Flow {  // The names already given: a click names.
+                    Flow {  // The names already given, filtered by what is typed: a click names.
                         Layout.fillWidth: true
                         spacing: 8
                         visible: page.faces.people.length > 0 && !page.faces.alone
@@ -195,6 +195,8 @@ Rectangle {
                                 onClicked: page.faces.name(modelData)
                             }
                         }
+                        Txt { text: page.faces.morePeople; visible: text !== ""; color: colours.dark_muted
+                              height: 36; verticalAlignment: Text.AlignVCenter }
                     }
                     RowLayout {
                         Layout.fillWidth: true
@@ -204,6 +206,7 @@ Rectangle {
                         Txt { text: "Nom :"; color: colours.dark_text; visible: !page.faces.alone }
                         TextField {
                             id: nameField
+                            objectName: "nameField"
                             visible: !page.faces.alone
                             Layout.preferredWidth: 340
                             font.family: "Inter"; font.pixelSize: page.display.fontSize - 1
@@ -218,14 +221,15 @@ Rectangle {
                                 border.width: nameField.activeFocus ? 2 : 1
                                 border.color: nameField.activeFocus ? colours.accent : colours.dark_border
                             }
-                            onAccepted: page.faces.name(text)
+                            onTextChanged: page.faces.typed(text)
+                            onAccepted: page.faces.accept()
                         }
                         CardButton {
-                            text: "Nommer"
+                            text: page.faces.nameButton
                             visible: !page.faces.alone
                             fill: colours.accent; edgeColour: "transparent"
                             enabled: nameField.text.trim() !== ""
-                            tip: "Ces visages sont cette personne (Entrée)"
+                            tip: "Ces visages sont cette personne"
                             onClicked: page.faces.name(nameField.text)
                         }
                         Item { Layout.fillWidth: true }
