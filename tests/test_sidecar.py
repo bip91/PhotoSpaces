@@ -204,3 +204,21 @@ def test_a_sidecar_it_cannot_change_is_left_and_said(photos):
     assert writer.flush() == 0 and sapin in writer.failed
     assert sidecar.sidecar_path(sapin).read_bytes() == b"not xml"
     assert lib.edits.get(sapin)  # The recipe stays in the universe.
+
+
+def test_only_inside_the_folder_allowed_each_scope_on_its_own(photos):
+    """« --xmp DOSSIER »: written inside it alone; another scope later (every
+    folder) takes up every recipe, those written already as the others."""
+    from photospaces.core.edits import Orient, Recipe
+    from photospaces.core.library import Library
+    from photospaces.core.paths import within
+    lib = Library()
+    lib.open_folder(photos)
+    root = photos.resolve()
+    sapin, bretagne = root / "Noël" / "Sapin.jpg", root / "2024 Bretagne" / "IMG_0001.jpg"
+    trial = sidecar.SidecarWriter(lib, within(root / "Noël"), scope="folder:Noël")
+    lib.edits.put({sapin: Recipe((Orient(1, False),)), bretagne: Recipe((Orient(2, False),))})
+    assert trial.flush() == 1
+    assert sidecar.read(sapin) and not sidecar.sidecar_path(bretagne).exists()
+    everywhere = sidecar.SidecarWriter(lib)
+    assert everywhere.flush() == 1 and sidecar.read(bretagne)["recipe"][0]["turns"] == 2
