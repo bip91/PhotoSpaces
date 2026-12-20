@@ -114,6 +114,44 @@ class Nominatim(OnlineService):
         return Candidate(name, label or item.get("display_name", name), lat, lon, tuple(chain), refs)
 
 
+class BrowserService(OnlineService):
+    """A service the person's browser opens (like a Firefox search engine):
+    nothing comes back into the application."""
+
+    def address(self, **values) -> str:
+        raise NotImplementedError
+
+
+class Wikipedia(BrowserService):
+    """The French article of a subject: by its Wikidata identifier if it has
+    one (Wikidata sends the browser to the linked article), else a search."""
+
+    key = "wikipedia"
+    name = "Wikipédia"
+    accepts = "subject"
+    sends = "Votre navigateur s'ouvre sur l'article ; seul ce nom part."
+    to = "Wikipédia (fr.wikipedia.org)"
+
+    def address(self, name: str = "", wikidata: str = "", **_) -> str:
+        if wikidata:
+            return f"https://www.wikidata.org/wiki/Special:GoToLinkedPage/frwiki/{urllib.parse.quote(wikidata)}"
+        return "https://fr.wikipedia.org/w/index.php?" + urllib.parse.urlencode({"search": name})
+
+
+class OpenStreetMapMap(BrowserService):
+    """A place on OpenStreetMap's map."""
+
+    key = "osm-map"
+    name = "OpenStreetMap"
+    accepts = "coordinates"
+    sends = "Votre navigateur s'ouvre sur la carte ; seules ces coordonnées partent."
+    to = "OpenStreetMap (openstreetmap.org)"
+
+    def address(self, latitude: float = 0, longitude: float = 0, **_) -> str:
+        return (f"https://www.openstreetmap.org/?mlat={latitude:.5f}&mlon={longitude:.5f}"
+                f"#map=14/{latitude:.5f}/{longitude:.5f}")
+
+
 class OnlineServices:
     """The person's services (built by the application, given to the page);
     ``enabled`` False: none at all (« Aucun service en ligne »)."""
@@ -128,3 +166,8 @@ class OnlineServices:
     def for_data(self, accepts: str) -> OnlineService | None:
         """The service chosen for a kind of data: the first that accepts it."""
         return next((s for s in self if s.accepts == accepts), None)
+
+
+def the_services(enabled: bool = True) -> OnlineServices:
+    """Those the application offers to begin with."""
+    return OnlineServices([Nominatim(), Wikipedia(), OpenStreetMapMap()], enabled)

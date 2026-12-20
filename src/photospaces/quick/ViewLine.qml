@@ -8,6 +8,7 @@ Item {
     property var data_
     readonly property bool isEntry: data_.kind === "entry"
     readonly property bool chosen: isEntry && data_.key === page.column.currentKey
+    signal menu(string which, Item anchor)  // Its « … » (a place's own verbs): the column shows them.
 
     // Tighter than a button, still easy to hit (decided 2026-12-20): 32 px at 16, 41 at 22.
     readonly property int lineHeight: Math.round(page.display.fontSize * 1.6 + 6)
@@ -29,7 +30,11 @@ Item {
         enabled: line.isEntry
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onClicked: page.column.choose(data_.line)
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onClicked: (mouse) => {
+            if (mouse.button === Qt.RightButton) { if (data_.menu) line.menu(data_.line, dots) }
+            else page.column.choose(data_.line)
+        }
         ToolTip.visible: containsMouse && data_.tooltip !== ""
         ToolTip.text: data_.tooltip
         ToolTip.delay: 800
@@ -96,6 +101,31 @@ Item {
             font.letterSpacing: data_.kind === "section" ? 0.8 : 0
             color: data_.kind === "section" ? colours.muted
                    : (line.chosen || data_.emphasis ? colours.accent_dark : colours.text)
+        }
+        Rectangle {  // « … »: its own verbs (also by a right click), shown on the line chosen or under the mouse.
+            id: dots
+            visible: data_.menu === true
+            opacity: line.chosen || area.containsMouse || dotsArea.containsMouse ? 1 : 0
+            Layout.preferredWidth: 24; Layout.preferredHeight: 22
+            Layout.rightMargin: 2
+            radius: 6
+            color: dotsArea.containsMouse ? colours.border : "transparent"
+            Image {
+                anchors.centerIn: parent
+                width: 14; height: 14
+                source: "image://icon/dots/" + colours.muted
+                sourceSize: Qt.size(14, 14)
+            }
+            MouseArea {
+                id: dotsArea
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: line.menu(data_.line, dots)
+                ToolTip.visible: containsMouse
+                ToolTip.text: "Voir sur Wikipédia, sur la carte, ranger, renommer…"
+                ToolTip.delay: 600
+            }
         }
         Txt {
             text: data_.count

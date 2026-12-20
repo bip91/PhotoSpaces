@@ -139,19 +139,53 @@ class PlaceStore(TagKind):
                 return place
         return None
 
-    def locate_found(self, elements: Iterable[str], found, by: str | None = None) -> Change:
+    def row_verbs(self, place_id: str) -> list[tuple[str, str, bool]]:
+        """The verbs of a place's line in the column (its « … » menu):
+        (key, text, possible now)."""
+        place = self.get(place_id)
+        if place is None:
+            return []
+        attributes = self.engine.subjects[place_id].attributes
+        has_map = attributes.get("latitude") is not None and attributes.get("longitude") is not None
+        return [("wikipedia", "Voir sur Wikipédia", True),
+                ("map", "Voir sur la carte", has_map),
+                ("rank", "Chercher en ligne pour le ranger…" if not place.level else "Chercher de nouveau en ligne…",
+                 True),
+                ("rename", "Renommer…", True)]
+
+    def refs_of(self, place_id: str) -> dict:
+        node = self.engine.subjects.get(place_id)
+        return dict(node.attributes.get("refs", {})) if node is not None else {}
+
+    def coordinates(self, place_id: str) -> tuple[float, float] | None:
+        node = self.engine.subjects.get(place_id)
+        a = node.attributes if node is not None else {}
+        return (a["latitude"], a["longitude"]) if "latitude" in a and "longitude" in a else None
+
+    def locate_found(self, elements: Iterable[str], found, by: str | None = None,
+                     place_id: str | None = None) -> Change:
         """A place found online (core/online.Candidate) put in its place in
         the base, the missing levels made (« France › Bretagne › Ille-et-
         Vilaine › Cancale »), its coordinates and references kept, the photos
         linked to it. A place of the same name the person made by hand (no
         level, no reference) is taken up: moved there with its photos, not
-        made twice. One operation."""
+        made twice. ``place_id``: that place is the one found (« Chercher en
+        ligne pour le ranger »: no photo needed). One operation."""
         elements = list(dict.fromkeys(elements))
         known = next((p for name, value in found.refs.items() if (p := self.by_ref(name, value))), None)
         folded = found.name.strip().casefold()
-        by_hand = None if known is not None else next(
-            (p for p in self if p.name.casefold() == folded and not p.level
-             and not self.engine.subjects[p.id].attributes.get("refs")), None)
+        by_hand = self.get(place_id) if place_id is not None else None
+        if by_hand is None and known is None:
+            by_hand = next((p for p in self if p.name.casefold() == folded and not p.level
+                            and not self.engine.subjects[p.id].attributes.get("refs")), None)
+        if by_hand is not None and known is not None and known.id != by_hand.id:
+            # Found online already: its photos join the place known; the one made by hand goes if empty.
+            elements = list(dict.fromkeys(elements + self.tagged(by_hand.id)))
+            merged, by_hand = by_hand, None
+        else:
+            merged = None
+            if by_hand is not None:
+                known = None
         located = self.located()
         with self.engine.operation(f"Localiser : {found.name}", self.author) as op:
             if known is not None:
@@ -178,6 +212,9 @@ class PlaceStore(TagKind):
                     for link in self.engine.links(TAGGED, source=element, target=located[element]):
                         self.engine.unlink(link.id)
                 self.engine.link(TAGGED, element, place_id, {"by": by} if by else None)
+            if merged is not None and not self.children(merged.id) and not self.tagged(merged.id) \
+                    and not self.engine.links(REJECTED, target=merged.id):
+                self.engine.delete(merged.id)
         return Change(place_id, op)
 
     def locate_each(self, places: dict[str, list[str]], by: str | None = BY) -> Change:
@@ -368,7 +405,7 @@ def places_column(library: Library) -> list:
                           key=lambda e: (-e.count, e.sort))
         return Entry(f"place:{place.id}", place.name, PlacesSource(place.id, place.name),
                      len(counted[place.id]), sort=place.name.casefold(), icon="place",
-                     tooltip=f"Les photos prises à {place.name}", children=tuple(children))
+                     tooltip=f"Les photos prises à {place.name}", children=tuple(children), menu=True)
     roots = sorted((entry(p) for p in places.children(None) if counted.get(p.id)),
                    key=lambda e: (-e.count, e.sort))
     unlocated = PlacesSource(None, "À localiser")

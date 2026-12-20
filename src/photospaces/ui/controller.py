@@ -289,10 +289,14 @@ class Controller(QObject):
         place = self.library.places.get(change.id)
         self._records_change(change, f"Localiser : {place.name if place else name}")
 
-    def locate_found(self, paths, found, by: str | None = None) -> None:
-        """A place found online (core/online.Candidate), put in the base, these photos there."""
-        change = self.library.places.locate_found(self.library.ids_of(paths), found, by)
+    def locate_found(self, paths, found, by: str | None = None, place_id: str | None = None) -> None:
+        """A place found online (core/online.Candidate), put in the base, these photos there;
+        ``place_id``: that place is the one found (ranked)."""
+        change = self.library.places.locate_found(self.library.ids_of(paths), found, by, place_id)
         self._records_change(change, f"Localiser : {found.name}")
+
+    def rename_place(self, place_id: str, name: str) -> None:
+        self._records_change(self.library.places.rename(place_id, name), f"Renommer « {name.strip()} »")
 
     def unlocate(self, paths) -> None:
         """« Pas ici »: a place said is withdrawn, a place proposed refused."""

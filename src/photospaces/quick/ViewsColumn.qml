@@ -22,6 +22,7 @@ Rectangle {
             tip: "Le type d'étiquettes montré : personnes, objets…"
             onClicked: kindMenu.show(page.column.tagKindMenu(), kindButton, false)
             MenuPopup { id: kindMenu; menuWidth: 260 }
+            MenuPopup { id: lineMenu; menuWidth: 300 }  // A line's « … » (a place's own verbs).
         }
         ListView {
             Layout.fillWidth: true
@@ -30,7 +31,10 @@ Rectangle {
             model: page.column.lines
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar {}
-            delegate: ViewLine { width: ListView.view.width; data_: modelData }
+            delegate: ViewLine {
+                width: ListView.view.width; data_: modelData
+                onMenu: (which, anchor) => lineMenu.show(page.column.lineMenu(which), anchor, false)
+            }
         }
         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: colours.border }
         Item { Layout.preferredHeight: 4 }

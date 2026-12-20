@@ -14,7 +14,7 @@ from photospaces.ui.text import number
 
 def _line(kind: str, label: str = "", **values) -> dict:
     line = {"kind": kind, "key": "", "label": label, "depth": 0, "count": "", "icon": "",
-            "tooltip": "", "emphasis": False, "children": False, "open": False, "hint": ""}
+            "tooltip": "", "emphasis": False, "children": False, "open": False, "hint": "", "menu": False}
     line.update(values)
     line.setdefault("line", line["key"])  # Which line: a category under two parents is two lines.
     return line
@@ -46,7 +46,7 @@ class Column(QObject):
                 "entry", entry.label, key=entry.key, line=line, depth=depth,
                 count=number(entry.count) if entry.count is not None else "",
                 icon=entry.icon or "", tooltip=entry.tooltip, emphasis=entry.emphasis,
-                children=bool(entry.children), open=open_))
+                children=bool(entry.children), open=open_, menu=entry.menu))
             if open_:
                 for child in entry.children:
                     add(target, child, depth + 1, line)
@@ -112,6 +112,31 @@ class Column(QObject):
     def canDelete(self) -> bool:
         entry = self.chosen()
         return entry is not None and "delete" in entry.verbs
+
+    # -- a line's own « … » menu (a place's: core/places.PlaceStore.row_verbs) ------------------
+
+    @Slot(str, result="QVariantList")
+    def lineMenu(self, line: str):
+        """« … » or a right click on a line: the verbs of what it stands for."""
+        page = self.page
+        page.menus.start()
+        entry = self.entries.get(line)
+        place_id = getattr(entry.source, "place", None) if entry is not None else None
+        if place_id is None:
+            return []
+        deeds = {"wikipedia": lambda: page.online.wikipedia(place_id),
+                 "map": lambda: page.online.map(place_id),
+                 "rank": lambda: page.online.rank(place_id),
+                 "rename": lambda: self._rename_place(place_id)}
+        return [page.menus.item(text, deeds[key], possible)
+                for key, text, possible in page.library.places.row_verbs(place_id)]
+
+    def _rename_place(self, place_id: str) -> None:
+        page = self.page
+        place = page.library.places.get(place_id)
+        if place is not None:
+            page.questions.name("Renommer le lieu", "Nouveau nom :", place.name, "Renommer",
+                                lambda name: page.controller.rename_place(place_id, name))
 
     # -- the kind of tag (tab « Étiquettes ») ------------------------------------------
 
