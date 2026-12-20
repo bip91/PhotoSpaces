@@ -36,7 +36,8 @@ Seule référence du vocabulaire de PhotoSpaces : les autres documents et le cod
 | Rôle | `Role` | — à proposer | « Personne », « Lieu » | aspect porté par un nœud de l'arbre des sujets : ses descendants reçoivent un trait (Person), les éléments liés en reçoivent un autre (Depicts) |
 | Provenance | `Provenance` | provenance | — | d'où vient un trait sur un objet : son type, ou quel nœud et quel rôle |
 | Élément | `Element` | — | « photo », « vidéo », « fichier » | ce que l'utilisateur voit et annote : `Photo`, `Video` (sous `Media`), `Document` ; représenté par un ou plusieurs fichiers |
-| Proposition ⚠ | — | — | « peut-être Lucie » | lien photo → personne que la reconnaissance propose : un calcul, recalculable, dans le cache jetable ; devient un fait quand la personne le confirme (A16, à valider) |
+| Proposition ⚠ | — | — | « peut-être Lucie », « peut-être bateau » | lien photo → sujet que la reconnaissance propose : un calcul, recalculable, dans le cache jetable ; devient un fait quand la personne le confirme (A16, à valider) |
+| Reconnaisseur ⚠ | — | — | — | calcul du registre de la reconnaissance (visages, plus tard objets) : lit la photo et propose des liens vers les sujets d'un nœud ; jamais dans l'univers (A16) |
 | Sujet | `Subject` | — | « étiquette » | nœud de l'arbre des sujets (qui, quoi, où) ; ses attributs sont délégués aux descendants |
 | Étiquette | `Tag` | (classement) | « étiquette » | sujet qu'on pose sur des éléments |
 | Parent | `parent` | prototype (Self) | — | délégation par prototype, dans l'arbre des sujets seulement ; jamais une composition (voir Tenir) ni une filiation |
