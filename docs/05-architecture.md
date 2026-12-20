@@ -298,6 +298,21 @@ Le classeur d'objets connaît 1 000 catégories (ImageNet), trop fines et en ang
 - Une branche sans photo, proposée ou confirmée, n'apparaît pas.
 - **À prévoir** : un menu par ligne (renommer, déplacer, « aussi dans… », nouvelle sous-catégorie). Le clic droit l'ouvrira, mais jamais seul : la ligne choisie montre aussi son « … », qui ouvre le même menu (l'essentiel visible sans clic droit).
 
+### Les lieux (à valider, 20/12/2026)
+
+Mesuré sur ~/Images : 16 photos sur 2 769 ont des coordonnées GPS (les appareils photo n'en mettent pas, les copies les perdent). Le GPS ne peut donc être qu'une source de propositions parmi d'autres. Un modèle qui devine le lieu d'après l'image (GeoCLIP…) est écarté : lourd pour la machine visée, et juste au mieux à la région près.
+
+**Un lieu est un sujet, pas un attribut de la photo** : un nœud sous « Lieux » (rôle Lieu, trait `Place`, greffe `Located` sur les photos liées), troisième type de la hiérarchie de classement. Ses coordonnées (un point, une étendue peut-être) sont celles du nœud ; la photo n'a qu'un lien vers lui. Le GPS d'une photo reste un fait du fichier (`metadata.read_info`), qui sert à proposer.
+
+- **Une base creuse** : Pays › Région › Département › Commune, puis les lieux de la personne (« chez Mamie », « Fort National »), qui peuvent en contenir d'autres (Mont-Saint-Michel › Abbaye). Le continent se déduit du pays : un filtre, pas un niveau. La référence est hors ligne : GeoNames (CC BY 4.0 ; communes de plus de 1 000 habitants, ~10 Mo). Comme pour les catégories d'objets, un nœud n'est créé dans l'univers qu'au premier usage, sous son parent.
+- **Des filtres à chaque niveau** : « Lieu : Bretagne » trouve tout le sous-arbre (comme « Objet : Animaux »).
+- **Le geste principal** : cocher des photos (le plus souvent « Tout cocher » sur un jour), puis « Localiser… » : on tape un nom ; d'abord les lieux connus, complétés comme « Nommer » ; sinon « Chercher « Cancale » en ligne… », une requête explicite (Nominatim ou Photon d'OpenStreetMap, Wikidata pour un monument : coordonnées et chaîne « situé dans »). Le lieu choisi est rangé à sa place dans la base, les photos y sont liées : un pas d'annulation.
+- **Les sorties, par appareil** : les propositions se font par tranche de temps, appareil par appareil (marque et modèle de l'EXIF : chaque horloge a son décalage, deux personnes photographient en même temps ailleurs). Le temps seul ne suffit pas (cinq lieux dans un après-midi : les écarts entre lieux valent les pauses sur place) ; on y ajoute le changement de contenu (les catégories des objets déjà analysées : de la mer à une église) et le GPS quand il y en a. Une tranche n'est qu'une proposition : localiser une photo propose « Peut-être : Cancale » au reste de sa tranche ; on corrige avec les gestes habituels. Le découpage se mesure sur de vraies photos avant d'être bâti.
+- **Autres propositions** : le GPS (le lieu connu le plus proche, ou le géocodage inverse hors ligne par GeoNames), le nom du dossier (« 2024 Bretagne »).
+- **« Identifier le lieu… »**, quand on ne sait pas où c'est : un avertissement d'abord (« Cette photo va être envoyée à … : elle quittera votre ordinateur ») ; une copie réduite et **sans métadonnées** (ni GPS, ni date, ni appareil) est écrite dans le cache, jamais à côté de l'original. Aucun service gratuit, officiel et automatisable sans compte ne reconnaît un lieu sur une photo : par défaut, le navigateur s'ouvre sur un moteur de recherche par l'image (Google Lens, Bing), la personne y dépose la copie et lit la réponse ; l'utilisateur avancé qui a une clé (Google Cloud Vision, un assistant d'IA) reçoit la réponse directement, après le même avertissement. Dans tous les cas, **le nom trouvé finit dans notre base** : il passe par « Localiser… » (Nominatim, Wikidata), qui le range dans la hiérarchie et y lie les photos.
+- **Monuments** : deux classements distincts, *quoi* (Objets › Constructions › Monuments, reconnu sur l'image) et *où* (Lieux › … › Mont-Saint-Michel, situé par la personne) ; à rendre cohérents dans la revue de la hiérarchie de classement (« À trancher »).
+- Plus tard, avec le test aller-retour : écrire le lieu dans le XMP (champs IPTC de lieu, GPS).
+
 ## Variantes et versions
 
 | | Version | Variante |
@@ -617,6 +632,7 @@ Appris en construisant :
   - le **comportement suit la hiérarchie** : un nœud hérite de son parent (prototypes, plus haut), un rôle posé sur un nœud vaut pour tout le sous-arbre ; l'objet de prise en charge et le rôle du nœud doivent dire la même chose (lequel décide, lequel découle de l'autre ?) ;
   - **plusieurs parents** (Chiens sous Mammifères et Animaux domestiques) : l'héritage suit le premier (`parent`), les autres sont un classement de plus (« aussi dans ») : à vérifier qu'aucun comportement n'en dépend ;
   - les types d'étiquettes de l'onglet viennent aujourd'hui des reconnaisseurs (`MainPage.tag_kinds`) : ils devraient venir des sous-arbres, les reconnaisseurs ne faisant que proposer vers eux ;
+  - les lieux en sont le troisième type (« Les lieux », plus haut) : *quoi* et *où* d'un monument sont deux classements d'une même photo ;
   - la racine « Étiquettes » demande de déplacer les nœuds « Personnes » et « Objets » des univers existants (une opération « déplacer » du moteur, avec son annulation).
 
 ## Pistes notées le 19/12/2026 (comparaison avec Picasa)
