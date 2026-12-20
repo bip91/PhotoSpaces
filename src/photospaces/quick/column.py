@@ -7,7 +7,7 @@ from __future__ import annotations
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from photospaces.core import AllSource, View
-from photospaces.core.containers import TAG_KINDS, column, tags_column
+from photospaces.core.containers import column, tags_column
 from photospaces.core.viewers import VIEWERS
 from photospaces.ui.text import number
 
@@ -59,11 +59,11 @@ class Column(QObject):
                     target.append(_line("hint", hint, tooltip=section.hint_tooltip))
             for entry in section_entries:
                 add(target, entry, 0)
-        if page.tab == "tags" and page.faces.offered:  # Not a container: a verb (quick/faces.py).
-            looking = page.controller.looking_for_faces()
-            end.append(_line("entry", "Recherche des visages en cours…" if looking
-                             else "Reconnaître les visages…", key="faces:start", icon="faces",
-                             tooltip="Chercher les visages sur les photos qui n'ont pas encore été regardées"))
+        work = page.recognising if page.tab == "tags" else None
+        if work is not None and work.offered:  # Not a container: a verb (quick/recognising.py).
+            end.append(_line("entry", f"{work.recogniser.what}…" if work.running
+                             else f"{work.recogniser.verb}…", key="recognise", icon="faces",
+                             tooltip="Regarder les photos qui ne l'ont pas encore été"))
         self._lines, self._end, self.entries = lines, end, entries
         self.changed.emit()
 
@@ -110,17 +110,17 @@ class Column(QObject):
 
     @Property(str, notify=changed)
     def tagKind(self) -> str:
-        return next(k.label for k in TAG_KINDS if k.key == self.page.tag_kind)
+        return next(label for key, label, _ in self.page.tag_kinds if key == self.page.tag_kind)
 
     @Slot(result="QVariantList")
     def tagKindMenu(self):
         """The kinds of tag, a list (there may be many); those to come greyed."""
         menus = self.page.menus
         menus.start()
-        return [menus.item(("✓ " if k.key == self.page.tag_kind else "") + k.label
-                           + ("" if k.ready else "  (bientôt)"),
-                           lambda k=k: self.page.set_tag_kind(k.key), k.ready)
-                for k in TAG_KINDS]
+        return [menus.item(("✓ " if key == self.page.tag_kind else "") + label
+                           + ("" if ready else "  (bientôt)"),
+                           lambda key=key: self.page.set_tag_kind(key), ready)
+                for key, label, ready in self.page.tag_kinds]
 
     @Property(bool, notify=changed)
     def personChosen(self) -> bool:
@@ -136,8 +136,9 @@ class Column(QObject):
 
     @Slot(str)
     def choose(self, key: str) -> None:
-        if key == "faces:start":
-            self.page.faces.start()
+        if key == "recognise":
+            if self.page.recognising is not None:
+                self.page.recognising.start()
             return
         entry = self.entries.get(key)
         if entry is not None:

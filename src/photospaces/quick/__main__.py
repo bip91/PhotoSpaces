@@ -182,13 +182,20 @@ def main(argv: list[str] | None = None) -> int:
         library = Library(index=index, engine=engine_, poc_data=data_dir)
 
     keys = ThumbKeys()
-    # The faces found: a cache, apart beside the separate index; none for photos that do not exist.
-    from photospaces.core.faces import FaceCache, models_dir
-    faces = None if args.synthetic else FaceCache(
-        cache.folder.parent / ("quick-faces.sqlite" if apart else "faces.sqlite"))
+    # The recognisers, each with its cache (apart beside the separate index); none for
+    # photos that do not exist. Their models are loaded only while they run.
+    from photospaces.core.faces import FaceCache, FaceRecogniser
+    from photospaces.core.objects import ObjectCache, ObjectRecogniser
+    from photospaces.core.recognition import Recognition, models_dir
+    caches = cache.folder.parent
+    prefix = "quick-" if apart else ""
+    recognition = None if args.synthetic else Recognition(models_dir(caches), [
+        FaceRecogniser(FaceCache(caches / f"{prefix}faces.sqlite")),
+        ObjectRecogniser(ObjectCache(caches / f"{prefix}objects.sqlite")),
+    ])
     # Apart or synthetic: PDFs and Web pages beside the separate index, not in the real « Sorties ».
     page = MainPage(library, keys, settings, outputs=cache.folder.parent / "quick-sorties" if apart else None,
-                    faces=faces, models=models_dir(cache.folder.parent))
+                    recognition=recognition)
     if apart and not args.synthetic:
         for folder in args.folders:  # Read at once: the measurements start from a full grid.
             root = library.add_folder(folder.expanduser())

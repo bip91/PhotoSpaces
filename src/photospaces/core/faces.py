@@ -16,13 +16,12 @@ to analyse (the optional dependency « faces »).
 
 from __future__ import annotations
 
-import hashlib
-import sqlite3
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
 from .elements import Element
+from .recognition import ZOO, AnalysisCache, Model, Recogniser
 
 VERSION = 1  # Of the analysis: a new one looks at every photo again.
 SIDE = 1280  # The photo is analysed at most this size (measured: more faces than 960, same time to read).
@@ -35,15 +34,6 @@ SAME = 0.363  # SFace's cosine similarity for one person, face to face (OpenCV Z
 GROUP = 0.45
 
 
-@dataclass(frozen=True)
-class Model:
-    file: str
-    url: str
-    sha256: str
-    size: int  # Bytes, to say what will be downloaded.
-
-
-ZOO = "https://github.com/opencv/opencv_zoo/raw/main/models/"
 DETECTOR = Model("face_detection_yunet_2023mar.onnx",
                  ZOO + "face_detection_yunet/face_detection_yunet_2023mar.onnx",
                  "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4", 232_589)
@@ -51,45 +41,6 @@ RECOGNISER = Model("face_recognition_sface_2021dec.onnx",
                    ZOO + "face_recognition_sface/face_recognition_sface_2021dec.onnx",
                    "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79", 38_696_353)
 MODELS = (DETECTOR, RECOGNISER)
-
-
-def models_dir(cache_dir: Path | None = None) -> Path:
-    if cache_dir is None:
-        from .thumbnails import default_cache_dir
-        cache_dir = default_cache_dir()
-    return cache_dir / "models"
-
-
-def missing_models(folder: Path) -> list[Model]:
-    return [m for m in MODELS if not (folder / m.file).is_file()]
-
-
-def fetch_models(folder: Path, opener: Callable | None = None,
-                 progress: Callable[[int, int], None] | None = None) -> None:
-    """Download the models not there yet, each checked against its
-    fingerprint before it is put in place (under a « .partiel » name until
-    then): a broken download leaves nothing behind."""
-    import urllib.request
-    opener = opener or urllib.request.urlopen
-    folder.mkdir(parents=True, exist_ok=True)
-    wanted = missing_models(folder)
-    total, done = sum(m.size for m in wanted), 0
-    for model in wanted:
-        partial = folder / (model.file + ".partiel")
-        digest = hashlib.sha256()
-        try:
-            with opener(model.url) as response, open(partial, "wb") as out:
-                while chunk := response.read(1 << 16):
-                    digest.update(chunk)
-                    out.write(chunk)
-                    done += len(chunk)
-                    if progress:
-                        progress(done, total)
-            if digest.hexdigest() != model.sha256:
-                raise OSError(f"{model.file}: not the expected file")
-            partial.replace(folder / model.file)
-        finally:
-            partial.unlink(missing_ok=True)
 
 
 @dataclass(frozen=True)
@@ -149,37 +100,17 @@ class FaceFinder:
         return found
 
 
-class FaceCache:
-    """What the analysis found, by file (its path, size and modification
-    time: a changed file is looked at again). A cache: thrown away, it is
-    found again. Used on the main thread; the workers only compute."""
+class FaceCache(AnalysisCache):
+    """The faces found, by file (core/recognition.AnalysisCache)."""
 
-    def __init__(self, path: Path | None = None) -> None:
-        if path is not None:
-            path.parent.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(str(path) if path else ":memory:")
-        self.db.executescript(
-            "CREATE TABLE IF NOT EXISTS analysed (path TEXT PRIMARY KEY, size INTEGER, mtime REAL,"
-            " version INTEGER);"
-            "CREATE TABLE IF NOT EXISTS face (path TEXT, k INTEGER, x REAL, y REAL, w REAL, h REAL,"
-            " score REAL, signature BLOB, PRIMARY KEY (path, k));")
+    version = VERSION
+    _tables = ("CREATE TABLE IF NOT EXISTS face (path TEXT, k INTEGER, x REAL, y REAL, w REAL, h REAL,"
+               " score REAL, signature BLOB, PRIMARY KEY (path, k));")
 
-    def pending(self, elements: Iterable[Element]) -> list[Element]:
-        """The photos not analysed yet, or changed since."""
-        known = {p: (s, m, v) for p, s, m, v in self.db.execute("SELECT * FROM analysed")}
-        return [e for e in elements if e.kind.value == "photo"
-                and known.get(str(e.path)) != (e.size, e.mtime, VERSION)]
-
-    def put(self, batch: Iterable[tuple[Element, list[Face] | None]]) -> None:
-        """Results of the workers (None: unreadable, not looked at again)."""
-        with self.db:
-            for element, faces in batch:
-                path = str(element.path)
-                self.db.execute("DELETE FROM face WHERE path = ?", (path,))
-                self.db.execute("INSERT OR REPLACE INTO analysed VALUES (?, ?, ?, ?)",
-                                (path, element.size, element.mtime, VERSION))
-                self.db.executemany("INSERT INTO face VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                                    [(path, k, *f.region, f.score, f.signature) for k, f in enumerate(faces or ())])
+    def _keep(self, path: str, faces: list[Face] | None) -> None:
+        self.db.execute("DELETE FROM face WHERE path = ?", (path,))
+        self.db.executemany("INSERT INTO face VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                            [(path, k, *f.region, f.score, f.signature) for k, f in enumerate(faces or ())])
 
     def faces(self, path: Path) -> list[Face]:
         return [Face((x, y, w, h), s, sig) for x, y, w, h, s, sig in self.db.execute(
@@ -192,8 +123,21 @@ class FaceCache:
 
     def count(self) -> tuple[int, int]:
         """(photos analysed, faces found)."""
-        return (self.db.execute("SELECT count(*) FROM analysed").fetchone()[0],
-                self.db.execute("SELECT count(*) FROM face").fetchone()[0])
+        return self.analysed(), self.db.execute("SELECT count(*) FROM face").fetchone()[0]
+
+
+class FaceRecogniser(Recogniser):
+    """Faces: proposes people (« Personnes »), by likeness (core/naming)."""
+
+    key = "faces"
+    label = "Personnes"
+    what = "Recherche des visages"
+    verb = "Reconnaître les visages"
+    models = MODELS
+    batch = 4  # Each photo takes most of a second.
+
+    def finder(self, folder: Path) -> FaceFinder:
+        return FaceFinder(folder)
 
 
 def signatures(faces: list[Face]):

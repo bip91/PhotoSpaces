@@ -36,7 +36,7 @@ from .progress import Progress
 from .providers import LargeImages, ThumbKeys
 from .book import BookView
 from .outputs import OutputsView
-from .faces import FaceWork
+from .recognising import Recognising
 from .slideshow import SlideshowView
 from .viewer import Viewer
 from .questions import Questions
@@ -56,23 +56,27 @@ class MainPage(QObject):
 
     def __init__(self, library: Library, keys: ThumbKeys | None = None,
                  settings: QSettings | None = None, parent=None, outputs: Path | None = None,
-                 faces=None, models: Path | None = None) -> None:
+                 recognition=None) -> None:
         """``outputs``: where PDFs and Web pages are written (by default the
-        application's « Sorties », never next to the photos); ``faces``,
-        ``models``: the cache of the faces found and the folder of the face
-        models (without them, faces are not offered)."""
+        application's « Sorties », never next to the photos); ``recognition``:
+        the recognisers the application made (core/recognition; without it,
+        nothing is recognised)."""
         super().__init__(parent)
         self.library = library
         self.settings = settings if settings is not None else QSettings()
-        self.controller = Controller(library, self, faces, models)
+        self.controller = Controller(library, self, recognition)
+        faces = recognition.get("faces") if recognition is not None else None
         if faces is not None:
-            library.faces = FaceIndex(faces)  # The faces found, as members of views (core/naming).
+            library.faces = FaceIndex(faces.cache)  # The faces found, as members of views (core/naming).
         # Two tabs (decided 2026-12-20): « Photos », and « Étiquettes » (the
         # faces, by person; objects later). Each has its view, its query and
         # its checks; one undo stack. The tab not shown keeps its own here.
         self.tab = "photos"
         self.face_checks = Selection()
-        self.tag_kind = "people"  # The kind of tag the tab shows (core/containers.TAG_KINDS).
+        # The kinds of tag the tab shows: one per recogniser made, then all the tags (to come).
+        self.tag_kinds = [(r.key, r.label, True) for r in (recognition or ())] \
+            + [("all", "Toutes les étiquettes", False)]
+        self.tag_kind = self.tag_kinds[0][0]
         self._other = (View(FacesSource("unnamed")), Query())
         self.keys = keys or ThumbKeys()
         self.large_images = LargeImages(self.keys)
@@ -86,7 +90,7 @@ class MainPage(QObject):
         self._questions = Questions(self)
         self._menus = Menus(self)
         self._suggestions = Suggestions(self)
-        self._progress = Progress(self, self.controller.looking_for_faces)
+        self._progress = Progress(self, self.controller.recognising)
         # The zones.
         self._display = Display(self.settings, self.grid, self._menus, self)
         self._column = Column(self)
@@ -99,8 +103,10 @@ class MainPage(QObject):
         # Each presentation one can open on the page's photos (core/viewers.VIEWERS).
         self.presenters = {"slideshow": self._slideshow, "book": self._book}
         self._outputs = OutputsView(self, outputs)
-        self._faces = FaceWork(self)
-        self._faces.found.connect(self._faces_found)
+        # Looking at the photos, one per recogniser (quick/recognising.py).
+        self.recognisers = {r.key: Recognising(self, r) for r in (recognition or ())}
+        for work in self.recognisers.values():
+            work.found.connect(self._found)
         self._connect()
         self.set_view(self.view)
 
@@ -132,7 +138,6 @@ class MainPage(QObject):
     slideshow = Property(QObject, lambda self: self._slideshow, constant=True)
     book = Property(QObject, lambda self: self._book, constant=True)
     outputs = Property(QObject, lambda self: self._outputs, constant=True)
-    faces = Property(QObject, lambda self: self._faces, constant=True)
 
     # -- the tabs -------------------------------------------------------------------------
 
@@ -149,9 +154,10 @@ class MainPage(QObject):
     def currentTab(self) -> str:
         return self.tab
 
-    @Property(bool, notify=tabChanged)
-    def facesOffered(self) -> bool:
-        return self.controller.faces_offered()
+    @property
+    def recognising(self) -> Recognising | None:
+        """What recognises the kind of tag shown, if anything."""
+        return self.recognisers.get(self.tag_kind)
 
     @Slot(str)
     def setTab(self, tab: str) -> None:
@@ -185,15 +191,16 @@ class MainPage(QObject):
         x, y, w, h = member.region
         return f"image://face/{self.keys(member.element.path)}/{x:.4f},{y:.4f},{w:.4f},{h:.4f}"
 
-    def _faces_found(self) -> None:
+    def _found(self) -> None:
         if self.tab == "tags":
             self.refresh()
             self._column.rebuild()
 
     @Slot()
     def stopWork(self) -> None:
-        """« Arrêter » in the band: the look for faces (what is found stays)."""
-        self._faces.stop()
+        """« Arrêter » in the band: the recognisers' look (what is found stays)."""
+        for work in self.recognisers.values():
+            work.stop()
 
     def present_view(self, presentation: str) -> None:
         """The view shown, by a presentation; an album or a rule as its view was kept."""

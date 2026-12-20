@@ -10,6 +10,7 @@ np = pytest.importorskip("numpy")
 
 from photospaces.core import Library  # noqa: E402
 from photospaces.core import faces as F  # noqa: E402
+from photospaces.core import recognition as R  # noqa: E402
 from photospaces.core.faces import Face, FaceCache, groups  # noqa: E402
 from photospaces.core.people import Tag, overlap  # noqa: E402
 
@@ -57,18 +58,17 @@ def test_the_cache_keeps_what_was_found_until_the_file_changes(photos):
 
 def test_the_models_are_put_in_place_only_when_they_are_the_expected_files(tmp_path, monkeypatch):
     good = b"modele"
-    model = F.Model("m.onnx", "https://example.invalid/m.onnx", hashlib.sha256(good).hexdigest(), len(good))
-    monkeypatch.setattr(F, "MODELS", (model,))
+    model = R.Model("m.onnx", "https://example.invalid/m.onnx", hashlib.sha256(good).hexdigest(), len(good))
     with pytest.raises(OSError):
-        F.fetch_models(tmp_path, opener=lambda url: io.BytesIO(b"autre chose"))
+        R.fetch_models(tmp_path, (model,), opener=lambda url: io.BytesIO(b"autre chose"))
     assert list(tmp_path.iterdir()) == []  # Nothing left behind.
-    F.fetch_models(tmp_path, opener=lambda url: io.BytesIO(good))
-    assert (tmp_path / "m.onnx").read_bytes() == good and F.missing_models(tmp_path) == []
+    R.fetch_models(tmp_path, (model,), opener=lambda url: io.BytesIO(good))
+    assert (tmp_path / "m.onnx").read_bytes() == good and R.missing_models(tmp_path, (model,)) == []
 
 
 def test_the_real_models_find_no_face_on_a_plain_photo(photos):
-    folder = F.models_dir()
-    if F.missing_models(folder):
+    folder = R.models_dir()
+    if R.missing_models(folder, F.MODELS):
         pytest.skip("models not downloaded (tools: fetch_models)")
     pytest.importorskip("cv2")
     path = sorted(photos.rglob("*.jpg"))[0]

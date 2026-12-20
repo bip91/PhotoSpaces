@@ -159,22 +159,29 @@ class ComputeJob(QRunnable):
                 batch = []
         if batch:
             self.signals.batch.emit(batch)
+        release = getattr(self.compute, "release", None)
+        if release is not None:  # Models out of memory as soon as the analysis ends.
+            release()
         self.signals.finished.emit()
 
 
 class LazyFinder:
-    """A face finder (core/faces.FaceFinder) made in the worker thread at its
-    first photo: OpenCV's objects stay in the thread that made them. One per
-    job."""
+    """A recogniser's finder (core/recognition) made in the worker thread at
+    its first photo (OpenCV's objects stay in the thread that made them),
+    let go when the job ends: the models are in memory only while they run.
+    One per job."""
 
-    def __init__(self, models: Path) -> None:
+    def __init__(self, recogniser, models: Path) -> None:
+        self.recogniser = recogniser
         self.models = models
+        self._finder = None
+
+    def release(self) -> None:
         self._finder = None
 
     def __call__(self, path: Path):
         if self._finder is None:
-            from photospaces.core.faces import FaceFinder
-            self._finder = FaceFinder(self.models)
+            self._finder = self.recogniser.finder(self.models)
         try:
             return self._finder.find(path)
         except Exception:  # A file the models cannot read: looked at as unreadable.
@@ -187,17 +194,18 @@ class _FetchSignals(QObject):
 
 
 class FetchJob(QRunnable):
-    """Download the face models (core/faces.fetch_models) in a worker thread."""
+    """Download a recogniser's models (core/recognition.fetch_models) in a worker thread."""
 
-    def __init__(self, folder: Path) -> None:
+    def __init__(self, folder: Path, models) -> None:
         super().__init__()
         self.folder = folder
+        self.models = tuple(models)
         self.signals = _FetchSignals()
 
     def run(self) -> None:
-        from photospaces.core.faces import fetch_models
+        from photospaces.core.recognition import fetch_models
         try:
-            fetch_models(self.folder, progress=self.signals.progress.emit)
+            fetch_models(self.folder, self.models, progress=self.signals.progress.emit)
         except Exception as error:  # Network, disk: said to the person, nothing left behind.
             self.signals.finished.emit(str(error) or type(error).__name__)
             return
