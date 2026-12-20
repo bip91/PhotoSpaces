@@ -29,7 +29,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "photospaces.ui" = ["fonts/*.ttf", "fonts/*.txt"]
-"photospaces.quick" = ["*.qml"]
+"photospaces.quick" = ["*.qml", "icons/*.svg"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
