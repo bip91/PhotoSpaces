@@ -118,6 +118,12 @@ class PageHost:
     def save_search(self) -> None:
         self.page.search.save()
 
+    def find_faces(self) -> None:
+        self.page.faces.choose("faces:start")
+
+    def name_faces(self) -> None:
+        self.page.faces.open()
+
     def choose_folder(self) -> None:
         self.page.askFolder()
 

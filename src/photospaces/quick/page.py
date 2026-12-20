@@ -34,6 +34,7 @@ from .progress import Progress
 from .providers import LargeImages, ThumbKeys
 from .book import BookView
 from .outputs import OutputsView
+from .faces import FacesCard
 from .slideshow import SlideshowView
 from .viewer import Viewer
 from .questions import Questions
@@ -51,13 +52,16 @@ class MainPage(QObject):
     benchFinished = Signal()
 
     def __init__(self, library: Library, keys: ThumbKeys | None = None,
-                 settings: QSettings | None = None, parent=None, outputs: Path | None = None) -> None:
+                 settings: QSettings | None = None, parent=None, outputs: Path | None = None,
+                 faces=None, models: Path | None = None) -> None:
         """``outputs``: where PDFs and Web pages are written (by default the
-        application's « Sorties », never next to the photos)."""
+        application's « Sorties », never next to the photos); ``faces``,
+        ``models``: the cache of the faces found and the folder of the face
+        models (without them, faces are not offered)."""
         super().__init__(parent)
         self.library = library
         self.settings = settings if settings is not None else QSettings()
-        self.controller = Controller(library, self)
+        self.controller = Controller(library, self, faces, models)
         self.keys = keys or ThumbKeys()
         self.large_images = LargeImages(self.keys)
         self.grid = GridModel(lambda: self.library.selection, library.stars, self.keys, self)
@@ -69,7 +73,7 @@ class MainPage(QObject):
         self._questions = Questions(self)
         self._menus = Menus(self)
         self._suggestions = Suggestions(self)
-        self._progress = Progress(self)
+        self._progress = Progress(self, self.controller.looking_for_faces)
         # The zones.
         self._display = Display(self.settings, self.grid, self._menus, self)
         self._column = Column(self)
@@ -82,6 +86,8 @@ class MainPage(QObject):
         # Each presentation one can open on the page's photos (core/viewers.VIEWERS).
         self.presenters = {"slideshow": self._slideshow, "book": self._book}
         self._outputs = OutputsView(self, outputs)
+        self._faces = FacesCard(self)
+        self._faces.countChanged.connect(self._column.rebuild)
         self._connect()
         self.set_view(self.view)
 
@@ -112,6 +118,12 @@ class MainPage(QObject):
     slideshow = Property(QObject, lambda self: self._slideshow, constant=True)
     book = Property(QObject, lambda self: self._book, constant=True)
     outputs = Property(QObject, lambda self: self._outputs, constant=True)
+    faces = Property(QObject, lambda self: self._faces, constant=True)
+
+    @Slot()
+    def stopWork(self) -> None:
+        """« Arrêter » in the band: the look for faces (what is found stays)."""
+        self._faces.stop()
 
     def present_view(self, presentation: str) -> None:
         """The view shown, by a presentation; an album or a rule as its view was kept."""
