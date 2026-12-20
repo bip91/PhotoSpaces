@@ -38,6 +38,30 @@ def accompanies(name: str, names: set[str]) -> bool:
                for other in names)
 
 
+def companions_of(photo: Path) -> list[Path]:
+    """The sidecars that go with this photo (``accompanies``), and with it
+    alone: an ``IMG_1.xmp`` that also serves an ``IMG_1.CR2`` still there
+    stays where it is."""
+    photo = Path(photo)
+    try:
+        names = {e.name for e in os.scandir(photo.parent) if e.is_file(follow_symlinks=False)}
+    except OSError:
+        return []
+    lower = photo.name.lower()
+    stem = lower.rpartition(".")[0]
+    others = {n.lower() for n in names if not n.lower().endswith(SIDECARS)} - {lower}
+    found = []
+    for name in sorted(names):
+        base, dot, extension = name.lower().rpartition(".")
+        if not dot or f".{extension}" not in SIDECARS:
+            continue
+        if base in (lower, lower + ".out"):
+            found.append(photo.parent / name)
+        elif base == stem and not any(o.rpartition(".")[0] == stem for o in others):
+            found.append(photo.parent / name)
+    return found
+
+
 def iter_files(root: Path) -> Iterator[tuple[Path, os.stat_result]]:
     """Yield every visible file under ``root``, but the sidecars that go with
     a photo (``accompanies``); unreadable folders are skipped."""

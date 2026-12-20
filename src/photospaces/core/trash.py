@@ -34,6 +34,8 @@ class TrashEntry:
     original: Path
     stored: Path
     trashed_at: datetime
+    # The sidecars that went with it (core/scan.companions_of): (original, stored).
+    companions: tuple[tuple[Path, Path], ...] = ()
 
 
 def _move(source: Path, target: Path) -> None:
@@ -87,6 +89,8 @@ class Trash:
             original=self.root.joinpath(*PurePosixPath(record["original"]).parts),
             stored=self.folder / record["stored"],
             trashed_at=datetime.fromisoformat(record["trashed_at"]),
+            companions=tuple((self.root.joinpath(*PurePosixPath(c["original"]).parts), self.folder / c["stored"])
+                             for c in record.get("companions", ())),
         )
 
     # -- public API ---------------------------------------------------------
@@ -128,15 +132,31 @@ class Trash:
             "trashed_at": (trashed_at or datetime.now()).isoformat(timespec="seconds"),
         }
         stored = self.folder / stored_name
+        # Its sidecars go with it (an XMP, an ART or RawTherapee file…), back with it.
+        from .scan import companions_of
+        def kept(i: int, companion: Path) -> Path:  # « <entry>.1.xmp », « <entry>.2.out.arp »
+            name = companion.name
+            tail = name[len(absolute.name):] if name.lower().startswith(absolute.name.lower()) else companion.suffix
+            return self.folder / f"{entry_id}.{i}{tail}"
+        moves = [(absolute, stored)] + [(c, kept(i, c)) for i, c in enumerate(companions_of(absolute), 1)]
+        done = []
         try:
-            _move(absolute, stored)
+            for source, target in moves:
+                _move(source, target)
+                done.append((source, target))
         except OSError as error:
+            for source, target in reversed(done):
+                _move(target, source)
             raise TrashError(f"Impossible de déplacer {path} : {error}") from error
+        if len(moves) > 1:
+            record["companions"] = [{"original": s.relative_to(self.root).as_posix(), "stored": t.name}
+                                    for s, t in moves[1:]]
         entries[entry_id] = record
         try:
             self._write(entries)
         except OSError as error:
-            _move(stored, absolute)  # Never leave a file the manifest does not know.
+            for source, target in reversed(done):  # Never leave a file the manifest does not know.
+                _move(target, source)
             raise TrashError(f"Impossible d'écrire le manifeste : {error}") from error
         return self._entry(entry_id, record)
 
@@ -146,12 +166,19 @@ class Trash:
         if entry_id not in entries:
             raise TrashError(f"Élément de corbeille inconnu : {entry_id}")
         entry = self._entry(entry_id, entries[entry_id])
-        if entry.original.exists():
-            raise TrashError(f"{entry.original} existe déjà")
+        moves = [(entry.stored, entry.original)] + [(s, o) for o, s in entry.companions if s.exists()]
+        for _, original in moves:
+            if original.exists():
+                raise TrashError(f"{original} existe déjà")
+        done = []
         try:
             entry.original.parent.mkdir(parents=True, exist_ok=True)
-            _move(entry.stored, entry.original)
+            for stored, original in moves:
+                _move(stored, original)
+                done.append((stored, original))
         except OSError as error:
+            for stored, original in reversed(done):
+                _move(original, stored)
             raise TrashError(f"Impossible de restaurer {entry.original} : {error}") from error
         del entries[entry_id]
         self._write(entries)
@@ -170,6 +197,8 @@ class Trash:
         entry = self._entry(entry_id, entries[entry_id])
         try:
             entry.stored.unlink(missing_ok=True)
+            for _, stored in entry.companions:
+                stored.unlink(missing_ok=True)
         except OSError as error:
             raise TrashError(f"Impossible de détruire {entry.original.name} : {error}") from error
         del entries[entry_id]
@@ -187,6 +216,8 @@ class Trash:
         entries = self.entries()
         for entry in entries:
             entry.stored.unlink(missing_ok=True)
+            for _, stored in entry.companions:
+                stored.unlink(missing_ok=True)
         if self.folder.exists():
             self._manifest.unlink(missing_ok=True)
             try:

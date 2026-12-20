@@ -1845,3 +1845,19 @@ def test_the_page_writes_the_recipes_beside_the_photos_when_asked(page):
     page.undo()
     page.stop()  # Closing: written.
     assert not sidecar.sidecar_path(path).exists()
+
+
+def test_a_sidecar_not_written_is_said_once(page):
+    from photospaces.core import sidecar
+    page.sidecars = sidecar.SidecarWriter(page.library)
+    path = page.grid.elements[0].path
+    sidecar.sidecar_path(path).write_bytes(b"not xml")
+    page.open_large(path)
+    page.retouch.turn(1)
+    page.write_sidecars()
+    assert page.asked[-1][1:3] == ("message", "Retouche gardée") and path.name in page.asked[-1][4]
+    asked = len(page.asked)
+    page.retouch.turn(1)
+    page.write_sidecars()
+    assert len(page.asked) == asked  # Said once.
+    assert sidecar.sidecar_path(path).read_bytes() == b"not xml"
