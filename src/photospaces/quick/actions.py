@@ -17,7 +17,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from PySide6.QtCore import Property, QObject, Signal, Slot
+from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
 from photospaces.core import CheckedSource, View, traits
 from photospaces.core import actions as core
@@ -94,6 +94,7 @@ class ActionItem(QObject):
     @Slot()
     def trigger(self) -> None:
         """On the checked photos; refused when it cannot be done now."""
+        self._actions.ensure()
         if self.enabled:
             self._actions.run(self._actions.invocation(self.spec))
 
@@ -121,13 +122,32 @@ class Actions(QObject):
         self.host = PageHost(page)
         self.history = self._load_history()
         self._items = {spec.id: ActionItem(self, spec) for spec in ACTIONS}
+        # A gesture sends several signals (the view, the checks, the column): the
+        # actions are worked out again once, at the next turn of the event loop, or
+        # when read before (measured 2026-12-20: five times a gesture, 40 ms).
+        self._stale = False
+        self._soon = QTimer(self)
+        self._soon.setSingleShot(True)
+        self._soon.setInterval(0)
+        self._soon.timeout.connect(self.ensure)
         page.stateChanged.connect(self.refresh)  # Also after every viewChanged: once is enough.
 
     @Slot(str, result=QObject)
     def item(self, key: str) -> ActionItem | None:
+        self.ensure()  # Read by Python (a test, a gesture): up to date.
         return self._items.get(key)
 
     def refresh(self) -> None:
+        """Worked out again soon (``ensure``)."""
+        self._stale = True
+        self._soon.start()
+
+    def ensure(self) -> None:
+        """Up to date now, if anything changed since."""
+        if not self._stale:
+            return
+        self._stale = False
+        self._soon.stop()
         suggester = self.suggester()
         for item in self._items.values():
             shown = suggester.relevant(item.spec) or suggester.relevant(item.spec, "photo")

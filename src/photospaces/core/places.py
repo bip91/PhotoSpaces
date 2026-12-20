@@ -58,6 +58,8 @@ class PlaceStore(TagKind):
     def __init__(self, engine, author: str | None = None) -> None:
         super().__init__(engine, author)
         self._proposed: tuple = (None, {})
+        self._located: tuple = (None, {})  # Kept until the universe changes (read many times a gesture).
+        self._rejected: tuple = (None, {})
 
     def _subject(self, node_id: str, attributes: dict) -> Place:
         parent = self.engine.subjects[node_id].parent
@@ -91,12 +93,15 @@ class PlaceStore(TagKind):
         return f"{place.name} ({above.name})" if above is not None else place.name
 
     def located(self) -> dict[str, str]:
-        """Every photo located: element → its place."""
+        """Every photo located: element → its place (kept until the universe changes)."""
+        if self._located[0] == self.engine.changes:
+            return self._located[1]
         root = self.root()
-        if root is None:
-            return {}
-        nodes = self.engine.descendants(root)
-        return {link.source: link.target for link in self.engine.links(TAGGED) if link.target in nodes}
+        nodes = self.engine.descendants(root) if root is not None else set()
+        found = {link.source: link.target for link in self.engine.links(TAGGED) if link.target in nodes} \
+            if nodes else {}
+        self._located = (self.engine.changes, found)
+        return found
 
     def _place(self, name: str, parent: str | None, level: str = "", **more) -> str:
         """The place ``name`` in ``parent``: the one there, or a new one (in the operation)."""
@@ -237,13 +242,16 @@ class PlaceStore(TagKind):
 
     def rejected(self) -> dict[str, set[str]]:
         """« Pas ici »: the places said not to be a photo's (element → places)."""
+        if self._rejected[0] == self.engine.changes:
+            return self._rejected[1]
         root = self.root()
-        if root is None:
-            return {}
-        nodes, found = self.engine.descendants(root), {}
-        for link in self.engine.links(REJECTED):
-            if link.target in nodes:
-                found.setdefault(link.source, set()).add(link.target)
+        found = {}
+        if root is not None:
+            nodes = self.engine.descendants(root)
+            for link in self.engine.links(REJECTED):
+                if link.target in nodes:
+                    found.setdefault(link.source, set()).add(link.target)
+        self._rejected = (self.engine.changes, found)
         return found
 
     def proposals(self, library: Library) -> dict[str, Proposal]:

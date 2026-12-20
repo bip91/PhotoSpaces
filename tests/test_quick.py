@@ -502,6 +502,7 @@ def test_rating_the_checked_photos_offers_its_choices(page):
     rate = page.actions.item("rate")
     page.grid.mark(0)
     page.actions.refresh()
+    page.actions.ensure()  # Done soon, or now when asked.
     assert rate.shown and rate.enabled and rate.choices
     menu = page.actions.item("rate").menu()
     assert [m["text"] for m in menu][0] == "Noter : 3 étoiles" and len(menu) == 4
