@@ -273,8 +273,11 @@ class SidecarWriter:
                     write(element.path, values)
                     written += 1
                 self.failed.pop(element.path, None)
-            except (SidecarError, OSError, ValueError) as error:
-                self.failed[element.path] = str(error)
+            except (SidecarError, ValueError):
+                self.failed[element.path] = ("un autre logiciel a laissé son fichier XMP dans un état "
+                                             "qu'on ne peut pas compléter sans risque")
+            except OSError:
+                self.failed[element.path] = "le dossier n'accepte pas l'écriture"
         pending.clear()
         self.library.engine.set_meta(self.meta, str(self._seq))
         return written

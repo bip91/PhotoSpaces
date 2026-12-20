@@ -192,3 +192,65 @@ def test_nothing_is_written_outside_the_trash(photos, universe):
     engine.close()
     expected = {k: v for k, v in before.items() if k != "Noël/Sapin.jpg"}
     assert outside_trash(photos) == expected
+
+
+# -- the sidecars go with their photo (XMP, ART, RawTherapee…), 2026-12-20 ------------------
+
+def test_the_sidecars_go_to_the_trash_with_their_photo_and_back(lib, photos):
+    """In the trash with it, back with it, undone with it; no sidecar left alone
+    (it would show as a file of its own); the bytes kept."""
+    noel = photos.resolve() / "Noël"
+    xmp, arp = noel / "Sapin.jpg.xmp", noel / "Sapin.jpg.arp"
+    xmp.write_bytes(b"<x:xmpmeta/>")
+    arp.write_bytes(b"[ART]")
+    before = outside_trash(photos)
+    result = lib.trash([sapin(photos)])
+    assert not xmp.exists() and not arp.exists()
+    (entry,) = lib.trash_of(photos.resolve()).entries()  # The manifest keeps them (a physical matter).
+    assert sorted(o.name for o, _ in entry.companions) == ["Sapin.jpg.arp", "Sapin.jpg.xmp"]
+    assert all(s.exists() for _, s in entry.companions)
+    lib.restore_entries(result.entries)
+    assert outside_trash(photos) == before
+    op = lib.trash([sapin(photos)]).operation
+    lib.undo_operation(op, "Annuler")
+    assert outside_trash(photos) == before
+
+
+def test_emptying_destroys_the_sidecars_with_their_photo(lib, photos):
+    noel = photos.resolve() / "Noël"
+    (noel / "Sapin.jpg.xmp").write_bytes(b"<x:xmpmeta/>")
+    lib.trash([sapin(photos)])
+    lib.empty_trash()
+    assert sorted(p.name for p in noel.iterdir()) == [".picasa.ini", "clip.mp4", "menu.pdf", "sans-date.jpg"]
+    assert not (photos.resolve() / TRASH_DIR_NAME).exists()
+
+
+def test_a_sidecar_shared_with_another_photo_stays(tmp_path):
+    """Lightroom's « IMG_1.xmp » serves the JPEG and the RAW: the JPEG to the
+    trash, the sidecar stays with the RAW."""
+    root = tmp_path / "p"
+    make_photo(root / "IMG_1.jpg")
+    (root / "IMG_1.cr2").write_bytes(b"raw")
+    (root / "IMG_1.xmp").write_bytes(b"<x:xmpmeta/>")
+    trash = Trash(root)
+    entry = trash.put(root / "IMG_1.jpg")
+    assert entry.companions == () and (root / "IMG_1.xmp").exists()
+    (root / "IMG_1.cr2").unlink()
+    make_photo(root / "IMG_2.jpg")
+    (root / "IMG_2.xmp").write_bytes(b"<x:xmpmeta/>")
+    entry = trash.put(root / "IMG_2.jpg")
+    assert [o.name for o, _ in entry.companions] == ["IMG_2.xmp"]
+    assert entry.companions[0][1].name == f"{entry.id}.1.xmp"
+
+
+def test_restoring_never_overwrites_a_sidecar_made_since(tmp_path):
+    root = tmp_path / "p"
+    make_photo(root / "A.jpg")
+    (root / "A.jpg.xmp").write_bytes(b"old")
+    trash = Trash(root)
+    entry = trash.put(root / "A.jpg")
+    (root / "A.jpg.xmp").write_bytes(b"new")  # Another program made one meanwhile.
+    with pytest.raises(TrashError):
+        trash.restore(entry.id)
+    assert (root / "A.jpg.xmp").read_bytes() == b"new" and not (root / "A.jpg").exists()
+    assert entry.stored.exists() and entry.companions[0][1].read_bytes() == b"old"

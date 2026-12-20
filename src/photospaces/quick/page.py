@@ -12,7 +12,6 @@ Every change goes through the same ``Controller`` and its undo stack as
 
 from __future__ import annotations
 
-import sys
 
 from pathlib import Path
 
@@ -653,8 +652,16 @@ class MainPage(QObject):
         self._sidecar_timer.stop()
         known = set(self.sidecars.failed)
         self.sidecars.flush()
-        for path in set(self.sidecars.failed) - known:
-            print(f"XMP non écrit pour {path} : {self.sidecars.failed[path]}", file=sys.stderr)
+        new = sorted(set(self.sidecars.failed) - known)
+        if new:
+            n = len(new)
+            self.questions.tell(
+                "Retouche gardée",
+                (f"La retouche de {n} photos est gardée dans la photothèque, mais n'a pas pu être écrite "
+                 "à côté des photos." if n > 1 else
+                 "La retouche est gardée dans la photothèque, mais n'a pas pu être écrite à côté de la photo."),
+                "\n".join(f"{p.name} : {self.sidecars.failed[p]}" for p in new[:10])
+                + (f"\n… et {n - 10} autres" if n > 10 else ""))
 
     def stop(self) -> None:
         self.write_sidecars()
