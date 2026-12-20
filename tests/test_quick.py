@@ -733,6 +733,16 @@ def test_the_sheet_says_the_current_photos_facts_in_the_grid_and_large(page):
     assert sheet.shown and sheet.title == page.grid.elements[3].name  # … open large.
     page.viewer.next()
     assert sheet.title == page.grid.elements[4].name
+    # « Fiche | Retouche » in the head: one lit; the lit one closes the panel.
+    assert sheet.panel == "facts"
+    sheet.choose("retouch")
+    assert sheet.panel == "retouch" and page.retouch.shown
+    sheet.choose("facts")
+    assert sheet.panel == "facts" and not page.retouch.shown
+    sheet.choose("facts")
+    assert sheet.panel == "" and not sheet.shown
+    sheet.choose("facts")
+    assert sheet.panel == "facts"
 
 
 def test_the_sheet_writes_on_its_photo_alone(page):
