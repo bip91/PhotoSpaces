@@ -193,7 +193,7 @@ class Actions(QObject):
     def _things(self) -> tuple[tuple[str, str], ...]:
         """Every category, those near what is shown first (``_near_things``)."""
         page = self.page
-        if page.tab != "tags" or page.tag_kind != "objects":
+        if page.tab != "tags" or page.kind is not page.library.things:
             return ()
         categories = page.library.things.categories
         near = self._near_things()

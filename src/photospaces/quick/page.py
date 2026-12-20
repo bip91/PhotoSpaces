@@ -73,10 +73,12 @@ class MainPage(QObject):
         # its checks; one undo stack. The tab not shown keeps its own here.
         self.tab = "photos"
         self.tag_checks: dict[str, Selection] = {}  # The tab's checks, one per kind of tag.
-        # The kinds of tag the tab shows: one per recogniser made, then all the tags (to come).
-        self.tag_kinds = [(r.key, r.label, True) for r in (recognition or ())] \
+        # The kinds of tag the tab shows: those of the tree of tags (core/tags), ready when
+        # something proposes to them; then all the tags (to come).
+        proposed = {r.proposes_to for r in (recognition or ())}
+        self.tag_kinds = [(k.key, k.label, k.key in proposed) for k in library.tags] \
             + [("all", "Toutes les étiquettes", False)]
-        self.tag_kind = self.tag_kinds[0][0]
+        self.tag_kind = next((key for key, _, ready in self.tag_kinds if ready), self.tag_kinds[0][0])
         self._recognition = recognition
         self._other = (View(AllSource()), Query())  # Set to the first kind's view below.
         self.keys = keys or ThumbKeys()
@@ -163,7 +165,12 @@ class MainPage(QObject):
     @property
     def recognising(self) -> Recognising | None:
         """What recognises the kind of tag shown, if anything."""
-        return self.recognisers.get(self.tag_kind)
+        return next((w for w in self.recognisers.values() if w.recogniser.proposes_to == self.tag_kind), None)
+
+    @property
+    def kind(self):
+        """What takes care of the kind of tag shown (core/tags.TagKind)."""
+        return self.library.tags.get(self.tag_kind)
 
     @Slot(str)
     def setTab(self, tab: str) -> None:
@@ -178,14 +185,12 @@ class MainPage(QObject):
         self.set_view(kept[0])
 
     def tag_view(self, kind: str) -> View:
-        """What a kind of tag shows first: faces to name, things to confirm."""
-        from photospaces.core.things import ThingsSource
-        if kind == "objects":
-            return View(ThingsSource(self._recognition.get("objects"), None, "À confirmer"))
-        return View(FacesSource("unnamed"))
+        """What a kind of tag shows first (its ``first_source``: faces to name, things to confirm)."""
+        recogniser = next((r for r in (self._recognition or ()) if r.proposes_to == kind), None)
+        return View(self.library.tags.get(kind).first_source(recogniser))
 
     def set_tag_kind(self, kind: str) -> None:
-        if kind == self.tag_kind or kind not in self.recognisers:
+        if kind == self.tag_kind or kind not in {key for key, _, ready in self.tag_kinds if ready}:
             return
         self.tag_kind = kind
         self._column.entries = {}

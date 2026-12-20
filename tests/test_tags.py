@@ -1,0 +1,63 @@
+"""The tree of tags (docs/05, « La hiérarchie de classement »): its root,
+the kinds composed, what takes care of a node (core/tags)."""
+
+from photospaces.core import Library
+from photospaces.core.people import PeopleStore, Tag
+from photospaces.core.tags import ROOT, Tags, TagKind
+from photospaces.core.things import ThingStore
+from photospaces.engine.engine import HOLDS
+
+
+def library_with(photos):
+    library = Library()
+    library.open_folder(photos)
+    return library, sorted(library.elements(), key=lambda e: e.name)
+
+
+def test_a_new_kind_node_goes_under_the_root(photos):
+    library, elements = library_with(photos)
+    engine = library.engine
+    assert library.tags.root() is None  # Nothing made before it is needed.
+    library.people.name("Mamie", [Tag(elements[0].id)])
+    library.things.confirm("vessel.n.02", "Bateaux", [elements[1].id])
+    root = library.tags.root()
+    assert engine.subjects[root].attributes["name"] == ROOT
+    for kind in library.tags:
+        assert engine.subjects[kind.root()].parent == root
+    assert library.tags.tidy() is None  # Nothing to tidy.
+    assert [k.label for k in library.tags] == ["Personnes", "Objets"]
+
+
+def test_the_kinds_made_before_the_root_are_tidied_once(photos):
+    library, elements = library_with(photos)
+    engine = library.engine
+    alone = PeopleStore(engine)  # As before (2026-12-20): at the top, held by the space.
+    alone.name("Mamie", [Tag(elements[0].id)])
+    things = ThingStore(engine)
+    things.confirm("vessel.n.02", "Bateaux", [elements[1].id])
+    people_node, things_node = alone.root(), things.root()
+    assert engine.subjects[people_node].parent is None
+    tags = Tags(engine, [alone, things])
+    op = tags.tidy()
+    assert op is not None and tags.tidy() is None
+    root = tags.root()
+    assert engine.subjects[people_node].parent == root and engine.subjects[things_node].parent == root
+    held = {l.target for l in engine.links(HOLDS, source=engine.space)}
+    assert root in held and people_node not in held  # Only the root is held by the space.
+    assert "Person" in {p.trait for p in engine.traits_of(alone.find("Mamie").id)}  # Still a person.
+    assert [p.name for p in alone] == ["Mamie"]
+
+
+def test_each_node_is_taken_care_of_by_the_kind_of_its_role(photos):
+    library, elements = library_with(photos)
+    engine = library.engine
+    library.people.name("Mamie", [Tag(elements[0].id)])
+    library.things.confirm("passerine.n.01", "Passereaux", [elements[1].id])
+    tags = library.tags
+    assert tags.kind_of(library.people.find("Mamie").id) is library.people
+    assert tags.kind_of(library.things.of("passerine.n.01").id) is library.things
+    with engine.operation("Une étiquette libre", "test"):
+        beach = engine.create("Subject", {"name": "Plage"}, parent=tags.root())
+    plain = tags.kind_of(beach)
+    assert type(plain) is TagKind  # No role: the base, classification only.
+    assert plain.column(library, None) == [] and plain.first_source(None) is None

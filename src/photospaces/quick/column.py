@@ -7,7 +7,7 @@ from __future__ import annotations
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from photospaces.core import AllSource, View
-from photospaces.core.containers import column, tags_column, things_column
+from photospaces.core.containers import column
 from photospaces.core.viewers import VIEWERS
 from photospaces.ui.text import number
 
@@ -54,10 +54,9 @@ class Column(QObject):
         page = self.page
         if page.tab != "tags":
             sections = column(page.library)
-        elif page.tag_kind == "objects":
-            sections = things_column(page.library, page.recognising.recogniser)
-        else:
-            sections = tags_column(page.library)
+        else:  # Each kind its own column (core/tags.TagKind.column).
+            work = page.recognising
+            sections = page.kind.column(page.library, work.recogniser if work is not None else None)
         for section, section_entries in sections:
             target = end if section.key == "end" else lines
             if section.label and (section_entries or section.empty_hint):
@@ -167,7 +166,7 @@ class Column(QObject):
 
     @property
     def _one_gesture(self) -> bool:
-        return self.page.tab == "tags" and self.page.tag_kind == "objects"
+        return self.page.tab == "tags" and self.page.kind.opens_by_click
 
     @Slot(str)
     def toggleOpen(self, key: str) -> None:
