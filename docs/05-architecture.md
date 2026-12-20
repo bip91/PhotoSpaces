@@ -252,6 +252,42 @@ Un tag classe. S'il est placé sous un nœud porteur de rôle, il apporte aussi 
 - **Poser un rôle sur un nœud enrichit tout ce qui est en dessous**, sans toucher aux photos ni migrer de données.
 - **Une seule Mamie par univers**, vue de tous les espaces ; la perméabilité décide quels attributs passent.
 
+## La hiérarchie de classement : revue (à valider, 20/12/2026)
+
+Constat : à mesure que les types d'étiquettes arrivent (Personnes, Objets, Lieux), chacun a gagné sa prise en charge (`PeopleStore`, `ThingStore` ; demain les lieux), son vocabulaire (catégories d'objets, GeoNames), ses reconnaisseurs, ses services en ligne, ses comportements (traits greffés). Sans règle commune, la cohérence objet se perd : le type d'étiquette vient aujourd'hui des reconnaisseurs (`MainPage.tag_kinds`), le rôle d'un nœud est une donnée de l'univers, l'objet qui le prend en charge est du code, et rien ne dit lequel décide.
+
+**Une seule hiérarchie, dans l'univers**
+
+```
+Étiquettes                         racine, sans rôle : le classement seul
+├── Personnes      rôle Personne   prise en charge : People
+│   ├── Famille                    une catégorie ; peut porter un rôle de plus (liens de parenté)
+│   │   └── Lucie                  une individuelle (des visages)
+├── Objets         rôle Objet      prise en charge : Things (vocabulaire : catégories livrées)
+│   └── Animaux › Mammifères › Chiens
+│       └── Rex                    une individuelle : le chien de la maison
+├── Lieux          rôle Lieu       prise en charge : Places (vocabulaire : GeoNames)
+│   └── France › Bretagne › Ille-et-Vilaine › Saint-Malo › Fort National
+└── Plage                          une étiquette libre, sans rôle : classement seul
+```
+
+**Les règles**
+
+1. **Le nœud est l'objet ; le rôle est sa classe.** Un nœud hérite de son parent (prototypes) ; un rôle posé sur un nœud donne ses traits à tout son sous-arbre (`Role` : `node_trait`, `graft_trait` sur les photos liées), le plus proche d'abord. Le rôle est une **donnée de l'univers** : c'est lui qui décide, et l'univers se lit sans le code qui l'a écrit.
+2. **Chaque rôle a son objet de prise en charge dans le code**, une classe dérivée d'une base commune (`TagKind`, aujourd'hui `SubjectStore`) : `People`, `Things`, `Places`. Ce qui varie d'un type à l'autre se **redéfinit** dans cette classe (ce que porte le lien : une zone pour un visage, rien pour un objet ; le vocabulaire ; ce qu'on propose ; les services en ligne qui s'appliquent) ; jamais un test sur le type, jamais un registre global. L'objet découle du rôle, pas l'inverse : il lit et écrit les nœuds de son sous-arbre, il ne détient rien que l'univers n'ait pas.
+3. **Un rôle inconnu** (venu d'une version plus récente, d'un univers partagé) est pris en charge par la base : classement seul, rien de perdu. C'est le polymorphisme avec un défaut.
+4. **L'application compose** : `Tags(engine, [People(…), Things(…), Places(…)])`, construit au démarrage comme `Recognition` ; chaque objet est rattaché au nœud qui porte son rôle. Les types d'étiquettes de l'onglet viennent de là ; un reconnaisseur **propose vers** un type (`FaceRecogniser` vers People, `ObjectRecogniser` vers Things), il ne le définit pas.
+5. **Catégorie ou individuelle, ce n'est pas le type qui le dit** : un nœud est une catégorie tant qu'il ne fait que classer ; il devient une individuelle par ce qu'il porte (des visages, des coordonnées, un nom propre). Rex est un chien, Lucie une personne, Fort National un lieu.
+6. **Plusieurs parents : le classement suit tous les parents, le comportement ne suit que le premier.** `parent` (unique) porte l'héritage et les rôles ; « aussi dans » est un lien (`also_in`) qui classe sans rien apporter. Les filtres et les comptes suivent les deux (« Objet : Animaux domestiques » trouve les chiens), les traits non. Aucun comportement ne dépend d'un « aussi dans » : c'est ce qui rend le second parent sûr.
+7. **Entre types, seulement « aussi dans »** : un monument est *où* (Lieux › … › Mont-Saint-Michel, le lien de la photo) et *quoi* ; le nœud Mont-Saint-Michel peut être « aussi dans » Objets › Constructions › Monuments : ses photos comptent alors parmi les monuments, sans que le lieu devienne un objet.
+8. **Un vocabulaire n'est pas l'univers** : les catégories livrées et GeoNames sont des références (code et données), consultées par l'objet de prise en charge ; un nœud n'existe dans l'univers qu'au premier usage, avec la clé de sa référence (`recognised` aujourd'hui ; demain une clé de vocabulaire et l'identifiant Wikidata). Renommer, déplacer, créer dessous : le travail de la personne, dans l'univers.
+
+**Ce que cela demande**
+
+- Moteur : une opération « déplacer un nœud » (changer `parent`, journalisée, annulable ; les traits se recalculent comme pour un rôle posé), pour ranger « Personnes » et « Objets » des univers existants sous « Étiquettes », et pour « Déplacer vers… » du menu de ligne ; le lien `also_in`.
+- Cœur : la base `TagKind` (de `SubjectStore`), ses dérivées ; `Tags`, la composition ; `MainPage.tag_kinds` lu de `Tags` ; chaque `Recogniser` nomme le type vers lequel il propose.
+- Rien ne change à l'écran : l'onglet « Étiquettes » et sa liste déroulante « Type » restent ce qu'ils sont.
+
 ## Sujets et reconnaissance (A16, à valider)
 
 Constat (20/12/2026) : la reconnaissance des visages a d'abord eu son écran à elle (une carte sombre, des groupes, un champ de nom), avec ses propres gestes (un clic met de côté) et ses propres structures (`FoundFace`, `FaceGroup`), hors du modèle des vues. Demain viendra la reconnaissance d'objets, pour des étiquettes (« bateau », « voiture ») : sans modèle commun, un troisième écran. Une première idée en faisait une hiérarchie de parties de la photo (zone, détection, visage, objet) : c'est aller trop loin dans la compréhension de la photo. Ce qui compte est le **lien entre un sujet et l'ensemble de ses photos**, et de pouvoir le **recalculer**.
@@ -642,13 +678,7 @@ Appris en construisant :
 - [ ] **Points d'accès (endpoints).** À travers le volume apparaît une notion de point d'accès, au sens général : ce par quoi un appareil atteint un volume, avec sa configuration propre. Probablement une hiérarchie d'objets à part : dossier local, disque amovible, partage réseau (SMB, NFS), NAS, service en ligne, téléphone ; chacun avec ce qu'il faut pour s'y connecter (chemin, identifiants, disponibilité, lecture seule). Lié au statut de l'appareil : la configuration d'un point d'accès est en partie propre à l'appareil. Aujourd'hui, son embryon est la table locale `local_mount` (volume → chemin).
 - [ ] **Destination des sauvegardes** : provisoirement dans le dossier de données, donc sur le même disque (arbitrage du 18/12/2026) ; ne protège pas d'une panne du disque. À choisir : autre disque, NAS, service en ligne en option (chiffré, jamais obligatoire), réglé une fois par la personne qui installe. Avec, en complément, un export lisible des sujets et des albums.
 - [ ] **Évolution des schémas** : un numéro de version par trait et une migration à la lecture ?
-- [ ] **La hiérarchie de classement, dans le modèle objet global** (demandé le 20/12/2026). Les étiquettes forment une hiérarchie de classement : une racine « Étiquettes », dessous les types (Personnes, Objets, plus tard Lieux…), dessous leurs catégories (Animaux › Oiseaux › Passereaux), puis les instances (Lucie, « Mésange bleue »). Chaque niveau a sa prise en charge, et la plupart apportent leur propre comportement : des traits (`Person`, `Thing`, et ceux greffés sur les photos liées, `Depicts`, `Shows`), des rôles, un vocabulaire de départ, des reconnaisseurs qui proposent vers eux. Ce n'est pas une question d'écran : c'est la cohérence objet de l'ensemble, à revoir dans le modèle global. À garantir :
-  - un sous-arbre est pris en charge par **un objet qui lui est propre** (aujourd'hui `PeopleStore`, `ThingStore`, sur la base `SubjectStore` ; `ThingStore` tient aussi le vocabulaire des catégories et crée un nœud sous celui de son parent) ; ce qui varie d'un type à l'autre se redéfinit dans cet objet, jamais par un test sur le type ni par un registre ;
-  - le **comportement suit la hiérarchie** : un nœud hérite de son parent (prototypes, plus haut), un rôle posé sur un nœud vaut pour tout le sous-arbre ; l'objet de prise en charge et le rôle du nœud doivent dire la même chose (lequel décide, lequel découle de l'autre ?) ;
-  - **plusieurs parents** (Chiens sous Mammifères et Animaux domestiques) : l'héritage suit le premier (`parent`), les autres sont un classement de plus (« aussi dans ») : à vérifier qu'aucun comportement n'en dépend ;
-  - les types d'étiquettes de l'onglet viennent aujourd'hui des reconnaisseurs (`MainPage.tag_kinds`) : ils devraient venir des sous-arbres, les reconnaisseurs ne faisant que proposer vers eux ;
-  - les lieux en sont le troisième type (« Les lieux », plus haut) : *quoi* et *où* d'un monument sont deux classements d'une même photo ;
-  - la racine « Étiquettes » demande de déplacer les nœuds « Personnes » et « Objets » des univers existants (une opération « déplacer » du moteur, avec son annulation).
+- [ ] **La hiérarchie de classement, dans le modèle objet global** (demandé le 20/12/2026) : revue écrite, « La hiérarchie de classement : revue » plus haut ; à valider, puis le moteur (déplacer un nœud, `also_in`) et le cœur (`TagKind`, `Tags`).
 
 ## Pistes notées le 19/12/2026 (comparaison avec Picasa)
 
