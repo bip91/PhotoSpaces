@@ -18,6 +18,7 @@ from .elements import Element, Kind, kind_for, make_element
 from .traits import kind_traits
 from .layouts import LayoutStore
 from .tags import Tags
+from .cameras import Cameras
 from .things import ThingStore
 from .people import PeopleStore
 from .collections import CollectionKind, CollectionStore, read_poc_collections
@@ -133,6 +134,7 @@ class Library:
         # The tree of tags, its kinds composed (core/tags); the nodes made before
         # its root go under it, once.
         self.tags = Tags(self.engine, [self.people, self.things], self.author)
+        self.cameras = Cameras(self.engine, self.author)  # Their clocks, as corrected (core/cameras).
         self.tags.tidy()
         # Edit recipes, in the universe (step 4); the originals are never modified.
         self.edits = EditStore(self)
@@ -348,7 +350,7 @@ class Library:
     def apply_dates(self, dates: Iterable[tuple]) -> list[Element]:
         """Record what the headers say, read in the background (by
         ``exif.read_header``): (path, capture date) or (path, capture date,
-        size as shown). Pass them in batches: each call is one index
+        size as shown[, camera]). Pass them in batches: each call is one index
         transaction."""
         updated, recorded = [], []
         for path, taken_at, *rest in dates:
@@ -357,10 +359,11 @@ class Library:
             if element is None:
                 continue
             width, height = (rest[0] if rest and rest[0] else (None, None))
-            element = replace(element, taken_at=taken_at, width=width, height=height)
+            camera = rest[1] if len(rest) > 1 else None
+            element = replace(element, taken_at=taken_at, width=width, height=height, camera=camera)
             self._elements[path] = element
             updated.append(element)
-            recorded.append((path, taken_at, width, height))
+            recorded.append((path, taken_at, width, height, camera))
         if self.index is not None and recorded:
             self.index.set_dates(recorded)
         return updated

@@ -19,7 +19,7 @@ from pathlib import Path
 from .elements import Element, kind_for
 from .thumbnails import default_cache_dir
 
-SCHEMA_VERSION = 3  # 3: width and height (proportions for the displays).
+SCHEMA_VERSION = 4  # 3: width and height (proportions for the displays); 4: camera (outings).
 
 _SCHEMA = """
 CREATE TABLE elements (
@@ -31,7 +31,8 @@ CREATE TABLE elements (
     taken_at TEXT,
     date_read INTEGER NOT NULL,
     width    INTEGER,
-    height   INTEGER
+    height   INTEGER,
+    camera   TEXT
 );
 CREATE INDEX elements_root ON elements(root);
 -- The ★ mark. User data kept here until XMP (xmp:Rating) is handled.
@@ -86,12 +87,12 @@ class Index:
     def load(self, root: Path) -> list[tuple[Element, bool]]:
         """Cached elements of a root, each with « capture date already read »."""
         rows = self._db.execute(
-            "SELECT path, size, mtime, added, taken_at, date_read, width, height "
+            "SELECT path, size, mtime, added, taken_at, date_read, width, height, camera "
             "FROM elements WHERE root = ?",
             (str(root),),
         )
         found = []
-        for path_text, size, mtime, added, taken_at, date_read, width, height in rows:
+        for path_text, size, mtime, added, taken_at, date_read, width, height, camera in rows:
             path = Path(path_text)
             element = Element(
                 path=path,
@@ -104,6 +105,7 @@ class Index:
                 taken_at=datetime.fromisoformat(taken_at) if taken_at else None,
                 width=width,
                 height=height,
+                camera=camera,
             )
             found.append((element, bool(date_read)))
         return found
@@ -126,6 +128,7 @@ class Index:
             int(date_read),
             element.width,
             element.height,
+            element.camera,
         )
 
     def replace_root(self, root: Path, elements: Iterable[Element], pending: set[Path]) -> None:
@@ -133,7 +136,7 @@ class Index:
         with self._db:
             self._db.execute("DELETE FROM elements WHERE root = ?", (str(root),))
             self._db.executemany(
-                "INSERT INTO elements VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO elements VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (self._row(e, e.path not in pending) for e in elements),
             )
 
@@ -141,16 +144,17 @@ class Index:
         pending = set(pending)
         with self._db:
             self._db.executemany(
-                "INSERT OR REPLACE INTO elements VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT OR REPLACE INTO elements VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (self._row(e, e.path not in pending) for e in elements),
             )
 
     def set_dates(self, dates: Iterable[tuple]) -> None:
-        """(path, capture date[, width, height]) read from the headers."""
+        """(path, capture date[, width, height[, camera]]) read from the headers."""
         with self._db:
             self._db.executemany(
-                "UPDATE elements SET taken_at = ?, date_read = 1, width = ?, height = ? WHERE path = ?",
-                ((d.isoformat() if d else None, *(rest or (None, None)), str(p))
+                "UPDATE elements SET taken_at = ?, date_read = 1, width = ?, height = ?, camera = ?"
+                " WHERE path = ?",
+                ((d.isoformat() if d else None, *(tuple(rest) + (None, None, None))[:3], str(p))
                  for p, d, *rest in dates),
             )
 
