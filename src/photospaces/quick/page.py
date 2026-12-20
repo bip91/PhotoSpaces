@@ -185,6 +185,11 @@ class MainPage(QObject):
     def currentTab(self) -> str:
         return self.tab
 
+    @Property(str, notify=tabChanged)
+    def shownKind(self) -> str:
+        """The kind of tag the page works on (« places », « events »), or « » on « Photos »."""
+        return self.tag_kind if self.tab == "tags" else ""
+
     @property
     def recognising(self) -> Recognising | None:
         """What recognises the kind of tag shown, if anything."""
@@ -216,6 +221,7 @@ class MainPage(QObject):
             return
         self.tag_kind = kind
         self._column.entries = {}
+        self.tabChanged.emit()  # ``shownKind``.
         if self.tab == "tags":  # Its perspective, as it was left.
             self.perspective = self._perspective(key_of("tags", kind))
             self.set_view(self.view)
@@ -496,7 +502,7 @@ class MainPage(QObject):
     def _records_changed(self) -> None:
         """A camera's owner, clock or name changed, or photos located: what shows them."""
         self._search.forget()
-        if self.tab == "tags" or "Located.places" in self._attributes():
+        if self.tab == "tags" or {"Located.places", "Happened.events"} & self._attributes():
             self.refresh()
         self._column.rebuild()
         self.stateChanged.emit()

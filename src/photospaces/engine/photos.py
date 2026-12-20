@@ -68,6 +68,13 @@ def photo_schema() -> Schema:
                                 words=("lieu", "lieux", "ou", "endroit", "ville", "pays", "region"),
                                 stored=False),),
               verbs=("Voir sur la carte",)),
+        # An event (core/events): its dates, if said (a genealogy imported, an event without
+        # a photo); else they are read from its photos.
+        Trait("Event", (Field("start", "date"), Field("end", "date")), verbs=("Toutes ses photos",)),
+        # What it was taken during: links (``tagged``) to events, not a stored field.
+        Trait("Happened", (Field("events", "list", data="tag", label="Événement",
+                                 words=("evenement", "evenements", "occasion", "fete", "quand"),
+                                 stored=False),)),
         # Step 7: what the interface offers is declared by traits (core/traits.py
         # gives each verb, filter and edit operation its trait).
         Trait("Previewable", verbs=("Voir en grand",)),
@@ -133,6 +140,7 @@ def photo_schema() -> Schema:
         Role("Personne", "Person", "Depicts"),
         Role("Lieu", "Place", "Located"),
         Role("Objet", "Thing", "Shows"),
+        Role("Événement", "Event", "Happened"),
         # Kinds of link (docs/05, « Réification », 1): what each goes between, what it carries.
         LinkType("holds", ("Universe", "Space"), (), (Field("as"),)),  # Composition: the space holds it.
         LinkType("represents", ("File",), ("Element",)),

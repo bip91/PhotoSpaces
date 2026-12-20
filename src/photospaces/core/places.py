@@ -342,6 +342,11 @@ class PlacesSource(BaseSource):
     def key(self) -> str:
         return f"place:{self.place}" if self.place else "places:unlocated"
 
+    @property
+    def subject(self) -> str | None:
+        """The subject its line stands for (its « … » menu: core/tags.TagKind.row_verbs)."""
+        return self.place
+
     def tag(self, library: Library) -> str | None:
         return f"Lieu : {self.label}" if self.place else "À localiser"
 
@@ -366,36 +371,45 @@ class PlacesSource(BaseSource):
             maybe = [p.element for p in proposed.values() if p.subject in here]
         else:
             said, maybe = self.unlocated(library), []
-        found, by_outing = [], {}
-        for photos in (said, maybe):
-            cut = outings(photos, offsets)
-            ordered = [e for o in reversed(cut) for e in o.elements]
-            by_outing.update((e.path, o) for o in cut for e in o.elements)
-            found += ordered + [e for e in photos if e.taken_at is None]
-        self.memo.clear()
-        self.memo.update(outings=by_outing,
-                         maybe={e.path for e in maybe},
-                         proposed={p.element.path: p for p in proposed.values()} if not self.place else {})
-        return found
+        return by_outings(self.memo, said, maybe, offsets, proposed if not self.place else {})
 
     def groups(self, members: list) -> list[Group]:
-        """By outing (« Peut-être » for those proposed here, or the place
-        proposed to an outing to locate); without a capture date last."""
-        from .attributes import Group
-        by_outing, maybe = self.memo.get("outings", {}), self.memo.get("maybe", set())
-        proposed = self.memo.get("proposed", {})
-        def say(value):  # Its title, made when shown (a view of 50 000 photos has thousands of outings).
-            outing, is_maybe, run = value
-            title = outing_title(outing) if outing is not None else "Sans date de prise de vue"
-            if is_maybe:
-                return None, f"Peut-être · {title}"
-            said = Counter(proposed[e.path].name for e in run if e.path in proposed) if proposed else None
-            return None, f"Peut-être : {said.most_common(1)[0][0]} · {title}" if said else title
-        found = []
-        for (outing, is_maybe), run in groupby(members, key=lambda e: (by_outing.get(e.path), e.path in maybe)):
-            run = list(run)
-            found.append(Group((outing, is_maybe, run), run, say))
-        return found
+        return outing_groups(self.memo, members)
+
+
+def by_outings(memo: dict, said: list, maybe: list, offsets: dict, proposed: dict) -> list:
+    """Photos said, then those maybe, each by outing the latest first (those
+    without a capture date after); what ``outing_groups`` needs kept in ``memo``."""
+    found, by_outing = [], {}
+    for photos in (said, maybe):
+        cut = outings(photos, offsets)
+        ordered = [e for o in reversed(cut) for e in o.elements]
+        by_outing.update((e.path, o) for o in cut for e in o.elements)
+        found += ordered + [e for e in photos if e.taken_at is None]
+    memo.clear()
+    memo.update(outings=by_outing, maybe={e.path for e in maybe},
+                proposed={p.element.path: p for p in proposed.values()})
+    return found
+
+
+def outing_groups(memo: dict, members: list) -> list[Group]:
+    """By outing (« Peut-être » for those proposed here, or what is proposed
+    to an outing still to say); without a capture date last."""
+    from .attributes import Group
+    by_outing, maybe = memo.get("outings", {}), memo.get("maybe", set())
+    proposed = memo.get("proposed", {})
+    def say(value):  # Its title, made when shown (a view of 50 000 photos has thousands of outings).
+        outing, is_maybe, run = value
+        title = outing_title(outing) if outing is not None else "Sans date de prise de vue"
+        if is_maybe:
+            return None, f"Peut-être · {title}"
+        said = Counter(proposed[e.path].name for e in run if e.path in proposed) if proposed else None
+        return None, f"Peut-être : {said.most_common(1)[0][0]} · {title}" if said else title
+    found = []
+    for (outing, is_maybe), run in groupby(members, key=lambda e: (by_outing.get(e.path), e.path in maybe)):
+        run = list(run)
+        found.append(Group((outing, is_maybe, run), run, say))
+    return found
 
 
 def places_column(library: Library) -> list:

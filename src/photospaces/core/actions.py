@@ -53,6 +53,8 @@ class ActionContext:
     places: tuple[tuple[str, str], ...] = ()  # (id, « Cancale (Bretagne) »): the places known, most photos first.
     place_proposed: bool = False  # Some photos in play have a place proposed (by their outing).
     place_said: bool = False  # Some have a place, said or proposed (« Pas ici »).
+    events: tuple[tuple[str, str], ...] = ()  # (id, « Anniversaire de Lucie »): the person's events, latest first.
+    current_event: tuple[str, str] | None = None  # The event (or category) shown, if any.
     # The traits of the objects in play (traits.in_play); None: all of them.
     traits: frozenset[str] | None = None
 
@@ -133,6 +135,8 @@ class Host(Protocol):
     def unlocate(self, paths: Sequence[Path]) -> None: ...  # « Pas ici »: said, or proposed.
     def locate_proposed(self, paths: Sequence[Path]) -> None: ...  # « C'est bien ici ».
     def locate_online(self, paths: Sequence[Path], text: str) -> None: ...  # A name sent, after a warning.
+    def add_to_event(self, paths: Sequence[Path], event: str, new: bool = False) -> None: ...  # Or a new name.
+    def remove_from_event(self, paths: Sequence[Path], event_id: str) -> None: ...
     def set_camera_clock(self, keys: Sequence, text: str) -> None: ...  # « +1 h ».
     def rename_camera(self, keys: Sequence, name: str) -> None: ...
     def show_camera_photos(self, keys: Sequence) -> None: ...
@@ -216,6 +220,10 @@ def _person_shown(word: str):
     def values(c: ActionContext) -> list[tuple[str, str]]:
         return [(c.current_person[0], word.format(c.current_person[1]))] if c.current_person else []
     return values
+
+
+def _events(c: ActionContext) -> list[tuple[str, str]]:
+    return [(event_id, f"Événement : {title}") for event_id, title in c.events]
 
 
 def _places(c: ActionContext) -> list[tuple[str, str]]:
@@ -377,6 +385,27 @@ ACTIONS: list[ActionSpec] = [
                run=lambda h, t, a: h.unlocate(t.paths),
                word="Pas ici", icon="album_remove",
                tip="Les photos cochées n'ont pas été prises là : le lieu est retiré, ou plus jamais proposé"),
+    # What the photos checked were taken during (core/events): an event known, or a new one.
+    ActionSpec("event", "Événement…", "Ranger", ("evenement", "occasion", "fete", "anniversaire", "vacances"),
+               values=_events, available=lambda c: bool(c.events), trait="Datable", remembered=False,
+               run=lambda h, t, a: h.add_to_event(t.paths, a),
+               word="Événement", icon="calendar", tip="Mettre les photos cochées dans un événement"),
+    ActionSpec("event_new", "Nouvel événement…", "Ranger",
+               ("evenement", "nouveau", "occasion", "fete", "anniversaire", "mariage", "vacances"),
+               free=lambda name: f"Nouvel événement : « {name} »", trait="Datable", remembered=False,
+               run=lambda h, t, a: h.add_to_event(t.paths, a, new=True),
+               asks=AskName("Nouvel événement",
+                            lambda t: f"Quel moment montrent ces {_plural(len(t.paths), 'photo')} ?\n"
+                                      "Son nom (« Anniversaire de Lucie 2024 », « Vacances en Bretagne ») :",
+                            "Créer"),
+               word="Nouvel événement", icon="calendar"),
+    ActionSpec("event_remove", "Retirer de l'événement", "Ranger", ("evenement", "retirer", "enlever", "erreur"),
+               values=lambda c: [(c.current_event[0], f"Retirer de « {c.current_event[1]} »")]
+               if c.current_event else [],
+               available=lambda c: c.current_event is not None, trait="Datable", remembered=False,
+               run=lambda h, t, a: h.remove_from_event(t.paths, a),
+               word="Retirer", icon="album_remove",
+               tip="Les photos cochées ne sont pas de cet événement : elles en sont retirées"),
     # The cameras checked, « Autres données » (trait Clocked, core/records).
     ActionSpec("camera_owner", "Propriétaire…", "Ranger", ("proprietaire", "a qui", "appareil", "photographe"),
                values=_owners, trait="Clocked", remembered=False,

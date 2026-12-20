@@ -1,0 +1,546 @@
+{
+ "notice": "Written by hand for PhotoSpaces (2026-12-20). References: GEDCOM 5.5.1 event tags; schema.org Event types (CC BY-SA 3.0), by name only.",
+ "kinds": [
+  {
+   "key": "family",
+   "name": "Vie de famille",
+   "parents": [],
+   "words": [
+    "famille"
+   ]
+  },
+  {
+   "key": "birth",
+   "name": "Naissance",
+   "parents": [
+    "family"
+   ],
+   "words": [
+    "naissance",
+    "ne",
+    "nee",
+    "bebe"
+   ],
+   "refs": {
+    "gedcom": "BIRT",
+    "schema": "BirthEvent"
+   }
+  },
+  {
+   "key": "baptism",
+   "name": "Baptême",
+   "parents": [
+    "family"
+   ],
+   "words": [
+    "bapteme"
+   ],
+   "refs": {
+    "gedcom": "BAPM"
+   }
+  },
+  {
+   "key": "communion",
+   "name": "Communion",
+   "parents": [
+    "family"
+   ],
+   "words": [
+    "communion"
+   ],
+   "refs": {
+    "gedcom": "FCOM"
+   }
+  },
+  {
+   "key": "engagement",
+   "name": "Fiançailles",
+   "parents": [
+    "family"
+   ],
+   "words": [
+    "fiancailles"
+   ],
+   "refs": {
+    "gedcom": "ENGA"
+   }
+  },
+  {
+   "key": "wedding",
+   "name": "Mariage",
+   "parents": [
+    "family"
+   ],
+   "words": [
+    "mariage",
+    "noces"
+   ],
+   "refs": {
+    "gedcom": "MARR"
+   }
+  },
+  {
+   "key": "wedding_anniversary",
+   "name": "Anniversaire de mariage",
+   "parents": [
+    "family"
+   ],
+   "words": [
+    "anniversaire de mariage",
+    "noces d'or",
+    "noces d'argent"
+   ]
+  },
+  {
+   "key": "birthday",
+   "name": "Anniversaire",
+   "parents": [
+    "family"
+   ],
+   "words": [
+    "anniversaire",
+    "anniv"
+   ]
+  },
+  {
+   "key": "graduation",
+   "name": "Diplôme",
+   "parents": [
+    "family"
+   ],
+   "words": [
+    "diplome",
+    "remise des diplomes"
+   ],
+   "refs": {
+    "gedcom": "GRAD"
+   }
+  },
+  {
+   "key": "retirement",
+   "name": "Retraite",
+   "parents": [
+    "family"
+   ],
+   "words": [
+    "retraite",
+    "pot de depart"
+   ],
+   "refs": {
+    "gedcom": "RETI"
+   }
+  },
+  {
+   "key": "moving",
+   "name": "Déménagement",
+   "parents": [
+    "family"
+   ],
+   "words": [
+    "demenagement",
+    "pendaison de cremaillere",
+    "cremaillere"
+   ],
+   "refs": {
+    "gedcom": "RESI"
+   }
+  },
+  {
+   "key": "reunion",
+   "name": "Réunion de famille",
+   "parents": [
+    "family"
+   ],
+   "words": [
+    "reunion de famille",
+    "cousinade"
+   ]
+  },
+  {
+   "key": "death",
+   "name": "Décès",
+   "parents": [
+    "family"
+   ],
+   "words": [
+    "deces"
+   ],
+   "refs": {
+    "gedcom": "DEAT"
+   }
+  },
+  {
+   "key": "funeral",
+   "name": "Obsèques",
+   "parents": [
+    "family"
+   ],
+   "words": [
+    "obseques",
+    "enterrement"
+   ],
+   "refs": {
+    "gedcom": "BURI"
+   }
+  },
+  {
+   "key": "feasts",
+   "name": "Fêtes",
+   "parents": [],
+   "words": [
+    "fete",
+    "fetes"
+   ]
+  },
+  {
+   "key": "new_year",
+   "name": "Jour de l'an",
+   "parents": [
+    "feasts"
+   ],
+   "words": [
+    "jour de l'an",
+    "nouvel an",
+    "reveillon"
+   ]
+  },
+  {
+   "key": "epiphany",
+   "name": "Épiphanie",
+   "parents": [
+    "feasts"
+   ],
+   "words": [
+    "epiphanie",
+    "galette",
+    "rois"
+   ]
+  },
+  {
+   "key": "carnival",
+   "name": "Carnaval",
+   "parents": [
+    "feasts"
+   ],
+   "words": [
+    "carnaval",
+    "mardi gras"
+   ]
+  },
+  {
+   "key": "easter",
+   "name": "Pâques",
+   "parents": [
+    "feasts"
+   ],
+   "words": [
+    "paques"
+   ]
+  },
+  {
+   "key": "mothers_day",
+   "name": "Fête des mères",
+   "parents": [
+    "feasts"
+   ],
+   "words": [
+    "fete des meres"
+   ]
+  },
+  {
+   "key": "fathers_day",
+   "name": "Fête des pères",
+   "parents": [
+    "feasts"
+   ],
+   "words": [
+    "fete des peres"
+   ]
+  },
+  {
+   "key": "national_day",
+   "name": "Fête nationale",
+   "parents": [
+    "feasts"
+   ],
+   "words": [
+    "fete nationale",
+    "14 juillet",
+    "feu d'artifice"
+   ]
+  },
+  {
+   "key": "music_day",
+   "name": "Fête de la musique",
+   "parents": [
+    "feasts"
+   ],
+   "words": [
+    "fete de la musique"
+   ]
+  },
+  {
+   "key": "halloween",
+   "name": "Halloween",
+   "parents": [
+    "feasts"
+   ],
+   "words": [
+    "halloween"
+   ]
+  },
+  {
+   "key": "christmas",
+   "name": "Noël",
+   "parents": [
+    "feasts"
+   ],
+   "words": [
+    "noel"
+   ]
+  },
+  {
+   "key": "public_holiday",
+   "name": "Jour férié",
+   "parents": [
+    "feasts"
+   ],
+   "words": [
+    "ferie",
+    "jour ferie",
+    "pont"
+   ]
+  },
+  {
+   "key": "outings",
+   "name": "Sorties",
+   "parents": [],
+   "words": [
+    "sortie",
+    "sorties"
+   ]
+  },
+  {
+   "key": "concert",
+   "name": "Concert",
+   "parents": [
+    "outings"
+   ],
+   "words": [
+    "concert"
+   ],
+   "refs": {
+    "schema": "MusicEvent"
+   }
+  },
+  {
+   "key": "festival",
+   "name": "Festival",
+   "parents": [
+    "outings"
+   ],
+   "words": [
+    "festival"
+   ],
+   "refs": {
+    "schema": "Festival"
+   }
+  },
+  {
+   "key": "show",
+   "name": "Spectacle",
+   "parents": [
+    "outings"
+   ],
+   "words": [
+    "spectacle",
+    "theatre",
+    "cirque",
+    "cinema"
+   ],
+   "refs": {
+    "schema": "TheaterEvent"
+   }
+  },
+  {
+   "key": "exhibition",
+   "name": "Exposition",
+   "parents": [
+    "outings"
+   ],
+   "words": [
+    "exposition",
+    "expo",
+    "musee",
+    "salon"
+   ],
+   "refs": {
+    "schema": "ExhibitionEvent"
+   }
+  },
+  {
+   "key": "sport",
+   "name": "Sport",
+   "parents": [
+    "outings"
+   ],
+   "words": [
+    "match",
+    "course",
+    "marathon",
+    "tournoi",
+    "sport"
+   ],
+   "refs": {
+    "schema": "SportsEvent"
+   }
+  },
+  {
+   "key": "meal",
+   "name": "Repas",
+   "parents": [
+    "outings"
+   ],
+   "words": [
+    "repas",
+    "restaurant",
+    "pique-nique",
+    "barbecue",
+    "dejeuner",
+    "diner"
+   ],
+   "refs": {
+    "schema": "FoodEvent"
+   }
+  },
+  {
+   "key": "walk",
+   "name": "Promenade",
+   "parents": [
+    "outings"
+   ],
+   "words": [
+    "promenade",
+    "balade",
+    "randonnee",
+    "rando"
+   ]
+  },
+  {
+   "key": "party",
+   "name": "Fête entre amis",
+   "parents": [
+    "outings"
+   ],
+   "words": [
+    "soiree",
+    "fete entre amis"
+   ],
+   "refs": {
+    "schema": "SocialEvent"
+   }
+  },
+  {
+   "key": "travel",
+   "name": "Voyages",
+   "parents": [],
+   "words": [
+    "voyage",
+    "voyages"
+   ]
+  },
+  {
+   "key": "holidays",
+   "name": "Vacances",
+   "parents": [
+    "travel"
+   ],
+   "words": [
+    "vacances",
+    "sejour",
+    "conges"
+   ]
+  },
+  {
+   "key": "weekend",
+   "name": "Week-end",
+   "parents": [
+    "travel"
+   ],
+   "words": [
+    "week-end",
+    "weekend",
+    "we"
+   ]
+  },
+  {
+   "key": "trip",
+   "name": "Voyage",
+   "parents": [
+    "travel"
+   ],
+   "words": [
+    "voyage",
+    "circuit",
+    "croisiere"
+   ]
+  },
+  {
+   "key": "school",
+   "name": "École et travail",
+   "parents": [],
+   "words": [
+    "ecole"
+   ]
+  },
+  {
+   "key": "school_start",
+   "name": "Rentrée",
+   "parents": [
+    "school"
+   ],
+   "words": [
+    "rentree"
+   ]
+  },
+  {
+   "key": "school_fair",
+   "name": "Kermesse",
+   "parents": [
+    "school"
+   ],
+   "words": [
+    "kermesse",
+    "fete de l'ecole",
+    "spectacle de l'ecole"
+   ]
+  },
+  {
+   "key": "class_trip",
+   "name": "Sortie scolaire",
+   "parents": [
+    "school"
+   ],
+   "words": [
+    "sortie scolaire",
+    "classe verte",
+    "classe de neige"
+   ]
+  },
+  {
+   "key": "work",
+   "name": "Travail",
+   "parents": [
+    "school"
+   ],
+   "words": [
+    "seminaire",
+    "travail",
+    "boulot"
+   ],
+   "refs": {
+    "schema": "BusinessEvent"
+   }
+  }
+ ]
+}

@@ -295,8 +295,21 @@ class Controller(QObject):
         change = self.library.places.locate_found(self.library.ids_of(paths), found, by, place_id)
         self._records_change(change, f"Localiser : {found.name}")
 
-    def rename_place(self, place_id: str, name: str) -> None:
-        self._records_change(self.library.places.rename(place_id, name), f"Renommer « {name.strip()} »")
+    def rename_tag(self, kind: str, subject_id: str, name: str) -> None:
+        """A place's, an event's name (the line's « … » menu)."""
+        self._records_change(self.library.tags.get(kind).rename(subject_id, name), f"Renommer « {name.strip()} »")
+
+    def add_to_event(self, paths, event_id: str) -> None:
+        change = self.library.events.add(self.library.ids_of(paths), event_id)
+        self._records_change(change, f"Événement : {self.library.events.get(event_id).name}")
+
+    def new_event(self, paths, name: str, category: str | None = None, parent: str | None = None) -> None:
+        change = self.library.events.create(self.library.ids_of(paths), name, category, parent)
+        self._records_change(change, f"Nouvel événement : {name.strip()}")
+
+    def remove_from_event(self, paths, event_id: str) -> None:
+        change = self.library.events.remove(self.library.ids_of(paths), event_id)
+        self._records_change(change, f"Retirer de « {self.library.events.get(event_id).name} »")
 
     def unlocate(self, paths) -> None:
         """« Pas ici »: a place said is withdrawn, a place proposed refused."""

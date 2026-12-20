@@ -121,22 +121,23 @@ class Column(QObject):
         page = self.page
         page.menus.start()
         entry = self.entries.get(line)
-        place_id = getattr(entry.source, "place", None) if entry is not None else None
-        if place_id is None:
+        subject = getattr(entry.source, "subject", None) if entry is not None else None
+        kind = page.kind
+        if subject is None or kind is None:
             return []
-        deeds = {"wikipedia": lambda: page.online.wikipedia(place_id),
-                 "map": lambda: page.online.map(place_id),
-                 "rank": lambda: page.online.rank(place_id),
-                 "rename": lambda: self._rename_place(place_id)}
+        deeds = {"wikipedia": lambda: page.online.wikipedia(subject),
+                 "map": lambda: page.online.map(subject),
+                 "rank": lambda: page.online.rank(subject),
+                 "rename": lambda: self._rename(kind, subject)}
         return [page.menus.item(text, deeds[key], possible)
-                for key, text, possible in page.library.places.row_verbs(place_id)]
+                for key, text, possible in kind.row_verbs(subject)]
 
-    def _rename_place(self, place_id: str) -> None:
+    def _rename(self, kind, subject_id: str) -> None:
         page = self.page
-        place = page.library.places.get(place_id)
-        if place is not None:
-            page.questions.name("Renommer le lieu", "Nouveau nom :", place.name, "Renommer",
-                                lambda name: page.controller.rename_place(place_id, name))
+        subject = kind.get(subject_id)
+        if subject is not None:
+            page.questions.name("Renommer", "Nouveau nom :", subject.name, "Renommer",
+                                lambda name: page.controller.rename_tag(kind.key, subject_id, name))
 
     # -- the kind of tag (tab « Étiquettes ») ------------------------------------------
 

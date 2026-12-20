@@ -147,6 +147,27 @@ Rectangle {
                     onClicked: thingMenu.show(page.actions.thingMenu(), thingTool, true)
                     MenuPopup { id: thingMenu; menuWidth: 300 }
                 }
+                Tool {
+                    id: placeTool
+                    // The photos checked (tab « Étiquettes », « Lieux »): where they were taken.
+                    visible: page.shownKind === "places"; enabled: bar.some
+                    text: "Localiser ▾"; glyph: "place"
+                    tip: "Dire où les photos cochées ont été prises : un lieu connu, ou un nouveau"
+                    onClicked: placeMenu.show(page.actions.placeMenu(), placeTool, true)
+                    MenuPopup { id: placeMenu; menuWidth: 320 }
+                }
+                ActionTool { verb: page.actions.item("locate_proposed"); visible: page.shownKind === "places" && verb.shown }
+                ActionTool { verb: page.actions.item("unlocate"); visible: page.shownKind === "places" && verb.shown }
+                Tool {
+                    id: eventTool
+                    // The photos checked (tab « Étiquettes », « Événements »): the moment they show.
+                    visible: page.shownKind === "events"; enabled: bar.some
+                    text: "Événement ▾"; glyph: "calendar"
+                    tip: "Mettre les photos cochées dans un événement, ou en créer un"
+                    onClicked: eventMenu.show(page.actions.eventMenu(), eventTool, true)
+                    MenuPopup { id: eventMenu; menuWidth: 320 }
+                }
+                ActionTool { verb: page.actions.item("event_remove"); visible: page.shownKind === "events" && verb.shown }
                 ActionTool { verb: page.actions.item("refuse_thing") }
                 ActionTool { verb: page.actions.item("confirm_person") }
                 ActionTool { verb: page.actions.item("not_person") }

@@ -137,6 +137,7 @@ ORIGINS: dict[str, Origin] = {
     "Depicts.people": Fact(_depicted),
     "Shows.things": Fact(_shown),
     "Located.places": Fact(_tagged),
+    "Happened.events": Fact(_tagged),
 }
 
 

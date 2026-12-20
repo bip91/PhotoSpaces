@@ -186,6 +186,8 @@ class Actions(QObject):
             things=self._things(),
             current_thing=self._current_thing(),
             places=self._places(),
+            events=self._events(),
+            current_event=self._current_event(),
             **self._place_state(in_play if checked else ()),
             traits=traits.in_play(library, in_play, page.view.source),
         )
@@ -218,6 +220,30 @@ class Actions(QObject):
         proposed, located = library.places.proposals(library), library.places.located()
         has_proposal = any(e.id in proposed for e in checked)
         return {"place_proposed": has_proposal, "place_said": has_proposal or any(e.id in located for e in checked)}
+
+    def _events(self) -> tuple[tuple[str, str], ...]:
+        """The person's events, the latest first (« Événement… » offers them)."""
+        library = self.page.library
+        events = library.events
+        known = events.events()
+        if not known:
+            return ()
+        latest: dict[str, float] = {}
+        by_id = {e.id: e for e in library.elements_of(list(events.said()))}
+        for element, nodes in events.said().items():
+            e = by_id.get(element)
+            if e is not None:
+                for node in nodes:
+                    latest[node] = max(latest.get(node, 0.0), e.sort_key[0])
+        known = sorted(known, key=lambda e: (-latest.get(e.id, 0.0), e.name.casefold()))
+        return tuple((e.id, events.title(e.id)) for e in known)
+
+    def _current_event(self) -> tuple[str, str] | None:
+        event = getattr(self.page.view.source, "event", None)
+        if event is None or not hasattr(self.page.view.source, "unsaid"):
+            return None
+        found = self.page.library.events.get(event)
+        return (found.id, found.name) if found is not None else None
 
     def _places(self) -> tuple[tuple[str, str], ...]:
         """The places known, most photos first (« Localiser » offers them)."""
@@ -463,6 +489,37 @@ class Actions(QObject):
                                                                  f"Ajouter à « {a.name} »")),
                                  some)
                       for a in albums]
+        return items
+
+    @Slot(result="QVariantList")
+    def eventMenu(self):
+        """« Événement ▾ »: a new event, or one known (the latest first)."""
+        menus = self.page.menus
+        menus.start()
+        some = bool(self._checked_paths())
+        items = [menus.item("Nouvel événement avec ces photos…",
+                            lambda: self.run(Invocation("event_new", "", "Nouvel événement")), some)]
+        events = self._events()
+        if events:
+            items.append(menus.heading("Mettre dans"))
+            items += [menus.item(f"« {title} »", lambda i=i, t=title: self.run(Invocation("event", i, t)), some)
+                      for i, title in events[:12]]
+        return items
+
+    @Slot(result="QVariantList")
+    def placeMenu(self):
+        """« Localiser ▾ »: a new place, or one known (the most photos first)."""
+        menus = self.page.menus
+        menus.start()
+        some = bool(self._checked_paths())
+        items = [menus.item("Nouveau lieu…", lambda: self.run(Invocation("locate_new", "", "Nouveau lieu")), some),
+                 menus.item("Chercher le lieu en ligne…",
+                            lambda: self.run(Invocation("locate_online", "", "Chercher en ligne")), some)]
+        places = self._places()
+        if places:
+            items.append(menus.heading("Localiser à"))
+            items += [menus.item(title, lambda i=i, t=title: self.run(Invocation("locate", i, t)), some)
+                      for i, title in places[:12]]
         return items
 
     @Slot(int, result="QVariantList")
