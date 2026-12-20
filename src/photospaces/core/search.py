@@ -447,6 +447,33 @@ class PersonCriterion(Condition):
         return f"Personne : {self.name}"
 
 
+@dataclass(frozen=True)
+class ThingCriterion(Condition):
+    """A thing is on it, as the person confirmed (core/things.py): its
+    photos when it is bound."""
+
+    thing_id: str
+    name: str = field(default="", compare=False)
+    attribute: str = "Shows.things"
+    data = "thing"
+    saved_as = "thing"
+
+    def saved(self) -> dict:
+        return {"thing": self.thing_id, "text": self.name}
+
+    @classmethod
+    def restored(cls, data: dict) -> ThingCriterion:
+        return cls(data["thing"], data.get("text", ""))
+
+    def accepting(self) -> Callable[[object], bool]:
+        thing_id = self.thing_id
+        return lambda ids: ids is not None and thing_id in ids
+
+    @property
+    def label(self) -> str:
+        return f"Objet : {self.name}"
+
+
 @dataclass(frozen=True, slots=True)
 class KindCriterion(Condition):
     kind: Kind

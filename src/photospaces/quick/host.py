@@ -138,7 +138,7 @@ class PageHost:
         if not faces or not name.strip():
             return
         self.controller.name_faces(name, tags(faces))
-        self.page.face_checks.uncheck(keys)  # Gone from the view: no check left behind.
+        self.page.selection.uncheck(keys)  # Gone from the view: no check left behind.
         self.controller.selection_changed.emit()
 
     def not_person(self, keys: Sequence, person_id: str) -> None:
@@ -146,7 +146,7 @@ class PageHost:
         faces = self._faces(keys)
         if faces:
             self.controller.not_person(person_id, tags(faces))
-            self.page.face_checks.uncheck(keys)
+            self.page.selection.uncheck(keys)
             self.controller.selection_changed.emit()
 
     def unidentify(self, keys: Sequence) -> None:
@@ -154,8 +154,35 @@ class PageHost:
         faces = self._faces(keys)
         if faces:
             self.controller.leave_unidentified(tags(faces))
-            self.page.face_checks.uncheck(keys)
+            self.page.selection.uncheck(keys)
             self.controller.selection_changed.emit()
+
+    # The photos checked, things (tab « Étiquettes », « Objets »): ``key`` a thing's key, or
+    # "" for what each photo is proposed as (« À confirmer »).
+
+    def _things(self, paths: Sequence, key: str) -> dict[str, list]:
+        source = self.page.view.source
+        found: dict[str, list] = {}
+        for path in paths:
+            element = self.page.library.get(path)
+            thing = key or (source.proposed_of(element) if element is not None else None)
+            if thing:
+                found.setdefault(thing, []).append(path)
+        return found
+
+    def confirm_thing(self, paths: Sequence, key: str) -> None:
+        recogniser = self.page.recognising.recogniser
+        for thing, chosen in self._things(paths, key).items():
+            self.controller.confirm_thing(thing, recogniser.thing(thing).name, chosen)
+        self.page.selection.uncheck(paths)
+        self.controller.selection_changed.emit()
+
+    def refuse_thing(self, paths: Sequence, key: str) -> None:
+        recogniser = self.page.recognising.recogniser
+        for thing, chosen in self._things(paths, key).items():
+            self.controller.refuse_thing(thing, recogniser.thing(thing).name, chosen)
+        self.page.selection.uncheck(paths)
+        self.controller.selection_changed.emit()
 
     def show_face_photo(self, key) -> None:
         self.page.open_large(key.path)

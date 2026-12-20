@@ -22,7 +22,7 @@ class Checks(QObject):
         if self.page.shows_faces:  # The faces' checks: those still found.
             faces = getattr(self.library, "faces", None)
             return faces.of_keys(self.library, self.page.selection) if faces is not None else []
-        return [p for p in self.library.selection if self.library.get(p) is not None]
+        return [p for p in self.page.selection if self.library.get(p) is not None]
 
     @Property(int, notify=changed)
     def count(self) -> int:

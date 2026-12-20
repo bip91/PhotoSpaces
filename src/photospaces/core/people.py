@@ -60,40 +60,85 @@ def overlap(a, b) -> float:
     return w * h / union if union > 0 else 0.0
 
 
-class PeopleStore:
+class SubjectStore:
+    """The subjects under one node of the tree that carries a role (« Personnes »,
+    « Objets »), and the photos linked to them by « tagged »: facts of the
+    universe, one operation each. A kind of subject derives from it."""
+
+    role = ""  # The role of the node (engine/photos.py).
+    root_name = ""
+
     def __init__(self, engine: Engine, author: str | None = None) -> None:
         self.engine = engine
         self.author = author or current_author()
 
     def root(self) -> str | None:
-        """The node « Personnes » that carries the role, if there is one yet."""
+        """The node that carries the role, if there is one yet."""
         for node_id, node in self.engine.subjects.items():
-            if node.parent is None and ROLE in node.attributes.get("roles", []):
+            if node.parent is None and self.role in node.attributes.get("roles", []):
                 return node_id
         return None
 
     def _root(self) -> str:
-        """The node, made at the first person named (in the operation)."""
+        """The node, made at the first subject (in the operation)."""
         root = self.root()
-        if root is None:  # Held by the space: the column lists its people (core/containers).
-            root = self.engine.create("Subject", {"name": ROOT, "roles": [ROLE]})
+        if root is None:  # Held by the space: the column lists its subjects (core/containers).
+            root = self.engine.create("Subject", {"name": self.root_name, "roles": [self.role]})
             self.engine.link(HOLDS, self.engine.space, root)
         return root
+
+    def _subject(self, node_id: str, attributes: dict):
+        return Person(node_id, attributes.get("name", ""))
 
     def __iter__(self):
         root = self.root()
         if root is None:
             return iter(())
-        found = [Person(n, self.engine.subjects[n].attributes.get("name", ""))
+        found = [self._subject(n, self.engine.subjects[n].attributes)
                  for n in self.engine.descendants(root) if n != root]
         return iter(sorted(found, key=lambda p: p.name.casefold()))
 
-    def get(self, person_id: str) -> Person | None:
-        return next((p for p in self if p.id == person_id), None)
+    def get(self, subject_id: str):
+        return next((p for p in self if p.id == subject_id), None)
 
-    def find(self, name: str) -> Person | None:
+    def find(self, name: str):
         folded = name.strip().casefold()
         return next((p for p in self if p.name.casefold() == folded), None)
+
+    def _new(self, name: str, attributes: dict | None = None) -> str:
+        """A subject under the node (in an operation)."""
+        return self.engine.create("Subject", {"name": name, **(attributes or {})}, parent=self._root())
+
+    def tagged(self, subject_id: str) -> list[str]:
+        """The elements linked to the subject."""
+        return [link.source for link in self.engine.links(TAGGED, target=subject_id)]
+
+    def untag(self, subject_id: str, elements: Iterable[str]) -> Change:
+        """These photos no longer show the subject."""
+        wanted = set(elements)
+        links = [link.id for link in self.engine.links(TAGGED, target=subject_id) if link.source in wanted]
+        if not links:
+            return Change(subject_id, None)
+        with self.engine.operation(f"Retirer « {self.get(subject_id).name} »", self.author) as op:
+            for link in links:
+                self.engine.unlink(link)
+        return Change(subject_id, op)
+
+    def rename(self, subject_id: str, name: str) -> Change:
+        obj = self.engine.get(subject_id)
+        name = name.strip()
+        if obj.attributes.get("name") == name:
+            return Change(subject_id, None)
+        with self.engine.operation(f"Renommer « {name} »", self.author) as op:
+            self.engine.update(subject_id, {"name": name}, expected_rev=obj.rev)
+        return Change(subject_id, op)
+
+
+class PeopleStore(SubjectStore):
+    """People: a photo is linked to a person with where the face is."""
+
+    role = ROLE
+    root_name = ROOT
 
     def tags(self, person_id: str) -> list[Tag]:
         return [Tag(link.source, _region(link.attributes))
@@ -115,8 +160,7 @@ class PeopleStore:
         name = name.strip()
         person = self.find(name)
         with self.engine.operation(f"Nommer « {name} »", self.author) as op:
-            person_id = person.id if person else self.engine.create("Subject", {"name": name},
-                                                                     parent=self._root())
+            person_id = person.id if person else self._new(name)
             known = {link.source for link in self.engine.links(TAGGED, target=person_id)}
             for tag in tags:
                 if tag.region is not None:  # What covered this face goes: it is her now.
@@ -188,26 +232,6 @@ class PeopleStore:
                     if region is None or overlap(region, tag.region) >= 0.4:
                         self.engine.unlink(link.id)
                 self.engine.link(REJECTED, tag.element, person_id, {"region": list(tag.region)})
-        return Change(person_id, op)
-
-    def untag(self, person_id: str, elements: Iterable[str]) -> Change:
-        """« Ce n'est pas elle »: these photos no longer show the person."""
-        wanted = set(elements)
-        links = [link.id for link in self.engine.links(TAGGED, target=person_id) if link.source in wanted]
-        if not links:
-            return Change(person_id, None)
-        with self.engine.operation(f"Retirer « {self.get(person_id).name} »", self.author) as op:
-            for link in links:
-                self.engine.unlink(link)
-        return Change(person_id, op)
-
-    def rename(self, person_id: str, name: str) -> Change:
-        obj = self.engine.get(person_id)
-        name = name.strip()
-        if obj.attributes.get("name") == name:
-            return Change(person_id, None)
-        with self.engine.operation(f"Renommer « {name} »", self.author) as op:
-            self.engine.update(person_id, {"name": name}, expected_rev=obj.rev)
         return Change(person_id, op)
 
 

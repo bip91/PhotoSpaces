@@ -46,6 +46,9 @@ class ActionContext:
     faces: bool = False  # Faces can be looked for (the models, OpenCV).
     people: tuple[tuple[str, str], ...] = ()  # (id, name): the people named, the most faces first.
     current_person: tuple[str, str] | None = None  # The person whose faces are shown, if any.
+    # Tab « Étiquettes », « Objets »: the things one can say (key, name); the thing shown, if any.
+    things: tuple[tuple[str, str], ...] = ()
+    current_thing: tuple[str, str] | None = None
     # The traits of the objects in play (traits.in_play); None: all of them.
     traits: frozenset[str] | None = None
 
@@ -121,6 +124,8 @@ class Host(Protocol):
     def not_person(self, keys: Sequence, person_id: str) -> None: ...  # « Pas Lucie ».
     def unidentify(self, keys: Sequence) -> None: ...  # « Non identifié ».
     def show_face_photo(self, key) -> None: ...  # The photo of a face, seen large.
+    def confirm_thing(self, paths: Sequence[Path], key: str) -> None: ...  # « C'est : Bateau ».
+    def refuse_thing(self, paths: Sequence[Path], key: str) -> None: ...  # « Pas : Bateau ».
     def choose_folder(self) -> None: ...
     def change_font_size(self, step: int) -> None: ...
     def undo(self) -> None: ...
@@ -199,6 +204,19 @@ def _person_shown(word: str):
     def values(c: ActionContext) -> list[tuple[str, str]]:
         return [(c.current_person[0], word.format(c.current_person[1]))] if c.current_person else []
     return values
+
+
+def _things_to_say(c: ActionContext) -> list[tuple[str, str]]:
+    """« C'est : … »: the thing shown, or what each photo is proposed as, or any thing."""
+    if c.current_thing:
+        return [(c.current_thing[0], f"C'est : {c.current_thing[1]}")]
+    return [("", "C'est bien ce qui est proposé")] + [(k, f"C'est : {name}") for k, name in c.things]
+
+
+def _things_to_refuse(c: ActionContext) -> list[tuple[str, str]]:
+    if c.current_thing:
+        return [(c.current_thing[0], f"Pas : {c.current_thing[1]}")]
+    return [("", "Pas ce qui est proposé")]
 
 
 def _new_album(host: Host, target: Target, name: str) -> Invocation:
@@ -313,6 +331,16 @@ ACTIONS: list[ActionSpec] = [
                run=lambda h, t, a: h.unidentify(t.paths),
                word="Non identifié", icon="faces",
                tip="Personne à nommer : ces visages vont dans « Non identifiés », on pourra les nommer plus tard"),
+    # The photos checked, on the page « Étiquettes », kind « Objets » (core/things).
+    ActionSpec("confirm_thing", "C'est bien cela", "Nommer", ("oui", "confirmer", "c'est", "objet"),
+               values=_things_to_say, available=lambda c: bool(c.things), remembered=False,
+               run=lambda h, t, a: h.confirm_thing(t.paths, a),
+               word="C'est", icon="check", tip="Les photos cochées montrent bien ce qui est proposé"),
+    ActionSpec("refuse_thing", "Ce n'est pas cela", "Nommer", ("non", "pas", "erreur", "objet"),
+               values=_things_to_refuse, available=lambda c: bool(c.things), remembered=False,
+               run=lambda h, t, a: h.refuse_thing(t.paths, a),
+               word="Pas cela", icon="album_remove",
+               tip="Les photos cochées ne montrent pas ce qui est proposé : plus proposé sur elles"),
     ActionSpec("face_photo", "Voir la photo", "Voir", ("photo", "grand", "voir"), trait="Face",
                menus=("line", "photo"), bar="right", bar_icon="expand", bar_order=2, remembered=False,
                run=lambda h, t, a: h.show_face_photo(t.paths[0]),

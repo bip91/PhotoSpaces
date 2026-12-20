@@ -107,6 +107,7 @@ class Controller(QObject):
     collections_changed = Signal()
     layouts_changed = Signal()  # The person's page templates.
     people_changed = Signal()  # Who is on the photos (core/people).
+    things_changed = Signal()  # What they show (core/things).
     edits_changed = Signal()
     # Any wait: text ("" when nothing is going on), done, total (0: unknown).
     progress = Signal(str, int, int)
@@ -264,6 +265,22 @@ class Controller(QObject):
         person = self.library.people.get(person_id)
         change = self.library.people.not_person(person_id, tags)
         self._people_change(change, f"Pas « {person.name if person else ''} »")
+
+    def confirm_thing(self, key: str, name: str, paths: Iterable[Path]) -> None:
+        """« C'est : Bateau »: these photos show it (core/things)."""
+        change = self.library.things.confirm(key, name, self.library.ids_of(paths))
+        self._things_change(change, f"C'est : {name}")
+
+    def refuse_thing(self, key: str, name: str, paths: Iterable[Path]) -> None:
+        """« Pas : Bateau »: never proposed on these photos again."""
+        change = self.library.things.refuse(key, name, self.library.ids_of(paths))
+        self._things_change(change, f"Pas : {name}")
+
+    def _things_change(self, change: Change, text: str) -> None:
+        if change.operation is None:
+            return
+        self.undo_stack.push(EngineCommand(self, change.operation, text, self.things_changed))
+        self.things_changed.emit()
 
     def untag_person(self, person_id: str, paths: Iterable[Path]) -> None:
         person = self.library.people.get(person_id)

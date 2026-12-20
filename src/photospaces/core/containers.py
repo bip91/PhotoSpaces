@@ -22,6 +22,7 @@ from typing import TYPE_CHECKING
 from photospaces.engine import Obj, mount_of
 from photospaces.engine.engine import HOLDS, SYSTEM
 
+from .folding import fold
 from .views import (
     AllSource, CheckedSource, CollectionSource, FolderSource, RecentSource, Source,
     TrashSource,
@@ -242,3 +243,22 @@ def tags_column(library: Library) -> list[tuple[Section, list[Entry]]]:
                            counted[p.id], sort=p.name.casefold(), icon="person", verbs=("rename",))
                      for p in library.people), key=lambda e: e.sort)
     return [(TAG_SECTIONS[0], top), (TAG_SECTIONS[1], people)]
+
+
+def things_column(library: Library, recogniser) -> list[tuple[Section, list[Entry]]]:
+    """The column of the page « Étiquettes », type « Objets »: the photos to
+    confirm, then each thing proposed or confirmed, with its photos."""
+    from .things import ThingsSource, proposals
+    proposed = proposals(library, recogniser)
+    confirmed = {t.recognised: len(library.things.tagged(t.id)) for t in library.things if t.recognised}
+    to_confirm = len({e.id for found in proposed.values() for e in found})
+    top = [Entry("things:proposed", "À confirmer", ThingsSource(recogniser, None, "À confirmer"),
+                 to_confirm, icon="faces",
+                 tooltip="Les photos où l'analyse croit voir un objet ou un lieu : à confirmer ou non")]
+    things = [Entry(f"thing:{t.key}", t.name, ThingsSource(recogniser, t.key, t.name),
+                    confirmed.get(t.key, 0) + len(proposed.get(t.key, ())), sort=fold(t.name),
+                    icon="album", tooltip=f"Les photos confirmées « {t.name} », puis celles qui y ressemblent")
+              for t in recogniser.things if confirmed.get(t.key) or proposed.get(t.key)]
+    return [(Section("proposed", "Proposés"), top),
+            (Section("things", "Objets et lieux", "Rien de reconnu pour le moment."),
+             sorted(things, key=lambda e: e.sort))]

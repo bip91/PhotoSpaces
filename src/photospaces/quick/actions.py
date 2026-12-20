@@ -141,7 +141,7 @@ class Actions(QObject):
         if page.shows_faces:  # The faces checked (the tab « Étiquettes »).
             checked = library.faces.of_keys(library, page.selection) if hasattr(library, "faces") else []
         else:
-            checked = [e for e in map(library.get, library.selection) if e is not None]
+            checked = [e for e in map(library.get, page.selection) if e is not None]
         if page.trash_mode:  # The checks do not reach into the trash.
             checked = []
         return self._suggester(checked or page.grid.elements, len(checked), not page.trash_mode)
@@ -166,6 +166,8 @@ class Actions(QObject):
             faces=page.controller.offered("faces"),
             people=self._people() if page.shows_faces else (),
             current_person=(person.id, person.name) if person is not None and page.shows_faces else None,
+            things=self._things(),
+            current_thing=self._current_thing(),
             traits=traits.in_play(library, in_play, page.view.source),
         )
         return ActionSuggester(context, self.history)
@@ -188,12 +190,33 @@ class Actions(QObject):
         people = sorted(library.people, key=lambda p: (-counted.get(p.id, 0), p.name.casefold()))
         return tuple((p.id, p.name) for p in people)
 
+    def _things(self) -> tuple[tuple[str, str], ...]:
+        page = self.page
+        if page.tab != "tags" or page.tag_kind != "objects":
+            return ()
+        return tuple((t.key, t.name) for t in page.recognising.recogniser.things)
+
+    def _current_thing(self) -> tuple[str, str] | None:
+        source = self.page.view.source
+        thing = getattr(source, "thing", None)
+        if not self._things() or not thing:
+            return None
+        return thing, source.label
+
+    @Slot(result="QVariantList")
+    def thingMenu(self):
+        """« C'est ▾ »: what is proposed, or a thing."""
+        spec = find("confirm_thing")
+        return self.choices_menu(spec)
+
     def _checked_paths(self) -> list:
         """What the checks hold, for an action: photos' paths, or faces' keys."""
         page, library = self.page, self.page.library
         if page.shows_faces:
             return [m.key for m in library.faces.of_keys(library, page.selection)] \
                 if hasattr(library, "faces") else []
+        if page.tab == "tags":  # The tab's own checks, in the order shown.
+            return [e.path for e in page.grid.elements if e.path in page.selection]
         return [e.path for e in View(CheckedSource()).elements(library)]
 
     def run(self, invocation: Invocation, target: Target | None = None) -> None:

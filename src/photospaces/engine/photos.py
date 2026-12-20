@@ -43,6 +43,13 @@ def photo_schema() -> Schema:
                                 words=("personne", "personnes", "qui", "visage", "visages"),
                                 stored=False),),
               verbs=("Âge sur la photo", "Qui d'autre ?")),
+        # A thing or a scene a recogniser proposes (core/objects): ``recognised``,
+        # the recogniser's key for it (« boat »), so a renamed thing is still found.
+        Trait("Thing", (Field("recognised"),), verbs=("Toutes ses photos",)),
+        # What it shows: links (``tagged``) to things, not a stored field.
+        Trait("Shows", (Field("things", "list", data="thing", label="Objet",
+                              words=("objet", "objets", "quoi", "scene", "lieu", "paysage"),
+                              stored=False),)),
         Trait("Place", (Field("latitude", "real"), Field("longitude", "real")),
               verbs=("Voir sur la carte",)),
         Trait("Located", verbs=("Voir sur la carte",)),
@@ -109,4 +116,5 @@ def photo_schema() -> Schema:
         # Roles carried by subject nodes.
         Role("Personne", "Person", "Depicts"),
         Role("Lieu", "Place", "Located"),
+        Role("Objet", "Thing", "Shows"),
     )

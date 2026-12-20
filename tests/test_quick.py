@@ -1118,3 +1118,36 @@ def test_the_kind_of_tag_is_chosen_from_a_list_the_kinds_to_come_greyed(face_pag
     items = page.column.tagKindMenu()
     assert [(i["text"], i["enabled"]) for i in items] == [
         ("✓ Personnes", True), ("Objets", True), ("Toutes les étiquettes  (bientôt)", False)]
+
+
+def test_things_proposed_are_confirmed_from_the_tab_and_found_on_the_photos(face_page):
+    page, lib = face_page, face_page.library
+    objects = page.recognisers["objects"].recogniser
+    classes = objects.thing("sea").classes
+    photos = sorted((e for e in lib.elements() if e.kind.value == "photo"), key=lambda e: e.name)[:3]
+    objects.cache.put([(e, [(classes[0], 0.9)]) for e in photos])
+    page.setTab("tags")
+    page.set_tag_kind("objects")
+    assert page.view.source.key == "things:proposed" and len(page.grid.elements) == 3
+    assert [(l["label"], l["count"]) for l in page.column.lines if l["kind"] == "entry"] == [
+        ("À confirmer", "3"), ("Bord de mer", "3")]
+    assert page.checks.text == "0 photo cochée"
+    page.checks.toggleDay(0)
+    assert page.checks.count == 3 and len(lib.selection) == 0  # The tab's own checks.
+    page.actions.run(Invocation("confirm_thing", "", "C'est bien ce qui est proposé"))
+    assert page.grid.elements == [] and page.checks.count == 0
+    page.column.choose("thing:sea")
+    assert len(page.grid.elements) == 3 and page.actions.item("refuse_thing").shown
+    page.controller.set_selection(frozenset({page.grid.elements[0].path}), "Coche", selection=page.selection)
+    page.actions.run(page.actions.invocation(core_find("refuse_thing")))  # « Pas : Bord de mer ».
+    assert len(page.grid.elements) == 2
+    page.setTab("photos")
+    page.search.typed("bord", True)
+    found = next(s for s in page.suggestions.items if s.criterion is not None and s.text == "Objet : Bord de mer")
+    assert found.count == 2
+    page.undo()  # The refusal,
+    page.undo()  # the check before it,
+    page.undo()  # then the confirmation: back to be confirmed.
+    assert lib.things.of("sea") is None  # Made by the confirmation: gone with it.
+    page.setTab("tags")
+    assert page.view.source.key == "thing:sea" and len(page.grid.elements) == 3  # All proposed again.

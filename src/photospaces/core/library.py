@@ -17,6 +17,7 @@ from photospaces.engine.engine import HOLDS, SYSTEM
 from .elements import Element, Kind, kind_for, make_element
 from .traits import kind_traits
 from .layouts import LayoutStore
+from .things import ThingStore
 from .people import PeopleStore
 from .collections import CollectionKind, CollectionStore, read_poc_collections
 from .containers import ensure_standard
@@ -127,6 +128,7 @@ class Library:
         self.collections = CollectionStore(self.engine, self.author)
         self.layouts = LayoutStore(self.engine, self.author)  # The person's page templates.
         self.people = PeopleStore(self.engine, self.author)  # Who is on the photos (core/people).
+        self.things = ThingStore(self.engine, self.author)  # What they show (core/things).
         # Edit recipes, in the universe (step 4); the originals are never modified.
         self.edits = EditStore(self)
         # The POC's data folder: what it kept there is taken up once.

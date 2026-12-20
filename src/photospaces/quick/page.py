@@ -72,12 +72,13 @@ class MainPage(QObject):
         # faces, by person; objects later). Each has its view, its query and
         # its checks; one undo stack. The tab not shown keeps its own here.
         self.tab = "photos"
-        self.face_checks = Selection()
+        self.tag_checks: dict[str, Selection] = {}  # The tab's checks, one per kind of tag.
         # The kinds of tag the tab shows: one per recogniser made, then all the tags (to come).
         self.tag_kinds = [(r.key, r.label, True) for r in (recognition or ())] \
             + [("all", "Toutes les étiquettes", False)]
         self.tag_kind = self.tag_kinds[0][0]
-        self._other = (View(FacesSource("unnamed")), Query())
+        self._recognition = recognition
+        self._other = (View(AllSource()), Query())  # Set to the first kind's view below.
         self.keys = keys or ThumbKeys()
         self.large_images = LargeImages(self.keys)
         self.grid = GridModel(lambda: self.selection, library.stars, self.keys, self)
@@ -108,6 +109,8 @@ class MainPage(QObject):
         for work in self.recognisers.values():
             work.found.connect(self._found)
         self._connect()
+        if self.recognisers:
+            self._other = (self.tag_view(self.tag_kind), Query())
         self.set_view(self.view)
 
     def _connect(self) -> None:
@@ -119,6 +122,7 @@ class MainPage(QObject):
         c.edits_changed.connect(lambda: self._viewer.marks_changed())  # A new recipe, a new image.
         c.collections_changed.connect(self._collections_changed)
         c.people_changed.connect(self._people_changed)
+        c.things_changed.connect(self._things_changed)
         c.progress.connect(self._progress.set)
         c.undo_stack.canUndoChanged.connect(self.undoChanged)
         c.undo_stack.undoTextChanged.connect(self.undoChanged)
@@ -144,7 +148,9 @@ class MainPage(QObject):
     @property
     def selection(self) -> Selection:
         """The checks of the tab shown: the photos' (the library's), or the faces'."""
-        return self.library.selection if self.tab == "photos" else self.face_checks
+        if self.tab == "photos":
+            return self.library.selection
+        return self.tag_checks.setdefault(self.tag_kind, Selection())
 
     @property
     def shows_faces(self) -> bool:
@@ -171,11 +177,23 @@ class MainPage(QObject):
         self.tabChanged.emit()
         self.set_view(kept[0])
 
+    def tag_view(self, kind: str) -> View:
+        """What a kind of tag shows first: faces to name, things to confirm."""
+        from photospaces.core.things import ThingsSource
+        if kind == "objects":
+            return View(ThingsSource(self._recognition.get("objects"), None, "À confirmer"))
+        return View(FacesSource("unnamed"))
+
     def set_tag_kind(self, kind: str) -> None:
-        """Only people for now: the others are offered greyed."""
-        if kind != self.tag_kind:
-            self.tag_kind = kind
-            self._column.rebuild()
+        if kind == self.tag_kind or kind not in self.recognisers:
+            return
+        self.tag_kind = kind
+        self._column.entries = {}
+        if self.tab == "tags":
+            self.query = Query()
+            self.set_view(self.tag_view(kind))
+        else:
+            self._other = (self.tag_view(kind), Query())
 
     def show_person_photos(self, person_id: str) -> None:
         """« Voir ses photos »: the tab « Photos », found by the filter « Personne : … »."""
@@ -243,7 +261,7 @@ class MainPage(QObject):
     def set_view(self, view: View) -> None:
         self.view = view
         self.grid.checks = not self.trash_mode  # The checks do not reach into the trash.
-        self.grid.own_groups = view.source if view.source.shows_faces else None
+        self.grid.own_groups = view.source if view.source.keeps_order else None
         self.refresh(keep_position=False)
         self._column.chosen_changed()
         self.searchChanged.emit()
@@ -445,6 +463,14 @@ class MainPage(QObject):
         self._viewer.update()  # Its captions.
         self._slideshow.update()
         self._book.update()
+        self.stateChanged.emit()
+
+    def _things_changed(self) -> None:
+        """A thing confirmed or refused: its photos and the counts change."""
+        self._search.forget()
+        if self.tab == "tags" or "Shows.things" in self._attributes():
+            self.refresh()
+        self._column.rebuild()
         self.stateChanged.emit()
 
     def _people_changed(self) -> None:
