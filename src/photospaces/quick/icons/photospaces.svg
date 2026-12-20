@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- PhotoSpaces: two prints, a landscape on the front one; the charter's blue (ui/style.ACCENT). -->
+  <rect x="8" y="8" width="240" height="240" rx="52" fill="#2457C5"/>
+  <g transform="rotate(-9 128 128)">
+    <rect x="52" y="58" width="150" height="124" rx="10" fill="#E6EDFB"/>
+  </g>
+  <g transform="rotate(6 128 136)">
+    <rect x="50" y="72" width="160" height="132" rx="10" fill="#FFFFFF"/>
+    <rect x="62" y="84" width="136" height="96" rx="4" fill="#9DB8F2"/>
+    <circle cx="164" cy="110" r="12" fill="#F2B33D"/>
+    <path d="M62 180 L102 128 L128 158 L146 140 L198 180 Z" fill="#1A3F8F"/>
+    <path d="M62 180 L102 128 L116 146 L92 180 Z" fill="#2457C5"/>
+  </g>
+</svg>

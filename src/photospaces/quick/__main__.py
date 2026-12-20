@@ -23,6 +23,7 @@ from pathlib import Path
 START = time.perf_counter()
 
 from PySide6.QtCore import QLocale, QObject, QRect, QSettings, QTimer, QUrl  # noqa: E402
+from PySide6.QtGui import QIcon  # noqa: E402
 from PySide6.QtQml import QQmlApplicationEngine  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
@@ -134,6 +135,10 @@ def main(argv: list[str] | None = None) -> int:
     app.setOrganizationName("PhotoSpaces")
     app.setApplicationName("PhotoSpaces")
     app.setApplicationDisplayName("Photothèque")
+    # Its icon in the desktop's bar (X11: the window's; Wayland, menus: photospaces.desktop,
+    # tools/install_desktop.py).
+    app.setWindowIcon(QIcon(str(HERE / "icons" / "photospaces.svg")))
+    app.setDesktopFileName("photospaces")
     collector = MainThreadGarbageCollector(app)  # noqa: F841  See ui/gcguard.
     QLocale.setDefault(QLocale(QLocale.Language.French, QLocale.Country.France))
     style.setup_application(app)  # Inter, and the viewer's look.
