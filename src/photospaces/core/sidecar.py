@@ -225,16 +225,19 @@ class SidecarWriter:
     so a write cut short is done at the next start. The first time, every
     recipe there is. A sidecar it cannot change safely, a folder it cannot
     write in: left as they are, the recipe stays in the universe (``failed``).
-    ``allowed(path)``: the folders it may write in (decided by the volume)."""
+    ``allowed(path)``: the folders it may write in (decided by the volume);
+    ``scope``: names them, each scope following the journal on its own (a
+    folder tried first, every folder later: all the recipes taken up again)."""
 
     META = "sidecars/seq"
 
-    def __init__(self, library, allowed=lambda path: True) -> None:
+    def __init__(self, library, allowed=lambda path: True, scope: str = "all") -> None:
         self.library = library
         self.allowed = allowed
         self.failed: dict[Path, str] = {}
+        self.meta = f"{self.META}/{scope}"
         engine = library.engine
-        seq = engine.meta(self.META)
+        seq = engine.meta(self.meta)
         if seq is None:  # First time: every recipe there is.
             self._pending = {i for i, _ in engine.having("Media", "recipe")}
             self._seq = engine.event_seq()
@@ -273,7 +276,7 @@ class SidecarWriter:
             except (SidecarError, OSError, ValueError) as error:
                 self.failed[element.path] = str(error)
         pending.clear()
-        self.library.engine.set_meta(self.META, str(self._seq))
+        self.library.engine.set_meta(self.meta, str(self._seq))
         return written
 
 
