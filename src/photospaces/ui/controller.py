@@ -16,7 +16,6 @@ from photospaces.core.library import STARS
 from .text import number, plural
 from .workers import ComputeJob, DatesJob, FetchJob, LazyFinder, ScanJob
 
-FACE_BATCH = 4  # Photos per batch of faces: each takes most of a second.
 
 
 class _AppliedCommand(QUndoCommand):
@@ -113,21 +112,23 @@ class Controller(QObject):
     progress = Signal(str, int, int)
     # An analysis gave results (core/origins.Computed): the attribute's key.
     analysed = Signal(str)
-    faces_found = Signal()  # More photos looked at for faces (core/faces).
-    faces_done = Signal()  # The look for faces ended (finished or stopped).
-    models_fetched = Signal(str)  # The face models: "" when there, else what went wrong.
+    # Recognisers (core/recognition): more photos looked at by one, its key;
+    # its look ended (finished or stopped); its models fetched ("" or what went wrong).
+    recognised = Signal(str)
+    recognition_done = Signal(str)
+    models_fetched = Signal(str, str)
 
-    def __init__(self, library: Library, parent=None, faces=None, models: Path | None = None) -> None:
-        """``faces``: the cache of the faces found (core/faces.FaceCache),
-        ``models``: the folder of the face models; without them, no faces."""
+    def __init__(self, library: Library, parent=None, recognition=None) -> None:
+        """``recognition``: the recognisers the application made, and the
+        folder of their models (core/recognition.Recognition); without it,
+        nothing is recognised."""
         super().__init__(parent)
         self.library = library
-        self.faces = faces
-        self.models = models
-        self.face_pool = QThreadPool(self)  # Faces take long: several threads, their own.
-        self.face_pool.setMaxThreadCount(max(1, QThreadPool.globalInstance().maxThreadCount() // 2))
-        self._face_jobs: list[ComputeJob] = []
-        self._fetching: tuple[int, int] | None = None
+        self.recognition = recognition
+        self.recognise_pool = QThreadPool(self)  # Recognition takes long: several threads, their own.
+        self.recognise_pool.setMaxThreadCount(max(1, QThreadPool.globalInstance().maxThreadCount() // 2))
+        self._recognising: dict[str, list[ComputeJob]] = {}
+        self._fetching: tuple[str, int, int] | None = None
         self.undo_stack = QUndoStack(self)
         self.pool = QThreadPool(self)
         self.pool.setMaxThreadCount(1)
@@ -485,91 +486,98 @@ class Controller(QObject):
         self.pool.start(job)
         self._update_status()
 
-    # -- faces (core/faces: a computation; core/people: the facts) ------------
+    # -- recognition (core/recognition: a computation; core/people, things: the facts) --
 
-    def faces_offered(self) -> bool:
-        """Faces can be looked for: a cache, and OpenCV installed (« faces »)."""
-        if self.faces is None or self.models is None:
-            return False
-        try:
-            import cv2  # noqa: F401
-            import numpy  # noqa: F401
-        except ImportError:
-            return False
-        return True
+    @property
+    def faces(self):
+        """The cache of the faces found, if faces are recognised."""
+        recogniser = self.recognition.get("faces") if self.recognition is not None else None
+        return recogniser.cache if recogniser is not None else None
 
-    def models_missing(self) -> int:
-        """Bytes still to download before faces can be found (0: ready)."""
-        from photospaces.core.faces import missing_models
-        return sum(m.size for m in missing_models(self.models))
+    def offered(self, key: str) -> bool:
+        """``key`` can be recognised: made by the application, OpenCV installed."""
+        return (self.recognition is not None and self.recognition.get(key) is not None
+                and self.recognition.available())
 
-    def fetch_models(self) -> None:
-        """Download the models, in the background; ``models_fetched`` at the end."""
-        if self._fetching is not None:
+    def models_missing(self, key: str) -> int:
+        """Bytes still to download before ``key`` can run (0: ready)."""
+        return self.recognition.missing(key) if self.recognition is not None else 0
+
+    def fetch_models(self, key: str) -> None:
+        """Download ``key``'s models, in the background; ``models_fetched`` at the end."""
+        if self._fetching is not None or not self.offered(key):
             return
-        job = FetchJob(self.models)
-        self._fetching = (0, self.models_missing())
+        recogniser = self.recognition.get(key)
+        job = FetchJob(self.recognition.models, recogniser.models)
+        self._fetching = (key, 0, self.models_missing(key))
 
         def progress(done: int, total: int) -> None:
-            self._fetching = (done, total)
+            self._fetching = (key, done, total)
             self._update_status()
 
         def finished(error: str) -> None:
             self._fetching = None
             self._update_status()
-            self.models_fetched.emit(error)
+            self.models_fetched.emit(key, error)
 
         job.signals.progress.connect(progress)
         job.signals.finished.connect(finished)
         self._jobs.add(job.signals)  # Kept alive until it ends.
-        self.face_pool.start(job)
+        self.recognise_pool.start(job)
         self._update_status()
 
-    def looking_for_faces(self) -> bool:
-        return bool(self._face_jobs)
+    def recognising(self, key: str | None = None) -> bool:
+        """``key`` (any recogniser if None) is looking at photos."""
+        return bool(self._recognising.get(key)) if key else bool(self._recognising)
 
-    def find_faces(self, elements: Iterable) -> int:
-        """Look for faces on the photos not looked at yet, on several threads;
-        what is found goes into the cache. Returns how many photos."""
-        if self._face_jobs or not self.faces_offered() or self.models_missing():
+    def recognise(self, key: str, elements: Iterable) -> int:
+        """Let ``key`` look at the photos it has not seen yet, on several
+        threads; what it finds goes into its cache. Returns how many photos."""
+        if key in self._recognising or not self.offered(key) or self.models_missing(key):
             return 0
-        pending = self.faces.pending(elements)
+        recogniser = self.recognition.get(key)
+        pending = recogniser.cache.pending(elements)
         if not pending:
             return 0
         by_path = {e.path: e for e in pending}
-        threads = self.face_pool.maxThreadCount()
+        threads = self.recognise_pool.maxThreadCount()
         chunks = [pending[i::threads] for i in range(threads) if pending[i::threads]]
-        jobs = [ComputeJob(LazyFinder(self.models), [e.path for e in chunk], FACE_BATCH) for chunk in chunks]
-        self._analyses["faces"] = [jobs, 0, len(pending), "Recherche des visages"]
+        jobs = [ComputeJob(LazyFinder(recogniser, self.recognition.models), [e.path for e in chunk],
+                           recogniser.batch) for chunk in chunks]
+        self._recognising[key] = list(jobs)
+        self._analyses[key] = [jobs, 0, len(pending), recogniser.what]
 
         def batch(results) -> None:
-            if "faces" not in self._analyses:
+            if key not in self._analyses:
                 return
-            self.faces.put([(by_path[path], found) for path, found in results])
-            self._analyses["faces"][1] += len(results)
+            recogniser.cache.put([(by_path[path], found) for path, found in results])
+            self._analyses[key][1] += len(results)
             self._update_status()
-            self.faces_found.emit()
+            self.recognised.emit(key)
 
         def finished(job) -> None:
-            if job in self._face_jobs:
-                self._face_jobs.remove(job)
-            if not self._face_jobs:
-                self._analyses.pop("faces", None)
+            running = self._recognising.get(key, [])
+            if job in running:
+                running.remove(job)
+            if not running:
+                self._recognising.pop(key, None)
+                self._analyses.pop(key, None)
                 self._update_status()
-                self.faces_done.emit()
+                self.recognition_done.emit(key)
 
         for job in jobs:
             job.signals.batch.connect(batch)
             job.signals.finished.connect(lambda job=job: finished(job))
-            self._face_jobs.append(job)
-            self.face_pool.start(job)
+            self.recognise_pool.start(job)
         self._update_status()
         return len(pending)
 
-    def stop_faces(self) -> None:
+    def stop_recognising(self, key: str | None = None) -> None:
         """« Arrêter »: what is found so far stays; the rest another time."""
-        for job in self._face_jobs:
-            job.cancelled = True
+        for k, jobs in self._recognising.items():
+            if key is None or k == key:
+                for job in jobs:
+                    job.cancelled = True
 
     def busy(self) -> bool:
         return (self._scanning > 0 or self._dates_job is not None or bool(self._identity_roots)
@@ -581,12 +589,12 @@ class Controller(QObject):
         if self._dates_job is not None:
             self._dates_job.cancelled = True
         for key, (job, *_) in self._analyses.items():
-            for one in job if key == "faces" else [job]:
+            for one in job if key in self._recognising else [job]:
                 one.cancelled = True
         self.pool.clear()
         self.pool.waitForDone()
-        self.face_pool.clear()
-        self.face_pool.waitForDone()
+        self.recognise_pool.clear()
+        self.recognise_pool.waitForDone()
 
     def _update_status(self) -> None:
         if self._identity_roots and self._identity_total:
@@ -598,13 +606,13 @@ class Controller(QObject):
             self.progress.emit("Lecture des dates de prise de vue, les photos se rangeront ensuite",
                                self._dates_done, self._dates_total)
         elif self._fetching is not None:
-            done, total = self._fetching
-            self.progress.emit("Téléchargement des modèles de reconnaissance des visages, une fois "
-                               "pour toutes", done, total)
-        elif "faces" in self._analyses:
-            _, done, total, label = self._analyses["faces"]
+            key, done, total = self._fetching
+            self.progress.emit(f"Téléchargement des modèles de reconnaissance ({self.recognition.get(key).label.lower()}), "
+                               "une fois pour toutes", done, total)
+        elif self._recognising:
+            _, done, total, label = self._analyses[next(iter(self._recognising))]
             self.progress.emit(f"{label} : {number(done)} photos regardées sur {number(total)}, "
-                               "elles restent à nommer ensuite", done, total)
+                               "à confirmer ensuite", done, total)
         elif self._analyses:
             _, done, total, label = next(iter(self._analyses.values()))
             self.progress.emit(f"{label} : les photos trouvées s'ajoutent au fil de l'analyse",

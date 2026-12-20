@@ -977,13 +977,15 @@ def test_a_page_of_the_book_is_laid_out_on_its_own_and_its_photos_moved(page):
 def face_page(app, root, tmp_path):
     np = pytest.importorskip("numpy")
     pytest.importorskip("cv2")
-    from photospaces.core.faces import MODELS, Face, FaceCache
+    from photospaces.core.faces import MODELS, Face, FaceCache, FaceRecogniser
+    from photospaces.core.objects import ObjectCache, ObjectRecogniser
+    from photospaces.core.recognition import Recognition
     library = Library()
     library.open_folder(root)
     models = tmp_path / "models"
-    cache = FaceCache()
+    recognition = Recognition(models, [FaceRecogniser(FaceCache()), ObjectRecogniser(ObjectCache())])
     page = MainPage(library, settings=QSettings(str(tmp_path / "s.ini"), QSettings.Format.IniFormat),
-                    outputs=tmp_path / "Sorties", faces=cache, models=models)
+                    outputs=tmp_path / "Sorties", recognition=recognition)
     page.asked = []
     page.questions.ask.connect(lambda *args: page.asked.append(args))
     page.grid.set_width(3 * 240 + 2 * 12)
@@ -1004,13 +1006,13 @@ def face_page(app, root, tmp_path):
 def test_faces_are_looked_for_only_after_the_download_is_accepted(face_page):
     page = face_page
     page.setTab("tags")
-    line = next(l for l in page.column.end if l["key"] == "faces:start")
+    line = next(l for l in page.column.end if l["key"] == "recognise")
     assert line["label"] == "Reconnaître les visages…"
-    page.column.choose("faces:start")
+    page.column.choose("recognise")
     token, kind, title, text = page.asked[-1][:4]
     assert kind == "confirm" and "Mo" in text  # Nothing downloaded without the person's yes.
     page.questions.answer(token, False, "")
-    assert not page.controller.looking_for_faces()
+    assert not page.controller.recognising()
 
 
 def found_faces(page):
@@ -1115,4 +1117,4 @@ def test_the_kind_of_tag_is_chosen_from_a_list_the_kinds_to_come_greyed(face_pag
     assert page.column.tagKind == "Personnes"
     items = page.column.tagKindMenu()
     assert [(i["text"], i["enabled"]) for i in items] == [
-        ("✓ Personnes", True), ("Objets  (bientôt)", False), ("Toutes les étiquettes  (bientôt)", False)]
+        ("✓ Personnes", True), ("Objets", True), ("Toutes les étiquettes  (bientôt)", False)]

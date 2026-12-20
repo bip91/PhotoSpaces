@@ -217,24 +217,6 @@ __all__ = ["CONTAINERS", "ContainerKind", "Entry", "SECTIONS", "Section", "colum
 
 # -- the column of the page « Étiquettes » (docs/05, A16; maquette Personnes) ----------------
 
-@dataclass(frozen=True)
-class TagKind:
-    """A kind of tag the tab « Étiquettes » shows: chosen in a list at the
-    top of its column (there may be many: recognisers, docs/05 A16)."""
-
-    key: str
-    label: str
-    ready: bool  # False: offered later, greyed with its reason.
-    tip: str = ""
-
-
-TAG_KINDS = (
-    TagKind("people", "Personnes", True, "Les visages trouvés et les personnes nommées"),
-    TagKind("objects", "Objets", False, "Bientôt : bateau, voiture… reconnus sur les photos"),
-    TagKind("all", "Toutes les étiquettes", False, "Bientôt : toutes les étiquettes déjà posées"),
-)
-
-
 TAG_SECTIONS = (
     Section("faces", "Visages"),
     Section("people", "Personnes", "Cochez des visages, puis « Nommer » : la personne vient ici."),

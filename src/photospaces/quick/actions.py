@@ -163,7 +163,7 @@ class Actions(QObject):
             can_save_search=page.search.canSave,
             can_undo=page.controller.undo_stack.canUndo(),
             trash_count=library.trash_count(),
-            faces=page.controller.faces_offered(),
+            faces=page.controller.offered("faces"),
             people=self._people() if page.shows_faces else (),
             current_person=(person.id, person.name) if person is not None and page.shows_faces else None,
             traits=traits.in_play(library, in_play, page.view.source),
