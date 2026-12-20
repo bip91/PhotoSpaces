@@ -157,6 +157,7 @@ Rectangle {
                     MenuPopup { id: placeMenu; menuWidth: 320 }
                 }
                 ActionTool { verb: page.actions.item("locate_proposed"); visible: page.shownKind === "places" && verb.shown }
+                ActionTool { verb: page.actions.item("map"); visible: page.shownKind === "places" && verb.shown }
                 ActionTool { verb: page.actions.item("unlocate"); visible: page.shownKind === "places" && verb.shown }
                 Tool {
                     id: eventTool

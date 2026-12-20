@@ -95,6 +95,13 @@ class PageHost:
     def show_folder(self, path: Path) -> None:
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.parent)))
 
+    def show_map(self, paths: Sequence[Path]) -> None:
+        page = self.page
+        if paths:
+            page.map.open(paths, "Photos cochées")
+        else:
+            page.map.open([e.path for e in page.view.source.photos_of(page.grid.elements)], page.view.label)
+
     def check_days(self, paths: Sequence[Path]) -> None:
         days = {e.day for e in map(self.page.library.get, paths) if e is not None}
         self.controller.check_all((e.path for e in self.page.grid.elements if e.day in days),

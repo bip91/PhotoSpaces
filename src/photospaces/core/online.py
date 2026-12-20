@@ -152,6 +152,23 @@ class OpenStreetMapMap(BrowserService):
                 f"#map=14/{latitude:.5f}/{longitude:.5f}")
 
 
+class OpenStreetMapTiles(OnlineService):
+    """The images of the map view (Qt Location's OpenStreetMap plugin draws them): asked
+    for the region looked at, kept in the application's cache."""
+
+    key = "osm-tiles"
+    name = "OpenStreetMap"
+    accepts = "map-tiles"
+    sends = ("Les images de la carte sont demandées pour la région que vous regardez : "
+             "aucune photo, aucun nom ne part.")
+    to = "OpenStreetMap (tile.openstreetmap.org)"
+    host = "https://tile.openstreetmap.org/"
+    attribution = "© les contributeurs d'OpenStreetMap"
+
+    def warning(self, text: str) -> str:
+        return f"La carte vient d'{self.to}. {self.sends}"
+
+
 class OnlineServices:
     """The person's services (built by the application, given to the page);
     ``enabled`` False: none at all (« Aucun service en ligne »)."""
@@ -170,4 +187,4 @@ class OnlineServices:
 
 def the_services(enabled: bool = True) -> OnlineServices:
     """Those the application offers to begin with."""
-    return OnlineServices([Nominatim(), Wikipedia(), OpenStreetMapMap()], enabled)
+    return OnlineServices([Nominatim(), Wikipedia(), OpenStreetMapMap(), OpenStreetMapTiles()], enabled)

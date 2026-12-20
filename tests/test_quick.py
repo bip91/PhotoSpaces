@@ -1527,3 +1527,26 @@ def test_a_person_line_says_her_birth_and_an_event_line_its_dates_and_people(pag
     page.menus.run(menu(f"event:{event}")["Dates…"]["id"])
     page.questions.answer(page.asked[-1][0], True, "")  # Empty: from its photos again.
     assert not lib.events.get(event).start
+
+
+def test_the_map_shows_the_checked_photos_by_place_warned_first(page):
+    """« Carte »: warned first (the map's images come from the network), then one point
+    per place; a click on a point shows its photos on « Photos », by « Lieu : … »."""
+    from photospaces.core.actions import Invocation
+    from photospaces.core.online import Candidate, OnlineServices, OpenStreetMapTiles
+    page.online.services = OnlineServices([OpenStreetMapTiles()])
+    lib = page.library
+    elements = lib.elements()
+    cancale = Candidate("Cancale", "Cancale", 48.68, -1.85, (("France", "country"), ("Cancale", "town")), {"osm": "1"})
+    lib.places.locate_found([e.id for e in elements[:2]], cancale)
+    page.selection.check_all([e.path for e in elements[:3]])
+    page.actions.run(Invocation("map", "", "Carte"))
+    assert page.asked[-1][1] == "warn" and not page.map.shown
+    page.questions.answer(page.asked[-1][0], True, "")
+    assert page.map.shown
+    assert [(p["name"], p["count"]) for p in page.map.points] == [("Cancale", 2)]
+    assert page.map.where == "1 lieu · 2 photos · 1 sans lieu connu"
+    assert page.map.points[0]["image"].startswith("image://thumb/")
+    page.map.choose(page.map.points[0]["place"])
+    assert not page.map.shown and page.currentTab == "photos"
+    assert {e.path for e in page.grid.elements} == {e.path for e in elements[:2]}

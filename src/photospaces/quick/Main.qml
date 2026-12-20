@@ -172,6 +172,12 @@ ApplicationWindow {
         onVisibleChanged: visible ? forceActiveFocus() : grid.forceActiveFocus()
     }
 
+    MapView {  // « Carte »: the same place over the page, in the page's charter.
+        anchors.fill: parent
+        z: 22
+        onVisibleChanged: visible ? forceActiveFocus() : grid.forceActiveFocus()
+    }
+
     // -- the slideshow: a window of its own, full screen --------------------------
     Slideshow { }
 
