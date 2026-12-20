@@ -387,6 +387,16 @@ class Recipe:
     def to_list(self) -> list[dict]:
         return [op.to_dict() for op in self.operations]
 
+    @property
+    def digest(self) -> str:
+        """Stable from run to run (not ``hash``): a thumbnail's cache key; "" if none."""
+        if not self.operations:
+            return ""
+        import hashlib
+        import json
+        text = json.dumps(self.to_list(), sort_keys=True, separators=(",", ":"))
+        return hashlib.sha1(text.encode("utf-8")).hexdigest()[:16]
+
     @classmethod
     def from_list(cls, data: Iterable[dict]) -> Recipe:
         # An operation this version does not know is skipped; they apply in ``ORDER``.
@@ -439,6 +449,42 @@ class EditStore:
             return Recipe()
         return Recipe.from_list(obj.attributes.get("recipe", []))
 
+    def _edited(self) -> dict[str, Recipe]:
+        """Every recipe, by element identity, as the displays ask at every tile:
+        read in one query the first time, then only the objects the journal
+        says were touched since (an edit, its undoing, a photo forgotten)."""
+        engine = self.library.engine
+        state = getattr(self, "_state", None)
+        if state is None:
+            seq = engine.event_seq()
+            recipes = {i: Recipe.from_list(v) for i, v in engine.having("Media", "recipe")}
+            state = self._state = [engine.changes, seq, recipes]
+        elif state[0] != engine.changes:
+            state[1], touched = engine.touched_since(state[1])
+            state[0] = engine.changes
+            for object_id in touched:
+                obj = engine.get(object_id)
+                recipe = Recipe.from_list(obj.attributes.get("recipe", [])) if obj is not None else Recipe()
+                if recipe:
+                    state[2][object_id] = recipe
+                else:
+                    state[2].pop(object_id, None)
+        return state[2]
+
+    def of(self, element) -> Recipe:
+        """An element's recipe, from memory (``_edited``)."""
+        return self._edited().get(element.id, Recipe()) if element.id is not None else Recipe()
+
+    def shown(self, path: Path) -> Recipe:
+        """By path, as the thumbnails' addresses ask (quick/providers.ThumbKeys)."""
+        element = self.library.get(path)
+        return self.of(element) if element is not None else Recipe()
+
+    def recipes(self) -> dict[str, Recipe]:
+        """Every recipe by element identity (read once for a whole view)."""
+        return self._edited()
+
+
     def __contains__(self, path: Path) -> bool:
         return bool(self.get(path))
 
@@ -480,3 +526,12 @@ def read_poc_edits(folder: Path) -> dict[Path, Recipe]:
         return {}
     recipes = {Path(p): Recipe.from_list(ops) for p, ops in data.get("edits", {}).items()}
     return {p: r for p, r in recipes.items() if r}
+
+
+def edited_proportions(element, recipe: Recipe) -> float | None:
+    """Width / height of the photo as edited (turned, straightened, cropped);
+    None if its size is not known yet."""
+    if not element.width or not element.height:
+        return None
+    w, h = recipe.output_size((element.width, element.height))
+    return w / h

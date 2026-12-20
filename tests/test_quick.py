@@ -1785,3 +1785,47 @@ def test_the_files_properties_are_what_the_file_says(page):
     headings = [r["value"] for r in rows if r["heading"]]
     assert headings == ["Fichier", "Prise de vue"]
     assert not any("c'est un élément" in r["value"] for r in rows)
+
+
+def test_the_grid_and_the_strip_show_a_photo_as_edited(page):
+    """A new recipe, a new thumbnail address (its digest): the grid's tile and
+    the big view's strip ask for the photo as edited."""
+    path = page.grid.elements[1].path
+    plain = page.keys.address(path)
+    assert plain.count("/") == 3  # « image://thumb/<n> »
+    page.open_large(path)
+    page.retouch.turn(1)
+    edited = page.keys.address(path)
+    assert edited.startswith(plain + "/")
+    tiles = [t for row in range(page.grid.rowCount()) for t in
+             (page.grid.data(page.grid.index(row), page.grid.TILES) or [])]
+    assert edited in [t["src"] for t in tiles]
+    from photospaces.quick.strip import IMAGE
+    strip = page.viewer.strip
+    assert edited in [strip.data(strip.index(i), IMAGE) for i in range(strip.rowCount())]
+    page.undo()
+    assert page.keys.address(path) == plain
+
+
+def test_a_tile_takes_the_proportions_of_its_photo_as_edited(page):
+    """Turned, a photo's tile turns too; the recipes followed by the journal
+    (an undo as well), as a full read finds them."""
+    from photospaces.core.edits import Recipe
+    grid, edits = page.grid, page.library.edits
+    element = grid.elements[1]
+    assert element.width and element.height  # Its size known: the tile follows the recipe.
+
+    def ratio():
+        tile = next(t for row in range(grid.rowCount()) for t in (grid.data(grid.index(row), grid.TILES) or [])
+                    if t["i"] == grid.index_of(element.path))
+        return tile["w"] / tile["h"]
+    before = ratio()
+    page.open_large(element.path)
+    page.retouch.turn(1)
+    assert abs(ratio() - 1 / before) < 0.1
+    page.undo()
+    assert abs(ratio() - before) < 0.05
+    page.retouch.turn(1)
+    fresh = {e.path: edits.get(e.path) for e in grid.elements}
+    assert {e.path: edits.of(e) for e in grid.elements} == fresh  # As a full read finds them.
+    assert sum(1 for r in fresh.values() if r) == 1

@@ -98,7 +98,7 @@ class Sheet(QObject):
     @Property(str, notify=changed)
     def image(self) -> str:
         element = self.element()
-        return f"image://thumb/{self.page.keys(element.path)}" if element is not None and self.shown else ""
+        return self.page.keys.address(element.path) if element is not None and self.shown else ""
 
     @Property(int, notify=changed)
     def others(self) -> int:

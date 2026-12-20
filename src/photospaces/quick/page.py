@@ -89,9 +89,11 @@ class MainPage(QObject):
         self.tag_kind = next((key for key, _, ready in self.tag_kinds if ready), self.tag_kinds[0][0])
         self._recognition = recognition
         self.keys = keys or ThumbKeys()
+        self.keys.recipe_of = library.edits.shown  # The thumbnails as edited.
         self.large_images = LargeImages(self.keys)
         self.grid = GridModel(lambda: self.selection, library.stars, self.keys, self)
         self.grid.picture = self._face_picture
+        self.grid.edited = library.edits.recipes  # A tile as its photo is edited.
         self.total = 0  # Elements of the view, before the query.
         self.big_view = None
         # Services the zones use.
@@ -139,7 +141,7 @@ class MainPage(QObject):
         c.content_changed.connect(self._content_changed)
         c.marks_changed.connect(self._marks_changed)
         c.analysed.connect(self._analysed)
-        c.edits_changed.connect(lambda: self._viewer.marks_changed())  # A new recipe, a new image.
+        c.edits_changed.connect(self._edits_changed)
         c.collections_changed.connect(self._collections_changed)
         c.people_changed.connect(self._people_changed)
         c.things_changed.connect(self._things_changed)
@@ -259,7 +261,7 @@ class MainPage(QObject):
     def _face_picture(self, member) -> str:
         """A member's picture: a face's extract, or (a camera) its photo's thumbnail."""
         if not hasattr(member, "region"):
-            return f"image://thumb/{self.keys(member.element.path)}"
+            return self.keys.address(member.element.path)
         x, y, w, h = member.region
         return f"image://face/{self.keys(member.element.path)}/{x:.4f},{y:.4f},{w:.4f},{h:.4f}"
 
@@ -448,6 +450,12 @@ class MainPage(QObject):
             paths = self._view_photos()
             if paths:
                 self._map.open(paths, self.view.label)  # Warned first.
+
+    def _edits_changed(self) -> None:
+        """A new recipe, a new image: in the big view, the strip and the grid's tiles."""
+        self._viewer.marks_changed()
+        self._viewer._strip.images_changed()
+        self.grid.edits_changed()
 
     def display_refused(self, kind: str) -> str:
         """Why a display cannot show now (greyed, its reason said); "" if it can."""

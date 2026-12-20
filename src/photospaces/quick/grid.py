@@ -27,7 +27,8 @@ from pathlib import Path
 from PySide6.QtCore import QAbstractListModel, QByteArray, QModelIndex, Qt, Signal, Slot
 
 from photospaces.core import previews
-from photospaces.core.displays import justify_rows, tile_proportions
+from photospaces.core.edits import edited_proportions
+from photospaces.core.displays import MAX_PROPORTIONS, MIN_PROPORTIONS, justify_rows, tile_proportions
 from photospaces.core.elements import Element
 from photospaces.core.attributes import Group, by_day
 from photospaces.ui.text import plural
@@ -105,6 +106,8 @@ class GridModel(QAbstractListModel):
         self.selection = selection  # () -> Selection
         self.stars = stars  # path -> 0 to 3
         self.thumb_key = thumb_key  # path -> int, for the thumbnails' provider
+        self.edited = None  # () -> the recipes by identity (given by the page: core/edits.EditStore.recipes).
+        self._recipes: dict = {}
         self.picture = None  # member -> image address, for what is not a photo (a face's extract)
         self.checks = True  # The checks reach the photos shown (not in the trash).
         self.grouping = by_day()  # How the view is cut into groups.
@@ -134,14 +137,30 @@ class GridModel(QAbstractListModel):
         self.elements = elements
         self._index = None  # Made when first asked (a path's hash costs; perf review).
         self.days, start = [], 0
+        self._recipes = self.edited() if self.edited is not None else {}  # Read once for the view.
         for group in (self.own_groups or self.grouping).groups(elements):
             n = len(group.elements)
-            self.days.append(Day(group, start, start + n, tuple(map(tile_proportions, group.elements))))
+            self.days.append(Day(group, start, start + n, tuple(map(self._proportions, group.elements))))
             start += n
         self.current = self._find(keep) if keep is not None else -1
         if self.current < 0:
             self.current = 0 if elements else -1
         self._layout()
+
+    def _proportions(self, element: Element) -> float:
+        """Its tile's: the photo as edited (``edited``, given by the page:
+        core/edits.EditStore.proportions), else as its file is."""
+        if self._recipes and element.element is element:
+            recipe = self._recipes.get(element.id)
+            edited = edited_proportions(element, recipe) if recipe is not None else None
+            if edited:
+                return min(MAX_PROPORTIONS, max(MIN_PROPORTIONS, edited))
+        return tile_proportions(element)
+
+    def edits_changed(self) -> None:
+        """A recipe changed: the tiles' proportions and images again (only the
+        days whose proportions changed are laid out again: ``_laid``)."""
+        self.set_elements(self.elements, self.element(self.current))
 
     def _find(self, element: Element) -> int:
         """Where ``element`` is now: the same object, found by identity in C
@@ -292,7 +311,7 @@ class GridModel(QAbstractListModel):
         e = self.elements[i]
         photo = e.element is e  # A photo, or a face (core/naming): its extract.
         image = previews.has_preview(e.element)
-        src = (f"image://thumb/{self.thumb_key(e.path)}" if photo else self.picture(e)) if image else ""
+        src = (self.thumb_key.address(e.path) if photo else self.picture(e)) if image else ""
         return {"i": i, "w": w, "h": h, "name": e.name, "image": image, "src": src,
                 "ext": e.extension.lstrip(".").upper() or "?",
                 "checked": e.key in self.selection(), "checkable": self.checks,

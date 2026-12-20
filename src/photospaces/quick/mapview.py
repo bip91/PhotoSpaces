@@ -138,7 +138,7 @@ class MapView(QObject):
         keys = self.page.keys
         return [{"place": p.place, "name": p.name, "latitude": p.latitude, "longitude": p.longitude,
                  "area": p.area, "count": len(p.elements), "checked": self._checked(p),
-                 "image": f"image://thumb/{keys(p.picture.path)}" if p.picture is not None else ""}
+                 "image": keys.address(p.picture.path) if p.picture is not None else ""}
                 for p in self._points.points]
 
     @Slot(int, int, bool, result="QVariantMap")
