@@ -136,11 +136,11 @@ class ObjectRecogniser(Recogniser):
     def proposed(self) -> dict[Path, list[tuple[str, float]]]:
         """The things proposed on each photo analysed, the likeliest first;
         read again when the analysis has found more."""
-        read = self.__dict__.get("_proposed")
+        read = self.__dict__.get("_proposed_read")
         if read is not None and read[0] == self.cache.changes:
             return read[1]
         found = self._proposed()
-        self.__dict__["_proposed"] = (self.cache.changes, found)
+        self.__dict__["_proposed_read"] = (self.cache.changes, found)
         return found
 
     def _proposed(self) -> dict[Path, list[tuple[str, float]]]:

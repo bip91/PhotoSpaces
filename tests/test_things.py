@@ -54,3 +54,12 @@ def test_renaming_a_thing_keeps_what_the_recogniser_calls_it(photos):
     thing = library.things.of("boat")
     library.things.rename(thing.id, "Voilier")
     assert library.things.of("boat").name == "Voilier"
+
+
+def test_the_proposals_are_read_again_when_the_analysis_finds_more(photos):
+    library, elements = library_with(photos)
+    recogniser = ObjectRecogniser(ObjectCache())
+    recogniser.cache.put([(elements[0], boat(recogniser, 0.7))])
+    assert len(recogniser.proposed()) == 1
+    recogniser.cache.put([(elements[1], boat(recogniser, 0.7))])
+    assert len(recogniser.proposed()) == 2
