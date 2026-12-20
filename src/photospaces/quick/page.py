@@ -12,9 +12,11 @@ Every change goes through the same ``Controller`` and its undo stack as
 
 from __future__ import annotations
 
+import sys
+
 from pathlib import Path
 
-from PySide6.QtCore import Property, QObject, QSettings, QUrl, Signal, Slot
+from PySide6.QtCore import Property, QObject, QSettings, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices
 
 from photospaces.core import (
@@ -61,7 +63,7 @@ class MainPage(QObject):
 
     def __init__(self, library: Library, keys: ThumbKeys | None = None,
                  settings: QSettings | None = None, parent=None, outputs: Path | None = None,
-                 recognition=None, online=None, map_cache: Path | None = None) -> None:
+                 recognition=None, online=None, map_cache: Path | None = None, sidecars=None) -> None:
         """``outputs``: where PDFs and Web pages are written (by default the
         application's « Sorties », never next to the photos); ``recognition``:
         the recognisers the application made (core/recognition; without it,
@@ -94,6 +96,13 @@ class MainPage(QObject):
         self.grid = GridModel(lambda: self.selection, library.stars, self.keys, self)
         self.grid.picture = self._face_picture
         self.grid.edited = library.edits.recipes  # A tile as its photo is edited.
+        # The recipes beside the photos (core/sidecar.SidecarWriter): written a
+        # moment after the last gesture, and when the application closes.
+        self.sidecars = sidecars
+        self._sidecar_timer = QTimer(self)
+        self._sidecar_timer.setSingleShot(True)
+        self._sidecar_timer.setInterval(2000)
+        self._sidecar_timer.timeout.connect(self.write_sidecars)
         self.total = 0  # Elements of the view, before the query.
         self.big_view = None
         # Services the zones use.
@@ -456,6 +465,8 @@ class MainPage(QObject):
         self._viewer.marks_changed()
         self._viewer._strip.images_changed()
         self.grid.edits_changed()
+        if self.sidecars is not None:
+            self._sidecar_timer.start()
 
     def display_refused(self, kind: str) -> str:
         """Why a display cannot show now (greyed, its reason said); "" if it can."""
@@ -634,7 +645,19 @@ class MainPage(QObject):
     def benchDone(self) -> None:
         self.benchFinished.emit()
 
+    def write_sidecars(self) -> None:
+        """The recipes changed since the last write, in their sidecars; what
+        could not be written is said once (the recipe stays in the universe)."""
+        if self.sidecars is None:
+            return
+        self._sidecar_timer.stop()
+        known = set(self.sidecars.failed)
+        self.sidecars.flush()
+        for path in set(self.sidecars.failed) - known:
+            print(f"XMP non écrit pour {path} : {self.sidecars.failed[path]}", file=sys.stderr)
+
     def stop(self) -> None:
+        self.write_sidecars()
         self._slideshow.timer.stop()
         self._outputs.stop()
         self._outputs.wait()

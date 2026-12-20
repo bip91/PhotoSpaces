@@ -150,3 +150,57 @@ def test_its_description_is_never_taken_for_ours():
     new = sidecar.merged(MERGED, {"recipe": RECIPE})
     for kept in (b'xmp:Rating="2"', b"darktable:xmp_version", b"<darktable:history>", "été".encode()):
         assert kept in new
+
+
+# -- step 2: beside the photos, a projection of the universe -------------------------------
+
+def test_a_sidecar_beside_its_photo_is_not_an_element(tmp_path):
+    from photospaces.core.scan import iter_files
+    for name in ("IMG_1.JPG", "IMG_1.JPG.xmp", "IMG_1.JPG.arp", "IMG_1_OK.JPG", "IMG_1_OK.JPG.out.arp",
+                 "IMG_2.CR2", "IMG_2.xmp", "IMG_3.jpg.out.pp3", "IMG_3.jpg", "seul.xmp", "seul.arp",
+                 "pano.pto", "notes.txt"):
+        (tmp_path / name).write_bytes(b"x")
+    assert sorted(p.name for p, _ in iter_files(tmp_path)) == [
+        "IMG_1.JPG", "IMG_1_OK.JPG", "IMG_2.CR2", "IMG_3.jpg", "notes.txt", "pano.pto", "seul.arp", "seul.xmp"]
+
+
+def test_the_recipes_are_written_beside_the_photos_undoing_too(photos):
+    """Each recipe in its photo's sidecar, after the journal: an undo writes
+    again; nothing but sidecars written, the photos never touched; where it
+    stopped is kept, a new start goes on from there."""
+    from conftest import snapshot_tree
+    from photospaces.core.edits import Orient, Recipe
+    from photospaces.core.library import Library
+    lib = Library()
+    lib.open_folder(photos)
+    before = snapshot_tree(photos)
+    sapin = photos.resolve() / "Noël" / "Sapin.jpg"
+    writer = sidecar.SidecarWriter(lib)
+    assert writer.flush() == 0
+    op = lib.edits.put({sapin: Recipe((Orient(1, False),))})
+    assert writer.flush() == 1
+    assert sidecar.read(sapin) == {"recipe": [{"op": "orient", "turns": 1, "mirror": False}]}
+    lib.set_stars([sapin], 2)  # Another change of the photo: nothing to write.
+    assert writer.flush() == 0
+    lib.engine.undo(op, lib.author)
+    assert writer.flush() == 1
+    assert not sidecar.sidecar_path(sapin).exists()  # Ours alone: gone with the recipe.
+    lib.edits.put({sapin: Recipe((Orient(2, False),))})
+    again = sidecar.SidecarWriter(lib)  # A new start: what was not written yet.
+    assert again.flush() == 1 and sidecar.read(sapin)["recipe"][0]["turns"] == 2
+    after = snapshot_tree(photos)
+    assert {k: v for k, v in after.items() if not k.endswith(".xmp")} == before
+
+
+def test_a_sidecar_it_cannot_change_is_left_and_said(photos):
+    from photospaces.core.edits import Orient, Recipe
+    from photospaces.core.library import Library
+    lib = Library()
+    lib.open_folder(photos)
+    sapin = photos.resolve() / "Noël" / "Sapin.jpg"
+    sidecar.sidecar_path(sapin).write_bytes(b"not xml")
+    writer = sidecar.SidecarWriter(lib)
+    lib.edits.put({sapin: Recipe((Orient(1, False),))})
+    assert writer.flush() == 0 and sapin in writer.failed
+    assert sidecar.sidecar_path(sapin).read_bytes() == b"not xml"
+    assert lib.edits.get(sapin)  # The recipe stays in the universe.

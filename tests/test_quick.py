@@ -1829,3 +1829,19 @@ def test_a_tile_takes_the_proportions_of_its_photo_as_edited(page):
     fresh = {e.path: edits.get(e.path) for e in grid.elements}
     assert {e.path: edits.of(e) for e in grid.elements} == fresh  # As a full read finds them.
     assert sum(1 for r in fresh.values() if r) == 1
+
+
+def test_the_page_writes_the_recipes_beside_the_photos_when_asked(page):
+    """With a SidecarWriter (« --xmp »): a moment after the last gesture, and
+    when the application closes; an undo written as well."""
+    from photospaces.core import sidecar
+    page.sidecars = sidecar.SidecarWriter(page.library)
+    path = page.grid.elements[0].path
+    page.open_large(path)
+    page.retouch.turn(1)
+    assert page._sidecar_timer.isActive()
+    page.write_sidecars()
+    assert sidecar.read(path)["recipe"][0]["op"] == "orient"
+    page.undo()
+    page.stop()  # Closing: written.
+    assert not sidecar.sidecar_path(path).exists()

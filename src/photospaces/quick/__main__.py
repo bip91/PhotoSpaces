@@ -128,12 +128,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--speed", type=int, default=2500, help="px/s while benching")
     parser.add_argument("--shot", type=Path, help="save a picture of the window and quit")
     parser.add_argument("--tab", choices=("photos", "tags"), default="photos", help="the tab shown first")
-    parser.add_argument("--display", choices=("grid", "large", "map"), default="grid",
+    parser.add_argument("--xmp", action="store_true",
+                        help="write the recipes in XMP sidecars beside the photos (with --apart only, "
+                             "on a copy of a folder, for now)")
+    parser.add_argument("--display", choices=("grid", "large", "map", "retouch"), default="grid",
                         help="open on this display of the page")
     parser.add_argument("--kind", choices=("people", "things", "places", "events", "data"), default="people",
                         help="the kind of tag the tab « Étiquettes » shows first")
     args = parser.parse_args(argv)
     apart = args.apart or bool(args.synthetic)
+    if args.xmp and not args.apart:
+        parser.error("--xmp : seulement avec --apart, sur une copie d'un dossier (règle de la phase de test)")
 
     os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "Basic")  # Our look, not the system's.
     # A QApplication, not a QGuiApplication: the viewer is still made of widgets.
@@ -202,6 +207,9 @@ def main(argv: list[str] | None = None) -> int:
     page = MainPage(library, keys, settings, outputs=cache.folder.parent / "quick-sorties" if apart else None,
                     recognition=recognition, online=the_services(),
                     map_cache=cache.folder.parent / ("quick-carte" if apart else "carte"))
+    if args.xmp:
+        from photospaces.core.sidecar import SidecarWriter
+        page.sidecars = SidecarWriter(library)
     if apart and not args.synthetic:
         for folder in args.folders:  # Read at once: the measurements start from a full grid.
             root = library.add_folder(folder.expanduser())

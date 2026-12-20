@@ -17,25 +17,52 @@ def _is_hidden(entry: os.DirEntry) -> bool:
     return entry.name.startswith(".")
 
 
+# What other programs keep beside a photo: XMP (darktable, digiKam, Lightroom…),
+# ART, RawTherapee, DxO, ON1.
+SIDECARS = (".xmp", ".arp", ".pp3", ".dop", ".on1")
+
+
+def accompanies(name: str, names: set[str]) -> bool:
+    """A sidecar beside its photo (``IMG_1.JPG.xmp``, darktable's; ``IMG_1.xmp``
+    beside an ``IMG_1.*``, Lightroom's; ``IMG_1_OK.JPG.out.arp``, the settings
+    ART made ``IMG_1_OK.JPG`` with): it goes with the photo, it is not an
+    element. ``names``: the folder's file names, lower case. A sidecar left
+    alone (its photo gone) is shown, as any other file."""
+    lower = name.lower()
+    base, dot, extension = lower.rpartition(".")
+    if not dot or f".{extension}" not in SIDECARS:
+        return False
+    if base in names or (base.endswith(".out") and base[:-4] in names):
+        return True
+    return any(other != lower and other.rpartition(".")[0] == base and not other.endswith(SIDECARS)
+               for other in names)
+
+
 def iter_files(root: Path) -> Iterator[tuple[Path, os.stat_result]]:
-    """Yield every visible file under ``root``; unreadable folders are skipped."""
+    """Yield every visible file under ``root``, but the sidecars that go with
+    a photo (``accompanies``); unreadable folders are skipped."""
     stack = [root]
     while stack:
         folder = stack.pop()
         try:
-            with os.scandir(folder) as entries:
-                for entry in entries:
-                    if _is_hidden(entry):
-                        continue
-                    try:
-                        if entry.is_dir(follow_symlinks=False):
-                            stack.append(Path(entry.path))
-                        elif entry.is_file(follow_symlinks=False):
-                            yield Path(entry.path), entry.stat(follow_symlinks=False)
-                    except OSError:
-                        continue
+            with os.scandir(folder) as scanned:
+                entries = [e for e in scanned if not _is_hidden(e)]
         except OSError:
             continue
+        names = None
+        for entry in entries:
+            try:
+                if entry.is_dir(follow_symlinks=False):
+                    stack.append(Path(entry.path))
+                elif entry.is_file(follow_symlinks=False):
+                    if entry.name.lower().endswith(SIDECARS):
+                        if names is None:
+                            names = {e.name.lower() for e in entries}
+                        if accompanies(entry.name, names):
+                            continue
+                    yield Path(entry.path), entry.stat(follow_symlinks=False)
+            except OSError:
+                continue
 
 
 def scan(root: Path, *, read_dates: bool = True) -> list[Element]:
