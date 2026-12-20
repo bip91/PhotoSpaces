@@ -17,13 +17,17 @@ No Qt.
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from itertools import groupby
 from typing import TYPE_CHECKING
 
 from .attributes import day_title
 from .collections import Change
 from .outings import outings
+from .people import REJECTED
+from .proposals import Proposal
 from .tags import TAGGED, Subject, TagKind
 from .views import BaseSource
 
@@ -32,6 +36,7 @@ if TYPE_CHECKING:
     from .library import Library
 
 LEVELS = ("country", "region", "county", "town")  # The base's levels; none: the person's own place.
+BY = "outings:1"  # What proposes a place: the outing a photo is in (and the version of its cutting).
 
 
 @dataclass(frozen=True)
@@ -49,6 +54,10 @@ class PlaceStore(TagKind):
     root_name = "Lieux"
     opens_by_click = True
     ready_alone = True  # Offered in the tab without a recogniser: the person locates.
+
+    def __init__(self, engine, author: str | None = None) -> None:
+        super().__init__(engine, author)
+        self._proposed: tuple = (None, {})
 
     def _subject(self, node_id: str, attributes: dict) -> Place:
         parent = self.engine.subjects[node_id].parent
@@ -122,6 +131,82 @@ class PlaceStore(TagKind):
                 self.engine.link(TAGGED, element, place_id, {"by": by} if by else None)
         return Change(place_id, op)
 
+    def locate_each(self, places: dict[str, list[str]], by: str | None = BY) -> Change:
+        """« C'est bien ici »: each photo at the place proposed to it (place →
+        its photos), what proposed it kept on the link. One operation."""
+        located = self.located()
+        wanted = {p: [e for e in es if located.get(e) != p] for p, es in places.items()}
+        wanted = {p: es for p, es in wanted.items() if es}
+        if not wanted:
+            return Change("", None)
+        names = ", ".join(self.get(p).name for p in wanted if self.get(p))
+        with self.engine.operation(f"Localiser : {names}", self.author) as op:
+            for place_id, elements in wanted.items():
+                for element in elements:
+                    if element in located:
+                        for link in self.engine.links(TAGGED, source=element, target=located[element]):
+                            self.engine.unlink(link.id)
+                    self.engine.link(TAGGED, element, place_id, {"by": by} if by else None)
+        return Change(next(iter(wanted)), op)
+
+    def rejected(self) -> dict[str, set[str]]:
+        """« Pas ici »: the places said not to be a photo's (element → places)."""
+        root = self.root()
+        if root is None:
+            return {}
+        nodes, found = self.engine.descendants(root), {}
+        for link in self.engine.links(REJECTED):
+            if link.target in nodes:
+                found.setdefault(link.source, set()).add(link.target)
+        return found
+
+    def proposals(self, library: Library) -> dict[str, Proposal]:
+        """By element not located: the place most of its outing's located
+        photos are at, unless said not to be there; its score, their share.
+        Kept until the universe, the files or their dates change."""
+        state = (self.engine.changes, len(library), library.dates_read, id(library))
+        if self._proposed[0] == state:
+            return self._proposed[1]
+        located, rejected, found = self.located(), self.rejected(), {}
+        if located:
+            photos = [e for e in library.elements() if e.kind.value in ("photo", "video")]
+            titles: dict[str, str] = {}
+            for outing in outings(photos, library.cameras.offsets()):
+                counts = Counter(located[e.id] for e in outing.elements if e.id in located)
+                if not counts:
+                    continue
+                total = sum(counts.values())
+                for e in outing.elements:
+                    if e.id in located:
+                        continue
+                    place, n = next(((p, n) for p, n in counts.most_common()
+                                     if p not in rejected.get(e.id, ())), (None, 0))
+                    if place is not None:
+                        title = titles.setdefault(place, self.title(place))
+                        found[e.id] = Proposal(e, place, title, round(n / total, 3), BY)
+        self._proposed = (state, found)
+        return found
+
+    def not_here(self, elements: Iterable[str], place_id: str | None = None,
+                 proposed: dict | None = None) -> Change:
+        """« Pas ici »: a photo located is no longer said to be there; a photo
+        only proposed (at ``place_id``, else its proposal's) is said not to
+        be, and is not proposed there again. One operation."""
+        located, wanted = self.located(), list(dict.fromkeys(elements))
+        unlink = [link.id for e in wanted if e in located
+                  for link in self.engine.links(TAGGED, source=e, target=located[e])]
+        proposed = self._proposed[1] if proposed is None else proposed
+        refuse = [(e, place_id or proposed[e].subject) for e in wanted
+                  if e not in located and (place_id or e in proposed)]
+        if not unlink and not refuse:
+            return Change("", None)
+        with self.engine.operation("Pas ici", self.author) as op:
+            for link in unlink:
+                self.engine.unlink(link)
+            for element, place in refuse:
+                self.engine.link(REJECTED, element, place)
+        return Change("", op)
+
     def unlocate(self, elements: Iterable[str]) -> Change:
         """« Pas ici »: where these photos were taken is no longer said."""
         located, wanted = self.located(), set(elements)
@@ -149,12 +234,15 @@ def outing_title(outing) -> str:
 class PlacesSource(BaseSource):
     """Photos, as the tab « Étiquettes » shows them for places: ``place``
     None, those not located yet (« À localiser »); a place, its photos and
-    those of every place in it. By outing, the latest first."""
+    those of every place in it, then those proposed there (« Peut-être »).
+    By outing, the latest first."""
 
     place: str | None = None
     label: str = "À localiser"
     container = "Subject"
     keeps_order = True
+    # What ``elements`` worked out, for ``groups`` (the grid asks one, then the other).
+    memo: dict = field(default_factory=dict, compare=False, repr=False)
 
     @property
     def key(self) -> str:
@@ -171,36 +259,48 @@ class PlacesSource(BaseSource):
     def as_rule(self, library: Library, query) -> None:
         return None
 
-    def _photos(self, library: Library) -> list:
-        places = library.places
-        if self.place:
-            return library.elements_of(places.tagged_below(self.place))
-        located = places.located()
+    def unlocated(self, library: Library) -> list:
+        located = library.places.located()
         return [e for e in library.elements() if e.kind.value in ("photo", "video") and e.id not in located]
 
     def elements(self, library: Library) -> list:
-        photos = self._photos(library)
-        found = [e for o in reversed(outings(photos, library.cameras.offsets())) for e in o.elements]
-        dated = {e.path for e in found}
-        return found + [e for e in library.in_date_order(photos) if e.path not in dated]
+        places, offsets = library.places, library.cameras.offsets()
+        proposed = places.proposals(library)
+        if self.place:
+            here = places.below(self.place)
+            said = library.elements_of(places.tagged_below(self.place))
+            maybe = [p.element for p in proposed.values() if p.subject in here]
+        else:
+            said, maybe = self.unlocated(library), []
+        found, by_outing = [], {}
+        for photos in (said, maybe):
+            cut = outings(photos, offsets)
+            ordered = [e for o in reversed(cut) for e in o.elements]
+            by_outing.update((e.path, o) for o in cut for e in o.elements)
+            found += ordered + [e for e in photos if e.taken_at is None]
+        self.memo.clear()
+        self.memo.update(outings=by_outing,
+                         maybe={e.path for e in maybe},
+                         proposed={p.element.path: p for p in proposed.values()} if not self.place else {})
+        return found
 
     def groups(self, members: list) -> list[Group]:
-        """By outing; the photos without a capture date last, together."""
+        """By outing (« Peut-être » for those proposed here, or the place
+        proposed to an outing to locate); without a capture date last."""
         from .attributes import Group
-        index = {}
-        for o in outings(members):
-            for e in o.elements:
-                index[e.path] = o
-        found, run, current = [], [], object()
-        for e in members + [None]:
-            outing = index.get(e.path) if e is not None else None
-            if run and (e is None or outing is not current):
-                title = outing_title(current) if current is not None else "Sans date de prise de vue"
-                found.append(Group(title, list(run), lambda v: (None, v)))
-                run = []
-            if e is not None:
-                run.append(e)
-                current = outing
+        by_outing, maybe = self.memo.get("outings", {}), self.memo.get("maybe", set())
+        proposed = self.memo.get("proposed", {})
+        def say(value):  # Its title, made when shown (a view of 50 000 photos has thousands of outings).
+            outing, is_maybe, run = value
+            title = outing_title(outing) if outing is not None else "Sans date de prise de vue"
+            if is_maybe:
+                return None, f"Peut-être · {title}"
+            said = Counter(proposed[e.path].name for e in run if e.path in proposed) if proposed else None
+            return None, f"Peut-être : {said.most_common(1)[0][0]} · {title}" if said else title
+        found = []
+        for (outing, is_maybe), run in groupby(members, key=lambda e: (by_outing.get(e.path), e.path in maybe)):
+            run = list(run)
+            found.append(Group((outing, is_maybe, run), run, say))
         return found
 
 
@@ -223,7 +323,7 @@ def places_column(library: Library) -> list:
     roots = sorted((entry(p) for p in places.children(None) if counted.get(p.id)),
                    key=lambda e: (-e.count, e.sort))
     unlocated = PlacesSource(None, "À localiser")
-    top = [Entry("places:unlocated", "À localiser", unlocated, len(unlocated._photos(library)), icon="place",
+    top = [Entry("places:unlocated", "À localiser", unlocated, len(unlocated.unlocated(library)), icon="place",
                  tooltip="Les photos dont on n'a pas encore dit où elles ont été prises, par sortie")]
     return [(Section("places-top", ""), top),
             (Section("places", "Lieux", "Cochez des photos, puis « Localiser… » : le lieu vient ici."), roots)]

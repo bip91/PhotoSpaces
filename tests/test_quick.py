@@ -1258,3 +1258,36 @@ def test_places_are_said_by_outing_and_found_by_their_branch(page):
     assert len(page.grid.elements) == 1
     page.controller.undo_stack.undo()
     assert lib.places.find("Cancale") is None and len(page.grid.elements) == 0
+
+
+def test_a_located_photo_proposes_its_place_to_its_outing(page):
+    """A photo located proposes its place to the rest of its outing (core/places.proposals)."""
+    from photospaces.core.actions import Invocation
+    lib = page.library
+    page.set_tag_kind("places")
+    page.setTab("tags")
+    summer = page.grid.days[1]
+    first = page.grid.elements[summer.first].path
+    page.selection.check_all([first])
+    page.actions.run(Invocation("locate_new", "Cancale", "Localiser : « Cancale »"))
+    cancale = lib.places.find("Cancale").id
+    assert [d.title.split(" · ")[0] for d in page.grid.days] == ["Mardi 24 décembre 2019, 10 h 00 – 11 h 00",
+                                                                "Peut-être : Cancale"]
+    proposed = lib.places.proposals(lib)
+    assert len(proposed) == 5 and {p.subject for p in proposed.values()} == {cancale}
+    assert {p.by for p in proposed.values()} == {"outings:1"}
+    maybe = page.grid.days[1]
+    paths = [e.path for e in page.grid.elements[maybe.first:maybe.last]]
+    page.selection.check_all(paths[:2])
+    page.actions.run(Invocation("locate_proposed", "", "C'est bien ici"))
+    links = lib.engine.links("tagged", target=cancale)
+    assert len(links) == 3 and sorted(str(l.attributes.get("by")) for l in links) == ["None", "outings:1", "outings:1"]
+    assert page.checks.count == 0  # Gone from « À localiser ».
+    page.selection.check_all([paths[2]])
+    page.actions.run(Invocation("unlocate", "", "Pas ici"))  # Refused: never proposed there again.
+    assert len(lib.places.proposals(lib)) == 2
+    page.column.choose(f"place:{cancale}")
+    # Said at 10, 11, 12 h; proposed at 14, 15 h (13 h refused: not shown, the gap cuts the outing).
+    assert [d.title.split(" · ")[0] for d in page.grid.days] == ["Lundi 1 juillet 2019, 10 h 00 – 12 h 00",
+                                                                "Peut-être"]
+    assert len(page.grid.elements) == 5  # Three said, two proposed.

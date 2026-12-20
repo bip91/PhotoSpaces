@@ -123,6 +123,7 @@ class Library:
         self._elements = _Elements()
         self._trashes: dict[Path, Trash] = {}
         self._pending_dates: set[Path] = set()
+        self.dates_read = 0  # Batches of dates read so far: what is worked out from the dates is kept until the next.
         # The object engine (docs/05), taking over step by step (migration
         # plan). Without one, a universe in memory: one code path everywhere.
         self.engine = engine if engine is not None else memory_universe()
@@ -368,6 +369,7 @@ class Library:
             self._elements[path] = element
             updated.append(element)
             recorded.append((path, taken_at, width, height, camera))
+        self.dates_read += 1
         if self.index is not None and recorded:
             self.index.set_dates(recorded)
         return updated
