@@ -33,7 +33,7 @@ from photospaces.ui.gcguard import MainThreadGarbageCollector  # noqa: E402
 
 from .display import DEFAULT_FONT_SIZE  # noqa: E402
 from .page import MainPage  # noqa: E402
-from .providers import Icons, Thumbnails, ThumbKeys  # noqa: E402
+from .providers import FaceImages, Icons, Thumbnails, ThumbKeys  # noqa: E402
 
 HERE = Path(__file__).parent
 
@@ -45,6 +45,7 @@ def load(page: MainPage, keys: ThumbKeys, cache: ThumbnailCache, synthetic: bool
     engine.addImageProvider("icon", Icons())
     page.large_images.synthetic = synthetic
     engine.addImageProvider("large", page.large_images)
+    engine.addImageProvider("face", FaceImages(keys))
     context = engine.rootContext()
     context.setContextProperty("page", page)
     context.setContextProperty("colours", {
@@ -175,8 +176,13 @@ def main(argv: list[str] | None = None) -> int:
         library = Library(index=index, engine=engine_, poc_data=data_dir)
 
     keys = ThumbKeys()
+    # The faces found: a cache, apart beside the separate index; none for photos that do not exist.
+    from photospaces.core.faces import FaceCache, models_dir
+    faces = None if args.synthetic else FaceCache(
+        cache.folder.parent / ("quick-faces.sqlite" if apart else "faces.sqlite"))
     # Apart or synthetic: PDFs and Web pages beside the separate index, not in the real « Sorties ».
-    page = MainPage(library, keys, settings, outputs=cache.folder.parent / "quick-sorties" if apart else None)
+    page = MainPage(library, keys, settings, outputs=cache.folder.parent / "quick-sorties" if apart else None,
+                    faces=faces, models=models_dir(cache.folder.parent))
     if apart and not args.synthetic:
         for folder in args.folders:  # Read at once: the measurements start from a full grid.
             root = library.add_folder(folder.expanduser())

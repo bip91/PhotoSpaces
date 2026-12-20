@@ -132,3 +132,60 @@ class Icons(QQuickImageProvider):
             size.setWidth(side)
             size.setHeight(side)
         return pixmap
+
+
+FACE_SIDE = 160  # A face's picture, when its frame does not say.
+FACE_MARGIN = 1.7  # The face and some of the head and hair around it.
+
+
+def face_picture(path: Path, region: tuple[float, float, float, float], side: int):
+    """A square around a face (``region`` in parts of the upright photo),
+    ``side`` pixels: a Pillow image, or None if the photo cannot be read.
+    The photo is read only as large as the face needs (``draft``)."""
+    from PIL import Image, ImageOps
+
+    from photospaces.core.imaging import ensure_heif_support
+    x, y, w, h = region
+    ensure_heif_support()
+    try:
+        with Image.open(path) as image:
+            need = side / max(min(w, h) * FACE_MARGIN, 0.01)
+            image.draft("RGB", (int(need), int(need)))
+            upright = ImageOps.exif_transpose(image).convert("RGB")
+    except Exception:
+        return None
+    width, height = upright.size
+    span = min(max(w * width, h * height) * FACE_MARGIN, width, height)
+    left = min(max((x + w / 2) * width - span / 2, 0), width - span)
+    top = min(max((y + h / 2) * height - span / 2, 0), height - span)
+    return upright.resize((side, side), Image.Resampling.LANCZOS, box=(left, top, left + span, top + span))
+
+
+class FaceImages(QQuickImageProvider):
+    """A face, cut from its photo: « image://face/<n>/<x>,<y>,<w>,<h> »
+    (``n`` the file's number, ThumbKeys; the region in the address, so
+    nothing is read from the cache of faces in Qt's loading threads)."""
+
+    def __init__(self, keys: ThumbKeys) -> None:
+        super().__init__(QQuickImageProvider.ImageType.Image,
+                         QQuickImageProvider.Flag.ForceAsynchronousImageLoading)
+        self.keys = keys
+
+    def requestImage(self, id_, size, requested):
+        try:
+            n, region = id_.split("/")[:2]
+            path = self.keys.paths[int(n)]
+            region = tuple(float(v) for v in region.split(","))
+        except (ValueError, IndexError):
+            return QImage()
+        side = max(requested.width(), requested.height()) if requested is not None else 0
+        picture = face_picture(path, region, side if side > 0 else FACE_SIDE)
+        if picture is None:
+            image = QImage()
+        else:
+            image = QImage(picture.tobytes(), picture.width, picture.height, 3 * picture.width,
+                           QImage.Format.Format_RGB888).copy()
+        if size is not None:
+            size.setWidth(image.width())
+            size.setHeight(image.height())
+        return image

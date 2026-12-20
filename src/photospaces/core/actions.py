@@ -43,6 +43,7 @@ class ActionContext:
     can_save_search: bool = False
     can_undo: bool = False
     trash_count: int = 0
+    faces: bool = False  # Faces can be looked for (the models, OpenCV).
     # The traits of the objects in play (traits.in_play); None: all of them.
     traits: frozenset[str] | None = None
 
@@ -113,6 +114,8 @@ class Host(Protocol):
     def show_info(self, path: Path) -> None: ...
     def show_checked(self) -> None: ...
     def save_search(self) -> None: ...
+    def find_faces(self) -> None: ...  # Look for faces (asks first for the models).
+    def name_faces(self) -> None: ...  # The card of the faces to name.
     def choose_folder(self) -> None: ...
     def change_font_size(self, step: int) -> None: ...
     def undo(self) -> None: ...
@@ -263,6 +266,17 @@ ACTIONS: list[ActionSpec] = [
                ("regle", "garder", "memoriser", "sauver"), needs_checked=False,
                available=lambda c: c.can_save_search, trait="Collecting",
                run=lambda h, t, a: h.save_search()),
+    # Faces (lot 4): looked for on demand, named on a card (quick/faces.py).
+    ActionSpec("find_faces", "Reconnaître les visages…", "Ranger",
+               ("visage", "visages", "personne", "personnes", "reconnaissance", "qui", "nommer"),
+               needs_checked=False, available=lambda c: c.faces, remembered=False,
+               run=lambda h, t, a: h.find_faces(),
+               tip="Chercher les visages sur toutes les photos, pour nommer les personnes"),
+    ActionSpec("name_faces", "Nommer les visages…", "Ranger",
+               ("visage", "visages", "personne", "personnes", "qui", "nommer", "identifier"),
+               needs_checked=False, available=lambda c: c.faces, remembered=False,
+               run=lambda h, t, a: h.name_faces(),
+               tip="Les visages trouvés, par groupes qui se ressemblent : dites qui c'est"),
     ActionSpec("check_all", "Tout cocher", "Cocher", ("selectionner", "tout"), needs_checked=False,
                trait="Checkable",
                run=lambda h, t, a: h.check_all(),

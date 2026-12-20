@@ -979,3 +979,80 @@ def test_a_page_of_the_book_is_laid_out_on_its_own_and_its_photos_moved(page):
     book.close()
     book.open(paths, None, "Été", album.id)
     assert book.pages[1]["own"]
+
+
+# -- faces to name (quick/faces.py) -----------------------------------------------------
+
+@pytest.fixture
+def face_page(app, root, tmp_path):
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("cv2")
+    from photospaces.core.faces import MODELS, Face, FaceCache
+    library = Library()
+    library.open_folder(root)
+    models = tmp_path / "models"
+    cache = FaceCache()
+    page = MainPage(library, settings=QSettings(str(tmp_path / "s.ini"), QSettings.Format.IniFormat),
+                    outputs=tmp_path / "Sorties", faces=cache, models=models)
+    page.asked = []
+    page.questions.ask.connect(lambda *args: page.asked.append(args))
+
+    def faces_of(seed, n):  # n faces of one person.
+        rng = np.random.default_rng(seed)
+        centre = rng.normal(size=128)
+        vectors = [centre / np.linalg.norm(centre) + rng.normal(size=128) * 0.01 for _ in range(n)]
+        return [Face((0.3, 0.2, 0.2, 0.25), 0.9, (v / np.linalg.norm(v)).astype(np.float32).tobytes())
+                for v in vectors]
+    page.fill_models = lambda: [(models.mkdir(exist_ok=True), (models / m.file).write_bytes(b"x"))
+                                for m in MODELS]
+    page.faces_of = faces_of
+    yield page
+    page.stop()
+
+
+def test_faces_are_looked_for_only_after_the_download_is_accepted(face_page):
+    page = face_page
+    line = next(l for l in page.column.lines if l["key"] == "faces:start")
+    assert line["label"] == "Reconnaître les visages…"
+    page.column.choose("faces:start")
+    token, kind, title, text = page.asked[-1][:4]
+    assert kind == "confirm" and "Mo" in text  # Nothing downloaded without the person's yes.
+    page.questions.answer(token, False, "")
+    assert not page.controller.looking_for_faces()
+
+
+def test_faces_found_are_named_on_the_card_a_group_at_a_time(face_page):
+    page, lib = face_page, face_page.library
+    page.fill_models()
+    vacances = sorted((e for e in lib.elements() if e.path.parent.name == "Vacances"), key=lambda e: e.name)
+    noel = sorted((e for e in lib.elements() if e.path.parent.name == "Noël"), key=lambda e: e.name)
+    mamie, paul = page.faces_of(1, 4), page.faces_of(2, 2)
+    page.controller.faces.put([(e, [f]) for e, f in zip(vacances, mamie)]
+                              + [(e, [f]) for e, f in zip(noel, paul)])
+    page.faces.recount()
+    page.column.rebuild()
+    line = next(l for l in page.column.lines if l["key"] == "faces:name")
+    assert line["count"] == "6"
+    page.column.choose("faces:name")
+    card = page.faces
+    assert card.shown and card.where == "Groupe 1 sur 2" and len(card.faces) == 4
+    assert card.faces[0]["src"].startswith("image://face/") and card.suggestion == ""
+    card.putAside(3)  # Not this person.
+    assert len(card.faces) == 3
+    card.name("Mamie")
+    assert [p.name for p in lib.people] == ["Mamie"] and len(lib.people.tags(lib.people.find("Mamie").id)) == 3
+    assert card.where == "Groupe 1 sur 1" and len(card.faces) == 2 and card.people == ["Mamie"]
+    card.later()
+    assert card.finished and card.canGoBack
+    card.close()
+    page.controller.undo_stack.undo()  # The naming, in one step.
+    assert list(lib.people) == []
+    card.open()
+    assert card.where == "Groupe 1 sur 2"  # The face put aside stays aside until next time.
+    assert sum(len(g.faces) for g in card._groups) == 5
+
+
+def test_the_face_picture_is_a_square_around_the_face(root):
+    from photospaces.quick.providers import face_picture
+    picture = face_picture(root / "Vacances" / "v0.jpg", (0.4, 0.4, 0.1, 0.1), 64)
+    assert picture.size == (64, 64)

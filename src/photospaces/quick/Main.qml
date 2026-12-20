@@ -75,6 +75,13 @@ ApplicationWindow {
                     Layout.preferredWidth: 48
                     horizontalAlignment: Text.AlignRight
                 }
+                Btn {  // A long look (the faces): what is found stays, the rest another time.
+                    visible: page.progress.stoppable
+                    small: true
+                    text: "Arrêter"
+                    tip: "Ce qui est déjà trouvé est gardé ; « Reconnaître les visages » reprendra plus tard"
+                    onClicked: page.stopWork()
+                }
             }
         }
 
@@ -162,6 +169,11 @@ ApplicationWindow {
         anchors.fill: parent
         z: 20
         onVisibleChanged: visible ? forceActiveFocus() : grid.forceActiveFocus()
+    }
+    FacesCard {  // « Visages à nommer »: the same dark card, a group at a time.
+        anchors.fill: parent
+        z: 22
+        onVisibleChanged: if (!visible) grid.forceActiveFocus()
     }
     Book {  // « Livre »: the same dark card, pages side by side.
         anchors.fill: parent

@@ -102,3 +102,21 @@ def test_naming_faces_makes_a_person_and_links_the_photos(photos):
 def test_overlap():
     assert overlap((0, 0, 1, 1), (0, 0, 1, 1)) == 1
     assert overlap((0, 0, 0.5, 0.5), (0.5, 0.5, 0.5, 0.5)) == 0
+
+
+def test_faces_to_name_leave_out_those_named_and_propose_who_they_look_like(photos):
+    from photospaces.core.naming import tags, to_name
+    library = Library()
+    library.open_folder(photos)
+    elements = sorted(library.elements(), key=lambda e: e.name)[:6]
+    mamie = person(7, 6, spread=0.1)
+    found = [(e.path, 0, f) for e, f in zip(elements, mamie)]
+    first = to_name(found, library)
+    assert len(first) == 1 and len(first[0].faces) == 6 and first[0].suggestion is None
+    named = library.people.name("Mamie", tags(first[0].faces[:3], library))
+    left = to_name(found, library)  # Three named, three to name: they look like Mamie.
+    assert [len(g.faces) for g in left] == [3]
+    assert left[0].suggestion == library.people.get(named.id)
+    aside = to_name(found, library, put_aside=frozenset({left[0].faces[0].key}))
+    assert sum(len(g.faces) for g in aside) == 2
+    assert to_name([(photos / "absent.jpg", 0, mamie[0])], library) == []  # Not in the library.

@@ -11,8 +11,10 @@ PROGRESS_DELAY_MS = 300
 class Progress(QObject):
     changed = Signal()
 
-    def __init__(self, parent=None) -> None:
+    def __init__(self, parent=None, stoppable=lambda: False) -> None:
+        """``stoppable``: whether what is going on can be stopped (« Arrêter »)."""
         super().__init__(parent)
+        self._stoppable = stoppable
         self._state = ("", 0, 0)
         self._shown = False
         self._timer = QTimer(self, singleShot=True, interval=PROGRESS_DELAY_MS)
@@ -34,6 +36,10 @@ class Progress(QObject):
     @Property(bool, notify=changed)
     def shown(self) -> bool:
         return self._shown
+
+    @Property(bool, notify=changed)
+    def stoppable(self) -> bool:
+        return self._stoppable()
 
     @Property(str, notify=changed)
     def text(self) -> str:

@@ -159,6 +159,7 @@ class Actions(QObject):
             can_save_search=page.search.canSave,
             can_undo=page.controller.undo_stack.canUndo(),
             trash_count=library.trash_count(),
+            faces=page.controller.faces_offered(),
             traits=traits.in_play(library, in_play, page.view.source),
         )
         return ActionSuggester(context, self.history)

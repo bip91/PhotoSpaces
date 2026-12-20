@@ -50,13 +50,18 @@ class Column(QObject):
 
         for section, section_entries in column(self.page.library):
             target = end if section.key == "end" else lines
-            if section.label and (section_entries or section.empty_hint):
+            faces = self.page.faces.line() if section.key == "people" else None
+            if section.label and (section_entries or section.empty_hint or faces):
                 target.append(_line("section", section.label))
                 if not section_entries and section.empty_hint:
                     hint = section.empty_hint.replace("« ", "« ").replace(" »", " »")
                     target.append(_line("hint", hint, tooltip=section.hint_tooltip))
             for entry in section_entries:
                 add(target, entry, 0)
+            if faces:  # Not a container: what the analysis found (quick/faces.py).
+                target.append(_line("entry", faces["label"], key=faces["key"], icon="faces",
+                                    count=number(faces["count"]) if faces["count"] is not None else "",
+                                    tooltip=faces["tooltip"], emphasis=bool(faces["count"])))
         self._lines, self._end, self.entries = lines, end, entries
         self.changed.emit()
 
@@ -101,6 +106,9 @@ class Column(QObject):
 
     @Slot(str)
     def choose(self, key: str) -> None:
+        if key.startswith("faces:"):
+            self.page.faces.choose(key)
+            return
         entry = self.entries.get(key)
         if entry is not None:
             self.page.set_view(View(entry.source))

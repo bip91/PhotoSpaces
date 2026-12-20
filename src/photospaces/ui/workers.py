@@ -140,10 +140,11 @@ class ComputeJob(QRunnable):
     in a worker thread; the results go back by batches, applied on the
     main thread."""
 
-    def __init__(self, compute, paths: list[Path]) -> None:
+    def __init__(self, compute, paths: list[Path], batch: int = COMPUTE_BATCH) -> None:
         super().__init__()
         self.compute = compute
         self.paths = paths
+        self.size = batch  # Results per batch: fewer when each is long to work out.
         self.cancelled = False
         self.signals = _ComputeSignals()
 
@@ -153,9 +154,51 @@ class ComputeJob(QRunnable):
             if self.cancelled:
                 break
             batch.append((path, self.compute(path)))
-            if len(batch) >= COMPUTE_BATCH:
+            if len(batch) >= self.size:
                 self.signals.batch.emit(batch)
                 batch = []
         if batch:
             self.signals.batch.emit(batch)
         self.signals.finished.emit()
+
+
+class LazyFinder:
+    """A face finder (core/faces.FaceFinder) made in the worker thread at its
+    first photo: OpenCV's objects stay in the thread that made them. One per
+    job."""
+
+    def __init__(self, models: Path) -> None:
+        self.models = models
+        self._finder = None
+
+    def __call__(self, path: Path):
+        if self._finder is None:
+            from photospaces.core.faces import FaceFinder
+            self._finder = FaceFinder(self.models)
+        try:
+            return self._finder.find(path)
+        except Exception:  # A file the models cannot read: looked at as unreadable.
+            return None
+
+
+class _FetchSignals(QObject):
+    progress = Signal(int, int)
+    finished = Signal(str)  # "" when done, else what went wrong.
+
+
+class FetchJob(QRunnable):
+    """Download the face models (core/faces.fetch_models) in a worker thread."""
+
+    def __init__(self, folder: Path) -> None:
+        super().__init__()
+        self.folder = folder
+        self.signals = _FetchSignals()
+
+    def run(self) -> None:
+        from photospaces.core.faces import fetch_models
+        try:
+            fetch_models(self.folder, progress=self.signals.progress.emit)
+        except Exception as error:  # Network, disk: said to the person, nothing left behind.
+            self.signals.finished.emit(str(error) or type(error).__name__)
+            return
+        self.signals.finished.emit("")
