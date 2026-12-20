@@ -436,6 +436,33 @@ class Engine:
             return None
         return Obj(object_id, row[0], row[1], json.loads(row[2]), row[3])
 
+    def having(self, type_name: str, name: str) -> list[tuple[str, object]]:
+        """Objects of a type (or a subtype) whose attribute ``name`` is set and
+        not empty, with its value: one query (a field not indexed)."""
+        types = self.schema.subtypes(type_name)
+        rows = self.db.execute(
+            f"SELECT lower(hex(id)), json_extract(attributes, '$.' || ?) FROM object "
+            f"WHERE type IN ({','.join('?' * len(types))}) "
+            f"AND json_extract(attributes, '$.' || ?) IS NOT NULL", (name, *types, name)).fetchall()
+        return [(i, json.loads(v) if isinstance(v, str) and v[:1] in "[{" else v) for i, v in rows
+                if v not in ("[]", "{}", "", None)]
+
+    def event_seq(self) -> int:
+        """Where the journal stands: ``touched_since`` from here."""
+        return self.db.execute("SELECT coalesce(max(seq), 0) FROM event").fetchone()[0]
+
+    def touched_since(self, seq: int) -> tuple[int, set[str]]:
+        """The objects created, changed or deleted after the journal's ``seq``
+        (undoing too: it is written there), and where the journal stands now."""
+        rows = self.db.execute(
+            "SELECT lower(hex(o.id)) FROM event e LEFT JOIN object o ON o.n = e.target "
+            "WHERE e.seq > ? AND e.kind IN ('create', 'update', 'delete', 'move')", (seq,)).fetchall()
+        touched = {i for (i,) in rows if i}
+        deleted = self.db.execute(
+            "SELECT json_extract(before, '$.id') FROM event WHERE seq > ? AND kind = 'delete'", (seq,)).fetchall()
+        touched |= {i for (i,) in deleted if i}
+        return self.event_seq(), touched
+
     def links(self, nature: str, source: str | None = None, target: str | None = None) -> list[Link]:
         sql = ("SELECT l.n, l.nature, lower(hex(s.id)), lower(hex(t.id)), l.attributes FROM link l "
                "JOIN object s ON s.n = l.source JOIN object t ON t.n = l.target WHERE l.nature = ?")

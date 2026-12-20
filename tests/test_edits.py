@@ -49,3 +49,28 @@ def test_light_warmth_and_effects_change_the_pixels_as_said():
     assert len(set(full.getpixel((0, 0)))) == 1 and len(set(half.getpixel((0, 0)))) > 1
     for name in EFFECTS:  # Each works on a photo.
         assert Effect(name).apply(red, (40, 30))[0].size == (40, 30)
+
+
+def test_an_edited_thumbnail_is_made_once_from_the_plain_one(tmp_path):
+    """The grid shows the photo as edited: made from the cached thumbnail, kept
+    under the recipe's digest (stable from run to run); a size is not the tile's."""
+    from PIL import Image
+
+    from conftest import make_photo
+    from photospaces.core.edits import Crop, Orient, Recipe, Resize
+    from photospaces.core.thumbnails import ThumbnailCache
+    photo = make_photo(tmp_path / "photos" / "a.jpg", size=(400, 300))
+    before = photo.read_bytes()
+    cache = ThumbnailCache(tmp_path / "cache")
+    plain = cache.get(photo)
+    recipe = Recipe((Orient(1, False), Crop(0, 0, 0.5, 1)))
+    assert recipe.digest == Recipe.from_list(recipe.to_list()).digest and len(recipe.digest) == 16
+    edited = cache.get(photo, recipe)
+    assert edited != plain and recipe.digest in edited.name
+    with Image.open(edited) as image:
+        assert image.size == (96, 256)  # Turned (300 × 400), half its width kept: 150 × 400.
+    stamp = edited.stat().st_mtime_ns
+    assert cache.get(photo, recipe) == edited and edited.stat().st_mtime_ns == stamp  # Made once.
+    assert cache.get(photo, recipe.with_operation(Resize(640))) == edited
+    assert cache.get(photo, Recipe()) == plain
+    assert photo.read_bytes() == before

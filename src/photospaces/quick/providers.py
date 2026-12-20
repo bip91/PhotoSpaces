@@ -23,6 +23,22 @@ class ThumbKeys:
     def __init__(self) -> None:
         self._keys: dict[Path, int] = {}
         self.paths: list[Path] = []
+        self.recipe_of = None  # path -> Recipe, given by the page (core/edits.EditStore.shown).
+        self.recipes: dict[tuple[int, str], object] = {}  # Read on the main thread, used in Qt's.
+
+    def address(self, path: Path) -> str:
+        """« image://thumb/<n> », or « …/<n>/<digest> » for a photo edited:
+        its thumbnail as edited, a new address when the recipe changes."""
+        n = self(path)
+        recipe = self.recipe_of(path) if self.recipe_of is not None else None
+        if recipe is not None:
+            recipe = recipe.without("resize")
+        if recipe is None or not recipe.digest:
+            return f"image://thumb/{n}"
+        if len(self.recipes) > 5000:
+            self.recipes = dict(list(self.recipes.items())[-1000:])
+        self.recipes[(n, recipe.digest)] = recipe
+        return f"image://thumb/{n}/{recipe.digest}"
 
     def __call__(self, path: Path) -> int:
         key = self._keys.get(path)
@@ -45,7 +61,9 @@ class Thumbnails(QQuickImageProvider):
 
     def requestImage(self, id_, size, requested):
         try:
-            path = self.keys.paths[int(id_.split("/")[0])]
+            n, _, digest = id_.partition("/")
+            n = int(n)
+            path = self.keys.paths[n]
         except (ValueError, IndexError):
             return QImage()
         if self.synthetic:
@@ -55,7 +73,8 @@ class Thumbnails(QQuickImageProvider):
                                       150 + digest[2] % 70))
             time.sleep(0.002)  # About what reading a cached thumbnail costs.
         else:
-            thumb = self.cache.get(path)
+            recipe = self.keys.recipes.get((n, digest)) if digest else None
+            thumb = self.cache.get(path, recipe)
             image = QImage(str(thumb)) if thumb else QImage()
         if size is not None:
             size.setWidth(image.width())

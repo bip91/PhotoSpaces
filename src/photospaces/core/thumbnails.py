@@ -45,9 +45,15 @@ class ThumbnailCache:
         key = self._key(path, Path(path).stat())
         return self.folder / key[:2] / f"{key}.jpg"
 
-    def get(self, path: Path) -> Path | None:
-        """Path of the thumbnail, made if needed; None if the file can't be decoded."""
+    def get(self, path: Path, recipe=None) -> Path | None:
+        """Path of the thumbnail, made if needed; None if the file can't be
+        decoded. With a recipe (core/edits): the photo as edited, made once
+        from the plain thumbnail and kept under its recipe's digest."""
         path = Path(path)
+        if recipe is not None:
+            recipe = recipe.without("resize")  # A size is for the output, not the tile.
+            if recipe.digest:
+                return self._edited(path, recipe)
         if not is_decodable(path):
             return None
         try:
@@ -68,5 +74,26 @@ class ThumbnailCache:
         target.parent.mkdir(parents=True, exist_ok=True)
         temporary = target.with_name(f"{target.stem}.{uuid.uuid4().hex}.tmp")
         thumb.save(temporary, "JPEG", quality=85)
+        os.replace(temporary, target)
+        return target
+
+    def _edited(self, path: Path, recipe) -> Path | None:
+        plain = self.get(path)
+        if plain is None:
+            return None
+        target = plain.with_name(f"{plain.stem}-{recipe.digest}.jpg")
+        if target.exists():
+            return target
+        from .imaging import upright_size
+        try:
+            with Image.open(path) as original:
+                size = upright_size(original)  # The recipe is in the original's pixels.
+            with Image.open(plain) as image:
+                edited, _ = recipe.apply(image.convert("RGB"), size)
+            edited.thumbnail((self.size, self.size))
+        except Exception:
+            return None
+        temporary = target.with_name(f"{target.stem}.{uuid.uuid4().hex}.tmp")
+        edited.convert("RGB").save(temporary, "JPEG", quality=85)
         os.replace(temporary, target)
         return target

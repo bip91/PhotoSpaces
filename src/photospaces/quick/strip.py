@@ -42,6 +42,11 @@ class StripModel(QAbstractListModel):
         if self.elements:
             self.dataChanged.emit(self.index(0), self.index(len(self.elements) - 1), [CHECKED])
 
+    def images_changed(self) -> None:
+        """A recipe changed: the thumbnails asked again (a new address for the edited one)."""
+        if self.elements:
+            self.dataChanged.emit(self.index(0), self.index(len(self.elements) - 1), [IMAGE])
+
     def rowCount(self, parent=QModelIndex()) -> int:  # noqa: N802  Qt's name.
         return 0 if parent.isValid() else len(self.elements)
 
@@ -54,7 +59,7 @@ class StripModel(QAbstractListModel):
             return None
         element = self.elements[index.row()]
         if role == IMAGE:
-            return f"image://thumb/{self.keys(element.path)}" if is_decodable(element.path) else ""
+            return self.keys.address(element.path) if is_decodable(element.path) else ""
         if role == CHECKED:
             return self.checked(element.path)
         if role == DAY:
