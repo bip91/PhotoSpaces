@@ -87,6 +87,28 @@ class Role:
 
 
 @dataclass(frozen=True)
+class LinkType:
+    """A kind of link (docs/05, « Réification », 1): from which types to
+    which (empty: any), what it carries (its fields, checked as an object's
+    attributes are), and whether it ``classifies``: what is under a node
+    follows it (filters, counts), but no behaviour does: inheritance and
+    roles follow the tree's ``parent`` only."""
+
+    name: str
+    sources: tuple[str, ...] = ()
+    targets: tuple[str, ...] = ()
+    fields: tuple[Field, ...] = ()
+    classifies: bool = False
+
+    def validate(self, attributes: dict) -> None:
+        fields = {f.name: f for f in self.fields}
+        for key, value in attributes.items():
+            if key not in fields:
+                raise SchemaError(f"a link {self.name!r} carries no {key!r}")
+            fields[key].check(value)
+
+
+@dataclass(frozen=True)
 class Provenance:
     """Where a trait of an object comes from: shown from the object, so that
     nothing acts at a distance unseen."""
@@ -100,12 +122,38 @@ class Schema:
     traits: dict[str, Trait] = field(default_factory=dict)
     types: dict[str, ObjectType] = field(default_factory=dict)
     roles: dict[str, Role] = field(default_factory=dict)
+    links: dict[str, LinkType] = field(default_factory=dict)
 
     def add(self, *items) -> Schema:
         for item in items:
-            table = {Trait: self.traits, ObjectType: self.types, Role: self.roles}[type(item)]
+            table = {Trait: self.traits, ObjectType: self.types, Role: self.roles,
+                     LinkType: self.links}[type(item)]
             table[item.name] = item
         return self
+
+    def check(self) -> Schema:
+        """What refers to something else names something declared."""
+        for role in self.roles.values():
+            if role.nature not in self.links:
+                raise SchemaError(f"the role {role.name!r} grafts by an unknown kind of link {role.nature!r}")
+            for trait in (role.node_trait, role.graft_trait):
+                if trait is not None and trait not in self.traits:
+                    raise SchemaError(f"the role {role.name!r} names an unknown trait {trait!r}")
+        return self
+
+    def link_type(self, nature: str) -> LinkType:
+        found = self.links.get(nature)
+        if found is None:
+            raise SchemaError(f"unknown kind of link {nature!r}")
+        return found
+
+    def check_link(self, nature: str, source_type: str, target_type: str, attributes: dict) -> None:
+        """A link of this kind may go from this type to that one, carrying these attributes."""
+        kind = self.link_type(nature)
+        for type_name, allowed, end in ((source_type, kind.sources, "from"), (target_type, kind.targets, "to")):
+            if allowed and not any(self.is_a(type_name, a) for a in allowed):
+                raise SchemaError(f"a link {nature!r} does not go {end} a {type_name}")
+        kind.validate(attributes)
 
     def chain(self, type_name: str) -> list[ObjectType]:
         """The type, then its ancestors."""

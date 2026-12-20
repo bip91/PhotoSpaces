@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .model import Field, ObjectType, Role, Schema, Trait
+from .model import Field, LinkType, ObjectType, Role, Schema, Trait
 
 
 def photo_schema() -> Schema:
@@ -117,4 +117,18 @@ def photo_schema() -> Schema:
         Role("Personne", "Person", "Depicts"),
         Role("Lieu", "Place", "Located"),
         Role("Objet", "Thing", "Shows"),
+        # Kinds of link (docs/05, « Réification », 1): what each goes between, what it carries.
+        LinkType("holds", ("Universe", "Space"), (), (Field("as"),)),  # Composition: the space holds it.
+        LinkType("represents", ("File",), ("Element",)),
+        LinkType("stored_on", ("File",), ("Volume",)),
+        LinkType("contains", ("Album",), ("Element",), (Field("position", "int"), Field("caption"))),
+        LinkType("in_trash", ("Element",), ("Trash",),
+                 (Field("volume"), Field("path"), Field("entry"), Field("stored"), Field("trashed_at"))),
+        # A photo shows a subject; ``region``: where (a face: x, y, width, height in parts of the
+        # photo); ``by``: what proposed it, if the person confirmed a proposal (provenance).
+        LinkType("tagged", ("Element",), ("Subject",),
+                 (Field("region", "list"), Field("certainty"), Field("by"))),
+        LinkType("rejected", ("Element",), ("Subject",), (Field("region", "list"),)),  # « Pas Lucie ».
+        LinkType("unidentified", ("Element",), ("Subject",), (Field("region", "list"),)),
+        LinkType("also_in", ("Subject",), ("Subject",), classifies=True),  # « Aussi dans ».
     )

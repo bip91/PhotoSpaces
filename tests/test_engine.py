@@ -193,6 +193,22 @@ def test_also_in_classes_without_bringing_behaviour(engine, family):
         engine.link(ALSO_IN, family["mamie"], pets)  # Classed there too (a test of the rule).
         engine.link(ALSO_IN, family["beach"], family["people"])
     assert engine.descendants(pets) == {pets}
-    assert engine.descendants(pets, also_in=True) == {pets, family["mamie"]}
-    assert family["beach"] in engine.descendants(family["people"], also_in=True)
+    assert engine.descendants(pets, classified=True) == {pets, family["mamie"]}
+    assert family["beach"] in engine.descendants(family["people"], classified=True)
     assert "Person" not in traits(engine, family["beach"])  # Classed, not a person.
+
+
+def test_a_link_is_of_a_kind_the_schema_declares(engine, family):
+    with engine.operation("Essai", "test"):
+        with pytest.raises(SchemaError):
+            engine.link("likes", family["p1"], family["mamie"])  # No such kind of link.
+        with pytest.raises(SchemaError):
+            engine.link("tagged", family["mamie"], family["p1"])  # From a subject to a photo.
+        with pytest.raises(SchemaError):
+            engine.link("tagged", family["p2"], family["mamie"], {"region": "haut"})  # Not a list.
+        with pytest.raises(SchemaError):
+            engine.link("tagged", family["p2"], family["mamie"], {"colour": "red"})  # Not carried.
+        link = engine.link("tagged", family["p2"], family["mamie"], {"by": "faces:1"})
+        with pytest.raises(SchemaError):
+            engine.update_link(link, {"position": 3})
+    assert engine.schema.links["also_in"].classifies and not engine.schema.links["tagged"].classifies

@@ -118,7 +118,7 @@ SYSTEM = "PhotoSpaces"
 HOLDS = "holds"
 # « Aussi dans » (docs/05, « La hiérarchie de classement », rule 6): a subject
 # classed under another node besides its parent. It classes (what is under a
-# node, for filters and counts: ``descendants(…, also_in=True)``), it brings
+# node, for filters and counts: ``descendants(…, classified=True)``), it brings
 # no behaviour: inheritance and roles follow ``parent`` only.
 ALSO_IN = "also_in"
 
@@ -227,6 +227,7 @@ def _raw(object_id: str) -> bytes:
 
 class Engine:
     def __init__(self, universe: Path, cache: Path, schema: Schema) -> None:
+        schema.check()
         self.schema = schema
         # Events written in this session: what reads facts can tell they changed.
         self.changes = 0
@@ -492,15 +493,16 @@ class Engine:
     def ancestors(self, node_id: str) -> list[Obj]:
         return self.lineage(node_id)[1:]
 
-    def descendants(self, node_id: str, also_in: bool = False) -> set[str]:
-        """The node and every node under it; ``also_in``: and those classed
-        under one of them by « aussi dans » (with theirs)."""
+    def descendants(self, node_id: str, classified: bool = False) -> set[str]:
+        """The node and every node under it; ``classified``: and those classed
+        under one of them by a link that classifies (« aussi dans »), with theirs."""
         found, stack = {node_id}, [node_id]
+        classifying = [k.name for k in self.schema.links.values() if k.classifies] if classified else []
         while stack:
             node = stack.pop()
             under = set(self.children.get(node, ()))
-            if also_in:
-                under |= {link.source for link in self.links(ALSO_IN, target=node)}
+            for nature in classifying:
+                under |= {link.source for link in self.links(nature, target=node)}
             for child in under - found:
                 found.add(child)
                 stack.append(child)
@@ -658,22 +660,36 @@ class Engine:
         self._project(n, None, traits)
         self._forget(object_id)
 
+    def _typed_key(self, object_id: str) -> tuple[int, str]:
+        node = self.subjects.get(object_id)
+        if node is not None:
+            return self.subject_keys[object_id], node.type
+        row = self.db.execute("SELECT n, type FROM object WHERE id = ?", (_raw(object_id),)).fetchone()
+        if row is None:
+            raise EngineError(f"no object {object_id}")
+        return row
+
     def link(self, nature: str, source: str, target: str, attributes: dict | None = None,
              _key: int | None = None) -> int:
+        """A link of a kind the schema declares, between the types it allows,
+        carrying what it declares (docs/05, « Réification », 1)."""
+        (source_key, source_type), (target_key, target_type) = self._typed_key(source), self._typed_key(target)
+        self.schema.check_link(nature, source_type, target_type, attributes or {})
         cursor = self.db.execute(
             "INSERT INTO link (n, nature, source, target, attributes) VALUES (?, ?, ?, ?, ?)",
-            (_key, nature, self._key(source), self._key(target), _dump(attributes or None)))
+            (_key, nature, source_key, target_key, _dump(attributes or None)))
         self._event("link", cursor.lastrowid)
         return cursor.lastrowid
 
     def update_link(self, link_id: int, changes: dict) -> None:
         """Change attributes a link carries (a caption on « contains »): a
         value None takes the attribute away."""
-        row = self.db.execute("SELECT attributes FROM link WHERE n = ?", (link_id,)).fetchone()
+        row = self.db.execute("SELECT attributes, nature FROM link WHERE n = ?", (link_id,)).fetchone()
         if row is None:
             raise EngineError(f"no link {link_id}")
         before = _load(row[0]) or {}
         after = {k: v for k, v in {**before, **changes}.items() if v is not None}
+        self.schema.link_type(row[1]).validate(after)
         if after == before:
             return
         self.db.execute("UPDATE link SET attributes = ? WHERE n = ?", (_dump(after or None), link_id))
