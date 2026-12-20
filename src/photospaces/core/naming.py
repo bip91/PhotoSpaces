@@ -239,12 +239,16 @@ class FacesSource(BaseSource):
         if faces is None:
             return []
         found = faces.members(library)
+        # A group keeps its place whatever is named in it (decided 2026-12-20:
+        # naming some faces of a row left the others jumping to the end): its
+        # rank is its size among all the faces found, named or not.
+        sizes = Counter(m.likeness for m in found if m.likeness >= 0)
         if self.person_id:
             mine = [m for m in found if m.person is not None and m.person.id == self.person_id]
             maybe = [m for m in found if m.state == "unnamed" and m.proposed is not None
                      and m.proposed.id == self.person_id]
-            return _in_groups(mine) + _in_groups(maybe)
-        return _in_groups([m for m in found if m.state == self.which])
+            return _in_groups(mine, sizes) + _in_groups(maybe, sizes)
+        return _in_groups([m for m in found if m.state == self.which], sizes)
 
     def groups(self, members: list[FaceMember]) -> list[Group]:
         """By group of faces alike (a person's: hers, then « Peut-être … »)."""
@@ -276,9 +280,8 @@ class FacesSource(BaseSource):
         return (m.likeness, "Visages semblables")
 
 
-def _in_groups(members: list[FaceMember]) -> list[FaceMember]:
-    """The largest groups of faces alike first, then the faces alike to none;
-    in a group, by date."""
-    sizes = Counter(m.likeness for m in members if m.likeness >= 0)
+def _in_groups(members: list[FaceMember], sizes: Counter) -> list[FaceMember]:
+    """The largest groups of faces alike first (``sizes``: of every face
+    found), then the faces alike to none; in a group, by date."""
     return sorted(members, key=lambda m: (m.likeness < 0, -sizes.get(m.likeness, 0), m.likeness,
                                           m.element.sort_key))

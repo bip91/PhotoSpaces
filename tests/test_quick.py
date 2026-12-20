@@ -1107,3 +1107,12 @@ def test_the_face_picture_is_a_square_around_the_face(root):
     assert picture.size == (64, 64)
 
 
+
+
+def test_the_kind_of_tag_is_chosen_from_a_list_the_kinds_to_come_greyed(face_page):
+    page = face_page
+    page.setTab("tags")
+    assert page.column.tagKind == "Personnes"
+    items = page.column.tagKindMenu()
+    assert [(i["text"], i["enabled"]) for i in items] == [
+        ("✓ Personnes", True), ("Objets  (bientôt)", False), ("Toutes les étiquettes  (bientôt)", False)]

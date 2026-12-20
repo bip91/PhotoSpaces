@@ -12,25 +12,16 @@ Rectangle {
         anchors.margins: 12
         anchors.rightMargin: 13
         spacing: 0
-        // The tab « Étiquettes »: which kind of tag (people now; objects, all the tags later).
-        Flow {
+        // The tab « Étiquettes »: which kind of tag, from a list (there may be many).
+        Btn {
+            id: kindButton
             Layout.fillWidth: true
             Layout.bottomMargin: 10
             visible: page.currentTab === "tags"
-            spacing: 6
-            Repeater {
-                model: [{"label": "Personnes", "ready": true, "tip": "Les visages trouvés et les personnes nommées"},
-                        {"label": "Objets", "ready": false, "tip": "Bientôt : bateau, voiture… reconnus sur les photos"},
-                        {"label": "Toutes", "ready": false, "tip": "Bientôt : toutes les étiquettes déjà posées"}]
-                Btn {
-                    required property var modelData
-                    small: true
-                    primary: modelData.ready
-                    enabled: modelData.ready
-                    text: modelData.label
-                    tip: modelData.tip
-                }
-            }
+            text: "Type : " + page.column.tagKind + " ▾"
+            tip: "Le type d'étiquettes montré : personnes, objets…"
+            onClicked: kindMenu.show(page.column.tagKindMenu(), kindButton, false)
+            MenuPopup { id: kindMenu; menuWidth: 260 }
         }
         ListView {
             Layout.fillWidth: true

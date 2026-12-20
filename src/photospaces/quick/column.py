@@ -7,7 +7,7 @@ from __future__ import annotations
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from photospaces.core import AllSource, View
-from photospaces.core.containers import column, tags_column
+from photospaces.core.containers import TAG_KINDS, column, tags_column
 from photospaces.core.viewers import VIEWERS
 from photospaces.ui.text import number
 
@@ -105,6 +105,22 @@ class Column(QObject):
     def canDelete(self) -> bool:
         entry = self.chosen()
         return entry is not None and "delete" in entry.verbs
+
+    # -- the kind of tag (tab « Étiquettes ») ------------------------------------------
+
+    @Property(str, notify=changed)
+    def tagKind(self) -> str:
+        return next(k.label for k in TAG_KINDS if k.key == self.page.tag_kind)
+
+    @Slot(result="QVariantList")
+    def tagKindMenu(self):
+        """The kinds of tag, a list (there may be many); those to come greyed."""
+        menus = self.page.menus
+        menus.start()
+        return [menus.item(("✓ " if k.key == self.page.tag_kind else "") + k.label
+                           + ("" if k.ready else "  (bientôt)"),
+                           lambda k=k: self.page.set_tag_kind(k.key), k.ready)
+                for k in TAG_KINDS]
 
     @Property(bool, notify=changed)
     def personChosen(self) -> bool:
