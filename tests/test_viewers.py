@@ -165,3 +165,18 @@ def test_a_book_turns_its_pages_two_by_two_a_chapter_on_a_new_page():
     book.go_to(Path("/p/p03.jpg"))  # The spread that holds it.
     assert book.page_numbers() == (1, 2, 5)
     assert "book" in VIEWERS and Book in offered({"Previewable"})
+
+
+def test_changing_the_template_keeps_the_photo_chosen(photos):
+    """From 4 to 1, the photo chosen on the page stays, not the first of the four (reported 2026-12-20)."""
+    from photospaces.core import Library
+    from photospaces.core.viewers import BigView
+    library = Library()
+    library.open_folder(photos)
+    elements = sorted(library.elements(), key=lambda e: e.name)
+    view = BigView(elements, "four", elements[0].path)
+    view.choose(elements[2].path)
+    view.set_template("one")
+    assert view.current_element() == elements[2]
+    view.set_template("four")  # Back to four: the same photo still the current one.
+    assert view.current_element() == elements[2]
