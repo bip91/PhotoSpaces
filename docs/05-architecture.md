@@ -267,6 +267,7 @@ Constat : à mesure que les types d'étiquettes arrivent (Personnes, Objets, Lie
 │   └── Animaux › Mammifères › Chiens
 │       └── Rex                    une individuelle : le chien de la maison
 ├── Lieux          rôle Lieu       prise en charge : Places (vocabulaire : GeoNames)
+├── Événements     rôle Événement  prise en charge : Events (à réfléchir : catégories ? le dernier niveau est de la personne)
 │   └── France › Bretagne › Ille-et-Vilaine › Saint-Malo › Fort National
 └── Plage                          une étiquette libre, sans rôle : classement seul
 ```
@@ -281,6 +282,7 @@ Constat : à mesure que les types d'étiquettes arrivent (Personnes, Objets, Lie
 6. **Plusieurs parents : le classement suit tous les parents, le comportement ne suit que le premier.** `parent` (unique) porte l'héritage et les rôles ; « aussi dans » est un lien (`also_in`) qui classe sans rien apporter. Les filtres et les comptes suivent les deux (« Objet : Animaux domestiques » trouve les chiens), les traits non. Aucun comportement ne dépend d'un « aussi dans » : c'est ce qui rend le second parent sûr.
 7. **Entre types, seulement « aussi dans »** : un monument est *où* (Lieux › … › Mont-Saint-Michel, le lien de la photo) et *quoi* ; le nœud Mont-Saint-Michel peut être « aussi dans » Objets › Constructions › Monuments : ses photos comptent alors parmi les monuments, sans que le lieu devienne un objet.
 8. **Un vocabulaire n'est pas l'univers** : les catégories livrées et GeoNames sont des références (code et données), consultées par l'objet de prise en charge ; un nœud n'existe dans l'univers qu'au premier usage, avec la clé de sa référence (`recognised` aujourd'hui ; demain une clé de vocabulaire et l'identifiant Wikidata). Renommer, déplacer, créer dessous : le travail de la personne, dans l'univers.
+9. **Les événements, sur la même base** (à réfléchir, noté le 20/12/2026) : un quatrième type sous « Étiquettes » (rôle Événement, prise en charge `Events`). Une catégorisation n'est pas sûre (peut-être quelques catégories larges : Fêtes, Voyages, Mariages…, ou aucune) ; le dernier niveau, lui, est toujours de la personne (« Anniversaire de Lucie, 2024 », « Bretagne, été 2024 »). Ce qu'un événement apporterait en propre : une période (ses dates), d'où des propositions par le temps, comme les sorties des lieux (même découpage par appareil) ; des liens vers ses lieux et ses personnes. Un vocabulaire livré n'est pas nécessaire.
 
 **Ce que cela demande**
 
