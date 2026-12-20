@@ -24,7 +24,7 @@ import re
 from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -48,7 +48,8 @@ COUNTRY = "FR"  # Whose public holidays are proposed (later: the person's settin
 # What proposes an event (and the version of its rule): the outing a photo is in, the
 # period of an event, a public holiday.
 BY_OUTING, BY_PERIOD, BY_HOLIDAY = "outings:1", "dates:1", "holidays:1"
-BY_BIRTHDAY = "birthdays:1"  # A photo taken on a person's birthday.
+BY_BIRTHDAY = "birthdays:2"  # A photo taken within a week of a person's birthday.
+BIRTHDAY_WEEK = 7  # Days before or after (decided 2026-12-20).
 MADE = (BY_HOLIDAY, BY_BIRTHDAY)  # Proposals of an event still to make: their subject is a category's key.
 CONCERNS = "concerns"  # Event → person, with her role.
 # Who an event is about, and as what (GEDCOM's roles), as the person reads it.
@@ -377,7 +378,10 @@ class EventStore(TagKind):
                     if start <= day <= end and event not in mine and event not in refused:
                         found[e.id] = Proposal(e, event, title(event), 0.5, BY_PERIOD)
                         break
-        # A person's birthday, for photos in no event (« Anniversaire de Lucie 2024 »).
+        # A person's birthday, for photos in no event (« Anniversaire de Lucie 2024 »): the
+        # nearest within a week before or after (the party is often the weekend around it);
+        # a public holiday wins over a birthday that is not that very day.
+        days = holidays_of(e.taken_at.year for e in photos)
         births = self.births()
         if births:
             people = {p.id: p.name for p in self.tree.get("people")} if self.tree and self.tree.get("people") else {}
@@ -387,17 +391,23 @@ class EventStore(TagKind):
                     by_day.setdefault((born.month, born.day), []).append((person, born))
             refused_birthdays = {e for e, ns in rejected.items() for n in ns
                                  if (k := self.get(n)) is not None and k.key == "birthday"}
+            shifts = sorted(range(-BIRTHDAY_WEEK, BIRTHDAY_WEEK + 1), key=lambda k: (abs(k), -k))
             for e in photos:
                 if e.id in found or e.id in said or e.id in refused_birthdays:
                     continue
                 day = e.taken_at.date()
-                for person, born in by_day.get((day.month, day.day), ()):
-                    if day.year > born.year:
-                        found[e.id] = Proposal(e, "birthday", f"Anniversaire de {people[person]} {day.year}",
-                                               0.4, BY_BIRTHDAY, about=person)
+                for shift in shifts:
+                    if shift and day in days:
+                        break
+                    birthday = day - timedelta(days=shift)  # The day it falls on, that year.
+                    near = [(p, b) for p, b in by_day.get((birthday.month, birthday.day), ()) if birthday.year > b.year]
+                    if near:
+                        person = near[0][0]
+                        found[e.id] = Proposal(e, "birthday", f"Anniversaire de {people[person]} {birthday.year}",
+                                               round(0.4 * (1 - abs(shift) / (BIRTHDAY_WEEK + 1)), 3),
+                                               BY_BIRTHDAY, about=person)
                         break
         # The public holidays, for photos in no event.
-        days = holidays_of(e.taken_at.year for e in photos)
         for e in photos:
             if e.id in found or e.id in said:
                 continue
