@@ -116,7 +116,7 @@ def _depicted(library: Library, condition: Condition) -> frozenset[Path]:
 
 
 def _shown(library: Library, condition: Condition) -> frozenset[Path]:
-    return frozenset(e.path for e in library.elements_of(library.things.tagged(condition.thing_id)))
+    return frozenset(e.path for e in library.elements_of(library.things.tagged_below(condition.thing_id)))
 
 
 ORIGINS: dict[str, Origin] = {

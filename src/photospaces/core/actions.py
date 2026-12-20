@@ -46,7 +46,8 @@ class ActionContext:
     faces: bool = False  # Faces can be looked for (the models, OpenCV).
     people: tuple[tuple[str, str], ...] = ()  # (id, name): the people named, the most faces first.
     current_person: tuple[str, str] | None = None  # The person whose faces are shown, if any.
-    # Tab « Étiquettes », « Objets »: the things one can say (key, name); the thing shown, if any.
+    # Tab « Étiquettes », « Objets »: the categories one can say (key, name), those near the
+    # one shown or proposed first; the category shown, if any.
     things: tuple[tuple[str, str], ...] = ()
     current_thing: tuple[str, str] | None = None
     # The traits of the objects in play (traits.in_play); None: all of them.
@@ -207,16 +208,14 @@ def _person_shown(word: str):
 
 
 def _things_to_say(c: ActionContext) -> list[tuple[str, str]]:
-    """« C'est : … »: the thing shown, or what each photo is proposed as, or any thing."""
-    if c.current_thing:
-        return [(c.current_thing[0], f"C'est : {c.current_thing[1]}")]
-    return [("", "C'est bien ce qui est proposé")] + [(k, f"C'est : {name}") for k, name in c.things]
+    """« C'est : … »: what each photo is shown under, then the categories,
+    those near the one shown first (``ActionContext.things``)."""
+    return [("", "C'est bien cela")] + [(k, f"C'est : {name}") for k, name in c.things]
 
 
 def _things_to_refuse(c: ActionContext) -> list[tuple[str, str]]:
-    if c.current_thing:
-        return [(c.current_thing[0], f"Pas : {c.current_thing[1]}")]
-    return [("", "Pas ce qui est proposé")]
+    """« Pas cela »: not what each photo is shown under."""
+    return [("", "Pas cela")]
 
 
 def _new_album(host: Host, target: Target, name: str) -> Invocation:

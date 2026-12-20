@@ -191,10 +191,34 @@ class Actions(QObject):
         return tuple((p.id, p.name) for p in people)
 
     def _things(self) -> tuple[tuple[str, str], ...]:
+        """Every category, those near what is shown first (``_near_things``)."""
         page = self.page
         if page.tab != "tags" or page.tag_kind != "objects":
             return ()
-        return tuple((t.key, t.name) for t in page.recognising.recogniser.things)
+        categories = page.library.things.categories
+        near = self._near_things()
+        rest = sorted((c for c in categories if c.key not in near), key=lambda c: c.name.casefold())
+        return tuple((k, categories.get(k).name) for k in near) + tuple((c.key, c.name) for c in rest)
+
+    def _near_things(self) -> list[str]:
+        """The categories « C'est ▾ » offers first: under the one shown, the
+        finer ones, then it, then its parents; under « À confirmer », those
+        proposed for the photos checked, and theirs."""
+        page = self.page
+        categories = page.library.things.categories
+        source = page.view.source
+        shown = getattr(source, "thing", None)
+        if shown in categories:
+            keys = [c.key for c in categories.children(shown)] + [shown] + list(categories.get(shown).parents)
+        else:
+            keys = []
+            proposed_of = getattr(source, "proposed_of", None)
+            for element in page.grid.elements if proposed_of else ():
+                if element.path in page.selection:
+                    key = proposed_of(element)
+                    if key in categories:
+                        keys += [key] + list(categories.get(key).parents)
+        return list(dict.fromkeys(keys))[:12]
 
     def _current_thing(self) -> tuple[str, str] | None:
         source = self.page.view.source
@@ -205,9 +229,36 @@ class Actions(QObject):
 
     @Slot(result="QVariantList")
     def thingMenu(self):
-        """« C'est ▾ »: what is proposed, or a thing."""
+        """« C'est ▾ »: what each photo is shown under, the categories near,
+        then « Autre catégorie… » (a name to type)."""
         spec = find("confirm_thing")
-        return self.choices_menu(spec)
+        near = set(self._near_things())
+        items = [i for i, (arg, _) in zip(self.choices_menu(spec), spec.values(self.suggester().context))
+                 if not arg or arg in near]
+        menus = self.page.menus
+        items.append(menus.item("Autre catégorie…", self._other_thing, bool(self._checked_paths())))
+        return items
+
+    def _other_thing(self) -> None:
+        """A category by its name: the one so named, or the only one whose name holds it."""
+        categories = self.page.library.things.categories
+        questions = self.page.questions
+
+        def chosen(text: str) -> None:
+            from photospaces.core.folding import fold
+            typed = fold(text.strip())
+            if not typed:
+                return
+            exact = [c for c in categories if fold(c.name) == typed]
+            found = exact or [c for c in categories if typed in fold(c.name)]
+            if len(found) == 1:
+                self.run(Invocation("confirm_thing", found[0].key, f"C'est : {found[0].name}"))
+            elif not found:
+                questions.tell("Autre catégorie", f"Aucune catégorie « {text.strip()} ».")
+            else:
+                questions.tell("Autre catégorie", f"Plusieurs catégories contiennent « {text.strip()} » :",
+                               ", ".join(c.name for c in found[:12]))
+        questions.name("C'est…", "Nom de la catégorie :", "", "Choisir", chosen)
 
     def _checked_paths(self) -> list:
         """What the checks hold, for an action: photos' paths, or faces' keys."""

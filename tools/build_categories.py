@@ -141,5 +141,25 @@ lost = [i for i, c in class_cats.items() if not c]
 print(f"\nsans catégorie : {len(lost)} ;", ", ".join(label(i) for i in lost[:60]))
 multi = [i for i, c in class_cats.items() if len(c) > 1]
 print(f"plusieurs catégories : {len(multi)} ; ex.", "; ".join(f"{label(i)} → {' + '.join(sorted(class_cats[i]))}" for i in multi[:15]))
-json.dump({"categories": {n: sorted(cat_parents[n]) for n in cat_parents},
-           "classes": {i: sorted(c) for i, c in class_cats.items()}}, open(sys.argv[4], "w", encoding="utf-8"), ensure_ascii=False, indent=0)
+# Each category's key: its first WordNet synset, or a word for those WordNet lacks.
+KEYS = {"Loisirs": "leisure", "Captures d'écran": "screenshots"}
+for synset, name in KEPT.items():
+    KEYS.setdefault(name, synset)
+NOT_PROPOSED = {"Objets"}  # A catch-all says nothing: never proposed alone.
+NOTICE = ("Categories built by tools/build_categories.py from WordNet 3.0 (Copyright 2006 by Princeton "
+          "University. All rights reserved; WordNet licence: permission to use, copy, modify and distribute "
+          "for any purpose, this notice kept) and the WOLF, Wordnet Libre du Français (CeCILL-C). "
+          "See CATEGORIES-NOTICE.txt.")
+order = []
+def walk(n):
+    if n not in order:
+        order.append(n)
+        for c in sorted(children[n], key=lambda c: -total(c)): walk(c)
+for r in roots: walk(r)
+out = {"notice": NOTICE, "categories": [
+    {"key": KEYS[n], "name": n, "parents": [KEYS[p] for p in sorted(cat_parents[n], key=order.index)],
+     "classes": sorted(members[n]), **({"proposed": False} if n in NOT_PROPOSED else {})}
+    for n in order if total(n)]}
+with open(sys.argv[4], "w", encoding="utf-8") as f:
+    json.dump(out, f, ensure_ascii=False, indent=1)
+    f.write("\n")

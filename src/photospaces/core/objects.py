@@ -3,8 +3,9 @@ photo, and proposes things it shows (« Bateau », « Bord de mer »).
 
 MobileNet V2 of OpenCV Zoo (Apache 2), trained on the 1 000 categories of
 ImageNet: its categories are too fine for the person (118 breeds of dog),
-so each thing named here gathers some (``Thing.classes``), and its score is
-the sum of their probabilities. The analysis keeps the categories found
+so they are gathered in a tree of categories (core/categories.py: « Animaux ›
+Oiseaux › Passereaux »); a category's score is the sum of the probabilities
+of every class under it, and the finest category likely enough is proposed. The analysis keeps the categories found
 (``ObjectCache``): another gathering needs no new analysis. Tried on a
 sample of ~/Images (2026-12-20): sea, birds, monuments, boats, bridges
 above 0.4; portraits all under 0.15 (``PROPOSE``); ~140 ms a photo.
@@ -19,13 +20,14 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
+from .categories import Categories, Category
 from .recognition import ZOO, AnalysisCache, Model, Recogniser
 
 VERSION = 1  # Of the analysis: a new one looks at every photo again.
 INPUT = 224  # The model's picture: the photo, made 256 square, its middle 224.
 KEPT = 10  # Categories kept per photo, the likeliest.
 LEAST = 0.01  # A category less likely than this is not kept.
-PROPOSE = 0.4  # A thing at least this likely is proposed.
+PROPOSE = 0.4  # A category at least this likely is proposed.
 MEAN, STD = (0.485, 0.456, 0.406), (0.229, 0.224, 0.225)  # ImageNet's, as the model was trained.
 
 CLASSIFIER = Model("image_classification_mobilenetv2_2022apr.onnx",
@@ -33,14 +35,13 @@ CLASSIFIER = Model("image_classification_mobilenetv2_2022apr.onnx",
                    "c0c3f76d93fa3fd6580652a45618618a220fced18babf65774ed169de0432ad5", 13_964_571)
 
 
-@dataclass(frozen=True)
-class Thing:
-    """A thing the person may tag: its key, its name, the ImageNet
-    categories it gathers (their numbers)."""
-
-    key: str
-    name: str
-    classes: tuple[int, ...]
+# The things of the first version (2026-12-20), before the tree: what the
+# person confirmed then is found again under these categories.
+LEGACY = {"sea": "shore.n.01", "mountain": "natural_elevation.n.01", "lake": "shore.n.01",
+          "monument": "memorial.n.03", "bridge": "bridge.n.01", "boat": "vessel.n.02", "car": "car.n.01",
+          "bike": "bicycle.n.01", "train": "locomotive.n.01", "plane": "aircraft.n.01", "dog": "dog.n.01",
+          "cat": "domestic_cat.n.01", "bird": "bird.n.01", "horse": "equine.n.01", "flower": "flower.n.01",
+          "meal": "food.n.02", "snow": "geological_formation.n.01", "music": "musical_instrument.n.01"}
 
 
 class ObjectFinder:
@@ -101,41 +102,40 @@ class ObjectRecogniser(Recogniser):
     verb = "Reconnaître les objets et les lieux"
     models = (CLASSIFIER,)
     batch = 8
-    things = (
-        Thing("sea", "Bord de mer", (437, 460, 972, 973, 976, 977, 978)),
-        Thing("mountain", "Montagne", (672, 970, 972, 979, 980)),
-        Thing("lake", "Lac et rivière", (449, 525, 536, 975)),
-        Thing("monument", "Monument", (406, 442, 483, 497, 500, 538, 562, 649, 663, 668, 682, 698, 708, 727, 743, 832, 873, 884)),
-        Thing("bridge", "Pont", (718, 821, 839, 888)),
-        Thing("boat", "Bateau", (403, 472, 484, 510, 554, 576, 625, 628, 694, 724, 780, 814, 833, 871, 913, 914)),
-        Thing("car", "Voiture", (407, 436, 468, 479, 511, 555, 569, 573, 575, 581, 609, 627, 654, 656, 661, 675, 717, 734, 751, 757, 779, 817, 864, 867, 874)),
-        Thing("bike", "Vélo", (444, 665, 670, 671, 870, 880)),
-        Thing("train", "Train", (466, 547, 565, 705, 820, 829)),
-        Thing("plane", "Avion", (404, 405, 417, 701, 895, 908)),
-        Thing("dog", "Chien", tuple(range(151, 269))),
-        Thing("cat", "Chat", tuple(range(281, 286))),
-        Thing("bird", "Oiseau", tuple(range(7, 25)) + tuple(range(80, 101)) + tuple(range(127, 147))),
-        Thing("horse", "Cheval", (339,)),
-        Thing("flower", "Fleurs", (580, 738, 883, 984, 985, 986)),
-        Thing("meal", "Repas", (441, 470, 532, 572, 762, 907, 923, 924, 925, 926, 927, 928, 929, 930, 931, 932, 933, 934, 935, 959, 960, 961, 962, 963, 964, 965, 966, 967, 968, 969)),
-        Thing("snow", "Neige", (450, 537, 792, 795, 802, 803)),
-        Thing("music", "Musique", (401, 402, 420, 486, 513, 541, 546, 558, 566, 579, 593, 594, 642, 683, 687, 776, 819, 822, 875, 881, 889)),
-    )
+    def __init__(self, cache: ObjectCache, categories: Categories | None = None) -> None:
+        super().__init__(cache)
+        self.categories = categories if categories is not None else Categories.load()
+        # Each class, the categories it counts for: its own and all above them.
+        self._counts_for: dict[int, frozenset[str]] = {}
+        for category in self.categories:
+            for c in category.classes:
+                self._counts_for[c] = self._counts_for.get(c, frozenset()) | {category.key} \
+                    | self.categories.ancestors(category.key)
+
+    @property
+    def things(self) -> list[Category]:
+        return list(self.categories)
 
     def finder(self, folder: Path) -> ObjectFinder:
         return ObjectFinder(folder)
 
-    def thing(self, key: str) -> Thing | None:
-        return next((t for t in self.things if t.key == key), None)
+    def thing(self, key: str) -> Category | None:
+        return self.categories.get(LEGACY.get(key, key))
 
     def scores(self, classes: list[tuple[int, float]]) -> dict[str, float]:
-        """How likely each thing is on a photo, from its categories."""
-        likely = dict(classes)
-        return {t.key: round(sum(likely.get(c, 0.0) for c in t.classes), 4) for t in self.things}
+        """How likely each category is on a photo: the sum over every class
+        under it (those the photo may show)."""
+        found: dict[str, float] = {}
+        for c, p in classes:
+            for key in self._counts_for.get(c, ()):
+                found[key] = found.get(key, 0.0) + p
+        return {k: round(v, 4) for k, v in found.items()}
 
     def proposed(self) -> dict[Path, list[tuple[str, float]]]:
-        """The things proposed on each photo analysed, the likeliest first;
-        read again when the analysis has found more."""
+        """The categories likely enough on each photo analysed, the finest
+        first (the deepest, then the likeliest); read again when the
+        analysis has found more. Which of them to propose depends on what
+        the person said (core/things.proposals)."""
         read = self.__dict__.get("_proposed_read")
         if read is not None and read[0] == self.cache.changes:
             return read[1]
@@ -144,10 +144,10 @@ class ObjectRecogniser(Recogniser):
         return found
 
     def _proposed(self) -> dict[Path, list[tuple[str, float]]]:
-        found = {}
+        found, categories = {}, self.categories
         for path, classes in self.cache.everything().items():
-            things = sorted(((k, v) for k, v in self.scores(classes).items() if v >= PROPOSE),
-                            key=lambda kv: -kv[1])
-            if things:
-                found[path] = things
+            likely = [(k, v) for k, v in self.scores(classes).items()
+                      if v >= PROPOSE and categories.get(k).proposed]
+            if likely:
+                found[path] = sorted(likely, key=lambda kv: (-len(categories.ancestors(kv[0])), -kv[1]))
         return found
