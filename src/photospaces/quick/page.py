@@ -111,11 +111,13 @@ class MainPage(QObject):
         self._book = BookView(self, self.large_images)
         self._map = MapView(self, map_cache)  # « Carte »: the photos by their places.
         self._sheet = Sheet(self)  # « Fiche »: the current photo's facts, said and written.
-        self._retouch = Retouch(self)  # « Retouche »: the sheet's other tab, in the big view.
+        self._retouch = Retouch(self)  # « Retouche »: a display, the current photo and its tools.
         # « Grille | En grand | Carte »: one display at a time, the other closed when it opens.
         self._viewer.shownChanged.connect(lambda: self._viewer.shown and self._map.close())
         self._map.shownChanged.connect(lambda: self._map.shown and self._viewer.close())
-        for shown in (self._viewer.shownChanged, self._map.shownChanged):
+        self._viewer.shownChanged.connect(lambda: self._viewer.shown or self._retouch.close())
+        for shown in (self._viewer.shownChanged, self._map.shownChanged, self._retouch.shownChanged,
+                      self.viewChanged):
             shown.connect(self._display.changed)
         for moved in (self._display.changed, self._viewer.changed, self.grid.currentRowChanged,
                       self.stateChanged, self.viewChanged):
@@ -419,7 +421,7 @@ class MainPage(QObject):
     @property
     def display_kind(self) -> str:
         if self._viewer.shown:
-            return "large"
+            return "retouch" if self._retouch.on else "large"
         if self._map.shown:
             return "map"
         return "grid"
@@ -428,9 +430,13 @@ class MainPage(QObject):
         """Show the view as a grid, large (from the current photo, the last
         template chosen) or on the map (warned first); the column, the search
         and the bars stay."""
-        if kind == self.display_kind:
+        if kind == self.display_kind or self.display_refused(kind):
             return
-        if kind == "grid":
+        if kind == "retouch":
+            self._retouch.open()
+        elif kind == "large" and self.display_kind == "retouch":
+            self._retouch.close()
+        elif kind == "grid":
             self._viewer.close()
             self._map.close()
         elif kind == "large":
@@ -442,6 +448,15 @@ class MainPage(QObject):
             paths = self._view_photos()
             if paths:
                 self._map.open(paths, self.view.label)  # Warned first.
+
+    def display_refused(self, kind: str) -> str:
+        """Why a display cannot show now (greyed, its reason said); "" if it can."""
+        if kind == "retouch":
+            if self.display_kind == "map":
+                return "La carte n'a pas de photo courante : passez par « Grille » ou « En grand »"
+            if self.trash_mode or not self.grid.elements:
+                return "Aucune photo à retoucher ici"
+        return ""
 
     def _view_photos(self) -> list[Path]:
         return list(dict.fromkeys(e.path for e in self.view.source.photos_of(self.grid.elements)))

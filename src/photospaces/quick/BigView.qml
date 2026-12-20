@@ -23,7 +23,7 @@ Rectangle {
         else if (event.key === Qt.Key_Delete) v.trashCurrent()
         else if (event.key === Qt.Key_I) page.sheet.toggle()
         else if (event.key === Qt.Key_R) v.editCurrent()
-        else if (event.key === Qt.Key_Escape) page.display.setKind("grid")
+        else if (event.key === Qt.Key_Escape) { if (page.retouch.shown) page.retouch.leave(); else page.display.setKind("grid") }
         else if (event.key === Qt.Key_1) v.setTemplate("one")
         else if (event.key === Qt.Key_2) v.setTemplate("two")
         else if (event.key === Qt.Key_4) v.setTemplate("four")
@@ -57,11 +57,11 @@ Rectangle {
                     current: page.viewer.template
                     onPicked: (key) => page.viewer.setTemplate(key)
                 }
-                Segmented {  // The panel on the right; the lit choice closes it.
-                    choices: [{key: "facts", label: "Fiche", tip: "Ce qu'est la photo courante : quand, où, qui, quoi ; à écrire ici (touche I)"},
-                              {key: "retouch", label: "Retouche", tip: "Retoucher la photo courante ; l'original n'est jamais modifié (touche R)"}]
-                    current: page.sheet.panel
-                    onPicked: (key) => page.sheet.choose(key)
+                Segmented {  // « Fiche » on the right, shown or not (I).
+                    visible: !page.retouch.shown
+                    choices: [{key: "facts", label: "Fiche", tip: "Ce qu'est la photo courante : quand, où, qui, quoi ; à écrire ici (touche I)"}]
+                    current: page.sheet.shown ? "facts" : ""
+                    onPicked: page.sheet.toggle()
                 }
                 Btn {  // Held: the original.
                     visible: page.retouch.shown

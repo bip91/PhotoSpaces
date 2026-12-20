@@ -8,7 +8,7 @@ import QtQuick.Layouts
 
 Rectangle {
     id: panel
-    visible: page.sheet.shown
+    visible: page.sheet.shown || page.retouch.shown  // « Retouche »: its tools, always.
     color: colours.panel
     readonly property int inner: width - 36
 
@@ -28,13 +28,13 @@ Rectangle {
             RowLayout {
                 width: panel.inner
                 spacing: 10
-                Txt { text: page.sheet.mode === "retouch" ? "Retouche" : "Fiche"
+                Txt { text: page.retouch.shown ? "Retouche" : "Fiche"
                       font.pixelSize: page.display.fontSize + 1; font.weight: Font.Bold }
-                Txt { text: page.sheet.title; color: colours.muted; elide: Text.ElideMiddle; Layout.fillWidth: true }
-                Link { text: "Masquer ›"; onClicked: page.sheet.toggle() }
+                Txt { text: page.retouch.shown ? page.retouch.title : page.sheet.title; color: colours.muted; elide: Text.ElideMiddle; Layout.fillWidth: true }
+                Link { visible: !page.retouch.shown; text: "Masquer ›"; onClicked: page.sheet.toggle() }
             }
             Rectangle {
-                visible: page.sheet.others > 0 && page.sheet.mode === "facts"
+                visible: page.sheet.others > 0 && !page.retouch.shown
                 width: panel.inner
                 height: others.implicitHeight + 20
                 radius: 8
@@ -58,14 +58,14 @@ Rectangle {
 
         // -- « Retouche »: its own panel ------------------------------------------------
         RetouchPanel {
-            visible: page.sheet.mode === "retouch"
+            visible: page.retouch.shown
             Layout.fillWidth: true
             Layout.fillHeight: true
         }
 
         // -- its facts, one section each ---------------------------------------------
         ScrollView {
-            visible: page.sheet.mode === "facts"
+            visible: !page.retouch.shown
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true

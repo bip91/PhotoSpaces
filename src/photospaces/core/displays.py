@@ -38,7 +38,9 @@ class Display:
 # view, the column and the search kept; chosen at the top right.
 DISPLAYS = {"grid": Display("grid", "Grille", uses_preview=True, crops=False),
             "large": Display("large", "En grand", uses_preview=True, crops=False),
-            "map": Display("map", "Carte", uses_preview=True, crops=True)}
+            "map": Display("map", "Carte", uses_preview=True, crops=True),
+            # The current photo, its tools on the right (decided 2026-12-20).
+            "retouch": Display("retouch", "Retouche", uses_preview=True, crops=False)}
 
 
 def tile_proportions(element: Element) -> float:

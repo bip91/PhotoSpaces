@@ -1,6 +1,7 @@
 """« Retouche » (docs/05, « Accès aux vues », docs/maquette/VueEnGrand.html,
-screen 4): the right panel of the big view, beside « Fiche », on the current
-photo alone. On the photo, the crop frame and, under it, the straightening
+screen 4): a display of the page (« Grille | En grand | Carte | Retouche »,
+decided 2026-12-20): the big view on one photo, the current one, its tools
+in the panel on the right. On the photo, the crop frame and, under it, the straightening
 dial; in the panel, the framing (proportions, turns, mirror), light and
 colours, the effects (one setting each: how much), the size, the history.
 
@@ -37,6 +38,7 @@ def signed(value: float, unit: str = "") -> str:
 
 class Retouch(QObject):
     changed = Signal()
+    shownChanged = Signal()
 
     def __init__(self, page) -> None:
         super().__init__(page)
@@ -47,17 +49,26 @@ class Retouch(QObject):
         # This session's steps, by photo: [(what, recipe)], and where we are in them.
         self._history: dict[Path, list[tuple[str, Recipe]]] = {}
         self._at: dict[Path, int] = {}
+        self.on = False  # The display « Retouche » (the big view under it).
+        self._back = "large"  # Where Échap goes back to.
+        self._template = ""  # The big view's 1 · 2 · 4 before, given back.
 
     # -- shown: the big view, its panel on « Retouche » ---------------------------------
 
     @Property(bool, notify=changed)
     def shown(self) -> bool:
-        return self.page.viewer.shown and self.page.sheet.shown and self.page.sheet.mode == "retouch"
+        return self.page.viewer.shown and self.on
 
     def path(self) -> Path | None:
         viewer = self.page.viewer
         element = viewer.presentation.current_element() if viewer.shown else None
         return element.path if element is not None else None
+
+    @Property(str, notify=changed)
+    def title(self) -> str:
+        """The photo retouched: its file's name, in the panel's head."""
+        path = self.path() if self.shown else None
+        return path.name if path is not None else ""
 
     def recipe(self) -> Recipe:
         path = self.path()
@@ -68,17 +79,43 @@ class Retouch(QObject):
 
     @Slot()
     def open(self) -> None:
-        """« Retoucher » (R): the current photo alone, the panel on « Retouche »;
-        from the grid, it goes large first."""
+        """« Retouche » (R): the current photo alone, its tools on the right;
+        from the grid, it goes large first. Not from the map: no current photo."""
         page = self.page
+        kind = page.display_kind
+        if kind == "map":
+            return
+        if kind != "retouch":
+            self._back = kind
+            self._template = page.viewer.template if page.viewer.shown else ""
         if not page.viewer.shown:
             current = page.grid.element(page.grid.current)
             if current is None or page.trash_mode:
                 return
             page.open_large(getattr(current, "element", current).path)
         page.viewer.setTemplate("one")
-        page.sheet.show_mode("retouch")
+        self._set(True)
+
+    def close(self) -> None:
+        """Back to the big view (« En grand »), as it was; the viewer closed: off too."""
+        self._set(False)
+        if self.page.viewer.shown and self._template:
+            self.page.viewer.setTemplate(self._template)
+
+    @Slot()
+    def leave(self) -> None:
+        """Échap: back to the display it was opened from."""
+        self.page.show_as(self._back if self._back in ("grid", "large") else "large")
+
+    def _set(self, on: bool) -> None:
+        if on == self.on:
+            return
+        self.on = on
+        self._comparing = False
         self.changed.emit()
+        self.shownChanged.emit()
+        self.page.sheet.refresh()
+        self.page.viewer.marks_changed()  # The frame: uncropped while retouching.
 
     def frame_recipe(self, path: Path, recipe: Recipe) -> tuple[Recipe, dict | None]:
         """What the frame of ``path`` shows while retouching: the photo uncropped
