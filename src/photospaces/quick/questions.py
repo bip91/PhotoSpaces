@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from PySide6.QtCore import QObject, Signal, Slot
+from PySide6.QtCore import Property, QObject, Signal, Slot
 
 
 class Questions(QObject):
@@ -17,11 +17,13 @@ class Questions(QObject):
     # text, detail, the yes button, the no button, the name proposed (« choose »: the
     # choices, one a line; it answers the number of the one chosen).
     ask = Signal(int, str, str, str, str, str, str, str)
+    knownChanged = Signal()
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self._then: dict[int, Callable[[bool, str], None]] = {}
         self._token = 0
+        self._known: list[str] = []  # A name's question: the names offered while typing.
 
     def question(self, kind: str, title: str, text: str, detail: str, yes: str, no: str,
                  value: str, then: Callable[[bool, str], None]) -> None:
@@ -35,9 +37,17 @@ class Questions(QObject):
                       lambda ok, _: then() if ok else None)
 
     def name(self, title: str, label: str, value: str, yes: str,
-             then: Callable[[str], None]) -> None:
+             then: Callable[[str], None], known: list[str] | None = None) -> None:
+        """A name to type; ``known``: names offered while typing (the dialog
+        completes from them)."""
+        self._known = list(known or [])
+        self.knownChanged.emit()
         self.question("name", title, label, "", yes, "Ne rien faire", value,
                       lambda ok, text: then(text) if ok and text else None)
+
+    @Property("QVariantList", notify=knownChanged)
+    def known(self):
+        return self._known
 
     def warn(self, title: str, text: str, detail: str, yes: str, then: Callable[[bool], None]) -> None:
         """Before something leaves the machine; ``then(remember)``: « Ne plus me prévenir » ticked."""

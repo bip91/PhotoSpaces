@@ -16,6 +16,25 @@ Popup {
     property string no
     property var choices: []
     property int chosen: 0
+    // A name: the names already known that match what is typed (accents and
+    // case aside, the start of a word first); one of them, or a new name.
+    property var matches: []
+    property int matched: -1
+    function fold(t) { return t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim() }
+    function match() {
+        const typed = fold(name.text)
+        const known = kind === "name" ? page.questions.known : []
+        if (typed === "") { matches = known.slice(0, 6); matched = -1; return }
+        const starts = [], within = []
+        for (const n of known) {
+            const f = fold(n)
+            if (f === typed) continue
+            if (f.startsWith(typed) || f.split(/[ -]/).some(w => w.startsWith(typed))) starts.push(n)
+            else if (f.includes(typed)) within.push(n)
+        }
+        matches = starts.concat(within).slice(0, 6)
+        matched = -1
+    }
 
     function answer() {
         const t = token; token = 0; close()
@@ -29,6 +48,7 @@ Popup {
         chosen = 0
         quiet.checked = false
         name.text = k === "name" ? value : ""
+        match()
         open()
         // A destructive question waits on the safe answer.
         if (kind === "name") { name.forceActiveFocus(); name.selectAll() }
@@ -69,7 +89,32 @@ Popup {
                 implicitHeight: 40
             }
             leftPadding: 10
-            onAccepted: if (text.trim() !== "") dialog.answer()
+            onTextEdited: dialog.match()
+            Keys.onDownPressed: dialog.matched = Math.min(dialog.matched + 1, dialog.matches.length - 1)
+            Keys.onUpPressed: dialog.matched = Math.max(dialog.matched - 1, -1)
+            onAccepted: {
+                if (dialog.matched >= 0) text = dialog.matches[dialog.matched]
+                if (text.trim() !== "") dialog.answer()
+            }
+        }
+        Column {  // « name »: the names known that match; a click takes one.
+            visible: dialog.kind === "name" && dialog.matches.length > 0
+            Layout.fillWidth: true
+            spacing: 2
+            Txt { text: name.text.trim() === "" ? "Déjà nommées :" : "Déjà nommées, qui commencent ainsi :"
+                  color: colours.muted; font.pixelSize: page.display.fontSize - 3 }
+            Repeater {
+                model: dialog.matches
+                Rectangle {
+                    width: parent.width; height: known.implicitHeight + 12; radius: 6
+                    color: index === dialog.matched || take.containsMouse ? colours.accent_light : "transparent"
+                    Txt { id: known; anchors.fill: parent; anchors.leftMargin: 10; anchors.topMargin: 6
+                          text: modelData }
+                    MouseArea { id: take; anchors.fill: parent; hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: { name.text = modelData; dialog.answer() } }
+                }
+            }
         }
         Column {  // « choose »: one line per choice, the one chosen marked.
             visible: dialog.kind === "choose"

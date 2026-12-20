@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import hashlib
+import threading
 import time
+from collections import OrderedDict
 from pathlib import Path
 
 from PySide6.QtCore import QRectF, Qt
@@ -138,20 +140,53 @@ FACE_SIDE = 160  # A face's picture, when its frame does not say.
 FACE_MARGIN = 1.7  # The face and some of the head and hair around it.
 
 
-def face_picture(path: Path, region: tuple[float, float, float, float], side: int):
-    """A square around a face (``region`` in parts of the upright photo),
-    ``side`` pixels: a Pillow image, or None if the photo cannot be read.
-    The photo is read only as large as the face needs (``draft``)."""
+# The photos read for their faces, the last few: the faces of one photo (the
+# sheet shows them together, a group of faces often comes from one outing)
+# share one reading instead of one each (~180 ms, measured 2026-12-20).
+_READ_KEPT = 4
+_read: OrderedDict = OrderedDict()  # Path → the upright photo, as large as read.
+_read_lock = threading.Lock()
+_path_locks: dict[Path, threading.Lock] = {}
+
+
+def _upright(path: Path, need: int):
+    """The upright photo, at least ``need`` pixels on its short side if it
+    has them; read once for the faces asked together (Qt's loading threads)."""
     from PIL import Image, ImageOps
 
     from photospaces.core.imaging import ensure_heif_support
-    x, y, w, h = region
-    ensure_heif_support()
-    try:
+    with _read_lock:
+        lock = _path_locks.setdefault(path, threading.Lock())
+    with lock:  # A second face of the same photo waits for the first reading.
+        with _read_lock:
+            kept = _read.get(path)
+            if kept is not None and (min(kept.size) >= need or kept.info.get("whole")):
+                _read.move_to_end(path)
+                return kept
+        ensure_heif_support()
         with Image.open(path) as image:
-            need = side / max(min(w, h) * FACE_MARGIN, 0.01)
-            image.draft("RGB", (int(need), int(need)))
+            image.draft("RGB", (need, need))
             upright = ImageOps.exif_transpose(image).convert("RGB")
+            upright.info["whole"] = upright.size == image.size  # Nothing larger to read.
+        with _read_lock:
+            _read[path] = upright
+            _read.move_to_end(path)
+            while len(_read) > _READ_KEPT:
+                _read.popitem(last=False)
+        return upright
+
+
+def face_picture(path: Path, region: tuple[float, float, float, float], side: int):
+    """A square around a face (``region`` in parts of the upright photo),
+    ``side`` pixels: a Pillow image, or None if the photo cannot be read.
+    The photo is read only as large as the face needs (``draft``), once for
+    the faces of one photo asked together."""
+    from PIL import Image
+
+    x, y, w, h = region
+    need = int(side / max(min(w, h) * FACE_MARGIN, 0.01))
+    try:
+        upright = _upright(path, need)
     except Exception:
         return None
     width, height = upright.size

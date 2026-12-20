@@ -90,6 +90,9 @@ class AskName:
     title: str
     label: Callable[[Target], str]
     yes: str
+    # The names already known, offered while typing (the people named): one of
+    # them is chosen, or a new one typed.
+    known: Callable[[ActionContext], list[str]] | None = None
 
 
 @dataclass(frozen=True)
@@ -348,8 +351,10 @@ ACTIONS: list[ActionSpec] = [
     ActionSpec("name_new", "Nouvelle personne…", "Nommer", ("nommer", "nouvelle", "personne", "qui"),
                free=lambda name: f"Nouvelle personne « {name} »", trait="Face", remembered=False,
                run=lambda h, t, a: h.name_faces(t.paths, a, new=True),
-               asks=AskName("Nouvelle personne",
-                            lambda t: f"Nom de la personne ({_plural(len(t.paths), 'visage')}) :", "Nommer")),
+               asks=AskName("Nommer",
+                            lambda t: f"Qui est-ce ({_plural(len(t.paths), 'visage')}) ? "
+                                      "Une personne déjà nommée, ou une nouvelle :", "Nommer",
+                            known=lambda c: [name for _, name in c.people])),
     ActionSpec("confirm_person", "C'est bien cette personne", "Nommer", ("oui", "confirmer", "c'est"),
                values=_person_shown("C'est {}"), available=lambda c: c.current_person is not None,
                trait="Face", remembered=False,
