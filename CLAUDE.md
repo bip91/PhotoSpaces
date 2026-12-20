@@ -88,7 +88,7 @@ L'interface passe de Qt Widgets (`ui/`) à Qt Quick, QML (`quick/`), décidé le
 - Rien n'est masqué : un fichier non image apparaît avec une icône ; un filtre par type réduit la vue.
 - L'essentiel toujours visible, sans survol ni clic droit nécessaire ; le complémentaire derrière « … ».
 - Texte 15–16 px par défaut, interface en français, vocabulaire sans jargon.
-- Charte de la maquette (`docs/maquette/`, couleurs dans `ui/style.py`) : police Inter embarquée (`ui/fonts/`, licence OFL, chargée par `style.load_bundled_fonts`), bandeau du haut et barre du bas sur toute la largeur, colonne des vues entre les deux (titres de section gris en petites capitales, lignes de 34 px, Corbeille en bas sous un filet), 12 px entre les vignettes (décidé le 2026-12-19).
+- Charte de la maquette (`docs/maquette/`, couleurs dans `ui/style.py`) : police Inter embarquée (`ui/fonts/`, licence OFL, chargée par `style.load_bundled_fonts`), bandeau du haut et barre du bas sur toute la largeur, colonne des vues entre les deux (titres de section gris en petites capitales, lignes de 1,6 × la taille du texte + 6 px, soit 32 px en 16 et 41 en 22 (décidé le 2026-12-20), Corbeille en bas sous un filet), 12 px entre les vignettes (décidé le 2026-12-19).
 
 ## Méthode
 
