@@ -31,11 +31,7 @@ ApplicationWindow {
                 anchors.fill: parent
                 anchors.leftMargin: 22; anchors.rightMargin: 20
                 spacing: 12
-                Txt {
-                    text: "Photothèque"
-                    font.pixelSize: page.display.fontSize + 2; font.weight: Font.Bold
-                    Layout.preferredWidth: 230  // Above the column of views.
-                }
+                Tabs { Layout.preferredWidth: 230 }  // Above the column of views.
                 SearchBar {
                     id: search
                     Layout.fillWidth: true
@@ -169,11 +165,6 @@ ApplicationWindow {
         anchors.fill: parent
         z: 20
         onVisibleChanged: visible ? forceActiveFocus() : grid.forceActiveFocus()
-    }
-    FacesCard {  // « Visages à nommer »: the same dark card, a group at a time.
-        anchors.fill: parent
-        z: 22
-        onVisibleChanged: if (!visible) grid.forceActiveFocus()
     }
     Book {  // « Livre »: the same dark card, pages side by side.
         anchors.fill: parent

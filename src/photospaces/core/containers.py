@@ -23,7 +23,7 @@ from photospaces.engine import Obj, mount_of
 from photospaces.engine.engine import HOLDS, SYSTEM
 
 from .views import (
-    AllSource, CheckedSource, CollectionSource, FolderSource, PersonSource, RecentSource, Source,
+    AllSource, CheckedSource, CollectionSource, FolderSource, RecentSource, Source,
     TrashSource,
 )
 
@@ -42,7 +42,6 @@ class Section:
 SECTIONS = (
     Section("top", ""),
     Section("folders", "Dossiers"),
-    Section("people", "Personnes"),
     Section("collections", "Collections", "Cochez des photos, puis « Album »",
             "Ou bien enregistrez une recherche : c'est une règle."),
     Section("end", ""),
@@ -159,19 +158,6 @@ def _collection(library: Library, obj: Obj) -> list[Entry]:
                   verbs=("rename", "delete"))]
 
 
-def _people(library: Library, obj: Obj) -> list[Entry]:
-    """The node « Personnes »: a line per person named, with her photos here."""
-    if obj.id != library.people.root():
-        return []
-    entries = []
-    for person in library.people:
-        count = len(library.elements_of(t.element for t in library.people.tags(person.id)))
-        entries.append(Entry(f"person:{person.id}", person.name, PersonSource(person.id, person.name),
-                             count, sort=person.name.casefold(), icon="person",
-                             verbs=("rename",)))
-    return entries
-
-
 def folder_tree(library: Library) -> tuple[dict[Path, int], dict[Path, set[Path]]]:
     """Elements per folder (subfolders included) and subfolders of each folder,
     in one pass over the elements: the column is rebuilt often."""
@@ -219,7 +205,6 @@ for _kind in (
     ContainerKind("Selection", "top", 1, _selection, {"name": "Photos cochées"}),
     ContainerKind("Recent", "top", 2, _recent, {"name": "Derniers ajouts", "days": 30}),
     ContainerKind("Volume", "folders", 0, _volume),
-    ContainerKind("Subject", "people", 0, _people),
     ContainerKind("Album", "collections", 0, _collection),
     ContainerKind("SavedSearch", "collections", 0, _collection),
     ContainerKind("Trash", "end", 0, _trash, {"name": "Corbeille"}),
@@ -228,3 +213,32 @@ for _kind in (
 
 __all__ = ["CONTAINERS", "ContainerKind", "Entry", "SECTIONS", "Section", "column", "ensure_standard",
            "folder_tree", "held", "register", "unregister"]
+
+
+# -- the column of the page « Étiquettes » (docs/05, A16; maquette Personnes) ----------------
+
+TAG_SECTIONS = (
+    Section("faces", "Visages"),
+    Section("people", "Personnes", "Cochez des visages, puis « Nommer » : la personne vient ici."),
+)
+
+
+def tags_column(library: Library) -> list[tuple[Section, list[Entry]]]:
+    """The column of the page « Étiquettes », type « Personnes »: the faces
+    to name, those left unidentified, then each person named, with the
+    number of her faces."""
+    from collections import Counter
+
+    from .naming import FacesSource
+    faces = getattr(library, "faces", None)
+    counted = faces.counts(library) if faces is not None else Counter()
+    top = [Entry("faces:unnamed", "À nommer", FacesSource("unnamed", label="À nommer"),
+                 counted["unnamed"], icon="faces",
+                 tooltip="Les visages trouvés sur les photos, que personne n'a encore nommés"),
+           Entry("faces:unidentified", "Non identifiés", FacesSource("unidentified", label="Non identifiés"),
+                 counted["unidentified"], icon="faces",
+                 tooltip="Les visages laissés de côté : on peut encore les nommer")]
+    people = sorted((Entry(f"faces:{p.id}", p.name, FacesSource(person_id=p.id, label=p.name),
+                           counted[p.id], sort=p.name.casefold(), icon="person", verbs=("rename",))
+                     for p in library.people), key=lambda e: e.sort)
+    return [(TAG_SECTIONS[0], top), (TAG_SECTIONS[1], people)]

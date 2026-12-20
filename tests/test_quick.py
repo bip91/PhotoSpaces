@@ -15,6 +15,7 @@ from PySide6.QtCore import QSettings, Qt  # noqa: E402
 
 from photospaces.core import Library, ThumbnailCache  # noqa: E402
 from photospaces.quick.page import MainPage  # noqa: E402
+from photospaces.core.actions import Invocation, find as core_find  # noqa: E402
 
 from conftest import make_photo, snapshot_tree  # noqa: E402
 
@@ -195,30 +196,19 @@ def test_a_search_saved_becomes_a_rule(page):
     assert any(line["label"] == "Une seule" for line in page.column.lines)
 
 
-def test_a_person_named_is_a_line_of_the_column_a_filter_and_undone_in_one_step(page):
+def test_a_person_named_is_found_on_the_main_page_by_the_filter_and_undone_in_one_step(page):
     from photospaces.core.people import Tag
     lib = page.library
     v0, v1 = (lib.get(next(e.path for e in page.grid.elements if e.name == n)) for n in ("v0.jpg", "v1.jpg"))
-    assert not any(line["label"] == "Personnes" for line in page.column.lines)  # Nobody yet.
     person = page.controller.name_faces("Mamie", [Tag(v0.id, (0.1, 0.1, 0.2, 0.2)), Tag(v1.id)])
-    line = next(line for line in page.column.lines if line["label"] == "Mamie")
-    assert line["count"] == "2" and line["icon"] == "person"
-    # In the search: « Personne : Mamie », among the filters of the photos shown.
+    assert not any(line["label"] == "Mamie" for line in page.column.lines)  # Not in the main column.
     page.search.typed("mam", True)
     found = next(s for s in page.suggestions.items if s.criterion is not None and s.text == "Personne : Mamie")
     assert found.count == 2
-    page.suggestions.hide()
-    page.column.choose(line["key"])
+    page.suggestions.choose(page.suggestions.items.index(found))
     assert names(page, [e.path for e in page.grid.elements]) == ["v0.jpg", "v1.jpg"]
-    assert page.search.tags[0]["label"] == "Personne : Mamie" and page.column.collectionChosen
-    page.column.renameChosen()
-    page.questions.answer(page.asked[-1][0], True, "Mamie Jeanne")
-    assert lib.people.get(person).name == "Mamie Jeanne"
-    assert page.search.tags[0]["label"] == "Personne : Mamie Jeanne"
-    page.undo()  # The new name,
-    page.undo()  # then the naming: nobody, and back to all the photos.
-    assert list(lib.people) == [] and page.view.source.key == "all"
-    assert not any(line["label"] == "Personnes" for line in page.column.lines)
+    page.undo()  # The naming: nobody.
+    assert list(lib.people) == []
 
 
 # -- actions -------------------------------------------------------------------------------
@@ -996,6 +986,7 @@ def face_page(app, root, tmp_path):
                     outputs=tmp_path / "Sorties", faces=cache, models=models)
     page.asked = []
     page.questions.ask.connect(lambda *args: page.asked.append(args))
+    page.grid.set_width(3 * 240 + 2 * 12)
 
     def faces_of(seed, n):  # n faces of one person.
         rng = np.random.default_rng(seed)
@@ -1012,7 +1003,8 @@ def face_page(app, root, tmp_path):
 
 def test_faces_are_looked_for_only_after_the_download_is_accepted(face_page):
     page = face_page
-    line = next(l for l in page.column.lines if l["key"] == "faces:start")
+    page.setTab("tags")
+    line = next(l for l in page.column.end if l["key"] == "faces:start")
     assert line["label"] == "Reconnaître les visages…"
     page.column.choose("faces:start")
     token, kind, title, text = page.asked[-1][:4]
@@ -1021,35 +1013,92 @@ def test_faces_are_looked_for_only_after_the_download_is_accepted(face_page):
     assert not page.controller.looking_for_faces()
 
 
-def test_faces_found_are_named_on_the_card_a_group_at_a_time(face_page):
-    page, lib = face_page, face_page.library
-    page.fill_models()
+def found_faces(page):
+    """Four faces of one person on « Vacances », two of another on « Noël »."""
+    lib = page.library
     vacances = sorted((e for e in lib.elements() if e.path.parent.name == "Vacances"), key=lambda e: e.name)
     noel = sorted((e for e in lib.elements() if e.path.parent.name == "Noël"), key=lambda e: e.name)
-    mamie, paul = page.faces_of(1, 4), page.faces_of(2, 2)
-    page.controller.faces.put([(e, [f]) for e, f in zip(vacances, mamie)]
-                              + [(e, [f]) for e, f in zip(noel, paul)])
-    page.faces.recount()
+    page.controller.faces.put([(e, [f]) for e, f in zip(vacances, page.faces_of(1, 4))]
+                              + [(e, [f]) for e, f in zip(noel, page.faces_of(2, 2))])
+    page.setTab("tags")
+    page.refresh()
     page.column.rebuild()
-    line = next(l for l in page.column.lines if l["key"] == "faces:name")
-    assert line["count"] == "6"
-    page.column.choose("faces:name")
-    card = page.faces
-    assert card.shown and card.where == "Groupe 1 sur 2" and len(card.faces) == 4
-    assert card.faces[0]["src"].startswith("image://face/") and card.suggestion == ""
-    card.putAside(3)  # Not this person.
-    assert len(card.faces) == 3
-    card.name("Mamie")
-    assert [p.name for p in lib.people] == ["Mamie"] and len(lib.people.tags(lib.people.find("Mamie").id)) == 3
-    assert card.where == "Groupe 1 sur 1" and len(card.faces) == 2 and card.people == ["Mamie"]
-    card.later()
-    assert card.finished and card.canGoBack
-    card.close()
-    page.controller.undo_stack.undo()  # The naming, in one step.
-    assert list(lib.people) == []
-    card.open()
-    assert card.where == "Groupe 1 sur 2"  # The face put aside stays aside until next time.
-    assert sum(len(g.faces) for g in card._groups) == 5
+
+
+def test_the_tab_tags_shows_the_faces_by_likeness_with_checks_of_their_own(face_page):
+    page, lib = face_page, face_page.library
+    page.controller.check_all([next(iter(lib.elements())).path])  # A photo checked, tab « Photos ».
+    found_faces(page)
+    assert page.currentTab == "tags" and page.view.source.key == "faces:unnamed"
+    assert [(l["label"], l["count"]) for l in page.column.lines if l["kind"] == "entry"] == [
+        ("À nommer", "6"), ("Non identifiés", "0")]
+    assert [d.group.title for d in page.grid.days] == ["Visages semblables"] * 2
+    tile = page.grid.data(page.grid.index(1), page.grid.TILES)[0]
+    assert tile["src"].startswith("image://face/") and tile["w"] == tile["h"]
+    assert page.checks.text == "0 visage coché"  # The photo's check stays in its tab.
+    page.checks.toggleDay(0)
+    assert page.checks.text == "4 visages cochés" and len(lib.selection) == 1
+    shown = {k: page.actions.item(k).shown for k in ("name_new", "unidentify", "trash", "rate")}
+    assert shown == {"name_new": True, "unidentify": True, "trash": False, "rate": False}
+    page.undo()  # The checks of the faces, on the one undo stack.
+    assert page.checks.count == 0
+    page.setTab("photos")
+    assert page.view.source.key == "all" and page.checks.text == "1 photo cochée"
+
+
+def test_naming_the_faces_checked_new_then_by_completion(face_page):
+    page, lib = face_page, face_page.library
+    found_faces(page)
+    page.checks.toggleDay(0)
+    page.actions.run(Invocation("name_new", "", "Nouvelle personne"))
+    page.questions.answer(page.asked[-1][0], True, "Mamie")
+    mamie = lib.people.find("Mamie")
+    assert mamie is not None and page.checks.count == 0
+    assert [(l["label"], l["count"]) for l in page.column.lines if l["kind"] == "entry"] == [
+        ("À nommer", "2"), ("Non identifiés", "0"), ("Mamie", "4")]
+    page.actions.typed("nommer ma", False)  # « Que faire ? » completes the people named.
+    assert any(s.text == "Nommer : Mamie" for s in page.suggestions.items)
+    page.suggestions.hide()
+    assert [i["text"] for i in page.actions.nameMenu()] == ["Nouvelle personne…", "C'est…", "Mamie"]
+    page.checks.toggleDay(0)  # The other two: Mamie too, by the menu.
+    next(i for i in page.actions.nameMenu() if i["text"] == "Mamie")
+    page.actions.run(Invocation("name_person", mamie.id, "Nommer : Mamie"))
+    assert page.grid.elements == [] and len(list(lib.people)) == 1
+    page.undo()
+    assert len(page.grid.elements) == 2
+
+
+def test_a_person_has_her_faces_then_those_like_her_and_her_photos_on_the_main_page(face_page):
+    page, lib = face_page, face_page.library
+    found_faces(page)
+    first = page.grid.elements[:2]
+    page.controller.set_selection(frozenset(m.key for m in first), "Coche", selection=page.selection)
+    page.actions.run(Invocation("name_new", "Lucie", "Nouvelle personne « Lucie »"))
+    lucie = lib.people.find("Lucie")
+    page.column.choose(f"faces:{lucie.id}")
+    assert page.column.personChosen and page.column.collectionChosen  # « Voir ses photos », « Renommer… ».
+    assert [m.state for m in page.grid.elements] == ["named", "named", "unnamed", "unnamed"]
+    assert page.actions.item("confirm_person").shown and page.actions.item("not_person").shown
+    page.controller.set_selection(frozenset({page.grid.elements[3].key}), "Coche", selection=page.selection)
+    page.actions.run(page.actions.invocation(core_find("not_person")))  # « Pas Lucie »: not proposed again.
+    assert len(page.grid.elements) == 3
+    page.controller.set_selection(frozenset({page.grid.elements[2].key}), "Coche", selection=page.selection)
+    page.actions.run(page.actions.invocation(core_find("confirm_person")))
+    assert [m.state for m in page.grid.elements] == ["named"] * 3
+    page.column.showPersonPhotos()
+    assert page.currentTab == "photos" and page.search.tags[-1]["label"] == "Personne : Lucie"
+    assert len(page.grid.elements) == 3
+
+
+def test_faces_left_unidentified_go_to_their_line(face_page):
+    page, lib = face_page, face_page.library
+    found_faces(page)
+    page.checks.toggleDay(2)
+    page.actions.run(Invocation("unidentify", "", "Non identifié"))
+    assert [(l["label"], l["count"]) for l in page.column.lines if l["kind"] == "entry"] == [
+        ("À nommer", "4"), ("Non identifiés", "2")]
+    page.column.choose("faces:unidentified")
+    assert len(page.grid.elements) == 2
 
 
 def test_the_face_picture_is_a_square_around_the_face(root):
@@ -1058,44 +1107,3 @@ def test_the_face_picture_is_a_square_around_the_face(root):
     assert picture.size == (64, 64)
 
 
-def test_faces_seen_once_are_picked_out_to_name_or_left_unidentified(face_page):
-    page, lib = face_page, face_page.library
-    page.fill_models()
-    elements = sorted(lib.elements(), key=lambda e: e.name)
-    page.controller.faces.put([(e, [page.faces_of(10 + i, 1)[0]]) for i, e in enumerate(elements[:4])])
-    card = page.faces
-    card.open()
-    assert card.alone and len(card.faces) == 4 and "une fois" in card.question
-    assert card.unidentifyText == "Non identifiés"
-    card.clickFace(1)  # Recognised: shown alone, to name.
-    assert not card.alone and len(card.faces) == 1 and card.question == "Qui est-ce ?"
-    card.name("Paul")
-    assert card.alone and len(card.faces) == 3
-    card.unidentify()  # The rest: never asked about again, in one undo step.
-    assert card.finished
-    card.close()
-    page.faces.recount()
-    assert page.faces.count == 0
-    page.controller.undo_stack.undo()
-    page.faces.recount()
-    assert page.faces.count == 3
-
-
-def test_typing_a_name_filters_every_person_named_and_says_when_one_is_new(face_page):
-    page, lib = face_page, face_page.library
-    page.fill_models()
-    elements = sorted(lib.elements(), key=lambda e: e.name)
-    from photospaces.core.people import Tag
-    for i in range(14):  # More people than buttons; the last, the least tagged.
-        page.controller.name_faces(f"Personne {i:02}", [Tag(e.id) for e in elements[: 8 - i // 2]])
-    page.controller.name_faces("Bruno Pennec", [Tag(elements[0].id)])
-    page.controller.faces.put([(elements[0], page.faces_of(3, 1)), (elements[1], page.faces_of(3, 1))])
-    card = page.faces
-    card.open()
-    assert len(card.people) == 12 and "Bruno Pennec" not in card.people and "3 autres" in card.morePeople
-    card.typed("bru")
-    assert card.people == ["Bruno Pennec"] and card.nameButton == "Nouvelle personne « bru »"
-    card.accept()  # The one person that matches: no new one.
-    assert len(list(lib.people)) == 15 and len(lib.people.tags(lib.people.find("Bruno Pennec").id)) == 2
-    card.typed("bruno pennec")
-    assert card.nameButton == "Nommer"

@@ -223,6 +223,8 @@ def _raw(object_id: str) -> bytes:
 class Engine:
     def __init__(self, universe: Path, cache: Path, schema: Schema) -> None:
         self.schema = schema
+        # Events written in this session: what reads facts can tell they changed.
+        self.changes = 0
         self.universe_path = Path(universe)
         self.db = sqlite3.connect(universe, isolation_level=None)
         self.db.execute("PRAGMA journal_mode=WAL")
@@ -400,6 +402,7 @@ class Engine:
             raise EngineError("a write must happen inside an operation")
         self.db.execute("INSERT INTO event (op, kind, target, before, after) VALUES (?, ?, ?, ?, ?)",
                         (self._op, kind, target, _dump(before), _dump(after)))
+        self.changes += 1
 
     # -- local bookkeeping ----------------------------------------------------------
     # Not the user's work, not objects: what this database has already done

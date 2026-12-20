@@ -19,6 +19,9 @@ class Checks(QObject):
         page.viewChanged.connect(self.changed)
 
     def _checked(self) -> list:
+        if self.page.shows_faces:  # The faces' checks: those still found.
+            faces = getattr(self.library, "faces", None)
+            return faces.of_keys(self.library, self.page.selection) if faces is not None else []
         return [p for p in self.library.selection if self.library.get(p) is not None]
 
     @Property(int, notify=changed)
@@ -30,14 +33,16 @@ class Checks(QObject):
         if self.page.trash_mode:
             return plural(self.library.trash_count(), "élément") + " dans la corbeille"
         n = self.count
+        if self.page.shows_faces:
+            return f"{plural(n, 'visage')} {'cochés' if n > 1 else 'coché'}"
         return f"{plural(n, 'photo')} {'cochées' if n > 1 else 'cochée'}"
 
     @Property(str, notify=changed)
     def outsideText(self) -> str:
         if self.page.trash_mode:
             return "Rien n'est détruit avant « Vider »."
-        shown = [e.path for e in self.page.grid.elements]
-        outside = self.library.selection.count_outside(shown)
+        shown = [e.key for e in self.page.grid.elements]
+        outside = self.page.selection.count_outside(shown)
         return f"dont {number(outside)} hors de cette vue" if outside else ""
 
     @Property(int, notify=changed)
@@ -47,7 +52,8 @@ class Checks(QObject):
     @Slot(int)
     def toggleDay(self, row: int) -> None:
         paths = self.page.grid.day_paths(row)
-        if all(p in self.library.selection for p in paths):
-            self.page.controller.uncheck(paths)
+        selection = self.page.selection
+        if all(p in selection for p in paths):
+            self.page.controller.uncheck(paths, selection)
         else:
-            self.page.controller.check_all(paths)
+            self.page.controller.check_all(paths, selection)

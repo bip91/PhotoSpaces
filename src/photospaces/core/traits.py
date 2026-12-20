@@ -50,6 +50,7 @@ LABELS = {
     "Checkable": "Coche",
     "Member": "Albums",
     "Stored": "Fichier sur le disque",
+    "Face": "Visage",
 }
 
 # Where a trait comes from, in words: « type Photo » → « c'est une photo ».
@@ -77,6 +78,10 @@ def in_play(library: Library, elements: Iterable[Element] = (),
     if shown is not None:
         found.update(schema.type_traits(shown.shows(library)))
     elements = list(elements)
+    if elements and not hasattr(elements[0], "kind"):  # Faces (core/naming): their own traits.
+        for member in elements:
+            found |= member.traits
+        return frozenset(found)
     trashed = library.trashed_ids() if elements else set()
     if trashed and any(e.id in trashed for e in elements):
         found |= IN_TRASH

@@ -104,42 +104,62 @@ def test_overlap():
     assert overlap((0, 0, 0.5, 0.5), (0.5, 0.5, 0.5, 0.5)) == 0
 
 
-def test_faces_to_name_leave_out_those_named_and_propose_who_they_look_like(photos):
-    from photospaces.core.naming import tags, to_name
+def faces_library(photos, cache):
+    from photospaces.core.naming import FaceIndex
     library = Library()
     library.open_folder(photos)
-    elements = sorted(library.elements(), key=lambda e: e.name)[:6]
-    mamie = person(7, 6, spread=0.1)
-    found = [(e.path, 0, f) for e, f in zip(elements, mamie)]
-    first = to_name(found, library)
-    assert len(first) == 1 and len(first[0].faces) == 6 and first[0].suggestion is None
-    named = library.people.name("Mamie", tags(first[0].faces[:3], library))
-    left = to_name(found, library)  # Three named, three to name: they look like Mamie.
-    assert [len(g.faces) for g in left] == [3]
-    assert left[0].suggestion == library.people.get(named.id)
-    aside = to_name(found, library, put_aside=frozenset({left[0].faces[0].key}))
-    assert sum(len(g.faces) for g in aside) == 2
-    assert to_name([(photos / "absent.jpg", 0, mamie[0])], library) == []  # Not in the library.
+    library.faces = FaceIndex(cache)
+    return library, sorted(library.elements(), key=lambda e: e.name)
 
 
-def test_faces_seen_once_come_last_together_and_unidentified_ones_never_again(photos):
-    from photospaces.core.naming import tags, to_name
-    library = Library()
-    library.open_folder(photos)
-    elements = sorted(library.elements(), key=lambda e: e.name)[:6]
-    mamie = person(8, 3, spread=0.1)
-    strangers = [person(20 + i, 1)[0] for i in range(3)]
-    found = [(e.path, 0, f) for e, f in zip(elements, mamie)]
-    found += [(e.path, 1, replace_region(f)) for e, f in zip(elements[3:], strangers)]
-    first = to_name(found, library)
-    assert [(len(g.faces), g.alone) for g in first] == [(3, False), (3, True)]
-    left = library.people.leave_unidentified(tags(first[1].faces, library))
-    assert list(library.people) == []  # Nobody named by it.
-    assert [(len(g.faces), g.alone) for g in to_name(found, library)] == [(3, False)]
-    assert not any(t.trait == "Depicts" for t in library.engine.traits_of(elements[3].id))
-    library.engine.undo(left.operation, "test")
-    assert len(to_name(found, library)) == 2
+def test_faces_are_members_of_views_grouped_by_likeness(photos):
+    """À nommer: the faces nobody named, by group of faces alike; a face
+    seen once comes last; the search finds a face by its photo."""
+    from photospaces.core import Query, View
+    from photospaces.core.naming import FaceKey, FacesSource
+    cache = FaceCache()
+    library, elements = faces_library(photos, cache)
+    mamie, stranger = person(8, 4, spread=0.1), person(30, 1)[0]
+    cache.put([(e, [f]) for e, f in zip(elements, mamie)]
+              + [(elements[4], [Face((0.6, 0.5, 0.15, 0.2), 0.9, stranger.signature)])])
+    found = View(FacesSource("unnamed")).elements(library)
+    assert {m.key for m in found[:4]} == {FaceKey(e.path, 0) for e in elements[:4]}  # By date in a group.
+    assert found[-1].likeness == -1 and len({m.likeness for m in found[:4]}) == 1
+    groups = FacesSource("unnamed").groups(found)
+    assert [len(g.elements) for g in groups] == [4, 1] and groups[1].title == "Visages vus une seule fois"
+    year = elements[0].date.year
+    from photospaces.core.attributes import parse_term
+    dated = View(FacesSource("unnamed"), Query().add(parse_term(str(year)))).elements(library)
+    assert all(m.element.date.year == year for m in dated)
 
 
-def replace_region(face):
-    return Face((0.6, 0.5, 0.15, 0.2), face.score, face.signature)
+def test_a_person_has_her_faces_then_those_that_look_like_her(photos):
+    from photospaces.core.naming import FacesSource, tags
+    cache = FaceCache()
+    library, elements = faces_library(photos, cache)
+    cache.put([(e, [f]) for e, f in zip(elements, person(9, 5, spread=0.1))])
+    unnamed = FacesSource("unnamed").elements(library)
+    lucie = library.people.name("Lucie", tags(unnamed[:2])).id
+    mine = FacesSource(person_id=lucie, label="Lucie")
+    shown = mine.elements(library)
+    assert [m.state for m in shown] == ["named"] * 2 + ["unnamed"] * 3
+    assert [g.title for g in mine.groups(shown)] == ["Lucie", "Peut-être Lucie"]
+    library.people.not_person(lucie, tags(shown[2:3]))  # « Pas Lucie »: not proposed again.
+    assert len(mine.elements(library)) == 4
+    library.people.name("Lucie", tags(shown[3:4]))  # « C'est Lucie ».
+    assert [m.state for m in mine.elements(library)] == ["named"] * 3 + ["unnamed"]
+
+
+def test_faces_left_unidentified_have_their_view_and_can_be_named_from_it(photos):
+    from photospaces.core.naming import FacesSource, tags
+    cache = FaceCache()
+    library, elements = faces_library(photos, cache)
+    cache.put([(e, [f]) for e, f in zip(elements, person(10, 3, spread=0.1))])
+    unnamed = FacesSource("unnamed").elements(library)
+    left = library.people.leave_unidentified(tags(unnamed))
+    assert FacesSource("unnamed").elements(library) == []
+    aside = FacesSource("unidentified").elements(library)
+    assert len(aside) == 3 and not any(t.trait == "Depicts" for t in library.engine.traits_of(elements[0].id))
+    paul = library.people.name("Paul", tags(aside[:1])).id  # Named after all: no longer aside.
+    assert len(FacesSource("unidentified").elements(library)) == 2
+    assert len(FacesSource(person_id=paul).elements(library)) == 1  # Those left aside are not proposed.

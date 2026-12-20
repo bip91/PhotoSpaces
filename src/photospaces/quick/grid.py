@@ -105,8 +105,10 @@ class GridModel(QAbstractListModel):
         self.selection = selection  # () -> Selection
         self.stars = stars  # path -> 0 to 3
         self.thumb_key = thumb_key  # path -> int, for the thumbnails' provider
+        self.picture = None  # member -> image address, for what is not a photo (a face's extract)
         self.checks = True  # The checks reach the photos shown (not in the trash).
         self.grouping = by_day()  # How the view is cut into groups.
+        self.own_groups = None  # A source that groups its members itself (faces, by likeness).
         self.elements: list[Element] = []
         self.days: list[Day] = []
         self.rows: list[Row] = []
@@ -132,7 +134,7 @@ class GridModel(QAbstractListModel):
         self.elements = elements
         self._index = None  # Made when first asked (a path's hash costs; perf review).
         self.days, start = [], 0
-        for group in self.grouping.groups(elements):
+        for group in (self.own_groups or self.grouping).groups(elements):
             n = len(group.elements)
             self.days.append(Day(group, start, start + n, tuple(map(tile_proportions, group.elements))))
             start += n
@@ -148,7 +150,7 @@ class GridModel(QAbstractListModel):
         try:
             return list(map(is_, self.elements, repeat(element))).index(True)
         except ValueError:
-            return self.index_of(element.path)
+            return self.index_of(element.key)
 
     def set_grouping(self, grouping) -> bool:
         """Group the view another way (core/attributes.Grouping)."""
@@ -228,7 +230,7 @@ class GridModel(QAbstractListModel):
 
     def index_of(self, path: Path) -> int:
         if self._index is None:
-            self._index = {e.path: i for i, e in enumerate(self.elements)}
+            self._index = {e.key: i for i, e in enumerate(self.elements)}
         return self._index.get(path, -1)
 
     @Slot(int, result=int)
@@ -254,7 +256,7 @@ class GridModel(QAbstractListModel):
 
     def day_paths(self, row: int) -> list[Path]:
         day = self.days[self.rows[row].day]
-        return [e.path for e in self.elements[day.first:day.last]]
+        return [e.key for e in self.elements[day.first:day.last]]
 
     # -- Qt model ---------------------------------------------------------------
 
@@ -278,22 +280,23 @@ class GridModel(QAbstractListModel):
         if role == self.TITLE:
             return day.title
         if role == self.COUNT:
-            return plural(day.last - day.first, "photo")
+            return plural(day.last - day.first, self.elements[day.first].kind_word[0])
         if role == self.DAY_CHECKED:
             selection = self.selection()
-            return all(e.path in selection for e in self.elements[day.first:day.last])
+            return all(e.key in selection for e in self.elements[day.first:day.last])
         if role == self.TILES:
             return [self._tile(i, w, h) for i, w, h in row.tiles]
         return None
 
     def _tile(self, i: int, w: int, h: int) -> dict:
         e = self.elements[i]
-        image = previews.has_preview(e)
-        return {"i": i, "w": w, "h": h, "name": e.name, "image": image,
-                "thumb": self.thumb_key(e.path) if image else -1,
+        photo = e.element is e  # A photo, or a face (core/naming): its extract.
+        image = previews.has_preview(e.element)
+        src = (f"image://thumb/{self.thumb_key(e.path)}" if photo else self.picture(e)) if image else ""
+        return {"i": i, "w": w, "h": h, "name": e.name, "image": image, "src": src,
                 "ext": e.extension.lstrip(".").upper() or "?",
-                "checked": e.path in self.selection(), "checkable": self.checks,
-                "stars": self.stars(e.path),
+                "checked": e.key in self.selection(), "checkable": self.checks,
+                "stars": self.stars(e.path) if photo else 0,
                 "current": i == self.current}
 
     # -- the current photo ------------------------------------------------------
@@ -347,7 +350,7 @@ class GridModel(QAbstractListModel):
         self._after: frozenset[Path] | None = None  # The checks the range left.
 
     def _toggle(self, i: int) -> None:
-        path = self.elements[i].path
+        path = self.elements[i].key
         self.toggle_one.emit(path)
         self.set_anchor(path, path in self.selection())
 
@@ -355,13 +358,13 @@ class GridModel(QAbstractListModel):
         """Checks = those before the range, plus (or minus) anchor..target."""
         anchor = self.index_of(self._anchor) if self._anchor is not None else -1
         if anchor < 0:
-            self.set_anchor(self.elements[target].path)
+            self.set_anchor(self.elements[target].key)
             anchor = target
         now = self.selection().snapshot()
         if self._base is None or now != self._after:
             self._base = now  # Something else changed the checks: start from them.
         low, high = sorted((anchor, target))
-        paths = frozenset(e.path for e in self.elements[low:high + 1])
+        paths = frozenset(e.key for e in self.elements[low:high + 1])
         if self._anchor_checks:
             after, text = self._base | paths, "Cocher plusieurs photos"
         else:
@@ -387,12 +390,12 @@ class GridModel(QAbstractListModel):
         elif modifiers & CTRL:
             self._toggle(i)
         else:
-            self.set_anchor(self.elements[i].path)
+            self.set_anchor(self.elements[i].key)
 
     @Slot(int)
     def doubleClick(self, i: int) -> None:
         if 0 <= i < len(self.elements):
-            self.open_large.emit(self.elements[i].path)
+            self.open_large.emit(self.elements[i].element.path)
 
     @Slot(int, int, int, result=bool)
     def key(self, key: int, modifiers: int, page_rows: int = PAGE_ROWS) -> bool:
@@ -410,13 +413,13 @@ class GridModel(QAbstractListModel):
                     self._gesture += 1
                 self._apply_range(new, ("sweep", self._gesture))
             elif not ctrl:
-                self.set_anchor(self.elements[new].path)
+                self.set_anchor(self.elements[new].key)
             return True
         element = self.element(self.current)
         if element is None:
             return False
         if key in (K.Key_Return, K.Key_Enter):
-            self.open_large.emit(element.path)
+            self.open_large.emit(element.element.path)
             return True
         if not self.checks:
             return False
@@ -437,5 +440,5 @@ class GridModel(QAbstractListModel):
     def selectAll(self) -> None:
         """Ctrl-A: the whole view is checked, the other checks stay."""
         if self.checks:
-            paths = frozenset(e.path for e in self.elements)
+            paths = frozenset(e.key for e in self.elements)
             self.apply_selection.emit(self.selection().snapshot() | paths, "Tout cocher", None)

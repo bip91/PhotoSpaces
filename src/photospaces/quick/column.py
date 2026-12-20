@@ -7,7 +7,7 @@ from __future__ import annotations
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from photospaces.core import AllSource, View
-from photospaces.core.containers import column
+from photospaces.core.containers import column, tags_column
 from photospaces.core.viewers import VIEWERS
 from photospaces.ui.text import number
 
@@ -48,20 +48,22 @@ class Column(QObject):
                 for child in entry.children:
                     add(target, child, depth + 1)
 
-        for section, section_entries in column(self.page.library):
+        page = self.page
+        sections = tags_column(page.library) if page.tab == "tags" else column(page.library)
+        for section, section_entries in sections:
             target = end if section.key == "end" else lines
-            faces = self.page.faces.line() if section.key == "people" else None
-            if section.label and (section_entries or section.empty_hint or faces):
+            if section.label and (section_entries or section.empty_hint):
                 target.append(_line("section", section.label))
                 if not section_entries and section.empty_hint:
                     hint = section.empty_hint.replace("« ", "« ").replace(" »", " »")
                     target.append(_line("hint", hint, tooltip=section.hint_tooltip))
             for entry in section_entries:
                 add(target, entry, 0)
-            if faces:  # Not a container: what the analysis found (quick/faces.py).
-                target.append(_line("entry", faces["label"], key=faces["key"], icon="faces",
-                                    count=number(faces["count"]) if faces["count"] is not None else "",
-                                    tooltip=faces["tooltip"], emphasis=bool(faces["count"])))
+        if page.tab == "tags" and page.faces.offered:  # Not a container: a verb (quick/faces.py).
+            looking = page.controller.looking_for_faces()
+            end.append(_line("entry", "Recherche des visages en cours…" if looking
+                             else "Reconnaître les visages…", key="faces:start", icon="faces",
+                             tooltip="Chercher les visages sur les photos qui n'ont pas encore été regardées"))
         self._lines, self._end, self.entries = lines, end, entries
         self.changed.emit()
 
@@ -104,10 +106,22 @@ class Column(QObject):
         entry = self.chosen()
         return entry is not None and "delete" in entry.verbs
 
+    @Property(bool, notify=changed)
+    def personChosen(self) -> bool:
+        """A person's faces: « Voir ses photos » under the list."""
+        entry = self.chosen()
+        return entry is not None and entry.source.person_id is not None
+
+    @Slot()
+    def showPersonPhotos(self) -> None:
+        entry = self.chosen()
+        if entry is not None and entry.source.person_id:
+            self.page.show_person_photos(entry.source.person_id)
+
     @Slot(str)
     def choose(self, key: str) -> None:
-        if key.startswith("faces:"):
-            self.page.faces.choose(key)
+        if key == "faces:start":
+            self.page.faces.start()
             return
         entry = self.entries.get(key)
         if entry is not None:

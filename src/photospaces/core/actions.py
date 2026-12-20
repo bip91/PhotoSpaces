@@ -44,6 +44,8 @@ class ActionContext:
     can_undo: bool = False
     trash_count: int = 0
     faces: bool = False  # Faces can be looked for (the models, OpenCV).
+    people: tuple[tuple[str, str], ...] = ()  # (id, name): the people named, the most faces first.
+    current_person: tuple[str, str] | None = None  # The person whose faces are shown, if any.
     # The traits of the objects in play (traits.in_play); None: all of them.
     traits: frozenset[str] | None = None
 
@@ -115,7 +117,10 @@ class Host(Protocol):
     def show_checked(self) -> None: ...
     def save_search(self) -> None: ...
     def find_faces(self) -> None: ...  # Look for faces (asks first for the models).
-    def name_faces(self) -> None: ...  # The card of the faces to name.
+    def name_faces(self, keys: Sequence, person: str, new: bool = False) -> None: ...
+    def not_person(self, keys: Sequence, person_id: str) -> None: ...  # « Pas Lucie ».
+    def unidentify(self, keys: Sequence) -> None: ...  # « Non identifié ».
+    def show_face_photo(self, key) -> None: ...  # The photo of a face, seen large.
     def choose_folder(self) -> None: ...
     def change_font_size(self, step: int) -> None: ...
     def undo(self) -> None: ...
@@ -184,6 +189,16 @@ def _albums(c: ActionContext) -> list[tuple[str, str]]:
 def _current_album(c: ActionContext) -> list[tuple[str, str]]:
     return [(c.current_album[0], f"Retirer de l'album « {c.current_album[1]} »")] \
         if c.current_album else []
+
+
+def _people(c: ActionContext) -> list[tuple[str, str]]:
+    return [(person_id, f"Nommer : {name}") for person_id, name in c.people]
+
+
+def _person_shown(word: str):
+    def values(c: ActionContext) -> list[tuple[str, str]]:
+        return [(c.current_person[0], word.format(c.current_person[1]))] if c.current_person else []
+    return values
 
 
 def _new_album(host: Host, target: Target, name: str) -> Invocation:
@@ -272,11 +287,36 @@ ACTIONS: list[ActionSpec] = [
                needs_checked=False, available=lambda c: c.faces, remembered=False,
                run=lambda h, t, a: h.find_faces(),
                tip="Chercher les visages sur toutes les photos, pour nommer les personnes"),
-    ActionSpec("name_faces", "Nommer les visages…", "Ranger",
-               ("visage", "visages", "personne", "personnes", "qui", "nommer", "identifier"),
-               needs_checked=False, available=lambda c: c.faces, remembered=False,
-               run=lambda h, t, a: h.name_faces(),
-               tip="Les visages trouvés, par groupes qui se ressemblent : dites qui c'est"),
+    # The faces checked, on the page « Étiquettes » (trait Face, docs/05 A16).
+    ActionSpec("name_person", "Nommer…", "Nommer", ("nommer", "qui", "personne", "c'est", "identifier"),
+               values=_people, available=lambda c: bool(c.people), trait="Face", remembered=False,
+               run=lambda h, t, a: h.name_faces(t.paths, a),
+               word="Nommer", icon="person", tip="Dire qui est sur les visages cochés"),
+    ActionSpec("name_new", "Nouvelle personne…", "Nommer", ("nommer", "nouvelle", "personne", "qui"),
+               free=lambda name: f"Nouvelle personne « {name} »", trait="Face", remembered=False,
+               run=lambda h, t, a: h.name_faces(t.paths, a, new=True),
+               asks=AskName("Nouvelle personne",
+                            lambda t: f"Nom de la personne ({_plural(len(t.paths), 'visage')}) :", "Nommer")),
+    ActionSpec("confirm_person", "C'est bien cette personne", "Nommer", ("oui", "confirmer", "c'est"),
+               values=_person_shown("C'est {}"), available=lambda c: c.current_person is not None,
+               trait="Face", remembered=False,
+               run=lambda h, t, a: h.name_faces(t.paths, a),
+               word="Confirmer", icon="check", tip="Les visages cochés sont bien cette personne"),
+    ActionSpec("not_person", "Pas cette personne", "Nommer", ("non", "pas", "erreur", "retirer"),
+               values=_person_shown("Pas {}"), available=lambda c: c.current_person is not None,
+               trait="Face", remembered=False,
+               run=lambda h, t, a: h.not_person(t.paths, a),
+               word="Pas elle", icon="album_remove",
+               tip="Les visages cochés ne sont pas cette personne : ils ne lui seront plus proposés"),
+    ActionSpec("unidentify", "Non identifié", "Nommer", ("inconnu", "ignorer", "ecarter", "personne"),
+               trait="Face", remembered=False,
+               run=lambda h, t, a: h.unidentify(t.paths),
+               word="Non identifié", icon="faces",
+               tip="Personne à nommer : ces visages vont dans « Non identifiés », on pourra les nommer plus tard"),
+    ActionSpec("face_photo", "Voir la photo", "Voir", ("photo", "grand", "voir"), trait="Face",
+               menus=("line", "photo"), bar="right", bar_icon="expand", bar_order=2, remembered=False,
+               run=lambda h, t, a: h.show_face_photo(t.paths[0]),
+               word="Voir la photo", icon="large", tip="La photo de ce visage, en grand"),
     ActionSpec("check_all", "Tout cocher", "Cocher", ("selectionner", "tout"), needs_checked=False,
                trait="Checkable",
                run=lambda h, t, a: h.check_all(),
