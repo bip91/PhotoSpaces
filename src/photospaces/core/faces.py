@@ -130,6 +130,7 @@ class FaceRecogniser(Recogniser):
     """Faces: proposes people (« Personnes »), by likeness (core/naming)."""
 
     key = "faces"
+    proposes_to = "people"
     label = "Personnes"
     what = "Recherche des visages"
     verb = "Reconnaître les visages"

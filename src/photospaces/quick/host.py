@@ -121,7 +121,7 @@ class PageHost:
 
     def find_faces(self) -> None:
         self.page.setTab("tags")
-        self.page.set_tag_kind("faces")
+        self.page.set_tag_kind("people")
         self.page.recognisers["faces"].start()
 
     # The faces checked (the tab « Étiquettes »): ``keys`` are their keys (core/naming.FaceKey).

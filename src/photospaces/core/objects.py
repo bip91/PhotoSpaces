@@ -97,6 +97,7 @@ class ObjectRecogniser(Recogniser):
     """Objects and scenes: proposes things (« Objets »), photo by photo."""
 
     key = "objects"
+    proposes_to = "things"
     label = "Objets"
     what = "Recherche des objets et des lieux sur les photos"
     verb = "Reconnaître les objets et les lieux"

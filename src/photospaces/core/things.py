@@ -23,7 +23,8 @@ from dataclasses import dataclass, field
 from .categories import Categories
 from .collections import Change
 from .objects import LEGACY
-from .people import REJECTED, TAGGED, SubjectStore
+from .people import REJECTED
+from .tags import TAGGED, TagKind
 
 
 @dataclass(frozen=True)
@@ -33,12 +34,22 @@ class ThingSubject:
     recognised: str = ""  # Its key in the vocabulary (core/categories.Category.key).
 
 
-class ThingStore(SubjectStore):
+class ThingStore(TagKind):
     """The subtree « Objets »: its categories, as the vocabulary has them
     and as the universe holds them once used."""
 
+    key = "things"
+    label = "Objets"
     role = "Objet"
     root_name = "Objets"
+    opens_by_click = True
+
+    def first_source(self, recogniser):
+        return ThingsSource(recogniser, None, "À confirmer")
+
+    def column(self, library, recogniser) -> list:
+        from .containers import things_column
+        return things_column(library, recogniser)
 
     def __init__(self, engine, author: str | None = None, categories: Categories | None = None) -> None:
         super().__init__(engine, author)

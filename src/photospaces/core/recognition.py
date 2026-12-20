@@ -131,6 +131,7 @@ class Recogniser:
 
     key = ""
     label = ""
+    proposes_to = ""  # The kind of tag it proposes to (core/tags.TagKind.key): it does not define it.
     what = ""
     verb = ""  # The action that starts it (« Reconnaître les visages »).
     models: tuple[Model, ...] = ()

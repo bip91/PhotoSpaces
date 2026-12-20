@@ -17,6 +17,7 @@ from photospaces.engine.engine import HOLDS, SYSTEM
 from .elements import Element, Kind, kind_for, make_element
 from .traits import kind_traits
 from .layouts import LayoutStore
+from .tags import Tags
 from .things import ThingStore
 from .people import PeopleStore
 from .collections import CollectionKind, CollectionStore, read_poc_collections
@@ -129,6 +130,10 @@ class Library:
         self.layouts = LayoutStore(self.engine, self.author)  # The person's page templates.
         self.people = PeopleStore(self.engine, self.author)  # Who is on the photos (core/people).
         self.things = ThingStore(self.engine, self.author)  # What they show (core/things).
+        # The tree of tags, its kinds composed (core/tags); the nodes made before
+        # its root go under it, once.
+        self.tags = Tags(self.engine, [self.people, self.things], self.author)
+        self.tags.tidy()
         # Edit recipes, in the universe (step 4); the originals are never modified.
         self.edits = EditStore(self)
         # The POC's data folder: what it kept there is taken up once.

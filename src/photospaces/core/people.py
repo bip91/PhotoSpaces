@@ -16,12 +16,8 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from photospaces.engine import Engine, current_author
-from photospaces.engine.engine import HOLDS
-
 from .collections import Change
-
-TAGGED = "tagged"
+from .tags import TAGGED, TagKind
 # « Non identifié » (decided 2026-12-20): a face the person does not want to
 # name, a stranger in the background. A link from the photo to the node
 # « Personnes », with the face's region: the person's work, so in the
@@ -60,85 +56,24 @@ def overlap(a, b) -> float:
     return w * h / union if union > 0 else 0.0
 
 
-class SubjectStore:
-    """The subjects under one node of the tree that carries a role (« Personnes »,
-    « Objets »), and the photos linked to them by « tagged »: facts of the
-    universe, one operation each. A kind of subject derives from it."""
-
-    role = ""  # The role of the node (engine/photos.py).
-    root_name = ""
-
-    def __init__(self, engine: Engine, author: str | None = None) -> None:
-        self.engine = engine
-        self.author = author or current_author()
-
-    def root(self) -> str | None:
-        """The node that carries the role, if there is one yet."""
-        for node_id, node in self.engine.subjects.items():
-            if node.parent is None and self.role in node.attributes.get("roles", []):
-                return node_id
-        return None
-
-    def _root(self) -> str:
-        """The node, made at the first subject (in the operation)."""
-        root = self.root()
-        if root is None:  # Held by the space: the column lists its subjects (core/containers).
-            root = self.engine.create("Subject", {"name": self.root_name, "roles": [self.role]})
-            self.engine.link(HOLDS, self.engine.space, root)
-        return root
-
-    def _subject(self, node_id: str, attributes: dict):
-        return Person(node_id, attributes.get("name", ""))
-
-    def __iter__(self):
-        root = self.root()
-        if root is None:
-            return iter(())
-        found = [self._subject(n, self.engine.subjects[n].attributes)
-                 for n in self.engine.descendants(root) if n != root]
-        return iter(sorted(found, key=lambda p: p.name.casefold()))
-
-    def get(self, subject_id: str):
-        return next((p for p in self if p.id == subject_id), None)
-
-    def find(self, name: str):
-        folded = name.strip().casefold()
-        return next((p for p in self if p.name.casefold() == folded), None)
-
-    def _new(self, name: str, attributes: dict | None = None) -> str:
-        """A subject under the node (in an operation)."""
-        return self.engine.create("Subject", {"name": name, **(attributes or {})}, parent=self._root())
-
-    def tagged(self, subject_id: str) -> list[str]:
-        """The elements linked to the subject."""
-        return [link.source for link in self.engine.links(TAGGED, target=subject_id)]
-
-    def untag(self, subject_id: str, elements: Iterable[str]) -> Change:
-        """These photos no longer show the subject."""
-        wanted = set(elements)
-        links = [link.id for link in self.engine.links(TAGGED, target=subject_id) if link.source in wanted]
-        if not links:
-            return Change(subject_id, None)
-        with self.engine.operation(f"Retirer « {self.get(subject_id).name} »", self.author) as op:
-            for link in links:
-                self.engine.unlink(link)
-        return Change(subject_id, op)
-
-    def rename(self, subject_id: str, name: str) -> Change:
-        obj = self.engine.get(subject_id)
-        name = name.strip()
-        if obj.attributes.get("name") == name:
-            return Change(subject_id, None)
-        with self.engine.operation(f"Renommer « {name} »", self.author) as op:
-            self.engine.update(subject_id, {"name": name}, expected_rev=obj.rev)
-        return Change(subject_id, op)
-
-
-class PeopleStore(SubjectStore):
+class PeopleStore(TagKind):
     """People: a photo is linked to a person with where the face is."""
 
+    key = "people"
+    label = "Personnes"
     role = ROLE
     root_name = ROOT
+
+    def _subject(self, node_id: str, attributes: dict) -> Person:
+        return Person(node_id, attributes.get("name", ""))
+
+    def first_source(self, recogniser):
+        from .naming import FacesSource
+        return FacesSource("unnamed")
+
+    def column(self, library, recogniser) -> list:
+        from .containers import tags_column
+        return tags_column(library)
 
     def tags(self, person_id: str) -> list[Tag]:
         return [Tag(link.source, _region(link.attributes))

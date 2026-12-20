@@ -1131,7 +1131,7 @@ def test_things_proposed_are_confirmed_from_the_tab_and_found_on_the_photos(face
     photos = sorted((e for e in lib.elements() if e.kind.value == "photo"), key=lambda e: e.name)[:3]
     objects.cache.put([(e, [(passerine, 0.9)]) for e in photos])
     page.setTab("tags")
-    page.set_tag_kind("objects")
+    page.set_tag_kind("things")
     assert page.view.source.key == "things:proposed" and len(page.grid.elements) == 3
     assert page.grid.days[0].title.startswith("Peut-être : Passereaux")
     assert entries(page) == [(0, "À confirmer", "3"), (0, "Animaux", "3")]  # The roots, closed.
