@@ -1,8 +1,6 @@
 <!doctype html>
-<html lang="fr">
-<head>
-<meta charset="utf-8">
-<title>Photothèque — « Voir en grand », refonte (maquette, à valider)</title>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Photothèque — « En grand », un affichage de la page (maquette, à valider)</title>
 <style>
   body { margin: 0; padding: 32px; background: #DAD8D2; font-family: Inter, system-ui, sans-serif; color: #1C1C1A; }
   h1 { font-size: 22px; margin: 0 0 6px; }
@@ -97,188 +95,178 @@
   .foot .n { font-weight: 700; }
   .foot .keys { margin-left: auto; color: #5F5F5A; font-size: 12.5px; }
   .note { width: 1440px; font-size: 14px; color: #3C3C38; line-height: 1.5; margin-top: 10px; }
+  .screen { height: 880px; }
+  .band { gap: 12px; }
+  .tabs { display: flex; gap: 4px; }
+  .tab { padding: 7px 14px; border-radius: 8px; font-weight: 600; font-size: 15px; color: #5F5F5A; }
+  .tab.on { background: #E6EDFB; color: #1A3F8F; }
+  .search { flex: 1; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px;
+            border: 1px solid #C9C6BE; border-radius: 10px; background: #FFF; color: #5F5F5A; min-width: 0; }
+  .search .chip { background: #E6EDFB; }
+  .column { width: 248px; flex-shrink: 0; background: #FBFAF8; border-right: 1px solid #E2E0DA; padding: 12px;
+            box-sizing: border-box; }
+  .column.folded { width: 44px; padding: 12px 6px; }
+  .column .section { font-size: 11px; font-weight: 700; letter-spacing: .08em; color: #5F5F5A; margin: 14px 8px 4px; }
+  .column .line { height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: 8px; }
+  .column .line .n { margin-left: auto; color: #5F5F5A; font-size: 12px; }
+  .column .line.on { background: #E6EDFB; color: #1A3F8F; font-weight: 600; }
+  .fold { width: 30px; height: 30px; border-radius: 8px; border: 1px solid #C9C6BE; background: #FFF;
+          display: flex; align-items: center; justify-content: center; color: #5F5F5A; margin-bottom: 6px; }
+  .stagehead { height: 46px; flex-shrink: 0; display: flex; align-items: center; gap: 14px; padding: 0 20px;
+               border-bottom: 1px solid #E2E0DA; background: #F6F5F2; }
+  .stagehead b { font-size: 15px; } .stagehead .where { color: #5F5F5A; flex: 1; }
+  .frames { padding: 16px 64px 8px; }
+  .bottom { height: 84px; flex-shrink: 0; display: flex; align-items: center; gap: 22px; padding: 0 20px; background: #FFF;
+            border-top: 1px solid #E2E0DA; }
+  .bottom .count { width: 248px; } .bottom .count b { display: block; margin-bottom: 4px; }
+  .bottom .count span { color: #5F5F5A; font-size: 12.5px; }
+  .bottom .acts { display: flex; gap: 6px; flex: 1; align-items: flex-end; }
+  .bottom .acts .tool.big { border: 1px solid #2457C5; }
+  .ask { flex: 1; height: 34px; border: 1px solid #C9C6BE; border-radius: 8px; display: flex; align-items: center;
+         padding: 0 10px; color: #5F5F5A; max-width: 420px; }
+  .popup { position: absolute; background: #FFF; border: 1px solid #C9C6BE; border-radius: 10px; padding: 6px;
+           box-shadow: 0 8px 22px rgba(0,0,0,.14); width: 300px; font-size: 14px; z-index: 3; }
+  .popup div { padding: 8px 10px; border-radius: 6px; } .popup div.h { color: #5F5F5A; font-size: 12px; font-weight: 700; }
+  .popup div.hl { background: #E6EDFB; }
+  .map { flex: 1; position: relative; background:
+         radial-gradient(circle at 30% 40%, #CFE3D0 0 18%, transparent 19%), radial-gradient(circle at 70% 60%, #DDE8CF 0 22%, transparent 23%),
+         linear-gradient(115deg, #AAD3DF 0 22%, #EEF0E6 22%); }
+  .pin { position: absolute; display: flex; align-items: flex-end; gap: 4px; }
+  .pin .dot { width: 12px; height: 12px; border-radius: 50%; background: #2457C5; }
+  .pin .card { display: flex; gap: 8px; align-items: center; background: #FFF; border: 1px solid #C9C6BE; border-radius: 8px;
+               padding: 4px 10px 4px 4px; margin-bottom: 8px; }
+  .pin .card .pic { width: 44px; height: 44px; border-radius: 6px; }
+  .pin .card b { display: block; font-size: 13.5px; } .pin .card span { color: #5F5F5A; font-size: 12px; }
+  .pin.checked .card { outline: 3px solid #2457C5; outline-offset: -1px; }
+  .credit { position: absolute; right: 0; bottom: 0; background: rgba(255,255,255,.8); padding: 3px 8px; font-size: 11.5px; color: #5F5F5A; }
 </style>
-</head>
-<body>
-<h1>« Voir en grand », refonte — maquette à valider (20/12/2026)</h1>
-<div class="lead">
-  La vue en grand prend la charte de la page : bandeau blanc, mêmes boutons, mêmes outils (une icône, un mot dessous),
-  la photo sur un fond neutre clair. Elle devient aussi le lieu où l'on dit ce qu'est une photo : la <b>fiche</b>, à droite.
-  <ul>
-    <li><b>Les photos comme dans la grille</b> : la pastille ronde pour cocher, le contour bleu d'une photo cochée, la photo courante cernée ; en bas, la suite des photos en miniatures, avec les mêmes marques.</li>
-    <li><b>Sous chaque photo</b>, ses outils comme dans la barre du bas : Cocher, la note, Retoucher, « … », la corbeille à part ; ce qui ne tient pas passe dans « … ».</li>
-    <li><b>La fiche suit la photo courante</b> : Quand, Où, Événements, Personnes, Objets, Note, Albums, Légende, puis « Propriétés du fichier ». Chaque fait se dit là : une étiquette (sa croix la retire, sans rien détruire), « Ajouter… », et les propositions en pointillé avec « C'est cela » / « Pas cela ».</li>
-    <li><b>« S'applique à »</b> : cette photo, ou les cochées — comme le volet Retoucher. Sur les cochées, la fiche montre ce qu'elles ont en commun, et « 3 sur 6 » pour le reste.</li>
-    <li>Chaque geste est un pas d'annulation ; le clavier reste : ← → Espace Suppr I (fiche) Échap.</li>
-  </ul>
-</div>
-
-<h2>1. Une photo, la fiche ouverte</h2>
-<div class="screen">
-  <div class="band">
-    <span class="title">Vacances en Bretagne 2024</span>
-    <span class="where">Photo 37 sur 212 · Samedi 15 août 2024</span>
-    <span style="color:#5F5F5A">Afficher</span>
-    <span class="seg"><span class="on">1</span><span>2</span><span>4</span></span>
-    <button class="btn on">ⓘ Fiche</button>
-    <button class="btn">Retoucher</button>
-    <button class="btn">Diaporama</button>
-    <button class="btn">Fermer</button>
-  </div>
-  <div class="body">
-    <div class="stage">
-      <div class="frames">
-        <div class="arrow l">‹</div>
-        <div class="shot">
-          <div class="photo checked" style="width:760px;height:506px;background:linear-gradient(160deg,#9FB7C6 0%,#7E95A4 45%,#C9B48E 46%,#B39C72 100%)">
-            <span class="pastille"></span>
-          </div>
-          <div class="caption">« Le port de la Houle, à marée basse »</div>
-          <div class="tools">
-            <span class="tool on"><i>✓</i>Cochée</span>
-            <span class="tool"><i style="color:#F5C451">★★</i>Note</span>
-            <span class="tool"><i>✎</i>Retoucher</span>
-            <span class="tool"><i>⋯</i>Autres</span>
-            <span class="tool trash sep"><i>🗑</i>Corbeille</span>
-          </div>
-        </div>
-        <div class="arrow r">›</div>
-      </div>
-      <div class="strip">
-        <span class="day">15 AOÛT</span>
-        <span class="thumb" style="background:#A8B9C2"></span>
-        <span class="thumb checked" style="background:#8FA6B5"></span>
-        <span class="thumb" style="background:#B9A47E"></span>
-        <span class="thumb checked shown" style="background:#7E95A4"></span>
-        <span class="thumb" style="background:#9CB0A0"></span>
-        <span class="thumb checked" style="background:#C2B89A"></span>
-        <span class="thumb" style="background:#8E9C8A"></span>
-        <span class="day">16 AOÛT</span>
-        <span class="thumb" style="background:#6F8796"></span>
-        <span class="thumb" style="background:#A7967B"></span>
-        <span class="thumb checked" style="background:#90A39A"></span>
-        <span class="thumb" style="background:#B6AFA0"></span>
-      </div>
-    </div>
-    <div class="sheet">
-      <div class="head">
-        <b>Fiche</b>
-        <div class="applies">S'applique à
-          <button class="btn small on">Cette photo</button>
-          <button class="btn small">Les 6 cochées</button>
-        </div>
-      </div>
+</head><body>
+<h1>« En grand », un affichage de la page — maquette (20/12/2026, deuxième version)</h1>
+<div class="lead">Décidé le 20/12/2026 : l'accès aux vues est rangé en deux familles.
+<ul>
+<li><b>Les affichages de la page : Grille | En grand | Carte</b>, un sélecteur en haut à droite. Ils montrent les mêmes photos (la vue : la colonne et la recherche restent), gardent la photo courante et les coches. Double clic ou Entrée sur une photo : en grand ; Échap : la grille. Plus de « Fermer » : on change d'affichage.</li>
+<li><b>Les présentations : Diaporama, Livre</b>, par « Voir ▾ » dans la barre du bas : sur les cochées, sinon la vue (en grand : depuis la photo courante). Sous un album, ses présentations gardées restent.</li>
+<li><b>La fiche</b>, à droite (touche I), dit et écrit ce qu'est la photo courante, ou les cochées (« S'applique à ») ; la même fiche sert dans la grille.</li>
+<li>Les photos gardent leurs marques de la grille : pastille, contour bleu de la cochée, la courante cernée ; la colonne se replie (« » ») pour laisser la place.</li>
+</ul></div>
+<h2>1. En grand, une photo, la fiche sur elle</h2><div class="screen"><div class="band">
+    <div class="tabs"><span class="tab on">Photos</span><span class="tab">Étiquettes</span></div>
+    <div class="search">🔍 <span class="chip">Événement : Vacances en Bretagne 2024 ✕</span> Ajouter un critère…</div>
+    <button class="btn">Annuler</button>
+    <span class="seg"><span class="" style="width:auto;padding:0 12px">Grille</span><span class="on" style="width:auto;padding:0 12px">En grand</span><span class="" style="width:auto;padding:0 12px">Carte</span></span>
+    <button class="btn">ⓘ Fiche</button>
+  </div><div class="body"><div class="column"><div class="fold">«</div>
+      <div class="line">Toutes les photos <span class="n">2 938</span></div>
+      <div class="line">Photos cochées <span class="n">6</span></div>
+      <div class="section">DOSSIERS</div><div class="line">Images <span class="n">2 717</span></div>
+      <div class="section">COLLECTIONS</div><div class="line">Bretagne, le meilleur <span class="n">24</span></div>
+      <div class="section">ÉTIQUETTES</div><div class="line on">Vacances en Bretagne 2024 <span class="n">212</span></div></div>
+    <div class="stage"><div class="stagehead"><b>Vacances en Bretagne 2024</b><span class="where">Photo 37 sur 212 · Samedi 15 août 2024</span>
+      <span style="color:#5F5F5A">Afficher</span><span class="seg"><span class="on">1</span><span>2</span><span>4</span></span></div>
+      <div class="frames"><div class="arrow l">‹</div><div class="shot">
+        <div class="photo checked" style="width:600px;height:400px;background:linear-gradient(160deg,#9FB7C6 0%,#7E95A4 45%,#C9B48E 46%,#B39C72 100%)"><span class="pastille"></span></div>
+        <div class="caption">« Le port de la Houle, à marée basse »</div><div class="tools"><span class="tool on"><i>✓</i>Cochée</span>
+      <span class="tool"><i style="color:#F5C451">★★</i>Note</span><span class="tool"><i>✎</i>Retoucher</span>
+      <span class="tool"><i>⋯</i>Autres</span><span class="tool trash sep"><i>🗑</i>Corbeille</span></div></div><div class="arrow r">›</div></div>
+      <div class="strip"><span class="day">15 AOÛT</span>
+        <span class="thumb" style="background:#A8B9C2"></span><span class="thumb checked" style="background:#8FA6B5"></span>
+        <span class="thumb" style="background:#B9A47E"></span><span class="thumb checked shown" style="background:#7E95A4"></span>
+        <span class="thumb" style="background:#9CB0A0"></span><span class="thumb checked" style="background:#C2B89A"></span>
+        <span class="thumb" style="background:#8E9C8A"></span><span class="day">16 AOÛT</span>
+        <span class="thumb" style="background:#6F8796"></span><span class="thumb checked" style="background:#90A39A"></span>
+        <span class="thumb" style="background:#B6AFA0"></span></div></div><div class="sheet"><div class="head"><b>Fiche</b>
+        <div class="applies">S'applique à <button class="btn small on">Cette photo</button><button class="btn small">Les 6 cochées</button></div></div>
       <div class="scroll">
-        <div class="sec">QUAND</div>
-        <div class="fact">Samedi 15 août 2024, 16 h 21<br><span class="sub">NIKON Z 5 · appareil de Bruno</span></div>
-        <div class="sec">OÙ <span class="add">Localiser…</span></div>
-        <div class="chips"><span class="chip">📍 Port de la Houle (Cancale) <span class="x">✕</span></span></div>
-        <div class="sec">ÉVÉNEMENTS <span class="add">Ajouter…</span></div>
-        <div class="chips"><span class="chip">Vacances en Bretagne 2024 <span class="x">✕</span></span></div>
-        <div class="maybe"><span class="what"><i>Peut-être :</i> Assomption 2024</span>
-          <button class="btn small">C'est cela</button><button class="btn small">Pas cela</button></div>
+        <div class="sec">QUAND</div><div class="fact">Samedi 15 août 2024, 16 h 21<br><span class="sub">NIKON Z 5 · appareil de Bruno</span></div>
+        <div class="sec">OÙ <span class="add">Localiser…</span></div><div class="chips"><span class="chip">📍 Port de la Houle (Cancale) <span class="x">✕</span></span></div>
+        <div class="sec">ÉVÉNEMENTS <span class="add">Ajouter…</span></div><div class="chips"><span class="chip">Vacances en Bretagne 2024 <span class="x">✕</span></span></div>
+        <div class="maybe"><span class="what"><i>Peut-être :</i> Assomption 2024</span><button class="btn small">C'est cela</button><button class="btn small">Pas cela</button></div>
         <div class="sec">PERSONNES <span class="add">Nommer…</span></div>
-        <div class="faces">
-          <div class="face"><div class="pic" style="background:#C9A890"></div>Lucie</div>
-          <div class="face"><div class="pic" style="background:#B39C88"></div>Mamie</div>
-          <div class="face unnamed"><div class="pic" style="background:#A89482"></div>À nommer</div>
-        </div>
-        <div class="sec">OBJETS <span class="add">Ajouter…</span></div>
-        <div class="chips"><span class="chip">Bateaux <span class="x">✕</span></span><span class="chip">Mer <span class="x">✕</span></span></div>
-        <div class="maybe"><span class="what"><i>Peut-être :</i> Oiseaux marins</span>
-          <button class="btn small">C'est cela</button><button class="btn small">Pas cela</button></div>
-        <div class="sec">NOTE</div>
-        <div class="stars">★★<span class="off">★</span></div>
-        <div class="sec">ALBUMS <span class="add">Ajouter…</span></div>
-        <div class="chips"><span class="chip">Bretagne, le meilleur <span class="x">✕</span></span></div>
-        <div class="sec">LÉGENDE · DANS « BRETAGNE, LE MEILLEUR »</div>
-        <div class="field">Le port de la Houle, à marée basse</div>
-        <div class="more">Propriétés du fichier ▸</div>
-      </div>
+        <div class="faces"><div class="face"><div class="pic" style="background:#C9A890"></div>Lucie</div><div class="face"><div class="pic" style="background:#B39C88"></div>Mamie</div><div class="face unnamed"><div class="pic" style="background:#A89482"></div>À nommer</div></div>
+        <div class="sec">OBJETS <span class="add">Ajouter…</span></div><div class="chips"><span class="chip">Bateaux <span class="x">✕</span></span><span class="chip">Mer <span class="x">✕</span></span></div>
+        <div class="sec">NOTE</div><div class="stars">★★<span class="off">★</span></div>
+        <div class="sec">ALBUMS <span class="add">Ajouter…</span></div><div class="chips"><span class="chip">Bretagne, le meilleur <span class="x">✕</span></span></div>
+        <div class="more">Légende, propriétés du fichier ▸</div></div></div></div><div class="bottom">
+    <div class="count"><b>6 photos cochées</b><span>Tout cocher · Inverser · Tout décocher</span></div>
+    <div class="ask">› Que faire ? Tapez : album, corbeille, lieu…</div>
+    <div class="acts">
+      <span class="tool"><i>★</i>Noter ▾</span><span class="tool"><i>🗂</i>Album ▾</span>
+      <span class="tool"><i>📍</i>Localiser ▾</span><span class="tool"><i>📅</i>Événement ▾</span>
+      <span class="tool "><i>▶</i>Voir ▾</span><span class="tool"><i>⋯</i>Autres ▾</span>
     </div>
-  </div>
-  <div class="foot">
-    <span class="n">6 photos cochées</span><span style="color:#5F5F5A">· 2 à la corbeille</span>
-    <button class="btn small">Annuler</button>
-    <span class="keys">← → photo · Espace cocher · Suppr corbeille · I fiche · Échap fermer</span>
-  </div>
-</div>
-<div class="note">La photo courante est la seule ; elle est cochée : contour bleu et pastille, comme dans la grille. La fiche dit et écrit tout ce qui est su d'elle ; une proposition se tranche sur place.</div>
-
-<h2>2. Deux photos côte à côte, la fiche sur les cochées</h2>
-<div class="screen">
-  <div class="band">
-    <span class="title">Vacances en Bretagne 2024</span>
-    <span class="where">Photos 37 et 38 sur 212 · Samedi 15 août 2024</span>
-    <span style="color:#5F5F5A">Afficher</span>
-    <span class="seg"><span>1</span><span class="on">2</span><span>4</span></span>
-    <button class="btn on">ⓘ Fiche</button>
-    <button class="btn">Retoucher</button>
-    <button class="btn">Diaporama</button>
-    <button class="btn">Fermer</button>
-  </div>
-  <div class="body">
-    <div class="stage">
-      <div class="frames">
-        <div class="arrow l">‹</div>
-        <div class="shot">
-          <div class="photo checked" style="width:440px;height:330px;background:linear-gradient(160deg,#9FB7C6,#7E95A4)"><span class="pastille"></span></div>
-          <div class="tools"><span class="tool on"><i>✓</i>Cochée</span><span class="tool"><i style="color:#F5C451">★</i>Note</span><span class="tool"><i>⋯</i>Autres</span><span class="tool trash sep"><i>🗑</i></span></div>
-        </div>
-        <div class="shot">
-          <div class="photo current" style="width:440px;height:330px;background:linear-gradient(160deg,#B9C9D2,#8FA6B5)"><span class="pastille"></span></div>
-          <div class="tools"><span class="tool"><i>○</i>Cocher</span><span class="tool"><i style="color:#C9C6BE">☆</i>Note</span><span class="tool"><i>⋯</i>Autres</span><span class="tool trash sep"><i>🗑</i></span></div>
-        </div>
-        <div class="arrow r">›</div>
-      </div>
-      <div class="strip">
-        <span class="day">15 AOÛT</span>
-        <span class="thumb" style="background:#A8B9C2"></span>
-        <span class="thumb checked" style="background:#8FA6B5"></span>
-        <span class="thumb" style="background:#B9A47E"></span>
-        <span class="thumb checked shown" style="background:#7E95A4"></span>
-        <span class="thumb shown" style="background:#8FA6B5"></span>
-        <span class="thumb checked" style="background:#C2B89A"></span>
-        <span class="thumb" style="background:#8E9C8A"></span>
-        <span class="day">16 AOÛT</span>
-        <span class="thumb" style="background:#6F8796"></span>
-        <span class="thumb checked" style="background:#90A39A"></span>
-      </div>
-    </div>
-    <div class="sheet">
-      <div class="head">
-        <b>Fiche</b>
-        <div class="applies">S'applique à
-          <button class="btn small">Cette photo</button>
-          <button class="btn small on">Les 6 cochées</button>
-        </div>
-      </div>
+    <span class="tool trash"><i>🗑</i>Corbeille</span>
+  </div></div>
+<div class="note">La barre du bas est celle de la page : ses actions valent pour les cochées, « Voir ▾ » ouvre les présentations.</div>
+<h2>2. En grand, deux photos, la colonne repliée, la fiche sur les cochées, « Voir ▾ » ouvert</h2><div class="screen"><div class="band">
+    <div class="tabs"><span class="tab on">Photos</span><span class="tab">Étiquettes</span></div>
+    <div class="search">🔍 <span class="chip">Événement : Vacances en Bretagne 2024 ✕</span> Ajouter un critère…</div>
+    <button class="btn">Annuler</button>
+    <span class="seg"><span class="" style="width:auto;padding:0 12px">Grille</span><span class="on" style="width:auto;padding:0 12px">En grand</span><span class="" style="width:auto;padding:0 12px">Carte</span></span>
+    <button class="btn">ⓘ Fiche</button>
+  </div><div class="body"><div class="column folded"><div class="fold">»</div></div>
+    <div class="stage"><div class="stagehead"><b>Vacances en Bretagne 2024</b><span class="where">Photos 37 et 38 sur 212 · Samedi 15 août 2024</span>
+      <span style="color:#5F5F5A">Afficher</span><span class="seg"><span>1</span><span class="on">2</span><span>4</span></span></div>
+      <div class="frames"><div class="arrow l">‹</div>
+        <div class="shot"><div class="photo checked" style="width:420px;height:315px;background:linear-gradient(160deg,#9FB7C6,#7E95A4)"><span class="pastille"></span></div><div class="tools"><span class="tool on"><i>✓</i>Cochée</span>
+      <span class="tool"><i style="color:#F5C451">★★</i>Note</span>
+      <span class="tool"><i>⋯</i>Autres</span><span class="tool trash sep"><i>🗑</i></span></div></div>
+        <div class="shot"><div class="photo current" style="width:420px;height:315px;background:linear-gradient(160deg,#B9C9D2,#8FA6B5)"><span class="pastille"></span></div><div class="tools"><span class="tool "><i>○</i>Cocher</span>
+      <span class="tool"><i style="color:#F5C451">★★</i>Note</span>
+      <span class="tool"><i>⋯</i>Autres</span><span class="tool trash sep"><i>🗑</i></span></div></div>
+        <div class="arrow r">›</div></div><div class="strip"><span class="day">15 AOÛT</span>
+        <span class="thumb" style="background:#A8B9C2"></span><span class="thumb checked" style="background:#8FA6B5"></span>
+        <span class="thumb" style="background:#B9A47E"></span><span class="thumb checked shown" style="background:#7E95A4"></span>
+        <span class="thumb" style="background:#9CB0A0"></span><span class="thumb checked" style="background:#C2B89A"></span>
+        <span class="thumb" style="background:#8E9C8A"></span><span class="day">16 AOÛT</span>
+        <span class="thumb" style="background:#6F8796"></span><span class="thumb checked" style="background:#90A39A"></span>
+        <span class="thumb" style="background:#B6AFA0"></span></div></div><div class="sheet"><div class="head"><b>Fiche</b>
+        <div class="applies">S'applique à <button class="btn small">Cette photo</button><button class="btn small on">Les 6 cochées</button></div></div>
       <div class="scroll">
-        <div class="sec">QUAND</div>
-        <div class="fact">Du 15 au 16 août 2024<br><span class="sub">2 appareils · NIKON Z 5, Apple iPhone 12</span></div>
-        <div class="sec">OÙ <span class="add">Localiser…</span></div>
-        <div class="chips"><span class="chip">📍 Cancale (Bretagne) · 4 sur 6 <span class="x">✕</span></span></div>
-        <div class="maybe"><span class="what"><i>Peut-être, les 2 autres :</i> Cancale</span>
-          <button class="btn small">C'est cela</button><button class="btn small">Pas cela</button></div>
-        <div class="sec">ÉVÉNEMENTS <span class="add">Ajouter…</span></div>
-        <div class="chips"><span class="chip">Vacances en Bretagne 2024 · toutes <span class="x">✕</span></span></div>
-        <div class="sec">PERSONNES <span class="add">Nommer…</span></div>
-        <div class="chips"><span class="chip">Lucie · 5 sur 6</span><span class="chip">Mamie · 2 sur 6</span></div>
-        <div class="sec">OBJETS <span class="add">Ajouter…</span></div>
-        <div class="chips"><span class="chip">Mer · 6 sur 6 <span class="x">✕</span></span><span class="chip">Bateaux · 3 sur 6 <span class="x">✕</span></span></div>
-        <div class="sec">NOTE</div>
-        <div class="fact sub">Différentes : de aucune à ★★★ · <span style="color:#2457C5;font-weight:600">Noter les 6…</span></div>
-        <div class="sec">ALBUMS <span class="add">Ajouter…</span></div>
-        <div class="chips"><span class="chip">Bretagne, le meilleur · 2 sur 6 <span class="x">✕</span></span></div>
-      </div>
+        <div class="sec">QUAND</div><div class="fact">Du 15 au 16 août 2024<br><span class="sub">2 appareils · NIKON Z 5, Apple iPhone 12</span></div>
+        <div class="sec">OÙ <span class="add">Localiser…</span></div><div class="chips"><span class="chip">📍 Cancale (Bretagne) · 4 sur 6 <span class="x">✕</span></span></div>
+        <div class="maybe"><span class="what"><i>Peut-être, les 2 autres :</i> Cancale</span><button class="btn small">C'est cela</button><button class="btn small">Pas cela</button></div>
+        <div class="sec">ÉVÉNEMENTS <span class="add">Ajouter…</span></div><div class="chips"><span class="chip">Vacances en Bretagne 2024 · toutes <span class="x">✕</span></span></div>
+        <div class="sec">PERSONNES <span class="add">Nommer…</span></div><div class="chips"><span class="chip">Lucie · 5 sur 6</span><span class="chip">Mamie · 2 sur 6</span></div>
+        <div class="sec">OBJETS <span class="add">Ajouter…</span></div><div class="chips"><span class="chip">Mer · 6 sur 6 <span class="x">✕</span></span><span class="chip">Bateaux · 3 sur 6 <span class="x">✕</span></span></div>
+        <div class="sec">NOTE</div><div class="fact sub">Différentes : de aucune à ★★★ · <span style="color:#2457C5;font-weight:600">Noter les 6…</span></div></div></div></div><div class="bottom">
+    <div class="count"><b>6 photos cochées</b><span>Tout cocher · Inverser · Tout décocher</span></div>
+    <div class="ask">› Que faire ? Tapez : album, corbeille, lieu…</div>
+    <div class="acts">
+      <span class="tool"><i>★</i>Noter ▾</span><span class="tool"><i>🗂</i>Album ▾</span>
+      <span class="tool"><i>📍</i>Localiser ▾</span><span class="tool"><i>📅</i>Événement ▾</span>
+      <span class="tool on"><i>▶</i>Voir ▾</span><span class="tool"><i>⋯</i>Autres ▾</span>
     </div>
-  </div>
-  <div class="foot">
-    <span class="n">6 photos cochées</span><span style="color:#5F5F5A">· 2 à la corbeille</span>
-    <button class="btn small">Annuler</button>
-    <span class="keys">← → photo · Espace cocher · Suppr corbeille · I fiche · Échap fermer</span>
-  </div>
-</div>
-<div class="note">Sur les cochées, la fiche montre ce qu'elles ont en commun (« toutes ») et la part du reste (« 4 sur 6 ») ; ajouter vaut pour toutes, la croix retire de toutes celles qui l'ont. La photo de gauche est cochée (contour bleu), celle de droite est la courante (cernée).</div>
-</body>
-</html>
+    <span class="tool trash"><i>🗑</i>Corbeille</span><div class="popup" style="left:1010px;bottom:76px;width:220px"><div class="h">VOIR LES 6 COCHÉES</div>
+      <div class="hl">▶ Diaporama</div><div>📖 Livre</div></div>
+  </div></div>
+<div class="note">Sur les cochées, la fiche dit ce qu'elles ont en commun (« toutes ») et la part du reste (« 5 sur 6 ») ; ajouter vaut pour toutes, la croix retire de toutes celles qui l'ont.</div>
+<h2>3. Carte : les photos de la vue, par lieu</h2><div class="screen"><div class="band">
+    <div class="tabs"><span class="tab on">Photos</span><span class="tab">Étiquettes</span></div>
+    <div class="search">🔍 <span class="chip">Événement : Vacances en Bretagne 2024 ✕</span> Ajouter un critère…</div>
+    <button class="btn">Annuler</button>
+    <span class="seg"><span class="" style="width:auto;padding:0 12px">Grille</span><span class="" style="width:auto;padding:0 12px">En grand</span><span class="on" style="width:auto;padding:0 12px">Carte</span></span>
+    <button class="btn">Par jour ▾</button>
+  </div><div class="body"><div class="column"><div class="fold">«</div>
+      <div class="line">Toutes les photos <span class="n">2 938</span></div>
+      <div class="line">Photos cochées <span class="n">6</span></div>
+      <div class="section">DOSSIERS</div><div class="line">Images <span class="n">2 717</span></div>
+      <div class="section">COLLECTIONS</div><div class="line">Bretagne, le meilleur <span class="n">24</span></div>
+      <div class="section">ÉTIQUETTES</div><div class="line on">Vacances en Bretagne 2024 <span class="n">212</span></div></div>
+    <div class="stage"><div class="stagehead"><b>Vacances en Bretagne 2024</b><span class="where">3 lieux · 180 photos · 32 sans lieu connu</span>
+      <button class="btn small">Tout voir</button></div>
+      <div class="map">
+        <div class="pin checked" style="left:300px;top:180px"><span class="dot"></span><span class="card"><span class="pic" style="background:#8FA6B5"></span><span><b>Cancale</b><span>120 photos · 4 cochées</span></span></span></div>
+        <div class="pin" style="left:420px;top:330px"><span class="dot"></span><span class="card"><span class="pic" style="background:#B9A47E"></span><span><b>Saint-Malo</b><span>40 photos</span></span></span></div>
+        <div class="pin" style="left:610px;top:430px"><span class="dot"></span><span class="card"><span class="pic" style="background:#9CB0A0"></span><span><b>Fougères</b><span>20 photos</span></span></span></div>
+        <div class="credit">© les contributeurs d'OpenStreetMap</div></div></div></div><div class="bottom">
+    <div class="count"><b>6 photos cochées</b><span>Tout cocher · Inverser · Tout décocher</span></div>
+    <div class="ask">› Que faire ? Tapez : album, corbeille, lieu…</div>
+    <div class="acts">
+      <span class="tool"><i>★</i>Noter ▾</span><span class="tool"><i>🗂</i>Album ▾</span>
+      <span class="tool"><i>📍</i>Localiser ▾</span><span class="tool"><i>📅</i>Événement ▾</span>
+      <span class="tool "><i>▶</i>Voir ▾</span><span class="tool"><i>⋯</i>Autres ▾</span>
+    </div>
+    <span class="tool trash"><i>🗑</i>Corbeille</span>
+  </div></div>
+<div class="note">Un point par lieu, sa dernière photo, son nombre, le contour bleu s'il a des photos cochées ; un clic filtre la vue par ce lieu (« Lieu : Cancale ») et revient à la grille.</div>
+</body></html>
