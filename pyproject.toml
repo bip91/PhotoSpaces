@@ -13,6 +13,7 @@ dependencies = [
     "PySide6>=6.7",
     "Pillow>=10",
     "pillow-heif>=0.16",
+    "holidays>=0.60",  # Public holidays, by country (MIT): proposals of events.
 ]
 
 [project.optional-dependencies]

@@ -287,6 +287,12 @@ Constat : à mesure que les types d'étiquettes arrivent (Personnes, Objets, Lie
    - *institutionnels* : les jours fériés et fêtes nationales (14 juillet, 11 novembre…), d'un calendrier par pays (bibliothèque `holidays`, ou Wikidata) ;
    - *sorties et spectacles* : les sous-types d'`Event` de schema.org (concert, sport, festival, exposition, théâtre, fête…).
    Ce qu'un événement apporterait en propre : une période (ses dates), d'où des propositions par la date : un 14 juillet propose « Fête nationale », la date de naissance d'une personne (`Person.born`) propose « Anniversaire de Lucie » ; et par le temps, comme les sorties des lieux (même découpage par appareil) ; des liens vers ses lieux et ses personnes. Licences des vocabulaires à vérifier avant d'en adopter un.
+   **Décidé le 20/12/2026** :
+   - *ce qui fait partie d'un événement* : ce que la personne y met (des faits, comme les lieux) ; sa période se déduit de ses photos, sauf des dates dites (une généalogie importée, un événement sans photo) ; les autres photos de la période sont proposées (« Peut-être »), jamais ajoutées d'office ;
+   - *un événement peut en contenir d'autres* (« Vacances en Bretagne 2024 » › « Journée à Cancale »), par l'arbre ; une photo peut être dans plusieurs événements (un anniversaire pendant les vacances), à la différence d'un lieu ;
+   - *les catégories* : une petite base écrite à la main en français (`core/data/events.json`), avec pour références les étiquettes GEDCOM (« BIRT », « MARR ») et les types de schema.org (« MusicEvent ») ;
+   - *les jours fériés* : la bibliothèque `holidays` (licence MIT), par pays ;
+   - *les personnes d'un événement* : c'est l'amorce de la base généalogique. Un lien de l'événement vers une personne déjà là (avec ses photos), qui porte son rôle comme en GEDCOM (principal, époux, épouse, parent, témoin) ; l'événement peut venir d'une généalogie importée, sans photo. À terme, la date de naissance d'une personne (`Person.born`) pourrait être celle de son événement « Naissance » plutôt qu'un champ à part (à trancher avec la généalogie).
 
 **Ce que cela demande**
 
