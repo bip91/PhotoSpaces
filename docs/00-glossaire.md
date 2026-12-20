@@ -36,6 +36,8 @@ Seule référence du vocabulaire de PhotoSpaces : les autres documents et le cod
 | Rôle | `Role` | — à proposer | « Personne », « Lieu » | aspect porté par un nœud de l'arbre des sujets : ses descendants reçoivent un trait (Person), les éléments liés en reçoivent un autre (Depicts) |
 | Provenance | `Provenance` | provenance | — | d'où vient un trait sur un objet : son type, ou quel nœud et quel rôle |
 | Élément | `Element` | — | « photo », « vidéo », « fichier » | ce que l'utilisateur voit et annote : `Photo`, `Video` (sous `Media`), `Document` ; représenté par un ou plusieurs fichiers |
+| Partie ⚠ | `Part` | — à proposer | « visage » | morceau d'un élément : l'élément et où (zone d'image ; plus tard page, instant) ; membre de vue comme un élément, sans identité dans l'univers tant qu'elle n'est pas nommée (A16, à valider) |
+| Détection ⚠ | — | — | — | partie trouvée par un détecteur (visage, objet) : un calcul, dans un cache jetable ; devient un fait quand la personne la nomme ou la dit « non identifiée » (A16) |
 | Sujet | `Subject` | — | « étiquette » | nœud de l'arbre des sujets (qui, quoi, où) ; ses attributs sont délégués aux descendants |
 | Étiquette | `Tag` | (classement) | « étiquette » | sujet qu'on pose sur des éléments |
 | Parent | `parent` | prototype (Self) | — | délégation par prototype, dans l'arbre des sujets seulement ; jamais une composition (voir Tenir) ni une filiation |
