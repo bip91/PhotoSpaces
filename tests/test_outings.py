@@ -52,3 +52,19 @@ def test_a_camera_clock_corrected_is_a_fact_of_the_universe():
     assert [o.start for o in found] == [t - timedelta(hours=1)] * 2
     library.undo_operation(change.operation, "Annuler")
     assert cameras.get("NIKON Z 5") is None
+
+
+def test_a_camera_is_someone_s_maybe_not_identified():
+    library = Library()
+    cameras, people = library.cameras, library.people
+    assert cameras.owner("NIKON D3200", people) == (False, None)  # Nothing said.
+    cameras.set_owner("NIKON D3200", None, people)  # Someone's, not identified.
+    assert cameras.owner("NIKON D3200", people) == (True, None)
+    with library.engine.operation("Lucie", "test"):
+        lucie = people._new("Lucie")
+    change = cameras.set_owner("NIKON D3200", lucie, people)
+    said, person = cameras.owner("NIKON D3200", people)
+    assert said and person.name == "Lucie"
+    assert cameras.set_owner("NIKON D3200", lucie, people).operation is None
+    library.undo_operation(change.operation, "Annuler")
+    assert cameras.owner("NIKON D3200", people) == (True, None)

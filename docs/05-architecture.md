@@ -309,6 +309,12 @@ Ce qui est déjà un objet : reconnaisseurs, types d'étiquettes (`TagKind`, `Ta
 
 Ordre retenu : 1, 2, 3 avant les lieux et les événements, qui en dépendent ; 4 avec les lieux ; 5 par étapes ; 6 avec la sélection.
 
+**Suite de la revue (20/12/2026)**
+
+9. **L'appareil est à quelqu'un** (fait le 20/12/2026 : lien `owned_by` de `Camera` vers une personne, ou vers le nœud « Personnes » lui-même quand elle n'est pas identifiée, comme un visage « Non identifié » ; `Cameras.owner`, `set_owner`). Ce qui en découle, plus tard : qui a pris la photo (l'auteur d'une photo, distinct de qui elle montre), sans rien demander photo par photo.
+10. **Les petits objets n'ont pas d'accès à eux** : appareils, gabarits, vues gardées d'un album, personnes sans visage, catégories non utilisées, demain lieux, événements, services en ligne. On ne les atteint qu'à travers un autre (un appareil par une photo, un gabarit par le volet du livre). Il faut une manière unique de les trouver et de les gérer : chaque objet tenu par l'espace ou l'univers, par son type, montré comme un membre de vue (une carte, comme un visage), avec les verbes de ses traits (Renommer, Supprimer, Corriger l'horloge, Propriétaire…). Où le montrer reste à trancher (voir « À trancher »).
+11. **La vue en grand est aussi le lieu des faits d'une photo** : ce qu'elle montre (personnes, objets), où, quand, l'appareil et son propriétaire, la légende, la note : lus et corrigés là, avec les gestes de la page principale (une proposition se confirme, un fait se retire par sa croix). Le volet « Infos » devient ce volet, par trait (`INFO_SECTIONS` le préfigure). Sa charte est à reprendre entièrement : elle ne ressemble pas au reste de l'application. Une maquette d'abord (`docs/maquette/`), comme pour les Personnes et les Catégories.
+
 ## Sujets et reconnaissance (A16, à valider)
 
 Constat (20/12/2026) : la reconnaissance des visages a d'abord eu son écran à elle (une carte sombre, des groupes, un champ de nom), avec ses propres gestes (un clic met de côté) et ses propres structures (`FoundFace`, `FaceGroup`), hors du modèle des vues. Demain viendra la reconnaissance d'objets, pour des étiquettes (« bateau », « voiture ») : sans modèle commun, un troisième écran. Une première idée en faisait une hiérarchie de parties de la photo (zone, détection, visage, objet) : c'est aller trop loin dans la compréhension de la photo. Ce qui compte est le **lien entre un sujet et l'ensemble de ses photos**, et de pouvoir le **recalculer**.
@@ -685,6 +691,8 @@ Appris en construisant :
 - **La sélection et le journal** : la sélection n'est pas le travail de l'utilisateur ; elle reste hors du journal, dans la pile d'annulation de l'interface, à côté des `EngineCommand`. À revoir si elle devient un contenant qu'on garde.
 
 ## À trancher
+
+- [ ] **Où gérer les objets** (Revue, point 10) : un troisième onglet (« Gérer », par type d'objet), le menu des types de l'onglet « Étiquettes » élargi (Appareils, Gabarits… à côté de Personnes, Objets), ou une page de réglages. La règle « réutiliser la page principale » penche pour un onglet ou des types : la même colonne, la même grille de cartes, les mêmes gestes.
 
 - [ ] *Reporté (A9)* : perméabilité par défaut, espaces imbriqués ou à plat, univers global.
 - [ ] **Mode de partage entre univers** (A12, pour plus tard) : la frontière et ses calques d'entrée et de sortie sont posés ; reste le comment : copie ou référence, ponctuel ou suivi, contribution en retour, retrait d'un objet partagé, correspondances d'identité de part et d'autre, mot de l'interface.

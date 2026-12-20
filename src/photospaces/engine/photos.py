@@ -138,4 +138,7 @@ def photo_schema() -> Schema:
         LinkType("rejected", ("Element",), ("Subject",), (Field("region", "list"),)),  # « Pas Lucie ».
         LinkType("unidentified", ("Element",), ("Subject",), (Field("region", "list"),)),
         LinkType("also_in", ("Subject",), ("Subject",), classifies=True),  # « Aussi dans ».
+        # Whose camera it is (core/cameras): a person, or the node « Personnes » itself
+        # when she is not identified (as a face « Non identifié »).
+        LinkType("owned_by", ("Camera",), ("Subject",)),
     )

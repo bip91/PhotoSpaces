@@ -16,6 +16,7 @@ from datetime import datetime, timedelta
 from .collections import Change
 
 HOLDS = "holds"
+OWNED_BY = "owned_by"
 
 
 @dataclass(frozen=True)
@@ -52,6 +53,38 @@ class Cameras:
         offsets = self.offsets() if offsets is None else offsets
         return element.taken_at + offsets.get(element.camera, timedelta())
 
+    def _made(self, model: str) -> str:
+        """The camera's object, made the first time something is said of it (in the operation)."""
+        found = self.get(model)
+        if found is not None:
+            return found.id
+        camera_id = self.engine.create("Camera", {"name": model, "model": model})
+        self.engine.link(HOLDS, self.engine.universe, camera_id, {"as": "cameras"})
+        return camera_id
+
+    def owner(self, model: str, people) -> tuple[bool, object]:
+        """Whose camera it is: (said, person). Not said: (False, None); said
+        not identified: (True, None); else (True, the person, core/people)."""
+        found = self.get(model)
+        links = self.engine.links(OWNED_BY, source=found.id) if found is not None else []
+        if not links:
+            return False, None
+        return True, people.get(links[0].target)
+
+    def set_owner(self, model: str, person_id: str | None, people) -> Change:
+        """« C'est l'appareil de Lucie » (``person_id``), or of someone not
+        identified (None: the node « Personnes » itself). One operation."""
+        with self.engine.operation(f"Propriétaire de « {model} »", self.author) as op:
+            camera_id = self._made(model)
+            target = person_id or people._root()
+            known = self.engine.links(OWNED_BY, source=camera_id)
+            if [l.target for l in known] == [target]:
+                return Change(camera_id, None)
+            for link in known:
+                self.engine.unlink(link.id)
+            self.engine.link(OWNED_BY, camera_id, target)
+        return Change(camera_id, op)
+
     def set_offset(self, model: str, seconds: int) -> Change:
         """« Son horloge avance d'une heure »: the camera's clock corrected
         (made in the universe the first time). One operation."""
@@ -59,10 +92,6 @@ class Cameras:
         if found is not None and found.offset == seconds:
             return Change(found.id, None)
         with self.engine.operation(f"Corriger l'horloge de « {model} »", self.author) as op:
-            if found is None:
-                camera_id = self.engine.create("Camera", {"name": model, "model": model, "offset": seconds})
-                self.engine.link(HOLDS, self.engine.universe, camera_id, {"as": "cameras"})
-            else:
-                camera_id = found.id
-                self.engine.update(camera_id, {"offset": seconds or None}, expected_rev=None)
+            camera_id = self._made(model)
+            self.engine.update(camera_id, {"offset": seconds or None}, expected_rev=None)
         return Change(camera_id, op)
