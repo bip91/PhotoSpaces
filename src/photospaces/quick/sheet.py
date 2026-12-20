@@ -1,0 +1,302 @@
+"""« Fiche » (docs/05, « Accès aux vues », docs/maquette/VueEnGrand.html): a
+panel on the right (key I) that says and writes the facts of the current
+photo, and of it alone: when, where, events, people, things, its stars, its
+albums, its file. Each fact is written here (a chip and its cross, « Ajouter… »),
+a proposal settled (« C'est cela », « Pas cela »); each gesture one undo step,
+on this photo only. The other checked photos are only mentioned: writing on
+several is the bottom bar's (« Écrire sur les 6… » opens its menus).
+
+The same sheet in the grid (closed at first) and in the big view (open at
+first); each keeps whether it is shown. All the deciding is here, testable
+without QML; QML draws the sections and passes clicks on.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from PySide6.QtCore import Property, QObject, Signal, Slot
+
+from photospaces.core import traits
+from photospaces.core.actions import Invocation, Target
+from photospaces.core.attributes import day_title
+from photospaces.core.metadata import read_info
+from photospaces.ui.text import number
+from photospaces.ui.viewerpanels import describe
+
+# Shown at first: in the big view yes, in the grid no (decided 2026-12-20).
+SHOWN_AT_FIRST = {"grid": False, "large": True}
+
+
+class Sheet(QObject):
+    changed = Signal()
+
+    def __init__(self, page) -> None:
+        super().__init__(page)
+        self.page = page
+        self.library = page.library
+        self.settings = page.settings
+        self._infos: dict[Path, object] = {}
+        self._file_open = False
+
+    # -- shown or not, by display -------------------------------------------------------
+
+    def _display(self) -> str:
+        return self.page.display_kind
+
+    @Property(bool, notify=changed)
+    def shown(self) -> bool:
+        kind = self._display()
+        if kind not in SHOWN_AT_FIRST:
+            return False  # The map: no photo of its own.
+        value = self.settings.value(f"sheet/{kind}", SHOWN_AT_FIRST[kind])
+        return value in (True, "true", "1", 1)
+
+    @Slot()
+    def toggle(self) -> None:
+        """« Fiche » (I): shown or hidden, kept for this display."""
+        kind = self._display()
+        if kind in SHOWN_AT_FIRST:
+            self.settings.setValue(f"sheet/{kind}", not self.shown)
+            self.changed.emit()
+
+    def refresh(self) -> None:
+        self.changed.emit()
+
+    # -- its photo: the current one, of the big view or of the grid ------------------------
+
+    def element(self):
+        viewer = self.page.viewer
+        if viewer.shown:
+            return viewer.presentation.current_element()
+        found = self.page.grid.element(self.page.grid.current)
+        found = getattr(found, "element", found)  # A face: its photo.
+        return self.library.get(found.path) if found is not None else None
+
+    def _target(self) -> Target | None:
+        element = self.element()
+        return Target((element.path,), one=True) if element is not None else None
+
+    @Property(str, notify=changed)
+    def title(self) -> str:
+        element = self.element()
+        return element.name if element is not None and self.shown else ""
+
+    @Property(str, notify=changed)
+    def image(self) -> str:
+        element = self.element()
+        return f"image://thumb/{self.page.keys(element.path)}" if element is not None and self.shown else ""
+
+    @Property(int, notify=changed)
+    def others(self) -> int:
+        """The other checked photos: mentioned, not written on here."""
+        element = self.element()
+        n = len(self.library.selection)
+        return n - 1 if element is not None and element.path in self.library.selection else n
+
+    @Property(str, notify=changed)
+    def othersText(self) -> str:
+        others = self.others
+        if not others:
+            return ""
+        total = others + (1 if self.element() is not None and self.element().path in self.library.selection else 0)
+        word = "autre photo cochée" if others == 1 else "autres photos cochées"
+        return (f"{number(others)} {word}. Ce qui s'écrit ici ne va qu'à cette photo ; "
+                f"pour écrire sur les {number(total)} : la barre du bas.")
+
+    # -- what it says ---------------------------------------------------------------------
+
+    @Property("QVariantList", notify=changed)
+    def sections(self):
+        """[{key, title, add, text, sub, chips: [{id, text}], maybe: [{id, text}],
+        faces: [{image, name, unnamed}], stars, rows: [{label, value}]}]."""
+        if not self.shown:
+            return []
+        element = self.element()
+        if element is None:
+            return []
+        library = self.library
+        found = [self._when(element), self._where(element), self._events(element), self._people(element)]
+        things = self._things(element)
+        if things is not None:
+            found.append(things)
+        found += [self._section("stars", "Note", stars=library.stars(element.path)), self._albums(element),
+                  self._file(element)]
+        return found
+
+    @staticmethod
+    def _section(key: str, title: str, add: str = "", **more) -> dict:
+        found = {"key": key, "title": title, "add": add, "text": "", "sub": "", "chips": [], "maybe": [],
+                 "faces": [], "stars": -1, "rows": [], "open": True}
+        found.update(more)
+        return found
+
+    def _when(self, element) -> dict:
+        taken = element.date
+        text = f"{day_title(taken.date())}, {taken.hour} h {taken.minute:02}" if taken else "Date inconnue"
+        sub = ""
+        camera = getattr(element, "camera", None)
+        if camera:
+            cameras = self.library.cameras
+            known = cameras.get(camera)
+            sub = known.name if known is not None else camera
+            said, person = cameras.owner(camera, self.library.people)
+            if person is not None:
+                sub += f" · appareil de {person.name}"
+        return self._section("when", "Quand", text=text, sub=sub)
+
+    def _where(self, element) -> dict:
+        places = self.library.places
+        place = places.located().get(element.id)
+        chips = [{"id": place, "text": places.title(place)}] if place else []
+        maybe = []
+        if not place:
+            proposal = places.proposals(self.library).get(element.id)
+            if proposal is not None:
+                maybe.append({"id": "place", "text": proposal.name})
+        return self._section("where", "Où", "Localiser…", chips=chips, maybe=maybe)
+
+    def _events(self, element) -> dict:
+        events = self.library.events
+        chips = [{"id": e, "text": events.title(e)} for e in sorted(events.said().get(element.id, ()),
+                                                                    key=events.title)]
+        maybe = []
+        proposal = events.proposals(self.library).get(element.id)
+        if proposal is not None:
+            maybe.append({"id": "event", "text": proposal.name})
+        return self._section("events", "Événements", "Ajouter…", chips=chips, maybe=maybe)
+
+    def _people(self, element) -> dict:
+        page, faces = self.page, []
+        for person, tag in self.library.people.on(element.id):
+            image = ""
+            if tag.region:
+                x, y, w, h = tag.region
+                image = f"image://face/{page.keys(element.path)}/{x:.4f},{y:.4f},{w:.4f},{h:.4f}"
+            faces.append({"id": person.id, "image": image, "name": person.name, "unnamed": False})
+        index = getattr(self.library, "faces", None)
+        if index is not None:
+            for member in index.members(self.library):
+                if member.element.id == element.id and member.state == "unnamed":
+                    faces.append({"id": "", "image": page._face_picture(member), "name": "À nommer",
+                                  "unnamed": True})
+        return self._section("people", "Personnes", "Nommer…" if index is not None else "", faces=faces)
+
+    def _things(self, element) -> dict | None:
+        things = self.library.things
+        confirmed, _ = things.said()
+        keys = confirmed.get(element.id, set())
+        if not keys and not any(key == "things" and ready for key, _, ready in self.page.tag_kinds):
+            return None  # Nothing said, nothing to propose: not a fact of this library yet.
+        categories = things.categories
+        chips = [{"id": k, "text": categories.get(k).name if categories.get(k) is not None else k}
+                 for k in sorted(keys)]
+        return self._section("things", "Objets", chips=chips)
+
+    def _albums(self, element) -> dict:
+        albums = [a for a in self.library.collections.albums() if element.id in a.members]
+        return self._section("albums", "Albums", "Ajouter…",
+                             chips=[{"id": a.id, "text": a.name} for a in albums])
+
+    def _file(self, element) -> dict:
+        """« Propriétés du fichier »: what the file says of itself, folded at first."""
+        rows = []
+        if self._file_open:
+            path = element.path
+            if path not in self._infos:
+                try:
+                    self._infos[path] = read_info(path)
+                except OSError:
+                    self._infos[path] = None
+            info = self._infos[path]
+            if info is None:
+                rows = [{"label": "", "value": "Ce fichier n'a pas pu être lu."}]
+            else:
+                for title, lines in describe(info, element, self.library.edits.get(path),
+                                             traits.provenance(self.library, element)):
+                    rows.append({"label": "", "value": title, "heading": True})
+                    rows += [{"label": label, "value": value, "heading": False} for label, value in lines]
+        return self._section("file", "Propriétés du fichier", rows=rows, open=self._file_open)
+
+    @Slot()
+    def toggleFile(self) -> None:
+        self._file_open = not self._file_open
+        self.changed.emit()
+
+    # -- what it writes, on this photo alone ----------------------------------------------
+
+    @Slot(str, result="QVariantList")
+    def addMenu(self, key: str):
+        """« Localiser… », « Ajouter… »: the bar's menu, on this photo alone."""
+        target, actions = self._target(), self.page.actions
+        if target is None:
+            return []
+        if key == "where":
+            return actions.place_menu(target)
+        if key == "events":
+            return actions.event_menu(target)
+        if key == "albums":
+            return actions.album_menu(target)
+        return []
+
+    @Slot(str)
+    def add(self, key: str) -> None:
+        """A word without a menu: « Nommer… » goes to the faces to name."""
+        if key == "people":
+            page = self.page
+            page.setTab("tags")
+            page.set_tag_kind("people")
+
+    @Slot(str, str)
+    def remove(self, key: str, subject: str) -> None:
+        """A chip's cross: this photo out of it (nothing destroyed)."""
+        element = self.element()
+        if element is None:
+            return
+        paths, c = [element.path], self.page.controller
+        if key == "where":
+            c.unlocate(paths)
+        elif key == "events":
+            c.remove_from_event(paths, subject)
+        elif key == "people":
+            c.untag_person(subject, paths)
+        elif key == "things":
+            entry = self.library.things.categories.get(subject)
+            c.refuse_thing(subject, entry.name if entry is not None else subject, paths)
+        elif key == "albums":
+            c.remove_from_album(subject, paths)
+
+    @Slot(str, bool)
+    def settle(self, kind: str, yes: bool) -> None:
+        """A proposal: « C'est cela » or « Pas cela »."""
+        element = self.element()
+        if element is None:
+            return
+        paths, c = [element.path], self.page.controller
+        if kind == "place":
+            c.locate_proposed(paths) if yes else c.unlocate(paths)
+        elif kind == "event":
+            c.confirm_events(paths) if yes else c.refuse_events(paths)
+
+    @Slot(int)
+    def setStars(self, stars: int) -> None:
+        """A click on a star: that many; on the one it has, none."""
+        element = self.element()
+        if element is None:
+            return
+        now = self.library.stars(element.path)
+        self.page.controller.set_stars([element.path], 0 if stars == now else stars)
+
+    @Slot(result="QVariantList")
+    def writeMenu(self):
+        """« Écrire sur les 6… »: the bar's menus, on the checked photos."""
+        actions, menus = self.page.actions, self.page.menus
+        menus.start()
+        items = []
+        for heading, made in (("Localiser", actions.place_menu), ("Événement", actions.event_menu),
+                              ("Album", actions.album_menu)):
+            items += [menus.heading(heading)] + [i for i in made(fresh=False) if not i["heading"]][:6]
+        items.append(menus.heading("Noter"))
+        items += [menus.item(word, lambda n=n: actions.run(Invocation("rate", str(n), word)))
+                  for n, word in ((1, "★"), (2, "★★"), (3, "★★★"), (0, "Retirer la note"))]
+        return items

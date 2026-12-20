@@ -480,49 +480,66 @@ class Actions(QObject):
 
     @Slot(result="QVariantList")
     def albumMenu(self):
+        return self.album_menu()
+
+    def album_menu(self, target: Target | None = None, fresh: bool = True) -> list[dict]:
+        """« Album ▾ »: on the checked photos, or on ``target`` (the sheet's photo)."""
         menus = self.page.menus
-        menus.start()
-        some = bool(self._checked_paths())
+        if fresh:  # Else after another menu's items (the sheet's « Écrire sur les 6… »).
+            menus.start()
+        some = target is not None or bool(self._checked_paths())
         items = [menus.item("Nouvel album avec ces photos…",
-                            lambda: self.run(Invocation("album_new", "", "Nouvel album")))]
+                            lambda: self.run(Invocation("album_new", "", "Nouvel album"), target))]
         albums = self.page.library.collections.albums()
         if albums:
             items.append(menus.heading("Ajouter à un album"))
             items += [menus.item(f"Ajouter à « {a.name} »",
                                  lambda a=a: self.run(Invocation("album_add", a.id,
-                                                                 f"Ajouter à « {a.name} »")),
+                                                                 f"Ajouter à « {a.name} »"), target),
                                  some)
                       for a in albums]
         return items
 
     @Slot(result="QVariantList")
     def eventMenu(self):
-        """« Événement ▾ »: a new event, or one known (the latest first)."""
+        return self.event_menu()
+
+    def event_menu(self, target: Target | None = None, fresh: bool = True) -> list[dict]:
+        """« Événement ▾ »: a new event, or one known (the latest first); on the
+        checked photos, or on ``target`` (the sheet's photo)."""
         menus = self.page.menus
-        menus.start()
-        some = bool(self._checked_paths())
+        if fresh:  # Else after another menu's items (the sheet's « Écrire sur les 6… »).
+            menus.start()
+        some = target is not None or bool(self._checked_paths())
         items = [menus.item("Nouvel événement avec ces photos…",
-                            lambda: self.run(Invocation("event_new", "", "Nouvel événement")), some)]
+                            lambda: self.run(Invocation("event_new", "", "Nouvel événement"), target), some)]
         events = self._events()
         if events:
             items.append(menus.heading("Mettre dans"))
-            items += [menus.item(f"« {title} »", lambda i=i, t=title: self.run(Invocation("event", i, t)), some)
+            items += [menus.item(f"« {title} »", lambda i=i, t=title: self.run(Invocation("event", i, t), target),
+                                 some)
                       for i, title in events[:12]]
         return items
 
     @Slot(result="QVariantList")
     def placeMenu(self):
-        """« Localiser ▾ »: a new place, or one known (the most photos first)."""
+        return self.place_menu()
+
+    def place_menu(self, target: Target | None = None, fresh: bool = True) -> list[dict]:
+        """« Localiser ▾ »: a new place, or one known (the most photos first); on
+        the checked photos, or on ``target`` (the sheet's photo)."""
         menus = self.page.menus
-        menus.start()
-        some = bool(self._checked_paths())
-        items = [menus.item("Nouveau lieu…", lambda: self.run(Invocation("locate_new", "", "Nouveau lieu")), some),
+        if fresh:  # Else after another menu's items (the sheet's « Écrire sur les 6… »).
+            menus.start()
+        some = target is not None or bool(self._checked_paths())
+        items = [menus.item("Nouveau lieu…",
+                            lambda: self.run(Invocation("locate_new", "", "Nouveau lieu"), target), some),
                  menus.item("Chercher le lieu en ligne…",
-                            lambda: self.run(Invocation("locate_online", "", "Chercher en ligne")), some)]
+                            lambda: self.run(Invocation("locate_online", "", "Chercher en ligne"), target), some)]
         places = self._places()
         if places:
             items.append(menus.heading("Localiser à"))
-            items += [menus.item(title, lambda i=i, t=title: self.run(Invocation("locate", i, t)), some)
+            items += [menus.item(title, lambda i=i, t=title: self.run(Invocation("locate", i, t), target), some)
                       for i, title in places[:12]]
         return items
 

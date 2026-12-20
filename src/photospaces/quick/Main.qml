@@ -137,6 +137,39 @@ ApplicationWindow {
                 onVisibleChanged: visible ? forceActiveFocus() : grid.forceActiveFocus()
             }
             }
+            Rectangle {  // The sheet folded, in the grid: a tab on the right edge opens it (or I).
+                visible: !page.sheet.shown && page.display.kind === "grid" && page.screen === "grid"
+                Layout.preferredWidth: 30
+                Layout.fillHeight: true
+                color: sheetTab.containsMouse ? colours.accent_light : colours.sidebar
+                Rectangle { anchors.left: parent.left; width: 1; height: parent.height; color: colours.border }
+                Txt {
+                    anchors.centerIn: parent
+                    width: 120
+                    text: "‹  FICHE"
+                    rotation: -90
+                    elide: Text.ElideNone
+                    horizontalAlignment: Text.AlignHCenter
+                    color: sheetTab.containsMouse ? colours.accent_dark : colours.muted
+                    font.pixelSize: page.display.fontSize - 4
+                    font.weight: Font.Bold
+                    font.letterSpacing: 1
+                }
+                MouseArea {
+                    id: sheetTab
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: page.sheet.toggle()
+                }
+                ToolTip.visible: sheetTab.containsMouse
+                ToolTip.text: "La fiche de la photo courante : quand, où, qui, quoi (touche I)"
+                ToolTip.delay: 600
+            }
+            SheetPanel {  // « Fiche »: the current photo's facts (I).
+                Layout.preferredWidth: 380
+                Layout.fillHeight: true
+            }
         }
 
         BottomBar {
