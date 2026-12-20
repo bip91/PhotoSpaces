@@ -3,7 +3,7 @@ view; in the trash, what it holds. Checking a whole day from its card."""
 
 from __future__ import annotations
 
-from PySide6.QtCore import Property, QObject, Signal, Slot
+from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
 from photospaces.ui.text import number, plural
 
@@ -15,8 +15,14 @@ class Checks(QObject):
         super().__init__(page)
         self.page = page
         self.library = page.library
-        page.stateChanged.connect(self.changed)
-        page.viewChanged.connect(self.changed)
+        # Read anew each time: told once per turn of the event loop, however many signals
+        # a gesture sends (measured 2026-12-20: read twelve times a gesture, 30 ms).
+        self._soon = QTimer(self)
+        self._soon.setSingleShot(True)
+        self._soon.setInterval(0)
+        self._soon.timeout.connect(self.changed)
+        page.stateChanged.connect(self._soon.start)
+        page.viewChanged.connect(self._soon.start)
 
     def _checked(self) -> list:
         return self.page.view.source.checked(self.library, self.page.selection)  # Those still there.
