@@ -1615,6 +1615,8 @@ def test_a_person_line_says_her_birth_and_an_event_line_its_dates_and_people(pag
     page.set_tag_kind("events")
     for node in ("École et travail", "Kermesse"):
         page.column.toggleOpen(f"event:{lib.events.find(node).id}")
+    line = next(l for l in page.column.lines if l.get("line") == f"event:{event}")
+    assert line["menuTip"] == "Dates, ajouter une personne, renommer…"  # Its own verbs, not a place's.
     page.menus.run(menu(f"event:{event}")["Dates…"]["id"])
     page.questions.answer(page.asked[-1][0], True, "22/06/2019 – 23/06/2019")
     assert lib.events.period(event, lib) == (date(2019, 6, 22), date(2019, 6, 23))
