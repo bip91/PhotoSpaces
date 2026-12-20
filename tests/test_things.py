@@ -10,6 +10,11 @@ from photospaces.core.search import ThingCriterion
 from photospaces.core.things import ThingsSource, proposals
 
 
+def keys(found):
+    """The keys proposed, by element (core/proposals.Proposal)."""
+    return {e: [p.subject for p in made] for e, made in found.items()}
+
+
 def library_with(photos):
     library = Library()
     library.open_folder(photos)
@@ -44,7 +49,7 @@ def test_a_category_is_as_likely_as_everything_under_it(photos):
     recogniser.cache.put([(elements[0], unsure), (elements[1], of(recogniser, "vessel.n.02", PROPOSE / 2)),
                           (elements[2], None)])
     # Neither kind of bird is likely enough, a bird is: proposed as the finest that is.
-    assert proposals(library, recogniser) == {elements[0]: ["bird.n.01"]}
+    assert keys(proposals(library, recogniser)) == {elements[0]: ["bird.n.01"]}
     assert recogniser.cache.pending(elements[:3]) == []  # Unreadable: not looked at again.
 
 
@@ -58,7 +63,7 @@ def test_confirmed_categories_leave_the_proposals_and_are_found_by_the_filter(ph
     library.things.confirm("vessel.n.02", "Bateaux", [shown[0].id])
     library.things.refuse("vessel.n.02", "Bateaux", [shown[1].id])
     # Not a boat: maybe still a means of transport; the other one, a boat to confirm.
-    assert proposals(library, recogniser) == {shown[1]: ["conveyance.n.03"], shown[2]: ["vessel.n.02"]}
+    assert keys(proposals(library, recogniser)) == {shown[1]: ["conveyance.n.03"], shown[2]: ["vessel.n.02"]}
     # Its parent made with it in the universe: « Bateaux » under « Transports ».
     transports = library.things.of("conveyance.n.03")
     assert library.things.engine.subjects[library.things.of("vessel.n.02").id].parent == transports.id
@@ -75,11 +80,11 @@ def test_a_refused_category_proposes_nothing_under_it_a_confirmed_one_finer(phot
     library, elements = library_with(photos)
     recogniser = ObjectRecogniser(ObjectCache())
     recogniser.cache.put([(elements[0], [(recogniser.thing("passerine.n.01").classes[0], 0.9)])])
-    assert proposals(library, recogniser) == {elements[0]: ["passerine.n.01"]}
+    assert keys(proposals(library, recogniser)) == {elements[0]: ["passerine.n.01"]}
     library.things.refuse("passerine.n.01", "Passereaux", [elements[0].id])
-    assert proposals(library, recogniser) == {elements[0]: ["bird.n.01"]}  # Still a bird, maybe.
+    assert keys(proposals(library, recogniser)) == {elements[0]: ["bird.n.01"]}  # Still a bird, maybe.
     library.things.refuse("animal.n.01", "Animaux", [elements[0].id])
-    assert proposals(library, recogniser) == {}  # Nothing under « Animaux ».
+    assert keys(proposals(library, recogniser)) == {}  # Nothing under « Animaux ».
 
 
 def test_the_column_is_the_tree_with_the_photos_of_each_branch(photos):

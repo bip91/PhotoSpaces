@@ -1149,6 +1149,8 @@ def test_things_proposed_are_confirmed_from_the_tab_and_found_on_the_photos(face
     page.actions.run(Invocation("confirm_thing", "", "C'est bien cela"))
     assert page.grid.elements == [] and page.checks.count == 0
     assert lib.things.of("passerine.n.01") is not None
+    passerines = lib.things.of("passerine.n.01").id
+    assert {l.attributes.get("by") for l in lib.engine.links("tagged", target=passerines)} == {"objects:1"}
     assert lib.things.of("animal.n.01") is not None  # Its parents made with it, in the universe.
     page.column.choose("thing:animal.n.01")
     page.column.choose("thing:bird.n.01")

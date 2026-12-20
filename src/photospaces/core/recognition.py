@@ -140,6 +140,11 @@ class Recogniser:
     def __init__(self, cache: AnalysisCache) -> None:
         self.cache = cache
 
+    @property
+    def provenance(self) -> str:
+        """What a fact confirmed from its proposals keeps (``by``): it and its analysis's version."""
+        return f"{self.key}:{self.cache.version}"
+
     def finder(self, folder: Path):
         """The models loaded (in a worker thread): ``find(path)``."""
         raise NotImplementedError

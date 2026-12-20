@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
 from .faces import Face, FaceCache, groups
+from .proposals import Proposal
 from .people import Person, Tag, overlap
 from .views import BaseSource
 
@@ -47,7 +48,7 @@ class FaceKey(NamedTuple):
 class FaceMember:
     """A face, as a view shows it. ``state``: « named » (``person``),
     « unidentified » or « unnamed »; ``likeness``: its group of faces alike
-    (-1: alike to none), ``proposed``: who its group looks like."""
+    (-1: alike to none), ``proposal``: who its group looks like (core/proposals)."""
 
     element: Element
     k: int
@@ -55,7 +56,7 @@ class FaceMember:
     state: str
     person: Person | None = None
     likeness: int = -1
-    proposed: Person | None = None
+    proposal: Proposal | None = None
     traits = FACE_TRAITS
     kind_word = ("visage", "visages")
     tile_proportions = 1.0  # A square extract.
@@ -91,8 +92,9 @@ class FaceIndex:
     """Every face found (the cache), grouped by likeness once per analysis,
     and sorted out against the facts at each reading."""
 
-    def __init__(self, cache: FaceCache) -> None:
+    def __init__(self, cache: FaceCache, by: str | None = None) -> None:
         self.cache = cache
+        self.by = by or f"faces:{cache.version}"  # The provenance of what it proposes.
         self._found: list[tuple[Path, int, Face]] = []
         self._likeness: dict[tuple[Path, int], int] = {}
         self._for: tuple[int, int] | None = None
@@ -141,7 +143,7 @@ class FaceIndex:
             else:
                 state = "unnamed"
             found.append(FaceMember(element, k, face, state, person, self._likeness.get((path, k), -1)))
-        return _proposed(found, library.people.rejected())
+        return _proposed(found, library.people.rejected(), self.by)
 
     def counts(self, library: Library) -> Counter:
         """Faces by state, and by person named (their identity)."""
@@ -171,7 +173,7 @@ def _facts(library: Library, people: dict[str, Person]):
     return named, library.people.unidentified()
 
 
-def _proposed(found: list[FaceMember], rejected: dict) -> list[FaceMember]:
+def _proposed(found: list[FaceMember], rejected: dict, by: str = "faces") -> list[FaceMember]:
     """In each group of faces alike, the person most of its named faces are:
     proposed for the faces of the group not named yet, unless said not to be
     her (« Pas Lucie »: ``rejected``, by element)."""
@@ -185,18 +187,23 @@ def _proposed(found: list[FaceMember], rejected: dict) -> list[FaceMember]:
     if not votes:
         return found
     best = {g: people[c.most_common(1)[0][0]] for g, c in votes.items()}
+    share = {g: c.most_common(1)[0][1] / sum(c.values()) for g, c in votes.items()}
 
     def refused(m: FaceMember, person: Person) -> bool:
         return any(p == person.id and overlap(region, m.face.region) >= COVERS
                    for p, region in rejected.get(m.element.id, ()))
-    return [replace(m, proposed=best[m.likeness])
+    return [replace(m, proposal=Proposal(m.element, best[m.likeness].id, best[m.likeness].name,
+                                         round(share[m.likeness], 3), by, m.face.region))
             if m.state == "unnamed" and m.likeness in best and not refused(m, best[m.likeness]) else m
             for m in found]
 
 
-def tags(members: Iterable[FaceMember]) -> list[Tag]:
-    """The tags that name these faces: the element of each photo, the region."""
-    return [Tag(m.element.id, m.face.region) for m in members if m.element.id is not None]
+def tags(members: Iterable[FaceMember], person_id: str | None = None) -> list[Tag]:
+    """The tags that name these faces: the element of each photo, the region;
+    and, for a face proposed as ``person_id``, what proposed it (provenance)."""
+    return [Tag(m.element.id, m.face.region,
+                m.proposal.by if m.proposal is not None and m.proposal.subject == person_id else None)
+            for m in members if m.element.id is not None]
 
 
 # -- the views of faces: sources of the column, « Personnes » ------------------------------
@@ -245,8 +252,8 @@ class FacesSource(BaseSource):
         sizes = Counter(m.likeness for m in found if m.likeness >= 0)
         if self.person_id:
             mine = [m for m in found if m.person is not None and m.person.id == self.person_id]
-            maybe = [m for m in found if m.state == "unnamed" and m.proposed is not None
-                     and m.proposed.id == self.person_id]
+            maybe = [m for m in found if m.state == "unnamed" and m.proposal is not None
+                     and m.proposal.subject == self.person_id]
             return _in_groups(mine, sizes) + _in_groups(maybe, sizes)
         return _in_groups([m for m in found if m.state == self.which], sizes)
 
@@ -272,11 +279,11 @@ class FacesSource(BaseSource):
         if self.person_id:
             if m.person is not None:
                 return (0, m.person.name)
-            return (1, f"Peut-être {m.proposed.name}")
+            return (1, f"Peut-être {m.proposal.name}")
         if m.likeness < 0:
             return (-1, "Visages vus une seule fois")
-        if m.proposed is not None:
-            return (m.likeness, f"Visages semblables · peut-être {m.proposed.name}")
+        if m.proposal is not None:
+            return (m.likeness, f"Visages semblables · peut-être {m.proposal.name}")
         return (m.likeness, "Visages semblables")
 
 

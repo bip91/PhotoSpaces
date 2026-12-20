@@ -67,7 +67,7 @@ class MainPage(QObject):
         self.controller = Controller(library, self, recognition)
         faces = recognition.get("faces") if recognition is not None else None
         if faces is not None:
-            library.faces = FaceIndex(faces.cache)  # The faces found, as members of views (core/naming).
+            library.faces = FaceIndex(faces.cache, faces.provenance)  # The faces found, as members of views (core/naming).
         # Two tabs (decided 2026-12-20): « Photos », and « Étiquettes » (the
         # faces, by person; objects later). Each has its view, its query and
         # its checks; one undo stack. The tab not shown keeps its own here.

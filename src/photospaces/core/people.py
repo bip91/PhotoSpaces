@@ -44,6 +44,7 @@ class Tag:
 
     element: str
     region: tuple[float, float, float, float] | None = None
+    by: str | None = None  # What proposed it, if the person confirmed a proposal (provenance).
 
 
 def overlap(a, b) -> float:
@@ -103,8 +104,9 @@ class PeopleStore(TagKind):
                 if tag.element in known:
                     continue
                 known.add(tag.element)
+                carried = {"region": list(tag.region) if tag.region else None, "by": tag.by}
                 self.engine.link(TAGGED, tag.element, person_id,
-                                 {"region": list(tag.region)} if tag.region else None)
+                                 {k: v for k, v in carried.items() if v is not None} or None)
         return Change(person_id, op)
 
     def _uncover(self, tag: Tag, person_id: str) -> None:
