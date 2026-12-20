@@ -37,6 +37,8 @@ def photo_schema() -> Schema:
         # ``refs``: the node's references, one per vocabulary (« categories »: « bird.n.01 »;
         # later « wikidata », « geonames »): found again whatever it is renamed (core/vocabulary).
         Trait("Classifying", (Field("roles", "list"), Field("refs", "map")), verbs=("Renommer", "Déplacer")),
+        # ``born``, ``died``: no longer written (2026-12-20): a birth is an event (core/events),
+        # fed and kept up to date by other tools too; read only if a universe had them.
         Trait("Person", (Field("born", "date", indexed=True), Field("died", "date"),
                          Field("full_name")),
               verbs=("Toutes ses photos", "Sa frise")),
@@ -158,4 +160,9 @@ def photo_schema() -> Schema:
         # Whose camera it is (core/cameras): a person, or the node « Personnes » itself
         # when she is not identified (as a face « Non identifié »).
         LinkType("owned_by", ("Camera",), ("Subject",)),
+        # Who an event is about (core/events), and as what (GEDCOM's roles: « principal »,
+        # « husband », « wife », « parent », « witness », « guest »): the start of the
+        # genealogy. Written by the person or by other tools (a genealogy imported, another
+        # space): the journal keeps who (docs/05, « openspaces »).
+        LinkType("concerns", ("Subject",), ("Subject",), (Field("role"),)),
     )

@@ -68,6 +68,10 @@ class PeopleStore(TagKind):
     def _subject(self, node_id: str, attributes: dict) -> Person:
         return Person(node_id, attributes.get("name", ""))
 
+    def row_verbs(self, subject_id: str) -> list[tuple[str, str, bool]]:
+        """Her line's « … »: her birth is an event (core/events), its date said here."""
+        return [("born", "Date de naissance…", True), ("rename", "Renommer…", True)]
+
     def first_source(self, recogniser):
         from .naming import FacesSource
         return FacesSource("unnamed")
