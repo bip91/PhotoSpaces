@@ -126,6 +126,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--bench", action="store_true")
     parser.add_argument("--speed", type=int, default=2500, help="px/s while benching")
     parser.add_argument("--shot", type=Path, help="save a picture of the window and quit")
+    parser.add_argument("--tab", choices=("photos", "tags"), default="photos", help="the tab shown first")
     args = parser.parse_args(argv)
     apart = args.apart or bool(args.synthetic)
 
@@ -206,6 +207,7 @@ def main(argv: list[str] | None = None) -> int:
         page.column.rebuild()
     timings[f"bibliothèque ({len(library.elements())} éléments, ms)"] = (time.perf_counter() - t) * 1000
 
+    page.setTab(args.tab)
     engine = load(page, keys, cache, bool(args.synthetic))
     if not engine.rootObjects():
         return 1
@@ -219,7 +221,7 @@ def main(argv: list[str] | None = None) -> int:
         def shoot():
             window.grabWindow().save(str(args.shot))
             QApplication.quit()
-        QTimer.singleShot(2500, shoot)
+        QTimer.singleShot(int(os.environ.get("PHOTOSPACES_SHOT_MS", "2500")), shoot)
     if args.bench:
         print(f"   rendu : {window.rendererInterface().graphicsApi().name}")
         QTimer.singleShot(3000, lambda: bench.start(args.speed))

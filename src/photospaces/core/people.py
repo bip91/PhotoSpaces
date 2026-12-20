@@ -27,6 +27,10 @@ TAGGED = "tagged"
 # « Personnes », with the face's region: the person's work, so in the
 # universe; not « tagged », so the photo does not depict anyone by it.
 UNIDENTIFIED = "unidentified"
+# « Pas Lucie » (decided 2026-12-20): this face is not the person. A link
+# from the photo to the person, with the face's region; not « tagged », so
+# the photo does not depict her by it. Recognition proposes her there no more.
+REJECTED = "rejected"
 ROLE = "Personne"
 ROOT = "Personnes"
 
@@ -115,12 +119,27 @@ class PeopleStore:
                                                                      parent=self._root())
             known = {link.source for link in self.engine.links(TAGGED, target=person_id)}
             for tag in tags:
+                if tag.region is not None:  # What covered this face goes: it is her now.
+                    self._uncover(tag, person_id)
                 if tag.element in known:
                     continue
                 known.add(tag.element)
                 self.engine.link(TAGGED, tag.element, person_id,
                                  {"region": list(tag.region)} if tag.region else None)
         return Change(person_id, op)
+
+    def _uncover(self, tag: Tag, person_id: str) -> None:
+        """Before naming a face: another person's link on it (a mistake put
+        right), « non identifié », « pas elle » for this person."""
+        for nature in (TAGGED, UNIDENTIFIED, REJECTED):
+            for link in self.engine.links(nature, source=tag.element):
+                region = _region(link.attributes)
+                if region is None or overlap(region, tag.region) < 0.4:
+                    continue
+                if (nature == TAGGED and link.target == person_id) or (
+                        nature == REJECTED and link.target != person_id):
+                    continue
+                self.engine.unlink(link.id)
 
     def unidentified(self) -> dict[str, list[tuple[float, float, float, float]]]:
         """The faces said « non identifié »: their regions, by element."""
@@ -144,6 +163,32 @@ class PeopleStore:
             for tag in tags:
                 self.engine.link(UNIDENTIFIED, tag.element, root, {"region": list(tag.region)})
         return Change(root, op)
+
+    def rejected(self) -> dict[str, list[tuple[str, tuple[float, float, float, float]]]]:
+        """The faces said not to be someone: (person, region), by element."""
+        found: dict[str, list] = {}
+        for person in self:
+            for link in self.engine.links(REJECTED, target=person.id):
+                region = _region(link.attributes)
+                if region is not None:
+                    found.setdefault(link.source, []).append((person.id, region))
+        return found
+
+    def not_person(self, person_id: str, tags: Iterable[Tag]) -> Change:
+        """« Pas Lucie »: these faces are not her. Her links that cover them go,
+        and each face keeps that it is not her. One operation."""
+        tags = [t for t in tags if t.region is not None]
+        if not tags:
+            return Change(person_id, None)
+        person = self.get(person_id)
+        with self.engine.operation(f"Pas « {person.name if person else ''} »", self.author) as op:
+            for tag in tags:
+                for link in self.engine.links(TAGGED, source=tag.element, target=person_id):
+                    region = _region(link.attributes)
+                    if region is None or overlap(region, tag.region) >= 0.4:
+                        self.engine.unlink(link.id)
+                self.engine.link(REJECTED, tag.element, person_id, {"region": list(tag.region)})
+        return Change(person_id, op)
 
     def untag(self, person_id: str, elements: Iterable[str]) -> Change:
         """« Ce n'est pas elle »: these photos no longer show the person."""

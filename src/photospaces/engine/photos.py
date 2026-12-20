@@ -49,6 +49,9 @@ def photo_schema() -> Schema:
         # Step 7: what the interface offers is declared by traits (core/traits.py
         # gives each verb, filter and edit operation its trait).
         Trait("Previewable", verbs=("Voir en grand",)),
+        # A face found on a photo (core/naming): a member of the views of the
+        # tab « Étiquettes », not an object; its facts are its photo's links.
+        Trait("Face", verbs=("Nommer", "Non identifié", "Pas cette personne", "Voir la photo")),
         Trait("Trashable", verbs=("Mettre à la corbeille",)),
         # Its collections: links (``contains``) and rules, not a stored field.
         Trait("Member", (Field("collections", "list", data="collection", label="Collection",

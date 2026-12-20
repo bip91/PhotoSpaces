@@ -42,26 +42,30 @@ class SelectionCommand(_AppliedCommand):
 
     MERGE_ID = 1
 
-    def __init__(self, controller: Controller, before, after, text: str, gesture=None) -> None:
+    def __init__(self, controller: Controller, before, after, text: str, gesture=None,
+                 selection=None) -> None:
         super().__init__(text)
         self.controller, self.before, self.after = controller, before, after
         self.gesture = gesture
+        # The checks it changes: the photos' (the library's), or a page's own (the faces').
+        self.selection = selection if selection is not None else controller.library.selection
 
     def id(self) -> int:
         return -1 if self.gesture is None else self.MERGE_ID
 
     def mergeWith(self, other) -> bool:
-        if not isinstance(other, SelectionCommand) or other.gesture != self.gesture:
+        if not isinstance(other, SelectionCommand) or other.gesture != self.gesture \
+                or other.selection is not self.selection:
             return False
         self.after = other.after
         return True
 
     def do(self) -> None:
-        self.controller.library.selection.restore(self.after)
+        self.selection.restore(self.after)
         self.controller.selection_changed.emit()
 
     def undo(self) -> None:
-        self.controller.library.selection.restore(self.before)
+        self.selection.restore(self.before)
         self.controller.selection_changed.emit()
 
 
@@ -142,40 +146,44 @@ class Controller(QObject):
 
     # -- selection ----------------------------------------------------------
 
+    # ``selection``: the checks a gesture changes; the photos' by default (the
+    # library's), a page's own for the faces (quick/page.py, kind « tags »).
+
     def change_selection(self, text: str, change: Callable[[Selection], None],
-                         gesture=None) -> None:
-        selection = self.library.selection
+                         gesture=None, selection: Selection | None = None) -> None:
+        selection = selection if selection is not None else self.library.selection
         before = selection.snapshot()
         change(selection)
         after = selection.snapshot()
         if before != after:
-            self.undo_stack.push(SelectionCommand(self, before, after, text, gesture))
+            self.undo_stack.push(SelectionCommand(self, before, after, text, gesture, selection))
             self.selection_changed.emit()
 
-    def toggle(self, path: Path) -> None:
-        self.change_selection("Coche", lambda s: s.toggle(path))
+    def toggle(self, path: Path, selection: Selection | None = None) -> None:
+        self.change_selection("Coche", lambda s: s.toggle(path), selection=selection)
 
-    def set_checked(self, path: Path, checked: bool) -> None:
-        self.change_selection("Coche", lambda s: s.set_checked(path, checked))
+    def set_checked(self, path: Path, checked: bool, selection: Selection | None = None) -> None:
+        self.change_selection("Coche", lambda s: s.set_checked(path, checked), selection=selection)
 
-    def check_all(self, paths: Iterable[Path]) -> None:
+    def check_all(self, paths: Iterable[Path], selection: Selection | None = None) -> None:
         paths = list(paths)
-        self.change_selection("Tout cocher", lambda s: s.check_all(paths))
+        self.change_selection("Tout cocher", lambda s: s.check_all(paths), selection=selection)
 
-    def set_selection(self, checked: frozenset[Path], text: str, gesture=None) -> None:
+    def set_selection(self, checked: frozenset[Path], text: str, gesture=None,
+                      selection: Selection | None = None) -> None:
         """Replace the checks at once; steps of the same gesture undo together."""
-        self.change_selection(text, lambda s: s.restore(frozenset(checked)), gesture)
+        self.change_selection(text, lambda s: s.restore(frozenset(checked)), gesture, selection)
 
-    def uncheck(self, paths: Iterable[Path]) -> None:
+    def uncheck(self, paths: Iterable[Path], selection: Selection | None = None) -> None:
         paths = list(paths)
-        self.change_selection("Décocher", lambda s: s.uncheck(paths))
+        self.change_selection("Décocher", lambda s: s.uncheck(paths), selection=selection)
 
-    def invert(self, paths: Iterable[Path]) -> None:
+    def invert(self, paths: Iterable[Path], selection: Selection | None = None) -> None:
         paths = list(paths)
-        self.change_selection("Inverser", lambda s: s.invert(paths))
+        self.change_selection("Inverser", lambda s: s.invert(paths), selection=selection)
 
-    def clear_selection(self) -> None:
-        self.change_selection("Tout décocher", lambda s: s.clear())
+    def clear_selection(self, selection: Selection | None = None) -> None:
+        self.change_selection("Tout décocher", lambda s: s.clear(), selection=selection)
 
     # -- actions ------------------------------------------------------------
 
@@ -249,6 +257,12 @@ class Controller(QObject):
         """« Non identifié »: faces not asked about again (core/people)."""
         change = self.library.people.leave_unidentified(tags)
         self._people_change(change, f"Non identifiés ({plural(len(tags), 'visage')})")
+
+    def not_person(self, person_id: str, tags) -> None:
+        """« Pas Lucie »: these faces are not her, never proposed again (core/people)."""
+        person = self.library.people.get(person_id)
+        change = self.library.people.not_person(person_id, tags)
+        self._people_change(change, f"Pas « {person.name if person else ''} »")
 
     def untag_person(self, person_id: str, paths: Iterable[Path]) -> None:
         person = self.library.people.get(person_id)

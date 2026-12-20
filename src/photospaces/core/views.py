@@ -53,6 +53,8 @@ class BaseSource:
     of_library = False  # It gives elements of the library itself: sorted by their rank.
     collection_id: str | None = None  # The collection it shows, if any.
     person_id: str | None = None  # The person whose photos it shows, if any.
+    keeps_order = False  # Its members come in their own order (by group), not by date.
+    shows_faces = False  # Its members are faces (core/naming), not photos.
     container = "Everything"  # The type of the container it shows (engine/photos.py).
 
     def shows(self, library: Library) -> str:
@@ -315,9 +317,14 @@ class View:
         members = self.source.elements(library) if given is None else given
         if self.query:
             matches = self.query.expression.bound(LibraryResolver(library)).test()
-            found = [e for e in members if matches(e)]
+            if self.source.shows_faces:  # A face is found by its photo.
+                found = [m for m in members if matches(m.element)]
+            else:
+                found = [e for e in members if matches(e)]
         else:
             found = list(members)
+        if self.source.keeps_order:
+            return found
         if self.source.of_library:  # The library's own: it knows their order.
             found = library.in_date_order(found)
             if self.newest_first:

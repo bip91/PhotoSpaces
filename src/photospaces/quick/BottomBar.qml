@@ -129,6 +129,19 @@ Rectangle {
             }
             RowLayout {
                 spacing: 2
+                Tool {
+                    id: nameTool
+                    // The faces checked (tab « Étiquettes »): who they are.
+                    visible: page.actions.item("name_new").shown; enabled: bar.some
+                    text: "Nommer ▾"; glyph: "person"
+                    tip: "Dire qui est sur les visages cochés : une personne déjà nommée, ou une nouvelle"
+                    onClicked: nameMenu.show(page.actions.nameMenu(), nameTool, true)
+                    MenuPopup { id: nameMenu }
+                }
+                ActionTool { verb: page.actions.item("confirm_person") }
+                ActionTool { verb: page.actions.item("not_person") }
+                ActionTool { verb: page.actions.item("unidentify") }
+                ActionTool { verb: page.actions.item("face_photo") }
                 ActionTool { verb: page.actions.item("large") }
                 ActionTool { verb: page.actions.item("rate") }
                 Tool {

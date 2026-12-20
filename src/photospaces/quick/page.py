@@ -22,6 +22,8 @@ from photospaces.core import (
     Query, View,
 )
 from photospaces.core.actions import Invocation, Target
+from photospaces.core.naming import FaceIndex, FacesSource
+from photospaces.core.selection import Selection
 from photospaces.ui.controller import Controller
 
 from .actions import Actions
@@ -34,7 +36,7 @@ from .progress import Progress
 from .providers import LargeImages, ThumbKeys
 from .book import BookView
 from .outputs import OutputsView
-from .faces import FacesCard
+from .faces import FaceWork
 from .slideshow import SlideshowView
 from .viewer import Viewer
 from .questions import Questions
@@ -49,6 +51,7 @@ class MainPage(QObject):
     undoChanged = Signal()
     folderDialog = Signal(str)  # Folder to start from.
     gridReset = Signal(bool)  # The rows changed; True: keep the place in the list.
+    tabChanged = Signal()  # « Photos » or « Étiquettes ».
     benchFinished = Signal()
 
     def __init__(self, library: Library, keys: ThumbKeys | None = None,
@@ -62,9 +65,18 @@ class MainPage(QObject):
         self.library = library
         self.settings = settings if settings is not None else QSettings()
         self.controller = Controller(library, self, faces, models)
+        if faces is not None:
+            library.faces = FaceIndex(faces)  # The faces found, as members of views (core/naming).
+        # Two tabs (decided 2026-12-20): « Photos », and « Étiquettes » (the
+        # faces, by person; objects later). Each has its view, its query and
+        # its checks; one undo stack. The tab not shown keeps its own here.
+        self.tab = "photos"
+        self.face_checks = Selection()
+        self._other = (View(FacesSource("unnamed")), Query())
         self.keys = keys or ThumbKeys()
         self.large_images = LargeImages(self.keys)
-        self.grid = GridModel(lambda: self.library.selection, library.stars, self.keys, self)
+        self.grid = GridModel(lambda: self.selection, library.stars, self.keys, self)
+        self.grid.picture = self._face_picture
         self.view = View(AllSource())
         self.query = Query()
         self.total = 0  # Elements of the view, before the query.
@@ -86,8 +98,8 @@ class MainPage(QObject):
         # Each presentation one can open on the page's photos (core/viewers.VIEWERS).
         self.presenters = {"slideshow": self._slideshow, "book": self._book}
         self._outputs = OutputsView(self, outputs)
-        self._faces = FacesCard(self)
-        self._faces.countChanged.connect(self._column.rebuild)
+        self._faces = FaceWork(self)
+        self._faces.found.connect(self._faces_found)
         self._connect()
         self.set_view(self.view)
 
@@ -104,8 +116,9 @@ class MainPage(QObject):
         c.undo_stack.canUndoChanged.connect(self.undoChanged)
         c.undo_stack.undoTextChanged.connect(self.undoChanged)
         c.undo_stack.canUndoChanged.connect(self.stateChanged)
-        g.toggle_one.connect(c.toggle)
-        g.apply_selection.connect(c.set_selection)
+        g.toggle_one.connect(lambda key: c.toggle(key, self.selection))
+        g.apply_selection.connect(lambda keys, text, gesture: c.set_selection(keys, text, gesture,
+                                                                              self.selection))
         g.open_large.connect(self.open_large)
         g.trash_one.connect(lambda p: self._actions.run(Invocation("trash"), Target((p,), one=True)))
         self._display.rowsChanged.connect(lambda: self.gridReset.emit(True))
@@ -119,6 +132,56 @@ class MainPage(QObject):
     book = Property(QObject, lambda self: self._book, constant=True)
     outputs = Property(QObject, lambda self: self._outputs, constant=True)
     faces = Property(QObject, lambda self: self._faces, constant=True)
+
+    # -- the tabs -------------------------------------------------------------------------
+
+    @property
+    def selection(self) -> Selection:
+        """The checks of the tab shown: the photos' (the library's), or the faces'."""
+        return self.library.selection if self.tab == "photos" else self.face_checks
+
+    @property
+    def shows_faces(self) -> bool:
+        return self.view.source.shows_faces
+
+    @Property(str, notify=tabChanged)
+    def currentTab(self) -> str:
+        return self.tab
+
+    @Property(bool, notify=tabChanged)
+    def facesOffered(self) -> bool:
+        return self.controller.faces_offered()
+
+    @Slot(str)
+    def setTab(self, tab: str) -> None:
+        if tab == self.tab or tab not in ("photos", "tags"):
+            return
+        kept, self._other = self._other, (self.view, self.query)
+        self.tab = tab
+        self.query = kept[1]
+        self._suggestions.hide()
+        self._column.entries = {}  # Another column.
+        self.tabChanged.emit()
+        self.set_view(kept[0])
+
+    def show_person_photos(self, person_id: str) -> None:
+        """« Voir ses photos »: the tab « Photos », found by the filter « Personne : … »."""
+        from photospaces.core.search import PersonCriterion
+        person = self.library.people.get(person_id)
+        if person is None:
+            return
+        self.setTab("photos")
+        self.query = Query().add(PersonCriterion(person.id, person.name))
+        self.set_view(View(AllSource()))
+
+    def _face_picture(self, member) -> str:
+        x, y, w, h = member.region
+        return f"image://face/{self.keys(member.element.path)}/{x:.4f},{y:.4f},{w:.4f},{h:.4f}"
+
+    def _faces_found(self) -> None:
+        if self.tab == "tags":
+            self.refresh()
+            self._column.rebuild()
 
     @Slot()
     def stopWork(self) -> None:
@@ -166,6 +229,7 @@ class MainPage(QObject):
     def set_view(self, view: View) -> None:
         self.view = view
         self.grid.checks = not self.trash_mode  # The checks do not reach into the trash.
+        self.grid.own_groups = view.source if view.source.shows_faces else None
         self.refresh(keep_position=False)
         self._column.chosen_changed()
         self.searchChanged.emit()
@@ -175,6 +239,8 @@ class MainPage(QObject):
         """A group's title clicked: only its photos (« Mois : juillet 2024 »),
         in place of what was asked of the same attribute."""
         condition = self.grid.group_of(row).condition
+        if condition is None:  # Faces alike: a group, not a criterion.
+            return
         kept = tuple(c for c in self.query.criteria if c.attribute != condition.attribute)
         self.set_query(Query(kept).add(condition))
 
@@ -206,7 +272,8 @@ class MainPage(QObject):
     @Property(str, notify=viewChanged)
     def nothingText(self) -> str:
         if self.query:
-            return "Aucune photo ne correspond à la recherche.\nRetirez un critère pour en voir plus."
+            what = "Aucun visage" if self.shows_faces else "Aucune photo"
+            return f"{what} ne correspond à la recherche.\nRetirez un critère pour en voir plus."
         return self.view.source.empty_text(self.library)
 
     @Property(bool, notify=viewChanged)
@@ -260,7 +327,8 @@ class MainPage(QObject):
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
             return
         collection = self.collection_of(self.view)
-        self._viewer.open([e.path for e in self.grid.elements], path, self.view.label, "one",
+        paths = list(dict.fromkeys(e.path for e in self.grid.elements))  # A photo once, for its faces.
+        self._viewer.open(paths, path, self.view.label, "one",
                           collection.id if collection is not None else None)
 
     def _show_big(self, paths: list[Path], start: Path | None, title: str,
@@ -369,7 +437,11 @@ class MainPage(QObject):
         """Someone named, renamed, or no longer on some photos."""
         self._search.forget()
         person_id = self.view.source.person_id
-        if person_id is not None and self.library.people.get(person_id) is None:
+        if self.shows_faces and person_id is not None and self.library.people.get(person_id) is None:
+            self.set_view(View(FacesSource("unnamed")))  # The naming undone.
+        elif self.shows_faces:
+            self.refresh()
+        elif person_id is not None and self.library.people.get(person_id) is None:
             self.set_view(View(AllSource()))  # The naming undone.
         elif person_id is not None or "Depicts.people" in self._attributes():
             self.searchChanged.emit()

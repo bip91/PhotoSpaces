@@ -102,7 +102,7 @@ class ActionItem(QObject):
         """On photo ``i`` of the grid, whatever the checks."""
         element = self._actions.page.grid.element(i)
         if element is not None:
-            self.trigger_on_path(element.path)
+            self.trigger_on_path(element.key)  # A photo's path, or a face's key.
 
     def trigger_on_path(self, path) -> None:
         """On one photo, wherever it is shown (the big view), whatever the checks."""
@@ -138,7 +138,10 @@ class Actions(QObject):
 
     def suggester(self) -> ActionSuggester:
         page, library = self.page, self.page.library
-        checked = [e for e in map(library.get, library.selection) if e is not None]
+        if page.shows_faces:  # The faces checked (the tab « Étiquettes »).
+            checked = library.faces.of_keys(library, page.selection) if hasattr(library, "faces") else []
+        else:
+            checked = [e for e in map(library.get, library.selection) if e is not None]
         if page.trash_mode:  # The checks do not reach into the trash.
             checked = []
         return self._suggester(checked or page.grid.elements, len(checked), not page.trash_mode)
@@ -150,6 +153,7 @@ class Actions(QObject):
     def _suggester(self, in_play, checked: int, checks: bool) -> ActionSuggester:
         page, library = self.page, self.page.library
         current = page.collection_of(page.view)
+        person = library.people.get(page.view.source.person_id) if page.view.source.person_id else None
         context = ActionContext(
             checked=checked,
             checks=checks,
@@ -160,6 +164,8 @@ class Actions(QObject):
             can_undo=page.controller.undo_stack.canUndo(),
             trash_count=library.trash_count(),
             faces=page.controller.faces_offered(),
+            people=self._people() if page.shows_faces else (),
+            current_person=(person.id, person.name) if person is not None and page.shows_faces else None,
             traits=traits.in_play(library, in_play, page.view.source),
         )
         return ActionSuggester(context, self.history)
@@ -175,8 +181,20 @@ class Actions(QObject):
 
     # -- running ----------------------------------------------------------------------
 
-    def _checked_paths(self) -> list[Path]:
-        return [e.path for e in View(CheckedSource()).elements(self.page.library)]
+    def _people(self) -> tuple[tuple[str, str], ...]:
+        """The people named, the most faces first (« Nommer » offers them)."""
+        library = self.page.library
+        counted = library.faces.counts(library) if hasattr(library, "faces") else {}
+        people = sorted(library.people, key=lambda p: (-counted.get(p.id, 0), p.name.casefold()))
+        return tuple((p.id, p.name) for p in people)
+
+    def _checked_paths(self) -> list:
+        """What the checks hold, for an action: photos' paths, or faces' keys."""
+        page, library = self.page, self.page.library
+        if page.shows_faces:
+            return [m.key for m in library.faces.of_keys(library, page.selection)] \
+                if hasattr(library, "faces") else []
+        return [e.path for e in View(CheckedSource()).elements(library)]
 
     def run(self, invocation: Invocation, target: Target | None = None) -> None:
         """Run what the action line, a menu or a button chose: on the checked
@@ -302,6 +320,21 @@ class Actions(QObject):
                 items.append(self._line(suggestion, indent=True))
             else:
                 items.append(self._line(suggestion))
+        return items
+
+    @Slot(result="QVariantList")
+    def nameMenu(self):
+        """« Nommer ▾ »: the people named, the most faces first, then a new one."""
+        menus = self.page.menus
+        menus.start()
+        some = bool(self._checked_paths())
+        items = [menus.item("Nouvelle personne…",
+                            lambda: self.run(Invocation("name_new", "", "Nouvelle personne")), some)]
+        people = self.suggester().context.people
+        if people:
+            items.append(menus.heading("C'est…"))
+            items += [menus.item(name, lambda i=person_id, n=name: self.run(
+                Invocation("name_person", i, f"Nommer : {n}")), some) for person_id, name in people]
         return items
 
     @Slot(result="QVariantList")

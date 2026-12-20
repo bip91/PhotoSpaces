@@ -38,13 +38,13 @@ class PageHost:
         self.controller.remove_from_album(album_id, list(paths))
 
     def check_all(self) -> None:
-        self.controller.check_all(e.path for e in self.page.grid.elements)
+        self.controller.check_all((e.key for e in self.page.grid.elements), self.page.selection)
 
     def invert(self) -> None:
-        self.controller.invert(e.path for e in self.page.grid.elements)
+        self.controller.invert((e.key for e in self.page.grid.elements), self.page.selection)
 
     def clear_checks(self) -> None:
-        self.controller.clear_selection()
+        self.controller.clear_selection(self.page.selection)
 
     def trash(self, paths: Sequence[Path]) -> None:
         if not paths:
@@ -97,7 +97,8 @@ class PageHost:
 
     def check_days(self, paths: Sequence[Path]) -> None:
         days = {e.day for e in map(self.page.library.get, paths) if e is not None}
-        self.controller.check_all(e.path for e in self.page.grid.elements if e.day in days)
+        self.controller.check_all((e.path for e in self.page.grid.elements if e.day in days),
+                                  self.page.selection)
 
     def show_info(self, path: Path) -> None:
         element = self.page.library.get(path)
@@ -119,10 +120,44 @@ class PageHost:
         self.page.search.save()
 
     def find_faces(self) -> None:
-        self.page.faces.choose("faces:start")
+        self.page.setTab("tags")
+        self.page.faces.start()
 
-    def name_faces(self) -> None:
-        self.page.faces.open()
+    # The faces checked (the tab « Étiquettes »): ``keys`` are their keys (core/naming.FaceKey).
+
+    def _faces(self, keys):
+        library = self.page.library
+        return library.faces.of_keys(library, keys)
+
+    def name_faces(self, keys: Sequence, person: str, new: bool = False) -> None:
+        """These faces are ``person`` (an identity; ``new``: a name)."""
+        from photospaces.core.naming import tags
+        faces = self._faces(keys)
+        name = person if new else getattr(self.page.library.people.get(person), "name", "")
+        if not faces or not name.strip():
+            return
+        self.controller.name_faces(name, tags(faces))
+        self.page.face_checks.uncheck(keys)  # Gone from the view: no check left behind.
+        self.controller.selection_changed.emit()
+
+    def not_person(self, keys: Sequence, person_id: str) -> None:
+        from photospaces.core.naming import tags
+        faces = self._faces(keys)
+        if faces:
+            self.controller.not_person(person_id, tags(faces))
+            self.page.face_checks.uncheck(keys)
+            self.controller.selection_changed.emit()
+
+    def unidentify(self, keys: Sequence) -> None:
+        from photospaces.core.naming import tags
+        faces = self._faces(keys)
+        if faces:
+            self.controller.leave_unidentified(tags(faces))
+            self.page.face_checks.uncheck(keys)
+            self.controller.selection_changed.emit()
+
+    def show_face_photo(self, key) -> None:
+        self.page.open_large(key.path)
 
     def choose_folder(self) -> None:
         self.page.askFolder()

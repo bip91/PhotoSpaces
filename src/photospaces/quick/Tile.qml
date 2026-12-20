@@ -11,7 +11,7 @@ import QtQuick.Controls
 Item {
     id: tile
     objectName: "tile-" + t.i
-    property var t  // i, w, h, name, image, thumb, ext, checked, checkable, stars, current
+    property var t  // i, w, h, name, image, src, ext, checked, checkable, stars, current
     signal focusGrid()
     signal menu(int i, Item anchor)
     width: t.w
@@ -21,7 +21,7 @@ Item {
     Image {
         anchors.fill: parent
         visible: t.image
-        source: t.image ? "image://thumb/" + t.thumb : ""
+        source: t.src
         asynchronous: true
         fillMode: Image.PreserveAspectCrop
         mipmap: true

@@ -103,6 +103,18 @@ class Element:
     def folder(self) -> Path:
         return self.path.parent
 
+    # A member of a view (docs/05, A16): what the checks hold and the grid
+    # shows. A photo is its own; a face (core/naming.FaceMember) is a part of one.
+    @property
+    def key(self) -> Path:
+        return self.path
+
+    @property
+    def element(self) -> Element:
+        return self
+
+    kind_word = ("photo", "photos")
+
 
 def make_element(
     path: Path,
