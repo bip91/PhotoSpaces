@@ -61,3 +61,17 @@ def test_each_node_is_taken_care_of_by_the_kind_of_its_role(photos):
     plain = tags.kind_of(beach)
     assert type(plain) is TagKind  # No role: the base, classification only.
     assert plain.column(library, None) == [] and plain.first_source(None) is None
+
+
+def test_what_is_classed_also_in_a_node_is_found_under_it(photos):
+    library, elements = library_with(photos)
+    engine, things = library.engine, library.things
+    things.confirm("bird.n.01", "Oiseaux", [elements[0].id])
+    library.people.name("Coco", [Tag(elements[1].id)])  # The family's parrot, named as a person.
+    coco = library.people.find("Coco").id
+    birds = things.of("bird.n.01").id
+    with engine.operation("Aussi dans", "test"):
+        engine.link("also_in", coco, birds)
+    assert set(things.tagged_below(birds)) == {elements[0].id, elements[1].id}
+    assert "Thing" not in {p.trait for p in engine.traits_of(coco)}  # Classed there, still a person.
+    assert things.of("bird.n.01").key == "bird.n.01"  # Its reference in the vocabulary.

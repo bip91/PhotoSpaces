@@ -8,8 +8,9 @@ universe, a category's node under its parent's the first time a photo is
 said to show it (« Passereaux » under « Oiseaux » under « Animaux »). A
 category is a subject under « Objets », the node that carries the role
 « Objet » (its nodes get the trait Thing, the photos linked to them the
-trait Shows); it keeps its key in the vocabulary (``recognised``:
-« bird.n.01 »), so it is found again whatever the person renames it.
+trait Shows); it keeps its reference in the vocabulary (``refs``:
+« categories »: « bird.n.01 »), so it is found again whatever the person
+renames it.
 « C'est : Oiseaux » links the photo by « tagged »; « Pas : Oiseaux » by
 « rejected »: nothing under it is proposed there again. One operation each,
 undone by ``engine.undo``.
@@ -22,34 +23,28 @@ from dataclasses import dataclass, field
 
 from .categories import Categories
 from .collections import Change
-from .objects import LEGACY
 from .people import REJECTED
 from .tags import TAGGED, TagKind
 
 
-@dataclass(frozen=True)
-class ThingSubject:
-    id: str
-    name: str
-    recognised: str = ""  # Its key in the vocabulary (core/categories.Category.key).
+# The things of the first version (2026-12-20), before the tree: what the
+# person confirmed then gets the reference of these categories, once (``legacy_refs``).
+LEGACY = {"sea": "shore.n.01", "mountain": "natural_elevation.n.01", "lake": "shore.n.01",
+          "monument": "memorial.n.03", "bridge": "bridge.n.01", "boat": "vessel.n.02", "car": "car.n.01",
+          "bike": "bicycle.n.01", "train": "locomotive.n.01", "plane": "aircraft.n.01", "dog": "dog.n.01",
+          "cat": "domestic_cat.n.01", "bird": "bird.n.01", "horse": "equine.n.01", "flower": "flower.n.01",
+          "meal": "food.n.02", "snow": "geological_formation.n.01", "music": "musical_instrument.n.01"}
 
 
 class ThingStore(TagKind):
     """The subtree « Objets »: its categories, as the vocabulary has them
-    and as the universe holds them once used."""
+    (core/categories) and as the universe holds them once used."""
 
     key = "things"
     label = "Objets"
     role = "Objet"
     root_name = "Objets"
     opens_by_click = True
-
-    def first_source(self, recogniser):
-        return ThingsSource(recogniser, None, "À confirmer")
-
-    def column(self, library, recogniser) -> list:
-        from .containers import things_column
-        return things_column(library, recogniser)
 
     def __init__(self, engine, author: str | None = None, categories: Categories | None = None) -> None:
         super().__init__(engine, author)
@@ -61,26 +56,23 @@ class ThingStore(TagKind):
             self._categories = Categories.load()
         return self._categories
 
-    def _subject(self, node_id: str, attributes: dict) -> ThingSubject:
-        recognised = attributes.get("recognised", "")
-        return ThingSubject(node_id, attributes.get("name", ""), LEGACY.get(recognised, recognised))
+    @property
+    def vocabulary(self) -> Categories:
+        return self.categories
 
-    def of(self, key: str) -> ThingSubject | None:
-        """The category ``key``, if the universe holds it yet."""
-        key = LEGACY.get(key, key)
-        return next((t for t in self if t.recognised == key), None)
+    def first_source(self, recogniser):
+        return ThingsSource(recogniser, None, "À confirmer")
 
-    def _made(self, key: str, name: str) -> str:
-        """Its node, made under its parent's (made too) the first time (in the operation)."""
-        key = LEGACY.get(key, key)
-        thing = self.of(key)
-        if thing is not None:
-            return thing.id
-        lineage = self.categories.lineage(key)
-        if len(lineage) < 2:
-            return self._new(name, {"recognised": key})
-        parent = self._made(lineage[-2].key, lineage[-2].name)
-        return self.engine.create("Subject", {"name": name, "recognised": key}, parent=parent)
+    def column(self, library, recogniser) -> list:
+        from .containers import things_column
+        return things_column(library, recogniser)
+
+    def legacy_refs(self, attributes: dict) -> dict | None:
+        """The first version kept the recogniser's key (« bird ») in ``recognised``."""
+        old = attributes.get("recognised")
+        if not old:
+            return None
+        return {"recognised": None, "refs": {**attributes.get("refs", {}), Categories.name: LEGACY.get(old, old)}}
 
     def confirm(self, key: str, name: str, elements: Iterable[str]) -> Change:
         """« C'est un bateau »: these photos show it (a refusal goes)."""
@@ -113,31 +105,17 @@ class ThingStore(TagKind):
     def refused(self, thing_id: str) -> list[str]:
         return [link.source for link in self.engine.links(REJECTED, target=thing_id)]
 
-    def below(self, thing_id: str) -> set[str]:
-        """The nodes of a category and of every one under it: in the universe,
-        and those the vocabulary puts there."""
-        found = set(self.engine.descendants(thing_id))
-        key = self.get(thing_id).recognised if self.get(thing_id) else ""
-        if key in self.categories:
-            under = self.categories.below(key)
-            found |= {t.id for t in self if t.recognised in under}
-        return found
-
-    def tagged_below(self, thing_id: str) -> list[str]:
-        """The elements that show the category or one under it (« Objet : Animaux »)."""
-        return list(dict.fromkeys(e for node in self.below(thing_id) for e in self.tagged(node)))
-
     def said(self) -> tuple[dict[str, set[str]], dict[str, set[str]]]:
         """What the person said, by element: the categories confirmed, the
         categories refused (their keys)."""
         confirmed: dict[str, set[str]] = {}
         refused: dict[str, set[str]] = {}
         for thing in self:
-            if thing.recognised:
+            if thing.key:
                 for e in self.tagged(thing.id):
-                    confirmed.setdefault(e, set()).add(thing.recognised)
+                    confirmed.setdefault(e, set()).add(thing.key)
                 for e in self.refused(thing.id):
-                    refused.setdefault(e, set()).add(thing.recognised)
+                    refused.setdefault(e, set()).add(thing.key)
         return confirmed, refused
 
 

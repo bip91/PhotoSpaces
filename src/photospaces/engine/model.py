@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 
 # Field kinds and the Python values they accept. Dates are ISO strings,
 # possibly partial (« 1975 », « 1982-07 »).
-KINDS = {"text": str, "date": str, "int": int, "real": (int, float), "bool": bool, "list": list}
+KINDS = {"text": str, "date": str, "int": int, "real": (int, float), "bool": bool, "list": list, "map": dict}
 
 
 class SchemaError(ValueError):

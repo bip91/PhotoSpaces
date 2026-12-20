@@ -104,7 +104,10 @@ def test_the_things_confirmed_before_the_tree_are_found_again(photos):
     with library.engine.operation("Avant l'arbre", "test"):
         node = library.things._new("Oiseau", {"recognised": "bird"})  # The first version's key.
         library.engine.link("tagged", elements[0].id, node)
+    assert library.things.of("bird.n.01") is None
+    assert library.tags.tidy() is not None and library.tags.tidy() is None  # Once.
     assert library.things.of("bird.n.01").id == node
+    assert library.engine.subjects[node].attributes == {"name": "Oiseau", "refs": {"categories": "bird.n.01"}}
     library.things.confirm("bird.n.01", "Oiseaux", [elements[1].id])
     assert set(library.things.tagged(node)) == {elements[0].id, elements[1].id}
 
