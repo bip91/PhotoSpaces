@@ -1328,3 +1328,29 @@ def test_a_place_is_searched_online_only_after_a_warning(page):
     assert page.asked[-1][1] == "choose" and len(sent) == 2  # « Ne plus me prévenir » kept.
     page.controller.undo_stack.undo()
     assert lib.places.find("Cancale") is None
+
+
+def test_a_new_place_typed_asks_whether_to_look_it_up_online(page):
+    """« Nouveau lieu… » with a service: looked up online to be ranked, or kept as one's own."""
+    import json
+    from photospaces.core.actions import Invocation
+    from photospaces.core.online import Nominatim, OnlineServices
+    fougeres = {"name": "Fougères", "addresstype": "town", "lat": "48.35", "lon": "-1.2",
+                "osm_type": "relation", "osm_id": 1, "extratags": {},
+                "address": {"town": "Fougères", "county": "Ille-et-Vilaine", "state": "Bretagne", "country": "France"}}
+    page.online.services = OnlineServices([Nominatim(lambda url, h: json.dumps([fougeres]).encode())])
+    page.online.background = False
+    lib = page.library
+    page.set_tag_kind("places")
+    page.setTab("tags")
+    page.selection.check_all([page.grid.elements[0].path])
+    page.actions.run(Invocation("locate_new", "Fougères", "Localiser : « Fougères »"))
+    assert page.asked[-1][1] == "choose"
+    page.questions.answer(page.asked[-1][0], True, "0")  # Look it up online: warned, then chosen.
+    page.questions.answer(page.asked[-1][0], True, "")
+    page.questions.answer(page.asked[-1][0], True, "0")
+    assert [p.name for p in lib.places.chain(lib.places.find("Fougères").id)][0] == "France"
+    page.selection.check_all([page.grid.elements[0].path])
+    page.actions.run(Invocation("locate_new", "chez Mamie", "Localiser : « chez Mamie »"))
+    page.questions.answer(page.asked[-1][0], True, "1")  # Kept as one's own: nothing sent.
+    assert lib.places.find("chez Mamie").parent is None
