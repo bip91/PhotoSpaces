@@ -108,7 +108,7 @@ class Controller(QObject):
     layouts_changed = Signal()  # The person's page templates.
     people_changed = Signal()  # Who is on the photos (core/people).
     things_changed = Signal()  # What they show (core/things).
-    records_changed = Signal()  # The other data: cameras (core/records).
+    records_changed = Signal()  # The other data (core/records: cameras) and the places (core/places).
     edits_changed = Signal()
     # Any wait: text ("" when nothing is going on), done, total (0: unknown).
     progress = Signal(str, int, int)
@@ -282,6 +282,15 @@ class Controller(QObject):
             return
         self.undo_stack.push(EngineCommand(self, change.operation, text, self.records_changed))
         self.records_changed.emit()
+
+    def locate(self, paths, place_id: str | None, name: str = "", parent: str | None = None) -> None:
+        """These photos were taken at a place known, or at a new one ``name`` (in ``parent``)."""
+        change = self.library.places.locate(self.library.ids_of(paths), place_id, name, parent)
+        place = self.library.places.get(change.id)
+        self._records_change(change, f"Localiser : {place.name if place else name}")
+
+    def unlocate(self, paths) -> None:
+        self._records_change(self.library.places.unlocate(self.library.ids_of(paths)), "Retirer le lieu")
 
     def set_camera_owner(self, models, person_id: str | None, new_name: str = "") -> None:
         """Whose these cameras are (None, no new name: not identified)."""

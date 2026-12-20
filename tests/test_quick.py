@@ -1117,7 +1117,7 @@ def test_the_kind_of_tag_is_chosen_from_a_list_the_kinds_to_come_greyed(face_pag
     assert page.column.tagKind == "Personnes"
     items = page.column.tagKindMenu()
     assert [(i["text"], i["enabled"]) for i in items] == [
-        ("✓ Personnes", True), ("Objets", True), ("Toutes les étiquettes  (bientôt)", False),
+        ("✓ Personnes", True), ("Objets", True), ("Lieux", True), ("Toutes les étiquettes  (bientôt)", False),
         ("Autres données", True)]
 
 
@@ -1227,3 +1227,34 @@ def test_other_data_shows_the_cameras_with_their_own_verbs(page):
     page.actions.run(Invocation("camera_photos", "", "Voir ses photos"))
     assert page.tab == "photos" and [c.label for c in page.query.criteria] == ["Appareil : NIKON Z 5"]
     assert sorted(e.name for e in page.grid.elements) == sorted(e.name for e in nikon)
+
+
+def test_places_are_said_by_outing_and_found_by_their_branch(page):
+    """« Lieux » (core/places): À localiser by outing; « Localiser… » makes or finds a place."""
+    from photospaces.core.actions import Invocation
+    from photospaces.core.search import Query, TagCriterion
+    lib = page.library
+    page.set_tag_kind("places")
+    page.setTab("tags")
+    assert page.view.source.key == "places:unlocated"
+    assert [d.title for d in page.grid.days] == ["Mardi 24 décembre 2019, 10 h 00 – 11 h 00",
+                                                  "Lundi 1 juillet 2019, 10 h 00 – 15 h 00"]  # Latest first.
+    summer = page.grid.days[1]
+    page.selection.check_all([e.path for e in page.grid.elements[summer.first:summer.last]])  # The summer outing.
+    page.actions.run(Invocation("locate_new", "Bretagne", "Localiser : « Bretagne »"))
+    bretagne = lib.places.find("Bretagne").id
+    assert [d.title for d in page.grid.days] == ["Mardi 24 décembre 2019, 10 h 00 – 11 h 00"]  # Located: gone.
+    page.column.choose(f"place:{bretagne}")
+    assert len(page.grid.elements) == 6 and page.checks.count == 0  # Located: unchecked.
+    page.selection.check_all([page.grid.elements[0].path])
+    page.actions.run(Invocation("locate_new", "Cancale", "Localiser : « Cancale »"))  # Made in the place shown.
+    cancale = lib.places.find("Cancale")
+    assert cancale.parent == bretagne and lib.places.title(cancale.id) == "Cancale (Bretagne)"
+    assert len(page.grid.elements) == 6  # Bretagne finds Cancale's too.
+    page.setTab("photos")
+    page.set_query(Query().add(TagCriterion(bretagne, "Bretagne")))
+    assert len(page.grid.elements) == 6
+    page.set_query(Query().add(TagCriterion(cancale.id, "Cancale")))
+    assert len(page.grid.elements) == 1
+    page.controller.undo_stack.undo()
+    assert lib.places.find("Cancale") is None and len(page.grid.elements) == 0

@@ -47,7 +47,8 @@ class Suggester:
                  traits: frozenset[str] | None = None,
                  resolver: Resolver | None = None,
                  schema=None,
-                 people: list[PersonCriterion] = (), things: list = ()) -> None:
+                 people: list[PersonCriterion] = (), things: list = (),
+                 tags: dict | None = None) -> None:
         """``collections``: the albums and rules (albums counted, rules not:
         a rule's count is a whole search); ``traits``: those of the elements
         (traits.element_traits), None for all; ``resolver``: what the library
@@ -61,6 +62,7 @@ class Suggester:
         self.collections = list(collections)
         self.people = list(people)  # The people named (counted among the photos shown).
         self.things = list(things)  # The things confirmed (core/things), likewise.
+        self.tags = dict(tags or {})  # By attribute (« Located.places »): its subjects' criteria.
         self.resolver = resolver
         self.filter_list = filters(schema, traits)
         self._paths: frozenset[Path] | None = None

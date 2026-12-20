@@ -185,6 +185,26 @@ class PageHost:
         self.page.selection.uncheck(paths)
         self.controller.selection_changed.emit()
 
+    # -- places (core/places) -------------------------------------------------------------
+
+    def locate(self, paths: Sequence, place: str, new: bool = False) -> None:
+        """At a place known (its identity), or at a new one (``new``: its name), made in
+        the place shown if the view shows one (« Abbaye » in « Mont-Saint-Michel »)."""
+        if not paths:
+            return
+        if new:
+            shown = getattr(self.page.view.source, "place", None)
+            self.controller.locate(paths, None, place, shown)
+        else:
+            self.controller.locate(paths, place)
+        if self.page.view.source.key == "places:unlocated":  # Gone from the view: no check left behind.
+            self.page.selection.uncheck(paths)
+            self.controller.selection_changed.emit()
+
+    def unlocate(self, paths: Sequence) -> None:
+        if paths:
+            self.controller.unlocate(paths)
+
     # -- cameras (core/records): their keys are CameraKey(model) --------------------------
 
     def set_camera_owner(self, keys: Sequence, person: str, new: bool = False) -> None:

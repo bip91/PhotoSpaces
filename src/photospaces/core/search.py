@@ -475,6 +475,37 @@ class ThingCriterion(Condition):
 
 
 @dataclass(frozen=True, slots=True)
+class TagCriterion(Condition):
+    """A subject of a kind of tag (core/tags.TagKind), or one under it: its
+    photos when it is bound (« Lieu : Bretagne » finds Cancale's). The
+    common criterion of the kinds of tag (places first; people and things
+    have theirs, older)."""
+
+    subject_id: str
+    name: str = field(default="", compare=False)
+    attribute: str = "Located.places"
+    title: str = field(default="Lieu", compare=False)
+    kind: str = "places"  # The kind of tag (Library.tags).
+    data = "tag"
+    saved_as = "tag"
+
+    def saved(self) -> dict:
+        return self._with_attribute({"tag": self.subject_id, "text": self.name, "kind": self.kind})
+
+    @classmethod
+    def restored(cls, data: dict) -> TagCriterion:
+        return cls(data["tag"], data.get("text", ""), kind=data.get("kind", "places"), **_on(data))
+
+    def accepting(self) -> Callable[[object], bool]:
+        subject_id = self.subject_id
+        return lambda ids: ids is not None and subject_id in ids
+
+    @property
+    def label(self) -> str:
+        return f"{self.title} : {self.name}"
+
+
+@dataclass(frozen=True, slots=True)
 class KindCriterion(Condition):
     kind: Kind
     attribute: str = "Stored.type"

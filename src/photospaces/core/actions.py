@@ -50,6 +50,7 @@ class ActionContext:
     # one shown or proposed first; the category shown, if any.
     things: tuple[tuple[str, str], ...] = ()
     current_thing: tuple[str, str] | None = None
+    places: tuple[tuple[str, str], ...] = ()  # (id, « Cancale (Bretagne) »): the places known, most photos first.
     # The traits of the objects in play (traits.in_play); None: all of them.
     traits: frozenset[str] | None = None
 
@@ -126,6 +127,8 @@ class Host(Protocol):
     def unidentify(self, keys: Sequence) -> None: ...  # « Non identifié ».
     def show_face_photo(self, key) -> None: ...  # The photo of a face, seen large.
     def set_camera_owner(self, keys: Sequence, person: str, new: bool = False) -> None: ...  # « »: not identified.
+    def locate(self, paths: Sequence[Path], place: str, new: bool = False) -> None: ...  # A place, or a new name.
+    def unlocate(self, paths: Sequence[Path]) -> None: ...
     def set_camera_clock(self, keys: Sequence, text: str) -> None: ...  # « +1 h ».
     def rename_camera(self, keys: Sequence, name: str) -> None: ...
     def show_camera_photos(self, keys: Sequence) -> None: ...
@@ -209,6 +212,10 @@ def _person_shown(word: str):
     def values(c: ActionContext) -> list[tuple[str, str]]:
         return [(c.current_person[0], word.format(c.current_person[1]))] if c.current_person else []
     return values
+
+
+def _places(c: ActionContext) -> list[tuple[str, str]]:
+    return [(place_id, f"Localiser : {title}") for place_id, title in c.places]
 
 
 def _owners(c: ActionContext) -> list[tuple[str, str]]:
@@ -338,6 +345,21 @@ ACTIONS: list[ActionSpec] = [
                run=lambda h, t, a: h.unidentify(t.paths),
                word="Non identifié", icon="faces",
                tip="Personne à nommer : ces visages vont dans « Non identifiés », on pourra les nommer plus tard"),
+    # Where the photos checked were taken (core/places): a place known, or a new one.
+    ActionSpec("locate", "Localiser…", "Ranger", ("localiser", "lieu", "ou", "endroit", "ville", "pays"),
+               values=_places, available=lambda c: bool(c.places), trait="Locatable", remembered=False,
+               run=lambda h, t, a: h.locate(t.paths, a),
+               word="Localiser", icon="place", tip="Dire où les photos cochées ont été prises"),
+    ActionSpec("locate_new", "Nouveau lieu…", "Ranger", ("localiser", "lieu", "nouveau", "ou", "endroit"),
+               free=lambda name: f"Localiser : « {name} »", trait="Locatable", remembered=False,
+               run=lambda h, t, a: h.locate(t.paths, a, new=True),
+               asks=AskName("Localiser", lambda t: f"Où ont été prises ces {_plural(len(t.paths), 'photo')} ?\n"
+                                                   "Le nom du lieu (« Cancale », « chez Mamie ») :", "Localiser"),
+               word="Nouveau lieu", icon="place"),
+    ActionSpec("unlocate", "Retirer le lieu", "Ranger", ("lieu", "retirer", "erreur", "pas ici"),
+               trait="Located", remembered=False,
+               run=lambda h, t, a: h.unlocate(t.paths),
+               word="Pas ici", icon="album_remove", tip="Ne plus dire où les photos cochées ont été prises"),
     # The cameras checked, « Autres données » (trait Clocked, core/records).
     ActionSpec("camera_owner", "Propriétaire…", "Ranger", ("proprietaire", "a qui", "appareil", "photographe"),
                values=_owners, trait="Clocked", remembered=False,

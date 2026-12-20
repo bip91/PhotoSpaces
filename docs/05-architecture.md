@@ -363,6 +363,8 @@ Le classeur d'objets connaît 1 000 catégories (ImageNet), trop fines et en ang
 
 ### Les lieux (à valider, 20/12/2026)
 
+Fait le 20/12/2026, première étape : `core/places.PlaceStore` (type « Lieux » de l'onglet Étiquettes, prêt sans reconnaisseur, `ready_alone`) ; « À localiser » : les photos non localisées par sortie, la plus récente d'abord, celles sans date à la fin ; « Localiser… » (un lieu connu, le plus utilisé d'abord, « Cancale (Bretagne) ») et « Nouveau lieu… » (fait dans le lieu montré : « Abbaye » dans « Mont-Saint-Michel ») ; une photo est en un seul lieu ; « Pas ici » ; filtre « Lieu : … » sur tout le sous-arbre, par un critère commun aux types d'étiquettes (`TagCriterion`, type de données « tag », attribut `Located.places`). Le niveau d'un lieu (`Place.level` : pays, région, département, commune ; vide pour un lieu de la personne) attend la recherche en ligne.
+
 Mesuré sur ~/Images : 16 photos sur 2 769 ont des coordonnées GPS (les appareils photo n'en mettent pas, les copies les perdent). Le GPS ne peut donc être qu'une source de propositions parmi d'autres. Un modèle qui devine le lieu d'après l'image (GeoCLIP…) est écarté : lourd pour la machine visée, et juste au mieux à la région près.
 
 **Un lieu est un sujet, pas un attribut de la photo** : un nœud sous « Lieux » (rôle Lieu, trait `Place`, greffe `Located` sur les photos liées), troisième type de la hiérarchie de classement. Ses coordonnées (un point, une étendue peut-être) sont celles du nœud ; la photo n'a qu'un lien vers lui. Le GPS d'une photo reste un fait du fichier (`metadata.read_info`), qui sert à proposer.

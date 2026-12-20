@@ -79,7 +79,7 @@ class MainPage(QObject):
         # something proposes to them; the other data (core/records); then all the tags (to come).
         proposed = {r.proposes_to for r in (recognition or ())}
         self._kinds = {k.key: k for k in (*library.tags, library.records)}
-        self.tag_kinds = [(k.key, k.label, k.key in proposed) for k in library.tags] \
+        self.tag_kinds = [(k.key, k.label, k.key in proposed or k.ready_alone) for k in library.tags] \
             + [("all", "Toutes les étiquettes", False), (library.records.key, library.records.label, True)]
         self.tag_kind = next((key for key, _, ready in self.tag_kinds if ready), self.tag_kinds[0][0])
         self._recognition = recognition
@@ -491,10 +491,11 @@ class MainPage(QObject):
         self.stateChanged.emit()
 
     def _records_changed(self) -> None:
-        """A camera's owner, clock or name changed: its card, and the outings later."""
-        if self.tab == "tags":
+        """A camera's owner, clock or name changed, or photos located: what shows them."""
+        self._search.forget()
+        if self.tab == "tags" or "Located.places" in self._attributes():
             self.refresh()
-            self._column.rebuild()
+        self._column.rebuild()
         self.stateChanged.emit()
 
     def _things_changed(self) -> None:

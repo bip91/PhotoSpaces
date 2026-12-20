@@ -322,6 +322,19 @@ class ThingType(DataType):
         return sorted((f for f in found if f.count), key=lambda f: (-f.count, f.criterion.name.lower()))
 
 
+class TagType(DataType):
+    """The subjects of a kind of tag (core/search.TagCriterion): those on
+    some of the photos shown, most often first."""
+
+    name = "tag"
+    rank = 2
+
+    def values(self, s: Suggester, attribute: Attribute, level: Level) -> list[Suggestion]:
+        paths = s.paths()
+        found = [Suggestion(t, len(s.members(t) & paths)) for t in s.tags.get(attribute.key, ())]
+        return sorted((f for f in found if f.count), key=lambda f: (-f.count, f.criterion.name.lower()))
+
+
 class StarsType(DataType):
     name = "stars"
     rank = 4
@@ -402,7 +415,7 @@ class ChoiceType(DataType):
 
 
 DATA_TYPES: dict[str, DataType] = {
-    t.name: t for t in (DateType(), PathType(), FileType(), CollectionType(), PersonType(), ThingType(), StarsType(),
+    t.name: t for t in (DateType(), PathType(), FileType(), CollectionType(), PersonType(), ThingType(), TagType(), StarsType(),
                         ChoiceType(), TextType(), LabelsType())
 }
 

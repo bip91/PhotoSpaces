@@ -50,7 +50,7 @@ def photo_schema() -> Schema:
         Trait("Thing", (Field("recognised"),), verbs=("Toutes ses photos",)),
         # What it shows: links (``tagged``) to things, not a stored field.
         Trait("Shows", (Field("things", "list", data="thing", label="Objet",
-                              words=("objet", "objets", "quoi", "scene", "lieu", "paysage"),
+                              words=("objet", "objets", "quoi", "scene", "paysage"),
                               stored=False),)),
         # A camera (core/cameras): ``model``, as its photos name it (« NIKON Z 5 »: what
         # it is found by, whatever the person calls it); ``offset``: seconds to add to
@@ -59,9 +59,15 @@ def photo_schema() -> Schema:
         # What took the photo: its camera, read from the header (core/cameras), not stored.
         Trait("Captured", (Field("camera", data="choice", label="Appareil",
                                  words=("appareil", "appareils", "camera", "boitier"), stored=False),)),
-        Trait("Place", (Field("latitude", "real"), Field("longitude", "real")),
+        # A place (core/places): ``level``, its rank in the base (« country », « region »,
+        # « county », « town », or none: the person's own place, « chez Mamie »).
+        Trait("Place", (Field("latitude", "real"), Field("longitude", "real"), Field("level")),
               verbs=("Voir sur la carte",)),
-        Trait("Located", verbs=("Voir sur la carte",)),
+        # Where it was taken: links (``tagged``) to places, not a stored field.
+        Trait("Located", (Field("places", "list", data="tag", label="Lieu",
+                                words=("lieu", "lieux", "ou", "endroit", "ville", "pays", "region"),
+                                stored=False),),
+              verbs=("Voir sur la carte",)),
         # Step 7: what the interface offers is declared by traits (core/traits.py
         # gives each verb, filter and edit operation its trait).
         Trait("Previewable", verbs=("Voir en grand",)),

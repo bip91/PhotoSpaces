@@ -186,6 +186,23 @@ def camera(painter: QPainter, rect: QRectF, colour: QColor) -> None:
     painter.restore()
 
 
+def place(painter: QPainter, rect: QRectF, colour: QColor) -> None:
+    """A map pin."""
+    s = min(rect.width(), rect.height())
+    x, y = rect.center().x() - s / 2, rect.center().y() - s / 2
+    painter.save()
+    painter.setPen(_pen(colour, max(1.4, s / 11), round_join=True))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    pin = QPainterPath()
+    pin.moveTo(x + s * 0.5, y + s * 0.92)
+    pin.cubicTo(x + s * 0.2, y + s * 0.58, x + s * 0.16, y + s * 0.42, x + s * 0.18, y + s * 0.36)
+    pin.arcTo(QRectF(x + s * 0.18, y + s * 0.06, s * 0.64, s * 0.6), 180, -180)
+    pin.cubicTo(x + s * 0.84, y + s * 0.42, x + s * 0.8, y + s * 0.58, x + s * 0.5, y + s * 0.92)
+    painter.drawPath(pin)
+    painter.drawEllipse(QRectF(x + s * 0.4, y + s * 0.26, s * 0.2, s * 0.2))
+    painter.restore()
+
+
 def clock(painter: QPainter, rect: QRectF, colour: QColor) -> None:
     """A clock: its face, two hands."""
     s = min(rect.width(), rect.height())
