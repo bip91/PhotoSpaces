@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Photothèque — page « Personnes » (maquette, à valider)</title>
+<style>
+  body { margin: 0; padding: 32px; background: #DAD8D2; font-family: Inter, system-ui, sans-serif; color: #1C1C1A; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  .lead { max-width: 1440px; font-size: 15px; color: #3C3C38; margin: 0 0 28px; line-height: 1.5; }
+  h2 { font-size: 18px; margin: 40px 0 10px; }
+  .screen { width: 1440px; height: 820px; box-sizing: border-box; display: flex; flex-direction: column;
+            background: #F6F5F2; font-size: 14px; border-radius: 10px; overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,.18); position: relative; }
+  .band { height: 60px; flex-shrink: 0; display: flex; align-items: center; gap: 16px; padding: 0 20px;
+          background: #FFF; border-bottom: 1px solid #E2E0DA; }
+  .tabs { display: flex; width: 230px; gap: 4px; }
+  .tab { padding: 7px 14px; border-radius: 8px; font-weight: 600; font-size: 15px; color: #5F5F5A; }
+  .tab.on { background: #E6EDFB; color: #1A3F8F; }
+  .search { flex: 1; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px;
+            border: 1px solid #C9C6BE; border-radius: 10px; background: #FFF; color: #5F5F5A; }
+  .chip { display: inline-flex; gap: 6px; padding: 4px 10px; border-radius: 999px; background: #E6EDFB;
+          color: #1A3F8F; font-weight: 500; white-space: nowrap; }
+  .btn { height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid #C9C6BE; background: #FFF;
+         font: inherit; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .btn.primary { background: #2457C5; border-color: #2457C5; color: #FFF; font-weight: 600; }
+  .body { flex: 1; display: flex; min-height: 0; }
+  .column { width: 264px; flex-shrink: 0; background: #FBFAF8; border-right: 1px solid #E2E0DA; padding: 12px;
+            box-sizing: border-box; display: flex; flex-direction: column; }
+  .section { font-size: 11px; font-weight: 700; letter-spacing: .08em; color: #5F5F5A; margin: 14px 8px 4px; }
+  .line { height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: 8px; }
+  .line .n { margin-left: auto; color: #5F5F5A; font-size: 12px; }
+  .line.on { background: #E6EDFB; color: #1A3F8F; font-weight: 600; }
+  .line .dot { width: 18px; height: 18px; border-radius: 50%; flex-shrink: 0; }
+  .grid { flex: 1; padding: 16px 20px; overflow: hidden; }
+  .group { background: #FFF; border: 1px solid #E2E0DA; border-radius: 10px; height: 48px; display: flex;
+           align-items: center; gap: 10px; padding: 0 14px; margin-bottom: 12px; }
+  .group b { font-size: 15px; }
+  .group .sub { color: #5F5F5A; }
+  .group .maybe { color: #1A3F8F; background: #E6EDFB; border-radius: 999px; padding: 2px 10px; font-weight: 600; }
+  .group .btn { margin-left: auto; height: 30px; }
+  .tiles { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+  .tile { width: 112px; height: 112px; border-radius: 10px; position: relative; overflow: hidden; }
+  .tile svg { position: absolute; inset: 0; }
+  .tile .pastille { position: absolute; top: 7px; right: 7px; width: 22px; height: 22px; border-radius: 50%;
+                    border: 2px solid #FFF; background: rgba(0,0,0,.18); box-sizing: border-box; }
+  .tile.checked .pastille { background: #2457C5; }
+  .tile.checked .pastille::after { content: "✓"; color: #FFF; font-size: 13px; position: absolute; left: 4px; top: 0; }
+  .tile.checked { outline: 3px solid #2457C5; outline-offset: -3px; }
+  .tile.current .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 34px; background: rgba(20,20,18,.55);
+                       display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 0 8px; color: #FFF; font-size: 16px; }
+  .photo { height: 150px; border-radius: 6px; }
+  .bottom { height: 116px; flex-shrink: 0; display: flex; background: #FFF; border-top: 1px solid #E2E0DA; }
+  .checks { width: 380px; padding: 12px 20px; box-sizing: border-box; border-right: 1px solid #E2E0DA; }
+  .checks b { font-size: 15px; }
+  .checks .tools { display: flex; gap: 18px; white-space: nowrap; margin-top: 12px; color: #1C1C1A; }
+  .act { flex: 1; padding: 10px 16px; display: flex; flex-direction: column; gap: 8px; position: relative; }
+  .que { height: 36px; flex-shrink: 0; border: 1px solid #C9C6BE; border-radius: 8px; display: flex; align-items: center;
+         padding: 0 12px; gap: 8px; color: #5F5F5A; background: #F6F5F2; }
+  .que.typing { border: 2px solid #2457C5; background: #FFF; color: #1C1C1A; }
+  .buttons { display: flex; gap: 26px; align-items: flex-end; }
+  .ab { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 13px; }
+  .ab i { font-style: normal; font-size: 18px; }
+  .ab.off { color: #B5B2AA; }
+  .popup { position: absolute; left: 16px; bottom: 112px; width: 470px; background: #FFF; border: 1px solid #C9C6BE;
+           border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.16); padding: 8px; }
+  .popup div { padding: 8px 10px; border-radius: 6px; }
+  .popup .hl { background: #E6EDFB; color: #1A3F8F; font-weight: 600; }
+  .popup .muted { color: #5F5F5A; font-size: 12px; }
+  .note { position: absolute; width: 28px; height: 28px; border-radius: 50%; background: #E0522D; color: #FFF;
+          font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 15px;
+          box-shadow: 0 2px 6px rgba(0,0,0,.3); z-index: 9; }
+  .legend { max-width: 1440px; margin: 14px 0 0; padding: 0; list-style: none; font-size: 15px; line-height: 1.55; }
+  .legend li { display: flex; gap: 10px; margin-bottom: 6px; }
+  .legend b.k { flex-shrink: 0; width: 24px; height: 24px; border-radius: 50%; background: #E0522D; color: #FFF;
+                display: inline-flex; align-items: center; justify-content: center; font-size: 13px; }
+  .progress { height: 30px; background: #E6EDFB; display: flex; align-items: center; gap: 14px; padding: 0 22px;
+              color: #5F5F5A; font-size: 13px; }
+  .progress .track { flex: 1; height: 6px; background: #C9D6F2; border-radius: 3px; }
+  .progress .fill { width: 62%; height: 6px; background: #2457C5; border-radius: 3px; }
+</style>
+</head>
+<body>
+<h1>Page « Personnes » : maquette, à valider</h1>
+<p class="lead">La page principale ne change pas. La page « Personnes » a son squelette exact : la bande du haut, la colonne à gauche,
+la grille regroupée au centre, la barre du bas. On y voit et on y coche des <b>visages</b> (des extraits des photos) au lieu de photos,
+avec les mêmes gestes. On passe d'une page à l'autre par les deux onglets en haut à gauche. Les visages sont figurés ici par des silhouettes.</p>
+
+<!-- ============================== 1. Page principale ============================== -->
+<h2>1. La page principale, inchangée : seul l'en-tête gagne deux onglets</h2>
+<div class="screen" id="s1">
+  <div class="band">
+    <div class="tabs"><span class="tab on">Photos</span><span class="tab">Personnes</span></div>
+    <div class="search"><span class="chip">Personne : Lucie Martin ×</span><span>Chercher : nom, 2024, vidéos…</span></div>
+    <button class="btn">Annuler</button><button class="btn">A−</button><button class="btn">A+</button>
+    <button class="btn">Par jour ▾</button>
+  </div>
+  <div class="body">
+    <div class="column">
+      <div class="line on">Toutes les photos<span class="n">2 930</span></div>
+      <div class="line">Photos cochées<span class="n">0</span></div>
+      <div class="line">Derniers ajouts<span class="n">2</span></div>
+      <div class="section">DOSSIERS</div>
+      <div class="line">▾ Images<span class="n">2 930</span></div>
+      <div class="line" style="padding-left:28px">anniv<span class="n">152</span></div>
+      <div class="line" style="padding-left:28px">iphone<span class="n">187</span></div>
+      <div class="section">COLLECTIONS</div>
+      <div class="line">Été 2024<span class="n">48</span></div>
+      <div style="flex:1"></div>
+      <div class="line" style="border-top:1px solid #E2E0DA;border-radius:0;color:#8E3A17">Corbeille<span class="n">32</span></div>
+    </div>
+    <div class="grid">
+      <div class="group"><b>Dimanche 7 juillet 2019</b><span class="sub">5 photos</span><button class="btn">Tout cocher</button></div>
+      <div class="tiles" id="photos1"></div>
+      <div class="group"><b>Samedi 23 mars 2019</b><span class="sub">3 photos</span><button class="btn">Tout cocher</button></div>
+      <div class="tiles" id="photos2"></div>
+    </div>
+  </div>
+  <div class="bottom">
+    <div class="checks"><b>0 photo cochée</b><div class="tools"><span>☑ Tout cocher</span><span>◩ Inverser</span><span style="color:#B5B2AA">☐ Tout décocher</span></div></div>
+    <div class="act"><div class="que">› Que faire ? Tapez : album, corbeille, grand…</div>
+      <div class="buttons"><span class="ab off"><i>⛶</i>En grand</span><span class="ab off"><i>★</i>Noter ▾</span><span class="ab off"><i>▣</i>Album ▾</span><span class="ab"><i>…</i>Autres ▾</span><span style="flex:1"></span><span class="ab" style="color:#B9542A"><i>🗑</i>Corbeille</span></div></div>
+  </div>
+  <span class="note" style="left:242px;top:16px">1</span>
+  <span class="note" style="left:478px;top:42px">2</span>
+</div>
+<ul class="legend">
+  <li><b class="k">1</b><span><b>Deux onglets, « Photos » et « Personnes »</b>, à la place du titre « Photothèque ». C'est le seul changement de la page principale. La section « Personnes » ajoutée à sa colonne en décembre en sort.</span></li>
+  <li><b class="k">2</b><span><b>Les photos d'une personne</b> se trouvent par le filtre, comme aujourd'hui : on tape « Lucie », on choisit « Personne : Lucie Martin ». Rien d'autre à apprendre.</span></li>
+</ul>
+
+<!-- ============================== 2. Personnes : à nommer ============================== -->
+<h2>2. Page « Personnes » : les visages à nommer</h2>
+<div class="screen" id="s2">
+  <div class="band">
+    <div class="tabs"><span class="tab">Photos</span><span class="tab on">Personnes</span></div>
+    <div class="search"><span class="chip">Visages : à nommer ×</span><span>Chercher : 2019, anniv, Lucie…</span></div>
+    <button class="btn">Annuler</button><button class="btn">A−</button><button class="btn">A+</button>
+    <button class="btn">Taille ▬●▬</button>
+  </div>
+  <div class="progress">Recherche des visages : 1 830 photos regardées sur 2 930, les nouveaux visages s'ajoutent au fil de l'analyse<div class="track"><div class="fill"></div></div>62 %<button class="btn" style="height:24px">Arrêter</button></div>
+  <div class="body">
+    <div class="column">
+      <div class="section" style="margin-top:4px">VISAGES</div>
+      <div class="line on"><span class="dot" style="background:#C9D6F2"></span>À nommer<span class="n">292</span></div>
+      <div class="line"><span class="dot" style="background:#E2E0DA"></span>Non identifiés<span class="n">31</span></div>
+      <div class="section">PERSONNES</div>
+      <div class="line"><span class="dot" style="background:#E8C9A8"></span>Cécile Pennec<span class="n">3</span></div>
+      <div class="line"><span class="dot" style="background:#D7B9D9"></span>Jérémie Pennec<span class="n">5</span></div>
+      <div class="line"><span class="dot" style="background:#B9D7C4"></span>Lucie Martin<span class="n">38</span></div>
+      <div class="line"><span class="dot" style="background:#D9CFB9"></span>Paul Martin<span class="n">12</span></div>
+      <div class="line" style="color:#5F5F5A">… 11 autres</div>
+      <div style="flex:1"></div>
+      <button class="btn" style="justify-content:center">Reconnaître les visages…</button>
+    </div>
+    <div class="grid">
+      <div class="group"><b>38 visages semblables</b><span class="maybe">peut-être Lucie Martin</span><button class="btn">Tout cocher</button></div>
+      <div class="tiles" id="faces1"></div>
+      <div class="group"><b>25 visages semblables</b><button class="btn">Tout cocher</button></div>
+      <div class="tiles" id="faces2"></div>
+    </div>
+  </div>
+  <div class="bottom">
+    <div class="checks"><b>12 visages cochés</b><div class="tools"><span>☑ Tout cocher</span><span>◩ Inverser</span><span>☐ Tout décocher</span></div></div>
+    <div class="act">
+      <div class="popup">
+        <div class="muted">PERSONNES POUR « LU »</div>
+        <div class="hl">Nommer : Lucie Martin <span class="muted" style="float:right">38 visages</span></div>
+        <div>Nommer : Lucien Durand <span class="muted" style="float:right">4 visages</span></div>
+        <div>Nouvelle personne « lu »…</div>
+      </div>
+      <div class="que typing">› nommer lu▏</div>
+      <div class="buttons"><span class="ab"><i>👤</i>Nommer ▾</span><span class="ab"><i>⊘</i>Non identifié</span><span class="ab off"><i>⛶</i>Voir la photo</span><span class="ab"><i>…</i>Autres ▾</span></div>
+    </div>
+  </div>
+  <span class="note" style="left:238px;top:96px">3</span>
+  <span class="note" style="left:700px;top:112px">4</span>
+  <span class="note" style="left:854px;top:284px">5</span>
+  <span class="note" style="left:842px;top:500px">6</span>
+  <span class="note" style="left:220px;top:718px">7</span>
+</div>
+<ul class="legend">
+  <li><b class="k">3</b><span><b>La colonne de la page</b> : « À nommer » (les visages trouvés que personne n'a encore nommés), « Non identifiés » (ceux qu'on a écartés, à revoir plus tard), puis chaque personne nommée avec son nombre de visages. Sous la liste : « Reconnaître les visages… », et pour une personne choisie, « Renommer… ».</span></li>
+  <li><b class="k">4</b><span><b>Un groupe par visage qui se ressemble</b>, le plus grand d'abord, avec « Tout cocher » comme un jour. Si des visages de ce groupe sont déjà nommés, le titre propose « peut-être Lucie Martin ». Les visages vus une seule fois forment le dernier groupe.</span></li>
+  <li><b class="k">5</b><span><b>Les vignettes sont des extraits carrés du visage</b>. La pastille coche, le clic choisit le visage courant, Maj-clic coche une plage : exactement les gestes de la page principale. Pour écarter un visage qui n'est pas de la même personne, on le <b>décoche</b>. Sur le visage courant, la barre offre « Voir la photo » (elle s'ouvre en grand) et « … ».</span></li>
+  <li><b class="k">6</b><span><b>On nomme les visages cochés</b> par « Nommer ▾ » ou par « Que faire ? » : « nommer lu » propose les personnes dont le nom contient « lu », avec leur nombre de visages, et en dernier « Nouvelle personne « lu »… ». C'est la complétion de « Ajouter à un album » sur la page principale. Un pas d'annulation.</span></li>
+  <li><b class="k">7</b><span><b>Les coches des visages sont à part</b> de celles des photos : « 12 visages cochés ». Cocher un visage ne coche pas sa photo dans la page « Photos ».</span></li>
+</ul>
+
+<!-- ============================== 3. Personnes : une personne ============================== -->
+<h2>3. Page « Personnes » : une personne, ses visages et ce qui lui ressemble</h2>
+<div class="screen" id="s3">
+  <div class="band">
+    <div class="tabs"><span class="tab">Photos</span><span class="tab on">Personnes</span></div>
+    <div class="search"><span class="chip">Visages : Lucie Martin ×</span><span>Chercher : 2019, anniv…</span></div>
+    <button class="btn">Annuler</button><button class="btn">A−</button><button class="btn">A+</button>
+    <button class="btn">Taille ▬●▬</button>
+  </div>
+  <div class="body">
+    <div class="column">
+      <div class="section" style="margin-top:4px">VISAGES</div>
+      <div class="line"><span class="dot" style="background:#C9D6F2"></span>À nommer<span class="n">254</span></div>
+      <div class="line"><span class="dot" style="background:#E2E0DA"></span>Non identifiés<span class="n">31</span></div>
+      <div class="section">PERSONNES</div>
+      <div class="line"><span class="dot" style="background:#E8C9A8"></span>Cécile Pennec<span class="n">3</span></div>
+      <div class="line"><span class="dot" style="background:#D7B9D9"></span>Jérémie Pennec<span class="n">5</span></div>
+      <div class="line on"><span class="dot" style="background:#B9D7C4"></span>Lucie Martin<span class="n">38</span></div>
+      <div class="line"><span class="dot" style="background:#D9CFB9"></span>Paul Martin<span class="n">12</span></div>
+      <div class="line" style="color:#5F5F5A">… 11 autres</div>
+      <div style="flex:1"></div>
+      <div style="display:flex;gap:6px;margin-bottom:6px"><button class="btn" style="flex:1;justify-content:center">Voir ses photos</button><button class="btn" style="flex:1;justify-content:center">Renommer…</button></div>
+      <button class="btn" style="justify-content:center">Reconnaître les visages…</button>
+    </div>
+    <div class="grid">
+      <div class="group"><b>Lucie Martin</b><span class="sub">38 visages</span><button class="btn">Tout cocher</button></div>
+      <div class="tiles" id="faces3"></div>
+      <div class="group" style="border-style:dashed"><b>Peut-être Lucie Martin</b><span class="sub">7 visages qui lui ressemblent, à confirmer</span><button class="btn">Tout cocher</button></div>
+      <div class="tiles" id="faces4"></div>
+    </div>
+  </div>
+  <div class="bottom">
+    <div class="checks"><b>7 visages cochés</b><div class="tools"><span>☑ Tout cocher</span><span>◩ Inverser</span><span>☐ Tout décocher</span></div></div>
+    <div class="act"><div class="que">› Que faire ? Tapez : nommer, non identifié…</div>
+      <div class="buttons"><span class="ab"><i>✓</i>C'est Lucie</span><span class="ab"><i>✕</i>Pas Lucie</span><span class="ab"><i>👤</i>Nommer ▾</span><span class="ab"><i>⊘</i>Non identifié</span><span class="ab off"><i>⛶</i>Voir la photo</span><span class="ab"><i>…</i>Autres ▾</span></div></div>
+  </div>
+  <span class="note" style="left:238px;top:578px">8</span>
+  <span class="note" style="left:1186px;top:386px">9</span>
+  <span class="note" style="left:960px;top:770px">10</span>
+</div>
+<ul class="legend">
+  <li><b class="k">8</b><span><b>Une personne choisie</b> : « Voir ses photos » passe à la page « Photos » avec le filtre « Personne : Lucie Martin » ; « Renommer… » comme pour un album.</span></li>
+  <li><b class="k">9</b><span><b>Ses visages, puis « Peut-être Lucie Martin »</b> : les visages encore sans nom qui ressemblent aux siens, recalculés à chaque nouveau nom ou nouvelle analyse. On coche ceux qui sont bien elle.</span></li>
+  <li><b class="k">10</b><span><b>« C'est Lucie »</b> confirme les visages cochés, <b>« Pas Lucie »</b> les retire (de ses visages) ou refuse la proposition (qui ne revient pas). « Nommer ▾ » donne aussi un autre nom, « Non identifié » écarte.</span></li>
+</ul>
+
+<script>
+  // Faces drawn as silhouettes (no photo of anybody in a mockup), photos as tinted blocks.
+  const tints = ["#E8C9A8", "#D7B9D9", "#B9D7C4", "#D9CFB9", "#C4CFE0", "#E0C4C4", "#CFE0C4", "#E6D9B3"];
+  function face(tint, cls) {
+    return `<div class="tile ${cls || ""}" style="background:${tint}">
+      <svg viewBox="0 0 112 112"><circle cx="56" cy="46" r="22" fill="rgba(255,255,255,.75)"/>
+      <path d="M18 112 C22 80 40 72 56 72 C72 72 90 80 94 112 Z" fill="rgba(255,255,255,.75)"/></svg>
+      <span class="pastille"></span>${cls && cls.includes("current") ? '<div class="bar"><span>⛶</span><span>…</span></div>' : ""}</div>`;
+  }
+  function fill(id, n, tint, checked, current) {
+    let html = "";
+    for (let i = 0; i < n; i++) {
+      const cls = [checked(i) ? "checked" : "", i === current ? "current" : ""].join(" ");
+      html += face(tint || tints[i % tints.length], cls);
+    }
+    document.getElementById(id).innerHTML = html;
+  }
+  fill("faces1", 9, "#B9D7C4", i => i !== 4 && i < 9, 2);
+  fill("faces2", 9, "#E8C9A8", () => false, -1);
+  fill("faces3", 9, "#B9D7C4", () => false, -1);
+  fill("faces4", 7, "#B9D7C4", () => true, 0);
+  function photos(id, ws) {
+    document.getElementById(id).innerHTML = ws.map((w, i) =>
+      `<div class="photo" style="width:${w}px;background:${tints[(i * 3) % tints.length]}"></div>`).join("");
+  }
+  photos("photos1", [200, 200, 112, 200, 200]);
+  photos("photos2", [200, 150, 200]);
+</script>
+</body>
+</html>
