@@ -348,6 +348,11 @@ def test_the_qml_page_loads_without_a_warning(page, tmp_path):
         page.viewer.setTemplate("four")
         for _ in range(20):
             app.processEvents()
+        page.retouch.open()  # The panel « Retouche », the crop frame and the dial.
+        page.retouch.setRatio("4x3")
+        for _ in range(20):
+            app.processEvents()
+        page.sheet.setMode("facts")
         page.viewer.slideshow()  # Full screen, its own window.
         for _ in range(20):
             app.processEvents()
@@ -432,17 +437,51 @@ def test_clicks_and_keys_in_the_qml_reach_the_page(page, tmp_path):
     settle()
 
 
-def test_seeing_large_opens_in_this_window_and_retouching_in_the_widgets_view(page):
+def test_retouching_is_the_big_views_panel_one_step_each(page):
+    """« Retoucher » (R): the big view, one photo, the panel « Retouche »; each
+    gesture changes the recipe, one undo step; the frame shows the photo
+    uncropped with its crop frame; the history of the session goes back."""
     page.actions.item("large").triggerOn(2)
     assert page.viewer.shown and page.big_view is None  # In this window, no other.
-    page.viewer.editCurrent()  # Until the editing page (V2b).
-    big = page.big_view
-    assert big is not None and big.isVisible() and big.panel == "edit"
-    big.done(0)
-    QtWidgets.QApplication.instance().processEvents()
-    assert page.big_view is None and page.viewer.shown
-    page.viewer.close()
-    assert page.grid.current == 2
+    page.viewer.editCurrent()
+    r, path = page.retouch, page.grid.elements[2].path
+    assert r.shown and page.viewer.template == "one" and page.sheet.mode == "retouch"
+    r.turn(1)
+    r.adjust("light", 12)
+    r.straighten(2.5)
+    r.effect("bw")
+    r.amount(80)
+    recipe = page.library.edits.get(path)
+    assert [op.kind for op in recipe.operations] == ["orient", "straighten", "adjust", "effect"]
+    assert r.values["light"] == 12 and r.values["effect"] == "bw" and r.values["amount"] == 80
+    r.setRatio("square")
+    frame = page.viewer.frames[0]
+    assert frame["crop"]["w"] < 1 or frame["crop"]["h"] < 1  # Drawn on the photo, uncropped.
+    assert [h["label"] for h in r.history] == ["Original", "Tourner à droite", "Lumière +12", "Redresser +2,5°",
+                                               "Noir et blanc", "Noir et blanc 80 %", "Recadrer"]
+    page.undo()  # « Annuler »: the crop goes; the history greys it.
+    assert page.library.edits.get(path).get("crop") is None and r.history[-1]["undone"]
+    r.goTo(2)  # Back to « Lumière +12 », a new step.
+    assert [op.kind for op in page.library.edits.get(path).operations] == ["orient", "adjust"]
+    r.original()
+    assert not page.library.edits.get(path)
+    page.undo()
+    assert page.library.edits.get(path)
+    page.sheet.setMode("facts")
+    assert not r.shown and page.viewer.frames[0]["crop"] is None
+
+
+def test_the_same_retouching_on_the_other_checked_photos(page):
+    paths = [e.path for e in page.grid.elements[:3]]
+    page.selection.check_all(paths)
+    page.open_large(paths[0])
+    page.retouch.open()
+    page.retouch.size(1024)
+    assert "Faire de même sur les 2 autres cochées" in page.retouch.othersText
+    page.retouch.applyToChecked()
+    assert all(page.library.edits.get(p).get("resize").long_side == 1024 for p in paths)
+    page.undo()
+    assert not page.library.edits.get(paths[1]) and page.library.edits.get(paths[0])
 
 
 def test_the_photos_size_lays_the_rows_out_again_and_stays(page):
