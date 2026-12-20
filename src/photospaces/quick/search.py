@@ -105,7 +105,9 @@ class Search(QObject):
             elements = self.page.view.source.photos_of(elements)  # A face, a camera: by its photos.
             people = [PersonCriterion(p.id, p.name) for p in library.people]
             things = [ThingCriterion(t.id, t.name) for t in library.things]
-            tags = {"Located.places": [TagCriterion(p.id, library.places.title(p.id)) for p in library.places]}
+            tags = {"Located.places": [TagCriterion(p.id, library.places.title(p.id)) for p in library.places],
+                    "Happened.events": [TagCriterion(e.id, library.events.title(e.id), "Happened.events",
+                                                     "Événement", "events") for e in library.events]}
             self._suggester = Suggester(elements, collections,
                                         traits.element_traits(library, elements),
                                         LibraryResolver(library), library.engine.schema, people, things, tags)

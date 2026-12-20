@@ -223,6 +223,37 @@ class PageHost:
         if paths:
             self.page.online.locate(paths, text)
 
+    def add_to_event(self, paths: Sequence, event: str, new: bool = False) -> None:
+        """In an event known (its identity), or a new one (``new``: its name): in the event
+        or category shown, if the view shows one; else asked under which category, the one
+        its name says first (« Anniversaire de Lucie »: « Anniversaire »)."""
+        if not paths:
+            return
+        events = self.page.library.events
+        if not new:
+            self.controller.add_to_event(paths, event)
+            self._gone(paths)
+            return
+        name, shown = event.strip(), getattr(self.page.view.source, "event", None)
+        if shown is not None and hasattr(self.page.view.source, "unsaid"):
+            self.controller.new_event(paths, name, None, shown)
+            self._gone(paths)
+            return
+        kinds = events.vocabulary
+        guessed = kinds.guess(name)
+        keys = ([guessed] if guessed else []) + [k.key for k in kinds.roots() if k.key != guessed]
+        texts = [" › ".join(k.name for k in kinds.lineage(key)) for key in keys] + ["Sans catégorie"]
+
+        def chosen(i: int) -> None:
+            self.controller.new_event(paths, name, keys[i] if i < len(keys) else None)
+            self._gone(paths)
+        self.page.questions.choose("Nouvel événement", f"« {name} » : de quelle sorte ?", texts, "Créer", chosen)
+
+    def remove_from_event(self, paths: Sequence, event_id: str) -> None:
+        if paths and event_id:
+            self.controller.remove_from_event(paths, event_id)
+            self._gone(paths)
+
     def unlocate(self, paths: Sequence) -> None:
         if paths:
             self.controller.unlocate(paths)

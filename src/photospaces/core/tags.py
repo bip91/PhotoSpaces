@@ -161,6 +161,10 @@ class TagKind:
             self.engine.update(subject_id, {"name": name}, expected_rev=obj.rev)
         return Change(subject_id, op)
 
+    def row_verbs(self, subject_id: str) -> list[tuple[str, str, bool]]:
+        """The verbs of a subject's line in the column (its « … » menu): (key, text, possible now)."""
+        return [("rename", "Renommer…", True)]
+
     # -- what the tab « Étiquettes » shows of it (redefined by each kind) ---------------
 
     def first_source(self, recogniser):

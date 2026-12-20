@@ -1,0 +1,74 @@
+"""Events (core/events): the categories written by hand, the person's events
+in them, a photo in several, an event in another, their period."""
+
+from datetime import date
+
+from photospaces.core import Library
+from photospaces.core.events import EventKinds, EventsSource
+
+
+def library_with(photos):
+    library = Library()
+    library.open_folder(photos)
+    return library, sorted(library.elements(), key=lambda e: e.name)
+
+
+def test_the_categories_are_a_tree_with_their_references():
+    kinds = EventKinds.load()
+    assert {k.name for k in kinds.roots()} == {"Vie de famille", "Fêtes", "Sorties", "Voyages", "École et travail"}
+    assert [k.name for k in kinds.lineage("wedding")] == ["Vie de famille", "Mariage"]
+    assert dict(kinds.get("wedding").refs)["gedcom"] == "MARR"
+    assert dict(kinds.get("concert").refs)["schema"] == "MusicEvent"
+
+
+def test_a_name_says_its_category_the_longest_words_winning():
+    kinds = EventKinds.load()
+    assert kinds.guess("Anniversaire de Lucie 2024") == "birthday"
+    assert kinds.guess("Anniversaire de mariage de Mamie") == "wedding_anniversary"
+    assert kinds.guess("Noël chez Mamie") == "christmas"
+    assert kinds.guess("Vacances en Bretagne") == "holidays"
+    assert kinds.guess("Chez Paul") is None
+
+
+def test_events_in_categories_in_each_other_and_a_photo_in_several(photos):
+    library, elements = library_with(photos)
+    events = library.events
+    ids = [e.id for e in elements]
+    holidays = events.create(ids[:4], "Vacances en Bretagne 2024", "holidays").id
+    cancale = events.create(ids[1:2], "Journée à Cancale", parent=holidays).id
+    birthday = events.create(ids[2:3], "Anniversaire de Lucie", "birthday").id
+    assert events.category_of(holidays).name == "Vacances"
+    assert events.get(cancale).parent == holidays
+    assert events.said()[ids[2]] == {holidays, birthday}  # In two events.
+    assert set(events.tagged_below(holidays)) == set(ids[:4])
+    assert events.title(birthday) == "Anniversaire de Lucie"  # Its category's name is already in it.
+    assert events.title(cancale) == "Journée à Cancale (Vacances)"
+    categories = [e.name for e in events if e.category]
+    assert sorted(categories) == ["Anniversaire", "Vacances", "Vie de famille", "Voyages"]  # Only those used.
+    assert [e.name for e in events.events()] == ["Anniversaire de Lucie", "Journée à Cancale",
+                                                 "Vacances en Bretagne 2024"]
+
+
+def test_its_period_is_said_or_read_from_its_photos(photos):
+    library, elements = library_with(photos)
+    events = library.events
+    event = events.create([e.id for e in elements], "Week-end", "weekend").id
+    days = sorted(e.taken_at.date() for e in elements if e.taken_at)
+    assert events.period(event, library) == (days[0], days[-1])
+    with library.engine.operation("dire", "test"):
+        library.engine.update(event, {"start": "1975-06-14"}, expected_rev=None)
+    assert events.period(event, library) == (date(1975, 6, 14), date(1975, 6, 14))
+
+
+def test_removing_and_undoing(photos):
+    library, elements = library_with(photos)
+    events = library.events
+    ids = [e.id for e in elements]
+    holidays = events.create(ids[:3], "Vacances", "holidays").id
+    day = events.create(ids[:1], "Une journée", parent=holidays).id
+    change = events.remove(ids[:1], holidays)  # From the event and those in it.
+    assert ids[0] not in events.tagged(holidays) and ids[0] not in events.tagged(day)
+    library.undo_operation(change.operation, "Annuler")
+    assert ids[0] in events.tagged(holidays) and ids[0] in events.tagged(day)
+    unsaid = EventsSource(None).unsaid(library)
+    assert {e.id for e in unsaid} == {e.id for e in elements[3:] if e.kind.value in ("photo", "video")}

@@ -186,6 +186,22 @@ def camera(painter: QPainter, rect: QRectF, colour: QColor) -> None:
     painter.restore()
 
 
+def calendar(painter: QPainter, rect: QRectF, colour: QColor) -> None:
+    """A page of a calendar: an event."""
+    s = min(rect.width(), rect.height())
+    x, y = rect.center().x() - s / 2, rect.center().y() - s / 2
+    painter.save()
+    painter.setPen(_pen(colour, max(1.4, s / 11), round_join=True))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.drawRoundedRect(QRectF(x + s * 0.12, y + s * 0.2, s * 0.76, s * 0.7), s * 0.08, s * 0.08)
+    painter.drawLine(QPointF(x + s * 0.12, y + s * 0.4), QPointF(x + s * 0.88, y + s * 0.4))
+    painter.drawLine(QPointF(x + s * 0.34, y + s * 0.1), QPointF(x + s * 0.34, y + s * 0.28))
+    painter.drawLine(QPointF(x + s * 0.66, y + s * 0.1), QPointF(x + s * 0.66, y + s * 0.28))
+    painter.setBrush(colour)
+    painter.drawEllipse(QRectF(x + s * 0.56, y + s * 0.58, s * 0.14, s * 0.14))
+    painter.restore()
+
+
 def place(painter: QPainter, rect: QRectF, colour: QColor) -> None:
     """A map pin."""
     s = min(rect.width(), rect.height())

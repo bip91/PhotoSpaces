@@ -21,12 +21,13 @@ def test_a_new_kind_node_goes_under_the_root(photos):
     library.people.name("Mamie", [Tag(elements[0].id)])
     library.things.confirm("vessel.n.02", "Bateaux", [elements[1].id])
     library.places.locate([elements[2].id], name="Cancale")
+    library.events.create([elements[2].id], "Anniversaire de Lucie", "birthday")
     root = library.tags.root()
     assert engine.subjects[root].attributes["name"] == ROOT
     for kind in library.tags:
         assert engine.subjects[kind.root()].parent == root
     assert library.tags.tidy() is None  # Nothing to tidy.
-    assert [k.label for k in library.tags] == ["Personnes", "Objets", "Lieux"]
+    assert [k.label for k in library.tags] == ["Personnes", "Objets", "Lieux", "Événements"]
 
 
 def test_the_kinds_made_before_the_root_are_tidied_once(photos):

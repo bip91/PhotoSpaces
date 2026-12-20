@@ -1118,7 +1118,7 @@ def test_the_kind_of_tag_is_chosen_from_a_list_the_kinds_to_come_greyed(face_pag
     assert page.column.tagKind == "Personnes"
     items = page.column.tagKindMenu()
     assert [(i["text"], i["enabled"]) for i in items] == [
-        ("✓ Personnes", True), ("Objets", True), ("Lieux", True), ("Toutes les étiquettes  (bientôt)", False),
+        ("✓ Personnes", True), ("Objets", True), ("Lieux", True), ("Événements", True), ("Toutes les étiquettes  (bientôt)", False),
         ("Autres données", True)]
 
 
@@ -1401,3 +1401,63 @@ def test_a_place_line_has_its_own_menu(page):
     page.menus.run(menu()["Voir sur la carte"]["id"])
     page.questions.answer(page.asked[-1][0], True, "")
     assert opened[-1].startswith("https://www.openstreetmap.org/?mlat=48.35000&mlon=-1.20000")
+
+
+def test_events_new_known_removed_and_found_by_the_filter(page):
+    """« Nouvel événement… » asks its category (the one its name says first), « Événement… »
+    adds to one known, « Retirer de l'événement » in the event shown; « Événement : … » filters."""
+    from photospaces.core.actions import Invocation
+    lib = page.library
+    elements = lib.elements()
+    page.set_tag_kind("events")
+    page.setTab("tags")
+    assert page.view.source.key == "events:unsaid"
+    page.selection.check_all([e.path for e in elements[:3]])
+    page.actions.run(Invocation("event_new", "Anniversaire de Lucie 2024", ""))
+    kind, text = page.asked[-1][1], page.asked[-1][3]
+    assert kind == "choose"
+    page.questions.answer(page.asked[-1][0], True, "0")  # The category guessed: « Vie de famille › Anniversaire ».
+    event = lib.events.find("Anniversaire de Lucie 2024")
+    assert lib.events.category_of(event.id).name == "Anniversaire"
+    assert sorted(lib.events.tagged(event.id)) == sorted(e.id for e in elements[:3])
+    assert not len(page.selection)  # They left « À classer ».
+    page.selection.check_all([elements[3].path])
+    page.actions.ensure()
+    assert page.actions.item("event").enabled
+    page.actions.run(Invocation("event", event.id, ""))
+    assert elements[3].id in lib.events.tagged(event.id)
+    above, node = [], lib.events.get(event.parent)
+    while node is not None:
+        above.insert(0, node)
+        node = lib.events.get(node.parent) if node.parent else None
+    assert [n.name for n in above] == ["Vie de famille", "Anniversaire"]
+    for node in above:  # Its branches opened, as the person would.
+        page.column.toggleOpen(f"event:{node.id}")
+    page.column.choose(f"event:{event.id}")
+    assert page.view.source.event == event.id and len(page.grid.elements) == 4
+    page.selection.check_all([elements[0].path])
+    page.actions.ensure()
+    page.actions.item("event_remove").trigger()
+    assert elements[0].id not in lib.events.tagged(event.id)
+    page.controller.undo_stack.undo()
+    assert elements[0].id in lib.events.tagged(event.id)
+    page.setTab("photos")
+    page.search.typed("Événement : anniv", False)
+    texts = [l["text"] for l in page.suggestions.lines]
+    assert "Événement : Anniversaire de Lucie 2024" in texts
+
+
+def test_the_bar_offers_events_and_places_on_their_kind(page):
+    """« Événement ▾ » and « Localiser ▾ » only where the page works on events or places."""
+    assert page.shownKind == ""
+    page.set_tag_kind("events")
+    page.setTab("tags")
+    assert page.shownKind == "events"
+    page.selection.check_all([e.path for e in page.grid.elements[:2]])
+    menu = page.actions.eventMenu()
+    assert menu[0]["text"] == "Nouvel événement avec ces photos…" and menu[0]["enabled"]
+    page.library.events.create([page.library.elements()[-1].id], "Noël 2023", "christmas")
+    assert [m["text"] for m in page.actions.eventMenu()][-1] == "« Noël 2023 »"
+    page.set_tag_kind("places")
+    assert page.shownKind == "places"
+    assert [m["text"] for m in page.actions.placeMenu()][:2] == ["Nouveau lieu…", "Chercher le lieu en ligne…"]
