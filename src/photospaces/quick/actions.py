@@ -166,6 +166,7 @@ class Actions(QObject):
             things=self._things(),
             current_thing=self._current_thing(),
             places=self._places(),
+            **self._place_state(in_play if checked else ()),
             traits=traits.in_play(library, in_play, page.view.source),
         )
         return ActionSuggester(context, self.history)
@@ -187,6 +188,16 @@ class Actions(QObject):
         counted = library.faces.counts(library) if hasattr(library, "faces") else {}
         people = sorted(library.people, key=lambda p: (-counted.get(p.id, 0), p.name.casefold()))
         return tuple((p.id, p.name) for p in people)
+
+    def _place_state(self, checked) -> dict:
+        """Whether the photos checked have a place proposed, or one at all."""
+        checked = [e for e in checked if getattr(e, "id", None) and hasattr(e, "kind")]
+        if not checked:
+            return {}
+        library = self.page.library
+        proposed, located = library.places.proposals(library), library.places.located()
+        has_proposal = any(e.id in proposed for e in checked)
+        return {"place_proposed": has_proposal, "place_said": has_proposal or any(e.id in located for e in checked)}
 
     def _places(self) -> tuple[tuple[str, str], ...]:
         """The places known, most photos first (« Localiser » offers them)."""

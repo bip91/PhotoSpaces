@@ -290,7 +290,19 @@ class Controller(QObject):
         self._records_change(change, f"Localiser : {place.name if place else name}")
 
     def unlocate(self, paths) -> None:
-        self._records_change(self.library.places.unlocate(self.library.ids_of(paths)), "Retirer le lieu")
+        """« Pas ici »: a place said is withdrawn, a place proposed refused."""
+        places = self.library.places
+        change = places.not_here(self.library.ids_of(paths), proposed=places.proposals(self.library))
+        self._records_change(change, "Pas ici")
+
+    def locate_proposed(self, paths) -> None:
+        """« C'est bien ici »: each photo at the place proposed to it, the outing kept as provenance."""
+        places = self.library.places
+        proposed, by_place = places.proposals(self.library), {}
+        for element_id in self.library.ids_of(paths):
+            if element_id in proposed:
+                by_place.setdefault(proposed[element_id].subject, []).append(element_id)
+        self._records_change(places.locate_each(by_place), "C'est bien ici")
 
     def set_camera_owner(self, models, person_id: str | None, new_name: str = "") -> None:
         """Whose these cameras are (None, no new name: not identified)."""

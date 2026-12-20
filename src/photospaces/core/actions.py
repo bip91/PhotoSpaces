@@ -51,6 +51,8 @@ class ActionContext:
     things: tuple[tuple[str, str], ...] = ()
     current_thing: tuple[str, str] | None = None
     places: tuple[tuple[str, str], ...] = ()  # (id, « Cancale (Bretagne) »): the places known, most photos first.
+    place_proposed: bool = False  # Some photos in play have a place proposed (by their outing).
+    place_said: bool = False  # Some have a place, said or proposed (« Pas ici »).
     # The traits of the objects in play (traits.in_play); None: all of them.
     traits: frozenset[str] | None = None
 
@@ -128,7 +130,8 @@ class Host(Protocol):
     def show_face_photo(self, key) -> None: ...  # The photo of a face, seen large.
     def set_camera_owner(self, keys: Sequence, person: str, new: bool = False) -> None: ...  # « »: not identified.
     def locate(self, paths: Sequence[Path], place: str, new: bool = False) -> None: ...  # A place, or a new name.
-    def unlocate(self, paths: Sequence[Path]) -> None: ...
+    def unlocate(self, paths: Sequence[Path]) -> None: ...  # « Pas ici »: said, or proposed.
+    def locate_proposed(self, paths: Sequence[Path]) -> None: ...  # « C'est bien ici ».
     def set_camera_clock(self, keys: Sequence, text: str) -> None: ...  # « +1 h ».
     def rename_camera(self, keys: Sequence, name: str) -> None: ...
     def show_camera_photos(self, keys: Sequence) -> None: ...
@@ -356,10 +359,15 @@ ACTIONS: list[ActionSpec] = [
                asks=AskName("Localiser", lambda t: f"Où ont été prises ces {_plural(len(t.paths), 'photo')} ?\n"
                                                    "Le nom du lieu (« Cancale », « chez Mamie ») :", "Localiser"),
                word="Nouveau lieu", icon="place"),
-    ActionSpec("unlocate", "Retirer le lieu", "Ranger", ("lieu", "retirer", "erreur", "pas ici"),
-               trait="Located", remembered=False,
+    ActionSpec("locate_proposed", "C'est bien ici", "Ranger", ("oui", "confirmer", "lieu", "ici"),
+               available=lambda c: c.place_proposed, trait="Locatable", remembered=False,
+               run=lambda h, t, a: h.locate_proposed(t.paths),
+               word="C'est ici", icon="check", tip="Les photos cochées ont bien été prises au lieu proposé"),
+    ActionSpec("unlocate", "Pas ici", "Ranger", ("lieu", "retirer", "erreur", "pas", "non"),
+               available=lambda c: c.place_said, trait="Locatable", remembered=False,
                run=lambda h, t, a: h.unlocate(t.paths),
-               word="Pas ici", icon="album_remove", tip="Ne plus dire où les photos cochées ont été prises"),
+               word="Pas ici", icon="album_remove",
+               tip="Les photos cochées n'ont pas été prises là : le lieu est retiré, ou plus jamais proposé"),
     # The cameras checked, « Autres données » (trait Clocked, core/records).
     ActionSpec("camera_owner", "Propriétaire…", "Ranger", ("proprietaire", "a qui", "appareil", "photographe"),
                values=_owners, trait="Clocked", remembered=False,

@@ -197,13 +197,25 @@ class PageHost:
             self.controller.locate(paths, None, place, shown)
         else:
             self.controller.locate(paths, place)
-        if self.page.view.source.key == "places:unlocated":  # Gone from the view: no check left behind.
-            self.page.selection.uncheck(paths)
-            self.controller.selection_changed.emit()
+        self._gone(paths)
 
     def unlocate(self, paths: Sequence) -> None:
         if paths:
             self.controller.unlocate(paths)
+            self._gone(paths)
+
+    def locate_proposed(self, paths: Sequence) -> None:
+        if paths:
+            self.controller.locate_proposed(paths)
+            self._gone(paths)
+
+    def _gone(self, paths: Sequence) -> None:
+        """Photos that left the view (« À localiser », « Peut-être »): no check left behind."""
+        shown = {e.path for e in self.page.grid.elements}
+        gone = [p for p in paths if p not in shown]
+        if gone:
+            self.page.selection.uncheck(gone)
+            self.controller.selection_changed.emit()
 
     # -- cameras (core/records): their keys are CameraKey(model) --------------------------
 
