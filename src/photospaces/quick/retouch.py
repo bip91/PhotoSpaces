@@ -81,15 +81,22 @@ class Retouch(QObject):
         self.changed.emit()
 
     def frame_recipe(self, path: Path, recipe: Recipe) -> tuple[Recipe, dict | None]:
-        """What the frame of ``path`` shows while retouching: the photo uncropped,
-        so the crop frame can be drawn and moved on it ({x, y, w, h}); before /
-        after: the original. Else the photo as edited."""
+        """What the frame of ``path`` shows while retouching: the photo uncropped
+        and not straightened (QML turns it by ``degrees``), so the crop frame
+        can be drawn and moved on it ({x, y, w, h} in parts of what the
+        straightening keeps); before / after: the original. Else the photo as
+        edited."""
         if not self.shown or path != self.path():
             return recipe, None
         if self._comparing:
             return Recipe(), None
         crop = recipe.get("crop") or Crop(0, 0, 1, 1)
-        return recipe.without("crop"), {"x": crop.x, "y": crop.y, "w": crop.w, "h": crop.h}
+        straight = recipe.get("straighten")
+        # The photo whole and turned on the screen (« degrees »); the frame in the
+        # part with no empty corner, as the recipe cuts it.
+        return recipe.without("crop").without("straighten"), {
+            "x": crop.x, "y": crop.y, "w": crop.w, "h": crop.h,
+            "degrees": straight.degrees if straight is not None else 0.0}
 
     # -- what it shows ----------------------------------------------------------------------
 
