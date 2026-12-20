@@ -1079,3 +1079,23 @@ def test_faces_seen_once_are_picked_out_to_name_or_left_unidentified(face_page):
     page.controller.undo_stack.undo()
     page.faces.recount()
     assert page.faces.count == 3
+
+
+def test_typing_a_name_filters_every_person_named_and_says_when_one_is_new(face_page):
+    page, lib = face_page, face_page.library
+    page.fill_models()
+    elements = sorted(lib.elements(), key=lambda e: e.name)
+    from photospaces.core.people import Tag
+    for i in range(14):  # More people than buttons; the last, the least tagged.
+        page.controller.name_faces(f"Personne {i:02}", [Tag(e.id) for e in elements[: 8 - i // 2]])
+    page.controller.name_faces("Bruno Pennec", [Tag(elements[0].id)])
+    page.controller.faces.put([(elements[0], page.faces_of(3, 1)), (elements[1], page.faces_of(3, 1))])
+    card = page.faces
+    card.open()
+    assert len(card.people) == 12 and "Bruno Pennec" not in card.people and "3 autres" in card.morePeople
+    card.typed("bru")
+    assert card.people == ["Bruno Pennec"] and card.nameButton == "Nouvelle personne « bru »"
+    card.accept()  # The one person that matches: no new one.
+    assert len(list(lib.people)) == 15 and len(lib.people.tags(lib.people.find("Bruno Pennec").id)) == 2
+    card.typed("bruno pennec")
+    assert card.nameButton == "Nommer"

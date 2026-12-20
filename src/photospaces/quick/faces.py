@@ -25,12 +25,13 @@ from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 from photospaces.ui.text import number, plural
 
 COUNT_DELAY_MS = 1500  # The column's count, worked out again at most this often while looking.
-PEOPLE_SHOWN = 8  # Names offered as buttons on the card, the most tagged first.
+PEOPLE_SHOWN = 12  # Names offered as buttons, the most tagged first; typing filters them all.
 
 
 class FacesCard(QObject):
     changed = Signal()  # The card: shown, the group, the names.
     countChanged = Signal()  # Faces to name (the column's line).
+    peopleChanged = Signal()  # The names offered, as the name is typed.
 
     def __init__(self, page) -> None:
         super().__init__(page)
@@ -43,6 +44,8 @@ class FacesCard(QObject):
         self._naming = False
         self._stopped = False  # « Arrêter »: no new look until asked again.
         self.count: int | None = None  # Faces found and not named; None: not worked out yet.
+        self._typed = ""  # What is typed in « Nom » : it filters the names offered.
+        self.changed.connect(self.peopleChanged)
         self._timer = QTimer(self, singleShot=True, interval=COUNT_DELAY_MS)
         self._timer.timeout.connect(self.recount)
         c = self.controller
@@ -337,12 +340,51 @@ class FacesCard(QObject):
         return [{"src": f"image://face/{keys(f.path)}/" + ",".join(f"{v:.4f}" for v in f.face.region),
                  "tip": f.path.name} for f in group.faces]
 
-    @Property("QVariantList", notify=changed)
+    # -- the name: typed, filtering the people already named --------------------------
+
+    @Slot(str)
+    def typed(self, text: str) -> None:
+        self._typed = text
+        self.peopleChanged.emit()
+
+    def _matching(self) -> list:
+        """The people named whose name has every word typed (accents and
+        case aside), the one the faces look like first, then the most tagged."""
+        from photospaces.core.folding import fold
+        people, group = self.page.library.people, self._group()
+        words = fold(self._typed).split()
+        found = [p for p in people if all(w in fold(p.name) for w in words)]
+        proposed = group.suggestion.id if group is not None and group.suggestion else None
+        return sorted(found, key=lambda p: (p.id != proposed, -len(people.tags(p.id)), p.name.casefold()))
+
+    @Property("QVariantList", notify=peopleChanged)
     def people(self):
-        """The names already given, the most tagged first: a click names."""
-        people = self.page.library.people
-        found = sorted(people, key=lambda p: (-len(people.tags(p.id)), p.name.casefold()))
-        return [p.name for p in found[:PEOPLE_SHOWN]]
+        """The names already given that match what is typed: a click names."""
+        return [p.name for p in self._matching()[:PEOPLE_SHOWN]]
+
+    @Property(str, notify=peopleChanged)
+    def morePeople(self) -> str:
+        n = len(self._matching()) - PEOPLE_SHOWN
+        return f"et {plural(n, 'autre')} : tapez le début du nom" if n > 0 else ""
+
+    @Property(str, notify=peopleChanged)
+    def nameButton(self) -> str:
+        """« Nommer » a person already named; else it says a new one is made."""
+        typed = self._typed.strip()
+        if typed and self.page.library.people.find(typed) is None:
+            return f"Nouvelle personne « {typed} »"
+        return "Nommer"
+
+    @Slot()
+    def accept(self) -> None:
+        """Entrée: the one person that matches what is typed, if there is just
+        one; else the name typed (a new person if nobody has it)."""
+        typed = self._typed.strip()
+        if not typed:
+            return
+        matching = self._matching()
+        exact = self.page.library.people.find(typed)
+        self.name(exact.name if exact else matching[0].name if len(matching) == 1 else typed)
 
     @Property(bool, notify=changed)
     def canGoBack(self) -> bool:
