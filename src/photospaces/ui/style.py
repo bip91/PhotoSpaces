@@ -22,6 +22,7 @@ TRASH = "#B9542A"
 TRASH_DARK = "#8E3A17"
 STAR = "#F5C451"
 TILE = "#E2E0DA"
+STAGE = "#ECEAE5"  # Behind the photos seen large (docs/maquette/VueEnGrand.html).
 DARK_BG = "#161615"
 DARK_TEXT = "#F1EFEA"
 DARK_MUTED = "#BDBAB2"

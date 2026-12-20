@@ -528,12 +528,19 @@ class Actions(QObject):
 
     @Slot(result="QVariantList")
     def seeMenu(self):
-        """« Voir ▾ »: the presentations, on the photos checked or else the view."""
+        """« Voir ▾ »: the presentations, on the photos checked or else the view
+        (seen large: the slideshow from the current photo)."""
         menus = self.page.menus
         menus.start()
         verbs = [v for v in (self.item(k) for k in ("slideshow", "book")) if v is not None and v.shown]
-        return [menus.item(v.name, lambda k=v.key, n=v.name: self.run(Invocation(k, "", n)), v.enabled)
-                for v in verbs]
+
+        def run(key, name):
+            viewer = self.page.viewer
+            if key == "slideshow" and viewer.shown and not self._checked_paths():
+                viewer.slideshow()  # Seen large: from the current photo.
+            else:
+                self.run(Invocation(key, "", name))
+        return [menus.item(v.name, lambda k=v.key, n=v.name: run(k, n), v.enabled) for v in verbs]
 
     @Slot(int, result="QVariantList")
     def photoMenu(self, i: int):
