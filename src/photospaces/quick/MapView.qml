@@ -37,7 +37,7 @@ Rectangle {
                     spacing: 20
                     Txt { text: page.map.title; font.weight: Font.Bold }
                     Txt { text: page.map.where; color: colours.muted; Layout.fillWidth: true }
-                    Btn { text: "Tout voir"; tip: "Revenir à tous les lieux"; onClicked: map.fitAll() }
+                    Btn { text: "Tout voir"; tip: "Revenir à tous les lieux"; onClicked: map.fitAll(true) }
                 }
             }
 
@@ -59,15 +59,22 @@ Rectangle {
                 activeMapType: supportedMapTypes[supportedMapTypes.length - 1]
                 copyrightsVisible: false  // Ours below, in our words.
 
-                function fitAll() {
-                    const at = page.map.fit(width, height)
+                // ``every``: « Tout voir »; else the photos checked, if any are on the map.
+                function fitAll(every) {
+                    const at = page.map.fit(width, height, every === true)
                     center = QtPositioning.coordinate(at.latitude, at.longitude)
                     zoomLevel = at.zoom
                 }
                 onWidthChanged: if (view.visible) fitAll()
+                // The zoom is also the display zone's slider: each follows the other.
+                onZoomLevelChanged: page.map.setZoom(map.zoomLevel)
                 Connections {
                     target: page.map
                     function onShownChanged() { if (page.map.shown) Qt.callLater(map.fitAll) }
+                    function onRefit() { if (page.map.shown) Qt.callLater(map.fitAll) }
+                    function onZoomChanged() {
+                        if (Math.abs(map.zoomLevel - page.map.zoom) > 0.01) map.zoomLevel = page.map.zoom
+                    }
                 }
 
                 // Moved with the mouse: dragging, the wheel, a pinch.
@@ -115,8 +122,9 @@ Rectangle {
                                 height: 56
                                 radius: 8
                                 color: colours.panel
-                                border.color: hover.hovered ? colours.accent : colours.border_strong
-                                border.width: hover.hovered ? 2 : 1
+                                // Its photos checked: the grid's blue frame.
+                                border.color: modelData.checked || hover.hovered ? colours.accent : colours.border_strong
+                                border.width: modelData.checked ? 3 : (hover.hovered ? 2 : 1)
                                 Row {
                                     id: row
                                     x: 4; y: 4

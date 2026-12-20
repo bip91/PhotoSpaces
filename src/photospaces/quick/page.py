@@ -502,6 +502,7 @@ class MainPage(QObject):
         # nothing disappears under the user's hand, and a click puts it back.
         self.grid.marks_changed()
         self._viewer.marks_changed()
+        self._map.marks_changed()
         self._column.rebuild()
         self.stateChanged.emit()
 
