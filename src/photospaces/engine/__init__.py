@@ -12,7 +12,7 @@ from .engine import (
     ALSO_IN, NewerUniverseError, Obj, Outcome, current_author,
 )
 from .media import Known, forget, known_files, mount_of, register, volume_for
-from .model import Field, ObjectType, Provenance, Role, Schema, SchemaError, Trait
+from .model import Field, LinkType, ObjectType, Provenance, Role, Schema, SchemaError, Trait
 from .photos import photo_schema
 
 UNIVERSE_FILE = "universe.sqlite"
@@ -41,7 +41,7 @@ def default_backup_policy(data_dir: Path) -> BackupPolicy:
 __all__ = [
     "ALSO_IN", "BACKUP_FOLDER", "CACHE_FILE", "SCHEMA_VERSION", "UNIVERSE_FILE", "BackupError", "BackupPolicy",
     "ConflictError", "EffectError", "EffectHandler", "Engine", "EngineError", "IrreversibleError",
-    "Outcome", "Field", "Known", "Link", "NewerUniverseError", "Obj",
+    "Outcome", "Field", "Known", "Link", "LinkType", "NewerUniverseError", "Obj",
     "ObjectType", "Provenance", "Role", "Schema", "SchemaError", "Trait", "backup_now", "backups",
     "current_author", "default_backup_policy", "forget", "known_files", "maybe_backup", "memory_universe",
     "mount_of", "open_universe", "photo_schema", "register", "restore", "volume_for",
