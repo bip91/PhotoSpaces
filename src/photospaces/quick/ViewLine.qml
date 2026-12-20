@@ -9,7 +9,8 @@ Item {
     readonly property bool isEntry: data_.kind === "entry"
     readonly property bool chosen: isEntry && data_.key === page.column.currentKey
 
-    readonly property int lineHeight: Math.max(36, page.display.fontSize * 2 + 4)
+    // Tighter than a button, still easy to hit (decided 2026-12-20): 32 px at 16, 41 at 22.
+    readonly property int lineHeight: Math.round(page.display.fontSize * 1.6 + 6)
     implicitHeight: data_.kind === "section" ? lineHeight + 4 : (data_.kind === "hint" ? hint.implicitHeight + 10 : lineHeight)
     height: implicitHeight
 
