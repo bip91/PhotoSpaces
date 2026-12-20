@@ -526,6 +526,15 @@ class Actions(QObject):
                       for i, title in places[:12]]
         return items
 
+    @Slot(result="QVariantList")
+    def seeMenu(self):
+        """« Voir ▾ »: the presentations, on the photos checked or else the view."""
+        menus = self.page.menus
+        menus.start()
+        verbs = [v for v in (self.item(k) for k in ("slideshow", "book")) if v is not None and v.shown]
+        return [menus.item(v.name, lambda k=v.key, n=v.name: self.run(Invocation(k, "", n)), v.enabled)
+                for v in verbs]
+
     @Slot(int, result="QVariantList")
     def photoMenu(self, i: int):
         """« … » of photo ``i`` of the grid: the actions offered on a photo."""

@@ -11,7 +11,7 @@ import QtPositioning
 
 Rectangle {
     id: view
-    color: "#99000000"  // The page behind, dimmed.
+    color: colours.panel
     visible: page.map.shown
     focus: visible
     Keys.onEscapePressed: page.map.close()
@@ -19,10 +19,7 @@ Rectangle {
 
     Rectangle {  // The card.
         anchors.fill: parent
-        anchors.margins: 24
-        radius: 12
         color: colours.panel
-        border.color: colours.border
         clip: true
 
         ColumnLayout {
@@ -38,10 +35,9 @@ Rectangle {
                     anchors.fill: parent
                     anchors.leftMargin: 20; anchors.rightMargin: 20
                     spacing: 20
-                    Txt { text: "Carte · " + page.map.title; font.weight: Font.Bold }
+                    Txt { text: page.map.title; font.weight: Font.Bold }
                     Txt { text: page.map.where; color: colours.muted; Layout.fillWidth: true }
                     Btn { text: "Tout voir"; tip: "Revenir à tous les lieux"; onClicked: map.fitAll() }
-                    Btn { text: "Fermer"; tip: "Revenir aux photos (Échap)"; onClicked: page.map.close() }
                 }
             }
 

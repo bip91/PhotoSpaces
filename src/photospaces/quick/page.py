@@ -108,6 +108,11 @@ class MainPage(QObject):
         self._slideshow = SlideshowView(self, self.large_images)
         self._book = BookView(self, self.large_images)
         self._map = MapView(self, map_cache)  # « Carte »: the photos by their places.
+        # « Grille | En grand | Carte »: one display at a time, the other closed when it opens.
+        self._viewer.shownChanged.connect(lambda: self._viewer.shown and self._map.close())
+        self._map.shownChanged.connect(lambda: self._map.shown and self._viewer.close())
+        for shown in (self._viewer.shownChanged, self._map.shownChanged):
+            shown.connect(self._display.changed)
         # Each presentation one can open on the page's photos (core/viewers.VIEWERS).
         self.presenters = {"slideshow": self._slideshow, "book": self._book}
         self._outputs = OutputsView(self, outputs)
@@ -302,6 +307,7 @@ class MainPage(QObject):
         self.refresh(keep_position=False)
         self._column.chosen_changed()
         self.searchChanged.emit()
+        self._follow_view()
 
     @Slot(int)
     def showGroup(self, row: int) -> None:
@@ -317,6 +323,7 @@ class MainPage(QObject):
         self.query = query
         self.refresh(keep_position=False)
         self.searchChanged.emit()
+        self._follow_view()
 
     def refresh(self, keep_position: bool = True) -> None:
         """Show the current view again; keep the current photo if asked."""
@@ -395,10 +402,60 @@ class MainPage(QObject):
         if self.trash_mode:
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
             return
+        self._open_viewer(path, "one")
+
+    # -- the displays of the page: « Grille | En grand | Carte », the same view --------------
+
+    @property
+    def display_kind(self) -> str:
+        if self._viewer.shown:
+            return "large"
+        if self._map.shown:
+            return "map"
+        return "grid"
+
+    def show_as(self, kind: str) -> None:
+        """Show the view as a grid, large (from the current photo, the last
+        template chosen) or on the map (warned first); the column, the search
+        and the bars stay."""
+        if kind == self.display_kind:
+            return
+        if kind == "grid":
+            self._viewer.close()
+            self._map.close()
+        elif kind == "large":
+            current = self.grid.element(self.grid.current)
+            if current is None or self.trash_mode:
+                return
+            self._open_viewer(current.path, "")
+        elif kind == "map":
+            paths = self._view_photos()
+            if paths:
+                self._map.open(paths, self.view.label)  # Warned first.
+
+    def _view_photos(self) -> list[Path]:
+        return list(dict.fromkeys(e.path for e in self.view.source.photos_of(self.grid.elements)))
+
+    def _open_viewer(self, start: Path | None, template: str) -> None:
         collection = self.collection_of(self.view)
         paths = list(dict.fromkeys(e.path for e in self.grid.elements))  # A photo once, for its faces.
-        self._viewer.open(paths, path, self.view.label, "one",
+        self._viewer.open(paths, start, self.view.label, template,
                           collection.id if collection is not None else None)
+
+    def _follow_view(self) -> None:
+        """Another view or search: the display shown shows it in its turn."""
+        if self._viewer.shown:
+            if self.trash_mode or not self.grid.elements:
+                self._viewer.close()
+            else:
+                current = self.grid.element(self.grid.current)
+                self._open_viewer(current.path if current is not None else None, self._viewer.template)
+        elif self._map.shown:
+            paths = self._view_photos()
+            if paths:
+                self._map.show(paths, self.view.label)
+            else:
+                self._map.close()
 
     def _show_big(self, paths: list[Path], start: Path | None, title: str,
                   per_page: int | None = None) -> None:
