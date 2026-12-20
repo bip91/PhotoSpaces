@@ -198,7 +198,8 @@ def main(argv: list[str] | None = None) -> int:
     ])
     # Apart or synthetic: PDFs and Web pages beside the separate index, not in the real « Sorties ».
     page = MainPage(library, keys, settings, outputs=cache.folder.parent / "quick-sorties" if apart else None,
-                    recognition=recognition, online=the_services())
+                    recognition=recognition, online=the_services(),
+                    map_cache=cache.folder.parent / ("quick-carte" if apart else "carte"))
     if apart and not args.synthetic:
         for folder in args.folders:  # Read at once: the measurements start from a full grid.
             root = library.add_folder(folder.expanduser())

@@ -40,6 +40,7 @@ from .book import BookView
 from .outputs import OutputsView
 from .recognising import Recognising
 from .slideshow import SlideshowView
+from .mapview import MapView
 from .viewer import Viewer
 from .questions import Questions
 from .search import Search
@@ -58,7 +59,7 @@ class MainPage(QObject):
 
     def __init__(self, library: Library, keys: ThumbKeys | None = None,
                  settings: QSettings | None = None, parent=None, outputs: Path | None = None,
-                 recognition=None, online=None) -> None:
+                 recognition=None, online=None, map_cache: Path | None = None) -> None:
         """``outputs``: where PDFs and Web pages are written (by default the
         application's « Sorties », never next to the photos); ``recognition``:
         the recognisers the application made (core/recognition; without it,
@@ -106,6 +107,7 @@ class MainPage(QObject):
         self._viewer = Viewer(self, self.large_images)
         self._slideshow = SlideshowView(self, self.large_images)
         self._book = BookView(self, self.large_images)
+        self._map = MapView(self, map_cache)  # « Carte »: the photos by their places.
         # Each presentation one can open on the page's photos (core/viewers.VIEWERS).
         self.presenters = {"slideshow": self._slideshow, "book": self._book}
         self._outputs = OutputsView(self, outputs)
@@ -145,6 +147,7 @@ class MainPage(QObject):
     viewer = Property(QObject, lambda self: self._viewer, constant=True)
     slideshow = Property(QObject, lambda self: self._slideshow, constant=True)
     book = Property(QObject, lambda self: self._book, constant=True)
+    map = Property(QObject, lambda self: self._map, constant=True)
     outputs = Property(QObject, lambda self: self._outputs, constant=True)
 
     # -- the tabs -------------------------------------------------------------------------
@@ -449,6 +452,7 @@ class MainPage(QObject):
         self.refresh()
         self._column.rebuild()
         self._viewer.update()
+        self._map.update()
         self._slideshow.update()
         self._book.update()
 
@@ -495,6 +499,7 @@ class MainPage(QObject):
             self.refresh()
         self._column.rebuild()
         self._viewer.update()  # Its captions.
+        self._map.update()
         self._slideshow.update()
         self._book.update()
         self.stateChanged.emit()
@@ -505,6 +510,7 @@ class MainPage(QObject):
         if self.tab == "tags" or {"Located.places", "Happened.events"} & self._attributes():
             self.refresh()
         self._column.rebuild()
+        self._map.update()  # A place said: its point.
         self.stateChanged.emit()
 
     def _things_changed(self) -> None:

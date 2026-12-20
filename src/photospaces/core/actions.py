@@ -138,6 +138,7 @@ class Host(Protocol):
     def locate_online(self, paths: Sequence[Path], text: str) -> None: ...  # A name sent, after a warning.
     def add_to_event(self, paths: Sequence[Path], event: str, new: bool = False) -> None: ...  # Or a new name.
     def remove_from_event(self, paths: Sequence[Path], event_id: str) -> None: ...
+    def show_map(self, paths: Sequence[Path]) -> None: ...  # The checked photos, else the view.
     def confirm_events(self, paths: Sequence[Path]) -> None: ...  # « C'est bien cela ».
     def refuse_events(self, paths: Sequence[Path]) -> None: ...  # « Pas cet événement ».
     def set_camera_clock(self, keys: Sequence, text: str) -> None: ...  # « +1 h ».
@@ -279,6 +280,11 @@ ACTIONS: list[ActionSpec] = [
                run=lambda h, t, a: h.present("book", t.paths),
                tip="Mettre en pages, deux par deux, avec les légendes : les photos cochées, "
                    "ou toutes celles de la vue"),
+    ActionSpec("map", "Carte", "Voir", ("carte", "plan", "lieux", "ou", "geographie"),
+               needs_checked=False, trait="Locatable", remembered=False,
+               run=lambda h, t, a: h.show_map(t.paths),
+               word="Carte", icon="place",
+               tip="Voir sur une carte où ont été prises les photos cochées, ou toutes celles de la vue"),
     ActionSpec("show_checked", "Voir les photos cochées", "Voir", ("afficher", "selection"),
                needs_checked=False, trait="Checkable",
                run=lambda h, t, a: h.show_checked()),
