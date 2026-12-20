@@ -26,6 +26,7 @@ Le modèle reprend les concepts d'openspaces (`~/src/openspaces`, `docs/spec.md`
 | A13 | Un affichage (grille, bande, liste…) est porté par la vue et demande ; l'aperçu est fourni par l'élément (trait `Previewable`, un décodeur par type) et ne donne que le contenu, jamais la mise en page. Voir « Affichages et aperçus » (à valider) | 19/12/2026 |
 | A14 | Un seul langage de critères sur les attributs : une expression (conditions, ET, OU, Sauf, parenthèses) sur des attributs déclarés par les traits, chacun géré selon son type de données. Il sert la barre de recherche, les règles, le regroupement de la grille, et demain la perméabilité et les calques. Voir « Critères : un langage sur les attributs » (à valider) | 19/12/2026 |
 | A15 | Vue en grand, diaporama, album mis en page, livre et sorties sont un même mécanisme en trois objets : une **suite** (une vue ou les cochées, son ordre et ses groupes), un **gabarit** (une page à cadres : aperçus, textes par attribut, titres de groupe) et une **présentation**, générique, dont dérivent Parcours (vue en grand), Défilement (diaporama) et Composition (impression, livre, PDF, Web) ; un diaporama ou un livre gardé est un objet de l'univers. Les verbes d'une page viennent des traits de ses éléments ; une sortie passe par le calque de sortie. Voir « Visualiseurs et gabarits » (à valider) | 19/12/2026 |
+| A16 | Un visage, demain un objet reconnu, est une **partie d'un élément** : l'élément et où (une zone de l'image ; plus tard une page, un instant). Les parties sont des membres de vue comme les éléments : la page principale les montre, les regroupe, les coche et leur offre des verbes par leurs traits, sans écran à part. Une partie trouvée par un détecteur est un calcul (cache jetable) ; elle devient un fait quand la personne la nomme (lien porteur de la zone vers un sujet) ou la dit « non identifiée ». Voir « Parties et détections » (à valider) | 20/12/2026 |
 | A8 | Les tags porteurs de rôles sont des objets : un nœud joue le rôle de classe pour ce qui est en dessous (prototypes), une feuille comme « Mamie » est une instance persistée | 17/12/2026 |
 
 ## Glossaire
@@ -250,6 +251,36 @@ Un tag classe. S'il est placé sous un nœud porteur de rôle, il apporte aussi 
 - **Taguer crée l'instance** au premier usage, avec son seul nom ; rien n'est obligatoire (leçon de Nepomuk).
 - **Poser un rôle sur un nœud enrichit tout ce qui est en dessous**, sans toucher aux photos ni migrer de données.
 - **Une seule Mamie par univers**, vue de tous les espaces ; la perméabilité décide quels attributs passent.
+
+## Parties et détections (A16, à valider)
+
+Constat (20/12/2026) : la reconnaissance des visages a d'abord eu son écran à elle (une carte sombre, des groupes, un champ de nom), avec ses propres gestes (un clic met de côté) et ses propres structures (`FoundFace`, `FaceGroup`), hors du modèle des vues. Demain, la reconnaissance d'objets (« chat », « voiture », « plage ») ferait la même chose avec un autre contenu : un troisième écran, de nouveaux gestes. Il manque un objet : **la partie d'un élément**.
+
+**La hiérarchie.**
+
+```
+Membre de vue (ce qu'une vue montre, coche, regroupe, à quoi s'appliquent ses verbes)
+├── Element                         la photo, la vidéo, le document (inchangé)
+└── Partie                          un morceau d'un élément : l'élément + où
+    ├── Zone                        un rectangle de l'image (x, y, largeur, hauteur en parts de l'image redressée)
+    │   └── Détection               une zone trouvée par un détecteur : certitude ; calcul, cache jetable
+    │       ├── Visage              + signature (SFace) ; se regroupe par ressemblance ; se nomme → une Personne
+    │       └── Objet reconnu       + classe proposée (« chat ») ; se confirme → un sujet (étiquette)
+    ├── Page                        page n d'un document (plus tard)
+    └── Instant                     image à t d'une vidéo (plus tard)
+```
+
+- **Une partie n'a pas d'identité dans l'univers** tant que la personne n'a rien dit : elle se désigne par son élément et sa zone (clé de séance), elle vit dans le cache du détecteur (`faces.sqlite`), elle se refait si le cache est jeté. Ce n'est pas un objet de l'univers mais une projection, comme le dossier.
+- **Le fait est un lien porteur de la zone**, déjà en place : « Marie est sur P, ici » (`tagged`, élément → sujet, `region`) ; « personne à nommer ici » (`unidentified`, élément → nœud « Personnes », `region`). Une détection couverte par un tel lien (même zone, à peu près) est nommée ou écartée ; les autres restent à traiter. Le lien garde la zone : la partie se retrouve depuis le fait (la photo de Marie, recadrée sur son visage), et le XMP l'écrira en MWG Regions.
+- **L'aperçu d'une partie est l'aperçu de l'élément, recadré** : `preview(élément, côté, partie)` (A13) le prévoyait ; l'affichage loge la partie comme une vignette carrée.
+- **Une partie a ses traits**, déclarés par son type : `Nameable` pour un visage (verbes « Nommer… », « Non identifié », « Pas cette personne » ; attributs « Personne », « Ressemblance »), et elle mène à son élément (« Voir la photo »). Les verbes d'une détection d'objet seront ceux de son type, sur le même mécanisme : un nouveau détecteur s'ajoute par un type de partie, son calcul et son sujet d'arrivée, sans écran neuf.
+- **Le regroupement par ressemblance est un attribut calculé** (origine `Computed`, A14) : la valeur d'un visage est son groupe ; la grille le regroupe comme par jour, chaque groupe avec son titre (« 38 visages semblables, peut-être Lucie ») et « Tout cocher ».
+
+**La page principale montre les parties comme les photos.** « Visages à nommer » est une source de la colonne (section « Personnes ») dont les membres sont des visages ; une personne peut se voir par ses photos ou par ses visages (un choix d'affichage). Les gestes sont ceux de la grille : la pastille coche, le clic choisit, Maj-clic coche une plage, « Tout cocher » sur un groupe ; la barre du bas offre les verbes des visages cochés ; « Nommer… » se complète comme « Que faire ? » (les personnes déjà nommées, filtrées par la saisie). Un visage coché n'est pas une photo cochée : les coches portent sur des membres, chacun de son type.
+
+**Le fond sombre** reste aux présentations (vue en grand, planche contact, diaporama, livre : on regarde) ; le travail (trier, cocher, nommer) se fait sur la page principale. La carte « Visages à nommer » de décembre 2026 est donc provisoire.
+
+**Ce qui change dans le code.** Un membre de vue est un élément ou une partie, avec une clé de séance (le chemin pour un élément ; chemin + zone pour une partie) : la sélection, la grille et les verbes passent de « chemin » à « clé de membre ». Les sources rendent des membres ; `Element` et `Part` répondent à ce que la grille demande (proportions, aperçu, jour, traits). C'est le travail de l'étape, avant la vue des visages elle-même.
 
 ## Variantes et versions
 
