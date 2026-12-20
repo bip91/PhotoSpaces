@@ -245,6 +245,11 @@ class Controller(QObject):
         self._people_change(change, f"Nommer « {name.strip()} »")
         return change.id
 
+    def leave_unidentified(self, tags) -> None:
+        """« Non identifié »: faces not asked about again (core/people)."""
+        change = self.library.people.leave_unidentified(tags)
+        self._people_change(change, f"Non identifiés ({plural(len(tags), 'visage')})")
+
     def untag_person(self, person_id: str, paths: Iterable[Path]) -> None:
         person = self.library.people.get(person_id)
         change = self.library.people.untag(person_id, self.library.ids_of(paths))

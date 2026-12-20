@@ -22,6 +22,11 @@ from photospaces.engine.engine import HOLDS
 from .collections import Change
 
 TAGGED = "tagged"
+# « Non identifié » (decided 2026-12-20): a face the person does not want to
+# name, a stranger in the background. A link from the photo to the node
+# « Personnes », with the face's region: the person's work, so in the
+# universe; not « tagged », so the photo does not depict anyone by it.
+UNIDENTIFIED = "unidentified"
 ROLE = "Personne"
 ROOT = "Personnes"
 
@@ -116,6 +121,29 @@ class PeopleStore:
                 self.engine.link(TAGGED, tag.element, person_id,
                                  {"region": list(tag.region)} if tag.region else None)
         return Change(person_id, op)
+
+    def unidentified(self) -> dict[str, list[tuple[float, float, float, float]]]:
+        """The faces said « non identifié »: their regions, by element."""
+        root = self.root()
+        found: dict[str, list] = {}
+        if root is None:
+            return found
+        for link in self.engine.links(UNIDENTIFIED, target=root):
+            region = _region(link.attributes)
+            if region is not None:
+                found.setdefault(link.source, []).append(region)
+        return found
+
+    def leave_unidentified(self, tags: Iterable[Tag]) -> Change:
+        """These faces are nobody to name: they are not asked about again. One operation."""
+        tags = [t for t in tags if t.region is not None]
+        if not tags:
+            return Change(None, None)
+        with self.engine.operation(f"Non identifiés ({len(tags)})", self.author) as op:
+            root = self._root()
+            for tag in tags:
+                self.engine.link(UNIDENTIFIED, tag.element, root, {"region": list(tag.region)})
+        return Change(root, op)
 
     def untag(self, person_id: str, elements: Iterable[str]) -> Change:
         """« Ce n'est pas elle »: these photos no longer show the person."""

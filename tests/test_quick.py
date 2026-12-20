@@ -1056,3 +1056,26 @@ def test_the_face_picture_is_a_square_around_the_face(root):
     from photospaces.quick.providers import face_picture
     picture = face_picture(root / "Vacances" / "v0.jpg", (0.4, 0.4, 0.1, 0.1), 64)
     assert picture.size == (64, 64)
+
+
+def test_faces_seen_once_are_picked_out_to_name_or_left_unidentified(face_page):
+    page, lib = face_page, face_page.library
+    page.fill_models()
+    elements = sorted(lib.elements(), key=lambda e: e.name)
+    page.controller.faces.put([(e, [page.faces_of(10 + i, 1)[0]]) for i, e in enumerate(elements[:4])])
+    card = page.faces
+    card.open()
+    assert card.alone and len(card.faces) == 4 and "une fois" in card.question
+    assert card.unidentifyText == "Non identifiés"
+    card.clickFace(1)  # Recognised: shown alone, to name.
+    assert not card.alone and len(card.faces) == 1 and card.question == "Qui est-ce ?"
+    card.name("Paul")
+    assert card.alone and len(card.faces) == 3
+    card.unidentify()  # The rest: never asked about again, in one undo step.
+    assert card.finished
+    card.close()
+    page.faces.recount()
+    assert page.faces.count == 0
+    page.controller.undo_stack.undo()
+    page.faces.recount()
+    assert page.faces.count == 3

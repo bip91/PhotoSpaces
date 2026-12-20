@@ -37,15 +37,22 @@ class FoundFace:
 class FaceGroup:
     faces: tuple[FoundFace, ...]
     suggestion: Person | None = None  # Who it looks like among those named.
+    # The faces seen once and like no one named, gathered at the end: the
+    # card shows them together, for « Non identifiés » or to pick one out.
+    alone: bool = False
 
 
 def sort_out(found: Iterable[tuple[Path, int, Face]], library) -> tuple[list[FoundFace], dict[str, list[FoundFace]]]:
     """The faces of the photos in the library: those not named yet, and
-    those named, by person (identity)."""
+    those named, by person (identity). The faces left « non identifié »
+    are neither."""
     people, unnamed, named = library.people, [], {}
+    nobody = people.unidentified()
     for path, k, face in found:
         element = library.get(path)
         if element is None:  # Folder closed, file gone or in the trash.
+            continue
+        if any(overlap(region, face.region) >= COVERS for region in nobody.get(element.id, ())):
             continue
         found_face = FoundFace(path, k, face)
         person = next((p for p, tag in people.on(element.id)
@@ -69,10 +76,16 @@ def to_name(found: Iterable[tuple[Path, int, Face]], library,
     found_groups = groups([f.face for f in unnamed], [f.path for f in unnamed])
     people = {p.id: p for p in library.people}
     known = [(people[i], signatures([f.face for f in faces])) for i, faces in named.items() if i in people]
-    result = []
+    result, alone = [], []
     for members in found_groups:
         faces = tuple(unnamed[i] for i in members)
-        result.append(FaceGroup(faces, _looks_like(faces, known)))
+        suggestion = _looks_like(faces, known)
+        if len(faces) == 1 and suggestion is None:
+            alone.extend(faces)
+        else:
+            result.append(FaceGroup(faces, suggestion))
+    if alone:
+        result.append(FaceGroup(tuple(alone), None, alone=True))
     return result
 
 

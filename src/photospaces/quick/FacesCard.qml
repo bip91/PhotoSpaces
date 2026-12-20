@@ -64,9 +64,11 @@ Rectangle {
                     font.weight: Font.DemiBold
                 }
                 Txt {
-                    text: "Un visage qui n'est pas cette personne ? Cliquez dessus : il est mis de côté."
+                    text: page.faces.hint
                     color: colours.dark_muted
-                    visible: page.faces.faces.length > 1
+                    visible: text !== ""
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
                 }
                 GridView {
                     id: faceGrid
@@ -89,7 +91,7 @@ Rectangle {
                             radius: 10
                             color: "#2A2A27"
                             border.width: hover.containsMouse ? 2 : 0
-                            border.color: colours.trash
+                            border.color: page.faces.alone ? colours.accent : colours.trash
                             Image {
                                 anchors.fill: parent
                                 anchors.margins: 2
@@ -114,7 +116,7 @@ Rectangle {
                                 Txt {
                                     id: aside
                                     anchors.centerIn: parent
-                                    text: "Pas cette personne"
+                                    text: page.faces.alone ? "Le nommer" : "Pas cette personne"
                                     color: colours.dark_text
                                     font.pixelSize: page.display.fontSize - 3
                                 }
@@ -124,7 +126,7 @@ Rectangle {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: page.faces.putAside(index)
+                                onClicked: page.faces.clickFace(index)
                                 ToolTip.visible: containsMouse
                                 ToolTip.text: modelData.tip
                                 ToolTip.delay: 800
@@ -182,7 +184,7 @@ Rectangle {
                     Flow {  // The names already given: a click names.
                         Layout.fillWidth: true
                         spacing: 8
-                        visible: page.faces.people.length > 0
+                        visible: page.faces.people.length > 0 && !page.faces.alone
                         Txt { text: "C'est :"; color: colours.dark_muted; height: 36; verticalAlignment: Text.AlignVCenter }
                         Repeater {
                             model: page.faces.people
@@ -199,9 +201,10 @@ Rectangle {
                         spacing: 12
                         CardButton { text: "‹"; tip: "Le groupe d'avant"; enabled: page.faces.canGoBack
                                      onClicked: page.faces.previous() }
-                        Txt { text: "Nom :"; color: colours.dark_text }
+                        Txt { text: "Nom :"; color: colours.dark_text; visible: !page.faces.alone }
                         TextField {
                             id: nameField
+                            visible: !page.faces.alone
                             Layout.preferredWidth: 340
                             font.family: "Inter"; font.pixelSize: page.display.fontSize - 1
                             color: colours.dark_text
@@ -219,12 +222,19 @@ Rectangle {
                         }
                         CardButton {
                             text: "Nommer"
+                            visible: !page.faces.alone
                             fill: colours.accent; edgeColour: "transparent"
                             enabled: nameField.text.trim() !== ""
                             tip: "Ces visages sont cette personne (Entrée)"
                             onClicked: page.faces.name(nameField.text)
                         }
                         Item { Layout.fillWidth: true }
+                        CardButton {
+                            text: page.faces.unidentifyText
+                            tip: "Personne à nommer (un inconnu, au second plan) : "
+                                 + "on ne vous montrera plus ces visages. « Annuler » les fait revenir."
+                            onClicked: page.faces.unidentify()
+                        }
                         CardButton {
                             text: "Plus tard ›"
                             tip: "Passer au groupe suivant sans nommer"
