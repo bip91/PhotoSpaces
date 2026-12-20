@@ -11,7 +11,11 @@ The card shows one group of faces that look like one person at a time
 (core/naming.to_name), largest first: a click on a face puts it aside (not
 this person), « Nommer » makes them a person (one undo step), « Plus
 tard » goes on to the next group. The name proposed is the person named
-they look like. The QML only draws (FacesCard.qml).
+they look like. « Non identifié » (decided 2026-12-20): the faces are
+nobody to name (a stranger in the background), never asked about again.
+The faces seen once, like no one named, come last, all together: a click
+on one takes it out to be named alone, « Non identifiés » leaves the rest.
+The QML only draws (FacesCard.qml).
 """
 
 from __future__ import annotations
@@ -184,6 +188,42 @@ class FacesCard(QObject):
         del self._groups[self._index]
         self._after()
 
+    @Slot()
+    def unidentify(self) -> None:
+        """« Non identifié »: the faces of the group, not asked about again."""
+        from photospaces.core.naming import tags
+        group = self._group()
+        if group is None:
+            return
+        self._naming = True
+        try:
+            self.controller.leave_unidentified(tags(group.faces, self.page.library))
+        finally:
+            self._naming = False
+        del self._groups[self._index]
+        self._after()
+
+    @Slot(int)
+    def clickFace(self, i: int) -> None:
+        """A click on a face: among the faces seen once, take it out to name
+        it alone; in a group, put it aside (not this person)."""
+        group = self._group()
+        if group is not None and group.alone:
+            self.pick(i)
+        else:
+            self.putAside(i)
+
+    def pick(self, i: int) -> None:
+        """One of the faces seen once, shown alone to be named; the others after."""
+        from dataclasses import replace
+        group = self._group()
+        if group is None or not 0 <= i < len(group.faces):
+            return
+        rest = group.faces[:i] + group.faces[i + 1:]
+        one = replace(group, faces=(group.faces[i],), alone=False)
+        self._groups[self._index:self._index + 1] = [one] + ([replace(group, faces=rest)] if rest else [])
+        self.changed.emit()
+
     @Slot(int)
     def putAside(self, i: int) -> None:
         """« Pas cette personne »: the face leaves the group, until next time."""
@@ -243,6 +283,8 @@ class FacesCard(QObject):
         n = len(self._groups)
         if self._group() is None:
             return plural(n, "groupe") + " laissé" + ("s" if n > 1 else "") + " pour plus tard" if n else ""
+        if self._group().alone:
+            return "Visages vus une seule fois"
         return f"Groupe {number(self._index + 1)} sur {number(n)}"
 
     @Property(str, notify=changed)
@@ -251,9 +293,35 @@ class FacesCard(QObject):
         if group is None:
             return ""
         n = len(group.faces)
+        if group.alone:
+            return ("Ce visage n'apparaît qu'une fois." if n == 1
+                    else f"Ces {number(n)} visages n'apparaissent qu'une fois chacun.")
         if n == 1:
             return "Qui est-ce ?"
         return f"Ces {number(n)} visages semblent être la même personne. Qui est-ce ?"
+
+    @Property(str, notify=changed)
+    def hint(self) -> str:
+        group = self._group()
+        if group is None:
+            return ""
+        if group.alone:
+            return ("Vous en reconnaissez un ? Cliquez dessus pour le nommer. "
+                    "Les autres : « Non identifiés », on ne vous les montrera plus.")
+        if len(group.faces) > 1:
+            return "Un visage qui n'est pas cette personne ? Cliquez dessus : il est mis de côté."
+        return ""
+
+    @Property(bool, notify=changed)
+    def alone(self) -> bool:
+        """The faces seen once, together: no name to give them all."""
+        group = self._group()
+        return group is not None and group.alone
+
+    @Property(str, notify=changed)
+    def unidentifyText(self) -> str:
+        group = self._group()
+        return "Non identifiés" if group is not None and len(group.faces) > 1 else "Non identifié"
 
     @Property(str, notify=changed)
     def suggestion(self) -> str:

@@ -120,3 +120,26 @@ def test_faces_to_name_leave_out_those_named_and_propose_who_they_look_like(phot
     aside = to_name(found, library, put_aside=frozenset({left[0].faces[0].key}))
     assert sum(len(g.faces) for g in aside) == 2
     assert to_name([(photos / "absent.jpg", 0, mamie[0])], library) == []  # Not in the library.
+
+
+def test_faces_seen_once_come_last_together_and_unidentified_ones_never_again(photos):
+    from photospaces.core.naming import tags, to_name
+    library = Library()
+    library.open_folder(photos)
+    elements = sorted(library.elements(), key=lambda e: e.name)[:6]
+    mamie = person(8, 3, spread=0.1)
+    strangers = [person(20 + i, 1)[0] for i in range(3)]
+    found = [(e.path, 0, f) for e, f in zip(elements, mamie)]
+    found += [(e.path, 1, replace_region(f)) for e, f in zip(elements[3:], strangers)]
+    first = to_name(found, library)
+    assert [(len(g.faces), g.alone) for g in first] == [(3, False), (3, True)]
+    left = library.people.leave_unidentified(tags(first[1].faces, library))
+    assert list(library.people) == []  # Nobody named by it.
+    assert [(len(g.faces), g.alone) for g in to_name(found, library)] == [(3, False)]
+    assert not any(t.trait == "Depicts" for t in library.engine.traits_of(elements[3].id))
+    library.engine.undo(left.operation, "test")
+    assert len(to_name(found, library)) == 2
+
+
+def replace_region(face):
+    return Face((0.6, 0.5, 0.15, 0.2), face.score, face.signature)
