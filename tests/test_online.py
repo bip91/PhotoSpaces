@@ -54,3 +54,16 @@ def test_a_place_found_is_put_in_its_place_in_the_base(photos):
     library.undo_operation(again.operation, "Annuler")
     library.undo_operation(change.operation, "Annuler")
     assert [p.name for p in places] == ["France"]  # What the search made is gone; what was there stays.
+
+
+def test_a_place_named_by_hand_is_taken_up_when_found_online(photos):
+    library = Library()
+    library.open_folder(photos)
+    elements, places = library.elements(), library.places
+    places.locate([elements[0].id, elements[1].id], name="cancale")  # « Nouveau lieu… », by hand.
+    by_hand = places.find("Cancale").id
+    found = nominatim([CANCALE], []).search("Cancale")[0]
+    places.locate_found([elements[0].id], found, "nominatim")
+    assert places.find("Cancale").id == by_hand and len([p for p in places if p.name.casefold() == "cancale"]) == 1
+    assert [p.name for p in places.chain(by_hand)] == ["France", "Bretagne", "Ille-et-Vilaine", "cancale"]
+    assert places.get(by_hand).level == "town" and set(places.tagged(by_hand)) == {elements[0].id, elements[1].id}

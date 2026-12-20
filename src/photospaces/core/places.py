@@ -143,9 +143,15 @@ class PlaceStore(TagKind):
         """A place found online (core/online.Candidate) put in its place in
         the base, the missing levels made (« France › Bretagne › Ille-et-
         Vilaine › Cancale »), its coordinates and references kept, the photos
-        linked to it. One operation."""
+        linked to it. A place of the same name the person made by hand (no
+        level, no reference) is taken up: moved there with its photos, not
+        made twice. One operation."""
         elements = list(dict.fromkeys(elements))
         known = next((p for name, value in found.refs.items() if (p := self.by_ref(name, value))), None)
+        folded = found.name.strip().casefold()
+        by_hand = None if known is not None else next(
+            (p for p in self if p.name.casefold() == folded and not p.level
+             and not self.engine.subjects[p.id].attributes.get("refs")), None)
         located = self.located()
         with self.engine.operation(f"Localiser : {found.name}", self.author) as op:
             if known is not None:
@@ -156,7 +162,14 @@ class PlaceStore(TagKind):
                     last = i == len(found.chain) - 1
                     more = {"latitude": found.latitude, "longitude": found.longitude,
                             "refs": dict(found.refs) or None} if last else {}
-                    parent = self._place(name, parent, level, **{k: v for k, v in more.items() if v is not None})
+                    more = {k: v for k, v in more.items() if v is not None}
+                    if last and by_hand is not None:  # Taken up: moved under its chain, told where it is.
+                        if by_hand.parent != parent:
+                            self.engine.move(by_hand.id, parent or self._root())
+                        self.engine.update(by_hand.id, {"level": level or None, **more}, expected_rev=None)
+                        parent = by_hand.id
+                    else:
+                        parent = self._place(name, parent, level, **more)
                 place_id = parent
             for element in elements:
                 if located.get(element) == place_id:

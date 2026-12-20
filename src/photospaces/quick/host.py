@@ -189,8 +189,27 @@ class PageHost:
 
     def locate(self, paths: Sequence, place: str, new: bool = False) -> None:
         """At a place known (its identity), or at a new one (``new``: its name), made in
-        the place shown if the view shows one (« Abbaye » in « Mont-Saint-Michel »)."""
+        the place shown if the view shows one (« Abbaye » in « Mont-Saint-Michel »);
+        at the top, asked first whether to look it up online (to rank it) or keep it as is."""
         if not paths:
+            return
+        if new and self.page.online.services.for_data("place-name") is not None \
+                and getattr(self.page.view.source, "place", None) is None:
+            # A name typed: a town to put in its place in the base, or a place of one's own?
+            name = place.strip()
+            service = self.page.online.services.for_data("place-name")
+
+            def chosen(i: int) -> None:
+                if i == 0:
+                    self.page.online.locate(paths, name)
+                else:
+                    self.controller.locate(paths, None, name, None)
+                    self._gone(paths)
+            self.page.questions.choose(
+                "Nouveau lieu", f"« {name} » : comment le ranger ?",
+                [f"Le chercher en ligne ({service.name}), pour le ranger dans son pays, sa région, "
+                 "son département",
+                 "Le garder tel quel : un lieu à moi (« chez Mamie »), sans le chercher"], "Continuer", chosen)
             return
         if new:
             shown = getattr(self.page.view.source, "place", None)
