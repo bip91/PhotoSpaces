@@ -144,6 +144,33 @@ def album(painter: QPainter, rect: QRectF, colour: QColor) -> None:
     painter.restore()
 
 
+def person(painter: QPainter, rect: QRectF, colour: QColor) -> None:
+    """A head and shoulders."""
+    s = min(rect.width(), rect.height())
+    x, y = rect.center().x() - s / 2, rect.center().y() - s / 2
+    painter.save()
+    painter.setPen(_pen(colour, max(1.4, s / 10)))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.drawEllipse(QRectF(x + s * 0.34, y + s * 0.1, s * 0.32, s * 0.34))
+    shoulders = QPainterPath()
+    shoulders.moveTo(x + s * 0.14, y + s * 0.9)
+    shoulders.cubicTo(x + s * 0.16, y + s * 0.55, x + s * 0.84, y + s * 0.55, x + s * 0.86, y + s * 0.9)
+    painter.drawPath(shoulders)
+    painter.restore()
+
+
+def faces(painter: QPainter, rect: QRectF, colour: QColor) -> None:
+    """A face in the corners of a frame: the faces found, to name."""
+    s = min(rect.width(), rect.height())
+    x, y = rect.center().x() - s / 2, rect.center().y() - s / 2
+    expand(painter, rect, colour)
+    painter.save()
+    painter.setPen(_pen(colour, max(1.3, s / 12)))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.drawEllipse(QRectF(x + s * 0.33, y + s * 0.3, s * 0.34, s * 0.4))
+    painter.restore()
+
+
 def rule(painter: QPainter, rect: QRectF, colour: QColor) -> None:
     """A funnel: the photos found by criteria."""
     s = min(rect.width(), rect.height())

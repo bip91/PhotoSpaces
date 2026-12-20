@@ -300,6 +300,17 @@ class CollectionType(DataType):
         return albums + [Suggestion(c, None) for c in rules]
 
 
+class PersonType(DataType):
+    name = "person"
+    rank = 2
+
+    def values(self, s: Suggester, attribute: Attribute, level: Level) -> list[Suggestion]:
+        """The people on some of the photos shown, most often first."""
+        paths = s.paths()
+        found = [Suggestion(p, len(s.members(p) & paths)) for p in s.people]
+        return sorted((f for f in found if f.count), key=lambda f: (-f.count, f.criterion.name.lower()))
+
+
 class StarsType(DataType):
     name = "stars"
     rank = 4
@@ -364,8 +375,8 @@ def _count_labels(s: Suggester, attribute: Attribute) -> Counter[str]:
 
 
 DATA_TYPES: dict[str, DataType] = {
-    t.name: t for t in (DateType(), PathType(), FileType(), CollectionType(), StarsType(), TextType(),
-                        LabelsType())
+    t.name: t for t in (DateType(), PathType(), FileType(), CollectionType(), PersonType(), StarsType(),
+                        TextType(), LabelsType())
 }
 
 

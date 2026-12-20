@@ -17,6 +17,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from photospaces.engine import Engine, current_author
+from photospaces.engine.engine import HOLDS
 
 from .collections import Change
 
@@ -64,7 +65,11 @@ class PeopleStore:
 
     def _root(self) -> str:
         """The node, made at the first person named (in the operation)."""
-        return self.root() or self.engine.create("Subject", {"name": ROOT, "roles": [ROLE]})
+        root = self.root()
+        if root is None:  # Held by the space: the column lists its people (core/containers).
+            root = self.engine.create("Subject", {"name": ROOT, "roles": [ROLE]})
+            self.engine.link(HOLDS, self.engine.space, root)
+        return root
 
     def __iter__(self):
         root = self.root()

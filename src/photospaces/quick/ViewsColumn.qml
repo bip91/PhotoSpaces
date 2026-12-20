@@ -55,6 +55,7 @@ Rectangle {
             Btn { Layout.fillWidth: true; small: true; text: "Renommer…"; onClicked: page.column.renameChosen() }
             Btn {
                 Layout.fillWidth: true; small: true; text: "Supprimer"
+                visible: page.column.canDelete
                 tip: "Supprime la collection seulement : ses photos restent en place."
                 onClicked: page.column.deleteChosen()
             }

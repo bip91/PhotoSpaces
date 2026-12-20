@@ -23,7 +23,8 @@ from photospaces.engine import Obj, mount_of
 from photospaces.engine.engine import HOLDS, SYSTEM
 
 from .views import (
-    AllSource, CheckedSource, CollectionSource, FolderSource, RecentSource, Source, TrashSource,
+    AllSource, CheckedSource, CollectionSource, FolderSource, PersonSource, RecentSource, Source,
+    TrashSource,
 )
 
 if TYPE_CHECKING:
@@ -41,6 +42,7 @@ class Section:
 SECTIONS = (
     Section("top", ""),
     Section("folders", "Dossiers"),
+    Section("people", "Personnes"),
     Section("collections", "Collections", "Cochez des photos, puis « Album »",
             "Ou bien enregistrez une recherche : c'est une règle."),
     Section("end", ""),
@@ -157,6 +159,19 @@ def _collection(library: Library, obj: Obj) -> list[Entry]:
                   verbs=("rename", "delete"))]
 
 
+def _people(library: Library, obj: Obj) -> list[Entry]:
+    """The node « Personnes »: a line per person named, with her photos here."""
+    if obj.id != library.people.root():
+        return []
+    entries = []
+    for person in library.people:
+        count = len(library.elements_of(t.element for t in library.people.tags(person.id)))
+        entries.append(Entry(f"person:{person.id}", person.name, PersonSource(person.id, person.name),
+                             count, sort=person.name.casefold(), icon="person",
+                             verbs=("rename",)))
+    return entries
+
+
 def folder_tree(library: Library) -> tuple[dict[Path, int], dict[Path, set[Path]]]:
     """Elements per folder (subfolders included) and subfolders of each folder,
     in one pass over the elements: the column is rebuilt often."""
@@ -204,6 +219,7 @@ for _kind in (
     ContainerKind("Selection", "top", 1, _selection, {"name": "Photos cochées"}),
     ContainerKind("Recent", "top", 2, _recent, {"name": "Derniers ajouts", "days": 30}),
     ContainerKind("Volume", "folders", 0, _volume),
+    ContainerKind("Subject", "people", 0, _people),
     ContainerKind("Album", "collections", 0, _collection),
     ContainerKind("SavedSearch", "collections", 0, _collection),
     ContainerKind("Trash", "end", 0, _trash, {"name": "Corbeille"}),

@@ -30,7 +30,7 @@ from pathlib import Path
 from .attributes import Filter, Suggestion, filters, parse_term
 from .elements import Element
 from .folding import fold
-from .search import CollectionCriterion, Not, Resolver
+from .search import CollectionCriterion, Not, PersonCriterion, Resolver
 
 MAX_PER_FILTER = 4  # Free text: values shown per filter.
 MAX_VALUES = 50  # One filter chosen: values listed.
@@ -46,7 +46,8 @@ class Suggester:
                  collections: list[CollectionCriterion] = (),
                  traits: frozenset[str] | None = None,
                  resolver: Resolver | None = None,
-                 schema=None) -> None:
+                 schema=None,
+                 people: list[PersonCriterion] = ()) -> None:
         """``collections``: the albums and rules (albums counted, rules not:
         a rule's count is a whole search); ``traits``: those of the elements
         (traits.element_traits), None for all; ``resolver``: what the library
@@ -58,6 +59,7 @@ class Suggester:
             schema = photo_schema()
         self.elements = elements
         self.collections = list(collections)
+        self.people = list(people)  # The people named (counted among the photos shown).
         self.resolver = resolver
         self.filter_list = filters(schema, traits)
         self._paths: frozenset[Path] | None = None

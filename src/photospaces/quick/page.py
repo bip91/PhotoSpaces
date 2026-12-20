@@ -93,6 +93,7 @@ class MainPage(QObject):
         c.analysed.connect(self._analysed)
         c.edits_changed.connect(lambda: self._viewer.marks_changed())  # A new recipe, a new image.
         c.collections_changed.connect(self._collections_changed)
+        c.people_changed.connect(self._people_changed)
         c.progress.connect(self._progress.set)
         c.undo_stack.canUndoChanged.connect(self.undoChanged)
         c.undo_stack.undoTextChanged.connect(self.undoChanged)
@@ -350,6 +351,18 @@ class MainPage(QObject):
         self._viewer.update()  # Its captions.
         self._slideshow.update()
         self._book.update()
+        self.stateChanged.emit()
+
+    def _people_changed(self) -> None:
+        """Someone named, renamed, or no longer on some photos."""
+        self._search.forget()
+        person_id = self.view.source.person_id
+        if person_id is not None and self.library.people.get(person_id) is None:
+            self.set_view(View(AllSource()))  # The naming undone.
+        elif person_id is not None or "Depicts.people" in self._attributes():
+            self.searchChanged.emit()
+            self.refresh()
+        self._column.rebuild()
         self.stateChanged.emit()
 
     # -- the end -------------------------------------------------------------------------

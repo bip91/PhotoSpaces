@@ -35,6 +35,7 @@ class Source(Protocol):
     # What the interface asks a view, answered by its source (``BaseSource``).
     in_trash: bool
     collection_id: str | None
+    person_id: str | None
 
     def shows(self, library: Library) -> str: ...
     def follows_marks(self, library: Library) -> bool: ...
@@ -51,6 +52,7 @@ class BaseSource:
     in_trash = False  # Its elements are in the trash.
     of_library = False  # It gives elements of the library itself: sorted by their rank.
     collection_id: str | None = None  # The collection it shows, if any.
+    person_id: str | None = None  # The person whose photos it shows, if any.
     container = "Everything"  # The type of the container it shows (engine/photos.py).
 
     def shows(self, library: Library) -> str:
@@ -250,6 +252,33 @@ class CollectionSource(BaseSource):
 
 
 _resolving: set[str] = set()  # Rules being evaluated, against loops.
+
+
+@dataclass(frozen=True)
+class PersonSource(BaseSource):
+    """A person's photos: those the person named them on (core/people.py)."""
+
+    person_id: str
+    label: str = "Personne"
+    container = "Subject"
+
+    @property
+    def key(self) -> str:
+        return f"person:{self.person_id}"
+
+    def tag(self, library: Library) -> str | None:
+        person = library.people.get(self.person_id)
+        return f"Personne : {person.name if person else self.label}"
+
+    def empty_text(self, library: Library) -> str:
+        return "Aucune photo de cette personne ici."
+
+    def as_rule(self, library: Library, query: Query) -> tuple[str, Query] | None:
+        from .search import PersonCriterion
+        return "all", query.add(PersonCriterion(self.person_id, self.label))  # The person becomes a criterion.
+
+    def elements(self, library: Library) -> Iterable[Element]:
+        return library.elements_of(t.element for t in library.people.tags(self.person_id))
 
 
 def collection_members(library: Library, collection_id: str) -> frozenset[Path]:

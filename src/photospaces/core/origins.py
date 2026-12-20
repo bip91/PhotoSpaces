@@ -110,6 +110,11 @@ def _in_collection(library: Library, condition: Condition) -> frozenset[Path]:
     return collection_members(library, condition.collection_id)
 
 
+def _depicted(library: Library, condition: Condition) -> frozenset[Path]:
+    return frozenset(e.path for e in library.elements_of(
+        t.element for t in library.people.tags(condition.person_id)))
+
+
 ORIGINS: dict[str, Origin] = {
     "Datable.taken_at": Projection(attrgetter("day")),
     "Stored.folder": Projection(attrgetter("path")),
@@ -117,6 +122,7 @@ ORIGINS: dict[str, Origin] = {
     "Stored.filename": Projection(attrgetter("folded_name")),
     "Rateable.rating": Fact(_rated),
     "Member.collections": Fact(_in_collection),
+    "Depicts.people": Fact(_depicted),
 }
 
 

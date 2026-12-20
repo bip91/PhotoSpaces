@@ -419,6 +419,34 @@ class CollectionCriterion(Condition):
         return f"{'Album' if self.is_album else 'Règle'} : {self.name}"
 
 
+@dataclass(frozen=True)
+class PersonCriterion(Condition):
+    """A person is on it: links of the universe (core/people.py), the
+    person's photos when it is bound."""
+
+    person_id: str
+    name: str = field(default="", compare=False)
+    attribute: str = "Depicts.people"
+    data = "person"
+    saved_as = "person"
+
+    def saved(self) -> dict:
+        return {"person": self.person_id, "text": self.name}
+
+    @classmethod
+    def restored(cls, data: dict) -> PersonCriterion:
+        return cls(data["person"], data.get("text", ""))
+
+    def accepting(self) -> Callable[[object], bool]:
+        """A value is the identities of the people on an element."""
+        person_id = self.person_id
+        return lambda ids: ids is not None and person_id in ids
+
+    @property
+    def label(self) -> str:
+        return f"Personne : {self.name}"
+
+
 @dataclass(frozen=True, slots=True)
 class KindCriterion(Condition):
     kind: Kind
