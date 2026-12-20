@@ -1,0 +1,220 @@
+"""Our part of a photo's XMP sidecar (step 1 of writing beside the photos,
+decided 2026-12-20): read and written here, never the photo itself.
+
+The sidecar is ``<photo>.xmp`` (``IMG_1234.JPG.xmp``, darktable's naming: an
+``IMG_1234.xmp`` would be shared by a RAW and a JPEG of the same name). It
+may belong to another program already (darktable, digiKam…): we only ever
+add, replace or remove one ``rdf:Description`` of our own inside its
+``rdf:RDF``, by text, so that every other byte stays as it was. A file
+written whole by us is removed again when our part goes.
+
+Each write checks itself before touching the disk (the round trip): the
+new text, our part taken out, must be the old text byte for byte; it must
+parse as XML; it must read back what was written. Otherwise nothing is
+written (``SidecarError``). The write is atomic (a temporary file beside
+it, then a rename).
+
+Our values are JSON, one element each (``<photospaces:recipe>[…]</photospaces:recipe>``):
+the universe stays the source of truth, the sidecar is its projection.
+Without Qt.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from pathlib import Path
+from xml.etree import ElementTree
+from xml.sax.saxutils import escape
+
+NS = "urn:x-photospaces:xmp:1.0/"
+PREFIX = "photospaces"
+FORMAT = "1"  # Our part's own version.
+RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+
+# A sidecar written whole by us, around our part (``{block}``).
+_ALONE = ('<?xpacket begin="﻿" id="W5M0MpCehiHzreSzNTczkc9d"?>\n'
+          '<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="PhotoSpaces">\n'
+          ' <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">\n'
+          '{block}'
+          ' </rdf:RDF>\n'
+          '</x:xmpmeta>\n'
+          '<?xpacket end="w"?>\n')
+_CLOSE_RDF = re.compile(rb"</((?:[A-Za-z_][\w.-]*:)?)RDF\s*>")
+
+
+class SidecarError(Exception):
+    """A sidecar we cannot change safely (not XMP, not well formed): left untouched."""
+
+
+def sidecar_path(photo: Path) -> Path:
+    return photo.with_name(photo.name + ".xmp")
+
+
+# -- our block, as text ------------------------------------------------------------------
+
+def _block(values: dict, rdf: str) -> bytes:
+    lines = [f'  <{rdf}Description {rdf}about=""\n'
+             f'    xmlns:{PREFIX}="{NS}"\n'
+             f'   {PREFIX}:format="{FORMAT}">\n']
+    for name in sorted(values):
+        if not name.isidentifier():
+            raise ValueError(f"not a property name: {name!r}")
+        text = escape(json.dumps(values[name], ensure_ascii=False, separators=(",", ":")))
+        lines.append(f"   <{PREFIX}:{name}>{text}</{PREFIX}:{name}>\n")
+    lines.append(f"  </{rdf}Description>\n")
+    return "".join(lines).encode("utf-8")
+
+
+# Our block exactly as we write it, nothing else in it: another program may
+# have merged our values into its own description (exiv2 does, darktable with
+# it), which is never taken for ours.
+_OURS = re.compile(
+    rb'[ \t]*<((?:[A-Za-z_][\w.-]*:)?)Description \1about=""\s+xmlns:' + PREFIX.encode() + rb'="'
+    + re.escape(NS.encode()) + rb'"\s+' + PREFIX.encode() + rb':format="[^"<>]*">\s*'
+    + rb"(?:<" + PREFIX.encode() + rb":(\w+)>[^<]*</" + PREFIX.encode() + rb":\2>\s*)*"
+    + rb"</\1Description>[ \t]*\r?\n?")
+
+
+def _ours(text: bytes) -> re.Match | None:
+    """Our block, as we write it (its whole lines)."""
+    found = list(_OURS.finditer(text))
+    if len(found) > 1:
+        raise SidecarError("our part is there more than once")
+    return found[0] if found else None
+
+
+def _scrub(text: bytes) -> bytes:
+    """Our values merged by another program into its own description (as
+    attributes or elements, under whatever prefix it bound to our namespace),
+    taken out one by one; its own properties stay."""
+    for prefix in set(re.findall(rb'xmlns:([A-Za-z_][\w.-]*)="' + re.escape(NS.encode()) + rb'"', text)):
+        p = re.escape(prefix)
+        text = re.sub(rb"[ \t]*<" + p + rb":(\w+)\b[^>]*?(?:/>|>.*?</" + p + rb":\1>)[ \t]*\r?\n?", b"", text,
+                      flags=re.S)
+        text = re.sub(rb"\s+" + p + rb":\w+=(?:\"[^\"]*\"|'[^']*')", b"", text)
+        text = re.sub(rb"\s+xmlns:" + p + rb'="' + re.escape(NS.encode()) + rb'"', b"", text)
+    return text
+
+
+def _others(text: bytes) -> list:
+    """What the other programs say, element by element (ours left out): what
+    a write must keep, however the text was cut."""
+    said = []
+
+    def walk(element, above):
+        if element.tag.startswith(f"{{{NS}}}"):
+            return
+        attributes = tuple(sorted((k, v) for k, v in element.attrib.items() if not k.startswith(f"{{{NS}}}")))
+        children = [c for c in element if not c.tag.startswith(f"{{{NS}}}")]
+        if element.tag == f"{{{RDF}}}Description" and not children and attributes == ((f"{{{RDF}}}about", ""),):
+            return  # A description with nothing but ours.
+        here = above + (element.tag,)
+        said.append((here, attributes, (element.text or "").strip(), (element.tail or "").strip()))
+        for child in children:
+            walk(child, here)
+    walk(ElementTree.fromstring(text), ())
+    return sorted(said)
+
+
+def strip(text: bytes) -> bytes:
+    """The sidecar without our part: what the other programs wrote."""
+    found = _ours(text)
+    return text if found is None else text[:found.start()] + text[found.end():]
+
+
+# -- reading -------------------------------------------------------------------------------
+
+def parse(text: bytes) -> dict:
+    """Our values in a sidecar's text ({} if none)."""
+    try:
+        root = ElementTree.fromstring(text)
+    except ElementTree.ParseError as error:
+        raise SidecarError(f"not well formed: {error}") from error
+    values = {}
+    for description in root.iter(f"{{{RDF}}}Description"):
+        for key, value in description.attrib.items():  # Merged by another program.
+            if key.startswith(f"{{{NS}}}") and key != f"{{{NS}}}format":
+                values[key[len(NS) + 2:]] = json.loads(value)
+        for child in description:
+            if child.tag.startswith(f"{{{NS}}}"):
+                values[child.tag[len(NS) + 2:]] = json.loads(child.text or "null")
+    return values
+
+
+def read(photo: Path) -> dict:
+    """Our values beside ``photo`` ({} without a sidecar or our part)."""
+    try:
+        text = sidecar_path(photo).read_bytes()
+    except FileNotFoundError:
+        return {}
+    return parse(text)
+
+
+# -- writing -------------------------------------------------------------------------------
+
+def merged(old: bytes | None, values: dict) -> bytes | None:
+    """The sidecar's new text with our ``values`` ({}: our part taken out);
+    None: no sidecar any more (it was ours alone). Checked: nothing but our
+    part changes."""
+    if old is None:
+        if not values:
+            return None
+        new = _ALONE.format(block=_block(values, "rdf:").decode("utf-8")).encode("utf-8")
+    else:
+        parse(old)  # Well formed, or left alone.
+        mine = _ours(old)  # Our block kept as it is; the rest scrubbed of ours.
+        base = (_scrub(old) if mine is None
+                else _scrub(old[:mine.start()]) + old[mine.start():mine.end()] + _scrub(old[mine.end():]))
+        if base != old:  # Ours scattered by another program: gathered back in our block.
+            parse(base)
+        found = _ours(base)
+        if not values:
+            new = base if found is None else base[:found.start()] + base[found.end():]
+            if new == _ALONE.format(block="").encode("utf-8"):
+                return None  # Ours alone: no file left behind.
+        elif found is not None:
+            rdf = found.group(1).decode("utf-8")
+            new = base[:found.start()] + _block(values, rdf) + base[found.end():]
+        else:
+            closes = list(_CLOSE_RDF.finditer(base))
+            if len(closes) != 1:
+                raise SidecarError("no single rdf:RDF to write into")
+            close = closes[0]
+            at = base.rfind(b"\n", 0, close.start()) + 1  # Before the closing line.
+            if base[at:close.start()].strip():
+                at = close.start()
+            new = base[:at] + _block(values, close.group(1).decode("utf-8")) + base[at:]
+    # The round trip, before any write.
+    if old is not None and (_others(new) != _others(old) or (base == old and strip(new) != strip(old))):
+        raise SidecarError("another program's part would change")
+    if new is not None and parse(new) != values:
+        raise SidecarError("would not read back what was written")
+    return new
+
+
+def write(photo: Path, values: dict) -> Path:
+    """Our ``values`` beside ``photo`` ({}: our part taken out, the file
+    removed if it was ours alone). Atomic; the photo is never opened."""
+    path = sidecar_path(photo)
+    try:
+        old = path.read_bytes()
+    except FileNotFoundError:
+        old = None
+    new = merged(old, values)
+    if new == old:
+        return path
+    if new is None:
+        path.unlink()
+        return path
+    temporary = path.with_name(f".{path.name}.photospaces-tmp")
+    with open(temporary, "wb") as out:
+        out.write(new)
+        out.flush()
+        os.fsync(out.fileno())
+    os.replace(temporary, path)
+    return path
+
+
+__all__ = ["FORMAT", "NS", "SidecarError", "merged", "parse", "read", "sidecar_path", "strip", "write"]
