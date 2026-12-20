@@ -34,7 +34,9 @@ def photo_schema() -> Schema:
                                words=("type", "types", "format", "extension"), stored=False),
                          Field("filename", data="text", label="Nom", words=("nom", "fichier"),
                                stored=False))),
-        Trait("Classifying", (Field("roles", "list"),), verbs=("Renommer", "Déplacer")),
+        # ``refs``: the node's references, one per vocabulary (« categories »: « bird.n.01 »;
+        # later « wikidata », « geonames »): found again whatever it is renamed (core/vocabulary).
+        Trait("Classifying", (Field("roles", "list"), Field("refs", "map")), verbs=("Renommer", "Déplacer")),
         Trait("Person", (Field("born", "date", indexed=True), Field("died", "date"),
                          Field("full_name")),
               verbs=("Toutes ses photos", "Sa frise")),
@@ -43,8 +45,8 @@ def photo_schema() -> Schema:
                                 words=("personne", "personnes", "qui", "visage", "visages"),
                                 stored=False),),
               verbs=("Âge sur la photo", "Qui d'autre ?")),
-        # A thing or a scene a recogniser proposes (core/objects): ``recognised``,
-        # the recogniser's key for it (« boat »), so a renamed thing is still found.
+        # A thing or a scene (core/things). ``recognised``: the first version's key (« boat »),
+        # read only to be turned into a reference (``refs``) once (core/tags.Tags.tidy).
         Trait("Thing", (Field("recognised"),), verbs=("Toutes ses photos",)),
         # What it shows: links (``tagged``) to things, not a stored field.
         Trait("Shows", (Field("things", "list", data="thing", label="Objet",

@@ -35,15 +35,6 @@ CLASSIFIER = Model("image_classification_mobilenetv2_2022apr.onnx",
                    "c0c3f76d93fa3fd6580652a45618618a220fced18babf65774ed169de0432ad5", 13_964_571)
 
 
-# The things of the first version (2026-12-20), before the tree: what the
-# person confirmed then is found again under these categories.
-LEGACY = {"sea": "shore.n.01", "mountain": "natural_elevation.n.01", "lake": "shore.n.01",
-          "monument": "memorial.n.03", "bridge": "bridge.n.01", "boat": "vessel.n.02", "car": "car.n.01",
-          "bike": "bicycle.n.01", "train": "locomotive.n.01", "plane": "aircraft.n.01", "dog": "dog.n.01",
-          "cat": "domestic_cat.n.01", "bird": "bird.n.01", "horse": "equine.n.01", "flower": "flower.n.01",
-          "meal": "food.n.02", "snow": "geological_formation.n.01", "music": "musical_instrument.n.01"}
-
-
 class ObjectFinder:
     """The model, loaded once (one per worker thread). Reads the file, never writes it."""
 
@@ -121,7 +112,7 @@ class ObjectRecogniser(Recogniser):
         return ObjectFinder(folder)
 
     def thing(self, key: str) -> Category | None:
-        return self.categories.get(LEGACY.get(key, key))
+        return self.categories.get(key)
 
     def scores(self, classes: list[tuple[int, float]]) -> dict[str, float]:
         """How likely each category is on a photo: the sum over every class

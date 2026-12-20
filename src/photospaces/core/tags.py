@@ -32,6 +32,7 @@ HELD_AS = "tags"  # The space holds the root by a link that says so.
 class Subject:
     id: str
     name: str
+    key: str = ""  # Its reference in the kind's vocabulary, if it has one (core/vocabulary).
 
 
 class TagKind:
@@ -44,6 +45,7 @@ class TagKind:
     role = ""  # The role of its node (engine/photos.py).
     root_name = ""
     opens_by_click = False  # Its column a tree that a click opens (docs/05, A16).
+    vocabulary = None  # The reference it consults (core/vocabulary.Vocabulary), if any.
 
     def __init__(self, engine: Engine, author: str | None = None) -> None:
         self.engine = engine
@@ -70,7 +72,50 @@ class TagKind:
         return root
 
     def _subject(self, node_id: str, attributes: dict):
-        return Subject(node_id, attributes.get("name", ""))
+        return Subject(node_id, attributes.get("name", ""), self._key(attributes))
+
+    def _key(self, attributes: dict) -> str:
+        vocabulary = self.vocabulary
+        return attributes.get("refs", {}).get(vocabulary.name, "") if vocabulary is not None else ""
+
+    # -- by the vocabulary --------------------------------------------------------------
+
+    def of(self, key: str):
+        """The node of the vocabulary's entry ``key``, if the universe holds it yet."""
+        return next((t for t in self if t.key == key), None) if key else None
+
+    def _made(self, key: str, name: str | None = None) -> str:
+        """The node of an entry, made under its parent's (made too) the first time
+        (in the operation): only what is used is in the universe."""
+        found = self.of(key)
+        if found is not None:
+            return found.id
+        lineage = self.vocabulary.lineage(key)
+        name = name or (lineage[-1].name if lineage else key)
+        refs = {"refs": {self.vocabulary.name: key}}
+        if len(lineage) < 2:
+            return self._new(name, refs)
+        parent = self._made(lineage[-2].key)
+        return self.engine.create("Subject", {"name": name, **refs}, parent=parent)
+
+    def below(self, node_id: str) -> set[str]:
+        """A node and every node under it: in the universe (and what is
+        classed there, « aussi dans »), and what the vocabulary puts there."""
+        found = set(self.engine.descendants(node_id, classified=True))
+        subject = self.get(node_id)
+        if subject is not None and subject.key and self.vocabulary is not None \
+                and subject.key in self.vocabulary:
+            under = self.vocabulary.below(subject.key)
+            found |= {t.id for t in self if t.key in under}
+        return found
+
+    def tagged_below(self, node_id: str) -> list[str]:
+        """The elements linked to the node or to one under it (« Objet : Animaux »)."""
+        return list(dict.fromkeys(e for node in self.below(node_id) for e in self.tagged(node)))
+
+    def legacy_refs(self, attributes: dict) -> dict | None:
+        """A node made before references: the ``refs`` it should have (None: nothing to do)."""
+        return None
 
     def __iter__(self) -> Iterator:
         root = self.root()
@@ -167,17 +212,29 @@ class Tags:
         return TagKind(self.engine, self.author)
 
     def tidy(self) -> int | None:
-        """The nodes of the kinds made before the root (2026-12-20) go under
-        it, once: one operation of the system, nothing else changes. The
-        operation, if there was anything to do."""
+        """What was made before (2026-12-20) takes its place, once: the
+        kinds' nodes go under the root, and the nodes made before references
+        get theirs (``TagKind.legacy_refs``). One operation of the system;
+        the operation, if there was anything to do."""
         loose = [k.root() for k in self.kinds]
         loose = [n for n in loose if n is not None and self.engine.subjects[n].parent is None]
-        if not loose:
+        refs = []
+        for kind in self.kinds:
+            root = kind.root()
+            for node_id in self.engine.descendants(root) if root else ():
+                attributes = self.engine.subjects[node_id].attributes
+                made = kind.legacy_refs(attributes)
+                if made is not None:
+                    refs.append((node_id, made))
+        if not loose and not refs:
             return None
-        with self.engine.operation("Ranger les étiquettes sous « Étiquettes »", self.author, "system") as op:
-            root = self._root()
-            for node in loose:
-                self.engine.move(node, root)
-                for link in self.engine.links(HOLDS, source=self.engine.space, target=node):
-                    self.engine.unlink(link.id)
+        with self.engine.operation("Ranger les étiquettes", self.author, "system") as op:
+            if loose:
+                root = self._root()
+                for node in loose:
+                    self.engine.move(node, root)
+                    for link in self.engine.links(HOLDS, source=self.engine.space, target=node):
+                        self.engine.unlink(link.id)
+            for node_id, made in refs:
+                self.engine.update(node_id, made, expected_rev=None)
         return op
