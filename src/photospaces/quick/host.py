@@ -249,6 +249,16 @@ class PageHost:
             self._gone(paths)
         self.page.questions.choose("Nouvel événement", f"« {name} » : de quelle sorte ?", texts, "Créer", chosen)
 
+    def confirm_events(self, paths: Sequence) -> None:
+        if paths:
+            self.controller.confirm_events(paths)
+            self._gone(paths)
+
+    def refuse_events(self, paths: Sequence) -> None:
+        if paths:
+            self.controller.refuse_events(paths)
+            self._gone(paths)
+
     def remove_from_event(self, paths: Sequence, event_id: str) -> None:
         if paths and event_id:
             self.controller.remove_from_event(paths, event_id)

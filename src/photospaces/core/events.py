@@ -20,6 +20,7 @@ One operation each, undone by ``engine.undo``. No Qt.
 from __future__ import annotations
 
 import json
+from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date
@@ -28,7 +29,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from .collections import Change
+from .outings import outings
+from .people import REJECTED
 from .places import by_outings, outing_groups
+from .proposals import Proposal
 from .search import fold
 from .tags import TAGGED, Subject, TagKind
 from .views import BaseSource
@@ -39,6 +43,25 @@ if TYPE_CHECKING:
     from .library import Library
 
 DATA = Path(__file__).parent / "data" / "events.json"
+COUNTRY = "FR"  # Whose public holidays are proposed (later: the person's settings).
+# What proposes an event (and the version of its rule): the outing a photo is in, the
+# period of an event, a public holiday.
+BY_OUTING, BY_PERIOD, BY_HOLIDAY = "outings:1", "dates:1", "holidays:1"
+# An event longer than this proposes nothing by its period (a photo put in it by mistake
+# would stretch it over years): by its outings only.
+LONGEST = 31
+# A public holiday's category (by the name the library ``holidays`` gives it in French).
+HOLIDAYS = {"Jour de l'an": "new_year", "Lundi de Pâques": "easter", "Pâques": "easter",
+            "Fête nationale": "national_day", "Noël": "christmas"}
+
+
+def holidays_of(years: Iterable[int], country: str = COUNTRY) -> dict[date, str]:
+    """The public holidays of these years: day → its name (« Fête nationale »)."""
+    import holidays
+    years = sorted(set(years))
+    if not years:
+        return {}
+    return dict(holidays.country_holidays(country, years=years, language="fr").items())
 
 
 @dataclass(frozen=True)
@@ -99,6 +122,8 @@ class EventStore(TagKind):
         super().__init__(engine, author)
         self.vocabulary = kinds or EventKinds.load()
         self._said: tuple = (None, {})
+        self._proposed: tuple = (None, {})
+        self._rejected: tuple = (None, {})
 
     def _subject(self, node_id: str, attributes: dict) -> Event:
         parent = self.engine.subjects[node_id].parent
@@ -163,6 +188,119 @@ class EventStore(TagKind):
 
     def row_verbs(self, subject_id: str) -> list[tuple[str, str, bool]]:
         return [("rename", "Renommer…", True)]
+
+    # -- proposals: computed, never in the universe ----------------------------------------
+
+    def rejected(self) -> dict[str, set[str]]:
+        """« Pas cet événement »: element → the nodes (events, categories) it is not of."""
+        if self._rejected[0] == self.engine.changes:
+            return self._rejected[1]
+        root, found = self.root(), {}
+        if root is not None:
+            nodes = self.engine.descendants(root)
+            for link in self.engine.links(REJECTED):
+                if link.target in nodes:
+                    found.setdefault(link.source, set()).add(link.target)
+        self._rejected = (self.engine.changes, found)
+        return found
+
+    def proposals(self, library: Library) -> dict[str, Proposal]:
+        """By photo, one event proposed, from what is surest: the event most of
+        its outing's photos are in; else an event whose period it was taken in
+        (the shortest); else, in no event, the public holiday it was taken on
+        (« Fête nationale 2024 »: an event to make, its subject the category's
+        key). Never one it is in, nor one said not to be. Kept until the
+        universe, the files or their dates change."""
+        state = (self.engine.changes, len(library), library.dates_read, id(library))
+        if self._proposed[0] == state:
+            return self._proposed[1]
+        said, rejected = self.said(), self.rejected()
+        photos = [e for e in library.elements() if e.kind.value in ("photo", "video") and e.taken_at]
+        found: dict[str, Proposal] = {}
+        titles: dict[str, str] = {}
+
+        def title(event_id: str) -> str:
+            return titles.setdefault(event_id, self.title(event_id))
+        if said:
+            # The outing: the event most of its photos are in.
+            for outing in outings(photos, library.cameras.offsets()):
+                counts = Counter(n for e in outing.elements for n in said.get(e.id, ()))
+                if not counts:
+                    continue
+                size = len(outing.elements)
+                for e in outing.elements:
+                    mine, refused = said.get(e.id, set()), rejected.get(e.id, set())
+                    event, n = next(((ev, n) for ev, n in counts.most_common()
+                                     if ev not in mine and ev not in refused), (None, 0))
+                    if event is not None:
+                        found[e.id] = Proposal(e, event, title(event), round(n / size, 3), BY_OUTING)
+            # The period of an event: the shortest first.
+            periods = []
+            for event in self.events():
+                period = self.period(event.id, library)
+                if period is not None and (period[1] - period[0]).days <= LONGEST:
+                    periods.append(((period[1] - period[0]).days, period, event.id))
+            periods.sort()
+            for e in photos:
+                if e.id in found:
+                    continue
+                day, mine, refused = e.taken_at.date(), said.get(e.id, set()), rejected.get(e.id, set())
+                for _, (start, end), event in periods:
+                    if start <= day <= end and event not in mine and event not in refused:
+                        found[e.id] = Proposal(e, event, title(event), 0.5, BY_PERIOD)
+                        break
+        # The public holidays, for photos in no event.
+        days = holidays_of(e.taken_at.year for e in photos)
+        for e in photos:
+            if e.id in found or e.id in said:
+                continue
+            name = days.get(e.taken_at.date())
+            if name is None:
+                continue
+            key = HOLIDAYS.get(name, "public_holiday")
+            refused = rejected.get(e.id, set())
+            if refused and key in {self.get(n).key for n in refused if self.get(n)}:
+                continue
+            found[e.id] = Proposal(e, key, f"{name} {e.taken_at.year}", 0.4, BY_HOLIDAY)
+        self._proposed = (state, found)
+        return found
+
+    def confirm(self, proposed: Iterable[Proposal]) -> Change:
+        """« C'est bien cela »: each photo in the event proposed to it, what proposed
+        it kept on the link; a public holiday's event made under its category the
+        first time (« Fête nationale 2024 »). One operation."""
+        proposed = list(proposed)
+        if not proposed:
+            return Change("", None)
+        names = ", ".join(dict.fromkeys(p.name for p in proposed))
+        first = ""
+        with self.engine.operation(f"Événement : {names}", self.author) as op:
+            made: dict[tuple[str, str], str] = {}
+            for p in proposed:
+                event_id = p.subject
+                if p.by == BY_HOLIDAY:
+                    event_id = made.get((p.subject, p.name))
+                    if event_id is None:
+                        known = next((e for e in self.events() if e.name == p.name), None)
+                        event_id = known.id if known is not None else self.engine.create(
+                            "Subject", {"name": p.name}, parent=self._made(p.subject))
+                        made[(p.subject, p.name)] = event_id
+                if not self.engine.links(TAGGED, source=p.element.id, target=event_id):
+                    self.engine.link(TAGGED, p.element.id, event_id, {"by": p.by})
+                first = first or event_id
+        return Change(first, op)
+
+    def refuse(self, proposed: Iterable[Proposal]) -> Change:
+        """« Pas cet événement »: never proposed again (a public holiday: its category,
+        its node made if need be). One operation."""
+        proposed = list(proposed)
+        if not proposed:
+            return Change("", None)
+        with self.engine.operation("Pas cet événement", self.author) as op:
+            for p in proposed:
+                node = self._made(p.subject) if p.by == BY_HOLIDAY else p.subject
+                self.engine.link(REJECTED, p.element.id, node)
+        return Change("", op)
 
     # -- facts, one operation each -------------------------------------------------------
 
@@ -240,8 +378,14 @@ class EventsSource(BaseSource):
 
     def elements(self, library: Library) -> list:
         events = library.events
-        said = library.elements_of(events.tagged_below(self.event)) if self.event else self.unsaid(library)
-        return by_outings(self.memo, said, [], library.cameras.offsets(), {})
+        proposed = events.proposals(library)
+        if self.event:
+            here = events.below(self.event)
+            said = library.elements_of(events.tagged_below(self.event))
+            there = {e.id for e in said}
+            maybe = [p.element for p in proposed.values() if p.subject in here and p.element.id not in there]
+            return by_outings(self.memo, said, maybe, library.cameras.offsets(), {})
+        return by_outings(self.memo, self.unsaid(library), [], library.cameras.offsets(), proposed)
 
     def groups(self, members: list) -> list[Group]:
         return outing_groups(self.memo, members)

@@ -72,3 +72,53 @@ def test_removing_and_undoing(photos):
     assert ids[0] in events.tagged(holidays) and ids[0] in events.tagged(day)
     unsaid = EventsSource(None).unsaid(library)
     assert {e.id for e in unsaid} == {e.id for e in elements[3:] if e.kind.value in ("photo", "video")}
+
+
+def test_proposals_by_holiday_outing_and_period_then_said_or_refused(photos):
+    from photospaces.core.events import BY_HOLIDAY, BY_OUTING
+    library, elements = library_with(photos)
+    events = library.events
+    by_name = {e.name: e for e in elements}
+    first, second, third = by_name["IMG_0001.jpg"], by_name["IMG_0002.jpg"], by_name["IMG_0003.jpg"]
+    tree = by_name["Sapin.jpg"]
+
+    def proposed():
+        return {e.name: (p.name, p.by) for e in elements if (p := events.proposals(library).get(e.id))}
+    # Nothing said yet: the public holidays.
+    assert proposed() == {"IMG_0001.jpg": ("Fête nationale 2024", BY_HOLIDAY),
+                          "IMG_0002.jpg": ("Fête nationale 2024", BY_HOLIDAY),
+                          "Sapin.jpg": ("Noël 2023", BY_HOLIDAY)}
+    change = events.confirm([events.proposals(library)[tree.id]])  # The event made under « Fêtes › Noël ».
+    noel = events.get(change.id)
+    assert noel.name == "Noël 2023" and events.category_of(noel.id).name == "Noël"
+    assert library.engine.links("tagged", source=tree.id, target=noel.id)[0].attributes["by"] == BY_HOLIDAY
+    # An event said: its outing proposed first, then its period.
+    holidays = events.create([first.id, third.id], "Vacances", "holidays").id
+    assert proposed()["IMG_0002.jpg"] == ("Vacances", BY_OUTING)
+    events.refuse([events.proposals(library)[second.id]])
+    assert proposed()["IMG_0002.jpg"] == ("Fête nationale 2024", BY_HOLIDAY)  # Not Vacances again.
+    events.refuse([events.proposals(library)[second.id]])
+    assert "IMG_0002.jpg" not in proposed()
+    assert holidays in events.rejected()[second.id]
+
+
+def test_a_photo_in_the_period_of_an_event_is_proposed(photos):
+    from photospaces.core.events import BY_PERIOD
+    library, elements = library_with(photos)
+    events = library.events
+    by_name = {e.name: e for e in elements}
+    event = events.create([by_name["IMG_0001.jpg"].id], "Séjour", "holidays").id
+    with library.engine.operation("dire", "test"):
+        library.engine.update(event, {"start": "2024-07-14", "end": "2024-07-16"}, expected_rev=None)
+    p = events.proposals(library)[by_name["IMG_0003.jpg"].id]  # The day after, another outing.
+    assert (p.subject, p.by) == (event, BY_PERIOD)
+
+
+def test_a_long_event_proposes_nothing_by_its_period(photos):
+    library, elements = library_with(photos)
+    events = library.events
+    by_name = {e.name: e for e in elements}
+    event = events.create([by_name["IMG_0001.jpg"].id], "Une année", "holidays").id
+    with library.engine.operation("dire", "test"):
+        library.engine.update(event, {"start": "2024-01-01", "end": "2024-12-31"}, expected_rev=None)
+    assert by_name["IMG_0003.jpg"].id not in events.proposals(library)  # The day after: not by a year.

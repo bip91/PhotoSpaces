@@ -317,7 +317,8 @@ class PlaceStore(TagKind):
 def outing_title(outing) -> str:
     """« Dimanche 14 juillet 2024, 9 h 05 – 17 h 30 · NIKON Z 5 »."""
     start, end = outing.start, outing.end
-    hours = f"{start.hour} h {start:%M}" if start == end else f"{start.hour} h {start:%M} – {end.hour} h {end:%M}"
+    same = (start.hour, start.minute) == (end.hour, end.minute)  # Within a minute: one time.
+    hours = f"{start.hour} h {start:%M}" if same else f"{start.hour} h {start:%M} – {end.hour} h {end:%M}"
     if start.date() != end.date():
         hours = f"jusqu'au {end.day}, {end.hour} h {end:%M}"
     said = f"{day_title(start.date())}, {hours}"

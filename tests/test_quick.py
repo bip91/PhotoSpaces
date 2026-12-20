@@ -1434,7 +1434,9 @@ def test_events_new_known_removed_and_found_by_the_filter(page):
     for node in above:  # Its branches opened, as the person would.
         page.column.toggleOpen(f"event:{node.id}")
     page.column.choose(f"event:{event.id}")
-    assert page.view.source.event == event.id and len(page.grid.elements) == 4
+    maybe = page.view.source.memo["maybe"]
+    assert page.view.source.event == event.id
+    assert len([e for e in page.grid.elements if e.path not in maybe]) == 4  # Then « Peut-être » (its outing).
     page.selection.check_all([elements[0].path])
     page.actions.ensure()
     page.actions.item("event_remove").trigger()
@@ -1461,3 +1463,28 @@ def test_the_bar_offers_events_and_places_on_their_kind(page):
     page.set_tag_kind("places")
     assert page.shownKind == "places"
     assert [m["text"] for m in page.actions.placeMenu()][:2] == ["Nouveau lieu…", "Chercher le lieu en ligne…"]
+
+
+def test_an_event_proposes_its_outing_and_the_person_says_yes_or_no(page):
+    """In an event, its outing's other photos are « Peut-être »: « C'est bien cela » puts them
+    in it, « Pas cet événement » leaves them out for good."""
+    lib = page.library
+    trip = sorted((e for e in lib.elements() if e.path.parent.name == "Vacances"), key=lambda e: e.name)
+    event = lib.events.create([trip[0].id], "Vacances 2019").id  # Without a category.
+    page.set_tag_kind("events")
+    page.setTab("tags")
+    page.column.choose(f"event:{event}")
+    maybe = [e for e in page.grid.elements if e.path in page.view.source.memo["maybe"]]
+    assert [e.name for e in maybe] and trip[0] not in maybe
+    page.selection.check_all([maybe[0].path])
+    page.actions.ensure()
+    assert page.actions.item("event_proposed").enabled
+    page.actions.item("event_proposed").trigger()
+    assert maybe[0].id in lib.events.tagged(event)
+    page.selection.check_all([maybe[1].path])
+    page.actions.ensure()
+    page.actions.item("event_refuse").trigger()
+    assert maybe[1].id not in lib.events.proposals(lib)
+    assert maybe[1].path not in {e.path for e in page.grid.elements}
+    page.controller.undo_stack.undo()
+    assert lib.events.proposals(lib)[maybe[1].id].subject == event

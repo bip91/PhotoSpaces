@@ -219,7 +219,11 @@ class Actions(QObject):
         library = self.page.library
         proposed, located = library.places.proposals(library), library.places.located()
         has_proposal = any(e.id in proposed for e in checked)
-        return {"place_proposed": has_proposal, "place_said": has_proposal or any(e.id in located for e in checked)}
+        state = {"place_proposed": has_proposal, "place_said": has_proposal or any(e.id in located for e in checked)}
+        if self.page.tab == "tags" and self.page.tag_kind == "events":  # Worked out only where offered.
+            events = library.events.proposals(library)
+            state["event_proposed"] = any(e.id in events for e in checked)
+        return state
 
     def _events(self) -> tuple[tuple[str, str], ...]:
         """The person's events, the latest first (« Événement… » offers them)."""

@@ -55,6 +55,7 @@ class ActionContext:
     place_said: bool = False  # Some have a place, said or proposed (« Pas ici »).
     events: tuple[tuple[str, str], ...] = ()  # (id, « Anniversaire de Lucie »): the person's events, latest first.
     current_event: tuple[str, str] | None = None  # The event (or category) shown, if any.
+    event_proposed: bool = False  # Some photos in play have an event proposed (outing, dates, holiday).
     # The traits of the objects in play (traits.in_play); None: all of them.
     traits: frozenset[str] | None = None
 
@@ -137,6 +138,8 @@ class Host(Protocol):
     def locate_online(self, paths: Sequence[Path], text: str) -> None: ...  # A name sent, after a warning.
     def add_to_event(self, paths: Sequence[Path], event: str, new: bool = False) -> None: ...  # Or a new name.
     def remove_from_event(self, paths: Sequence[Path], event_id: str) -> None: ...
+    def confirm_events(self, paths: Sequence[Path]) -> None: ...  # « C'est bien cela ».
+    def refuse_events(self, paths: Sequence[Path]) -> None: ...  # « Pas cet événement ».
     def set_camera_clock(self, keys: Sequence, text: str) -> None: ...  # « +1 h ».
     def rename_camera(self, keys: Sequence, name: str) -> None: ...
     def show_camera_photos(self, keys: Sequence) -> None: ...
@@ -406,6 +409,15 @@ ACTIONS: list[ActionSpec] = [
                run=lambda h, t, a: h.remove_from_event(t.paths, a),
                word="Retirer", icon="album_remove",
                tip="Les photos cochées ne sont pas de cet événement : elles en sont retirées"),
+    ActionSpec("event_proposed", "C'est bien cela", "Ranger", ("oui", "confirmer", "evenement", "cela"),
+               available=lambda c: c.event_proposed, trait="Datable", remembered=False,
+               run=lambda h, t, a: h.confirm_events(t.paths),
+               word="C'est cela", icon="check", tip="Les photos cochées sont bien de l'événement proposé"),
+    ActionSpec("event_refuse", "Pas cet événement", "Ranger", ("non", "pas", "erreur", "evenement"),
+               available=lambda c: c.event_proposed, trait="Datable", remembered=False,
+               run=lambda h, t, a: h.refuse_events(t.paths),
+               word="Pas cela", icon="album_remove",
+               tip="Les photos cochées ne sont pas de l'événement proposé : il ne leur sera plus proposé"),
     # The cameras checked, « Autres données » (trait Clocked, core/records).
     ActionSpec("camera_owner", "Propriétaire…", "Ranger", ("proprietaire", "a qui", "appareil", "photographe"),
                values=_owners, trait="Clocked", remembered=False,
