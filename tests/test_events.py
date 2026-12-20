@@ -181,3 +181,25 @@ def test_a_born_said_before_events_is_still_read(photos):
     with library.engine.operation("avant", "test"):
         library.engine.update(lucie, {"born": "2010-03-02"}, expected_rev=None)
     assert library.events.born(lucie) == date(2010, 3, 2)
+
+
+def test_a_birthday_is_proposed_a_week_around_the_holidays_winning_on_their_day(photos):
+    from photospaces.core.people import Tag
+    library, elements = library_with(photos)
+    events = library.events
+    by_name = {e.name: e for e in elements}
+    library.people.name("Paul", [Tag(by_name["Sapin.jpg"].id)])
+    paul = library.people.find("Paul").id
+    events.set_born(paul, date(1980, 7, 18), "Paul")  # The photos of 14 and 15 July 2024: days before.
+
+    def proposed(name):
+        p = events.proposals(library).get(by_name[name].id)
+        return p and p.name
+    assert proposed("IMG_0003.jpg") == "Anniversaire de Paul 2024"  # Three days before.
+    assert proposed("IMG_0001.jpg") == "Fête nationale 2024"  # The holiday, on its day.
+    events.set_born(paul, date(1980, 12, 28), "Paul")
+    assert proposed("Sapin.jpg") == "Noël 2023"
+    events.set_born(paul, date(1980, 12, 25), "Paul")
+    assert proposed("Sapin.jpg") == "Anniversaire de Paul 2023"  # His very day.
+    events.set_born(paul, date(1981, 1, 1), "Paul")
+    assert proposed("Sapin.jpg") is None or proposed("Sapin.jpg") == "Noël 2023"
