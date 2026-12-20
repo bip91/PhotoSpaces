@@ -19,10 +19,7 @@ class Checks(QObject):
         page.viewChanged.connect(self.changed)
 
     def _checked(self) -> list:
-        if self.page.shows_faces:  # The faces' checks: those still found.
-            faces = getattr(self.library, "faces", None)
-            return faces.of_keys(self.library, self.page.selection) if faces is not None else []
-        return [p for p in self.page.selection if self.library.get(p) is not None]
+        return self.page.view.source.checked(self.library, self.page.selection)  # Those still there.
 
     @Property(int, notify=changed)
     def count(self) -> int:
@@ -33,9 +30,9 @@ class Checks(QObject):
         if self.page.trash_mode:
             return plural(self.library.trash_count(), "élément") + " dans la corbeille"
         n = self.count
-        if self.page.shows_faces:
-            return f"{plural(n, 'visage')} {'cochés' if n > 1 else 'coché'}"
-        return f"{plural(n, 'photo')} {'cochées' if n > 1 else 'cochée'}"
+        source = self.page.view.source
+        said = ("coché" + ("e" if source.feminine else "")) + ("s" if n > 1 else "")
+        return f"{plural(n, source.kind_words[0])} {said}"
 
     @Property(str, notify=changed)
     def outsideText(self) -> str:

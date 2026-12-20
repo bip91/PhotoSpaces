@@ -171,6 +171,34 @@ def faces(painter: QPainter, rect: QRectF, colour: QColor) -> None:
     painter.restore()
 
 
+def camera(painter: QPainter, rect: QRectF, colour: QColor) -> None:
+    """A camera: its body, its lens, its viewfinder."""
+    s = min(rect.width(), rect.height())
+    x, y = rect.center().x() - s / 2, rect.center().y() - s / 2
+    painter.save()
+    painter.setPen(_pen(colour, max(1.4, s / 11), round_join=True))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.drawRoundedRect(QRectF(x + s * 0.08, y + s * 0.3, s * 0.84, s * 0.56), s * 0.08, s * 0.08)
+    painter.drawLine(QPointF(x + s * 0.34, y + s * 0.3), QPointF(x + s * 0.42, y + s * 0.16))
+    painter.drawLine(QPointF(x + s * 0.42, y + s * 0.16), QPointF(x + s * 0.62, y + s * 0.16))
+    painter.drawLine(QPointF(x + s * 0.62, y + s * 0.16), QPointF(x + s * 0.68, y + s * 0.3))
+    painter.drawEllipse(QRectF(x + s * 0.34, y + s * 0.42, s * 0.32, s * 0.32))
+    painter.restore()
+
+
+def clock(painter: QPainter, rect: QRectF, colour: QColor) -> None:
+    """A clock: its face, two hands."""
+    s = min(rect.width(), rect.height())
+    c = rect.center()
+    painter.save()
+    painter.setPen(_pen(colour, max(1.4, s / 11)))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.drawEllipse(c, s * 0.4, s * 0.4)
+    painter.drawLine(c, QPointF(c.x(), c.y() - s * 0.26))
+    painter.drawLine(c, QPointF(c.x() + s * 0.18, c.y() + s * 0.06))
+    painter.restore()
+
+
 def rule(painter: QPainter, rect: QRectF, colour: QColor) -> None:
     """A funnel: the photos found by criteria."""
     s = min(rect.width(), rect.height())

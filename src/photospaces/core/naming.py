@@ -220,6 +220,10 @@ class FacesSource(BaseSource):
     container = "Subject"
     keeps_order = True  # Its own order: by group of faces alike.
     shows_faces = True
+    members = True
+    offers_people = True
+    kind_words = ("visage", "visages")
+    feminine = False
 
     @property
     def key(self) -> str:
@@ -240,6 +244,16 @@ class FacesSource(BaseSource):
 
     def as_rule(self, library: Library, query) -> None:
         return None  # Faces are not kept as a rule.
+
+    def found(self, members: list, matches) -> list:
+        return [m for m in members if matches(m.element)]  # A face is found by its photo.
+
+    def photos_of(self, members: list) -> list:
+        return list({id(m.element): m.element for m in members}.values())
+
+    def checked(self, library: Library, selection) -> list:
+        faces = getattr(library, "faces", None)
+        return faces.of_keys(library, selection) if faces is not None else []
 
     def elements(self, library: Library) -> list[FaceMember]:
         faces = getattr(library, "faces", None)

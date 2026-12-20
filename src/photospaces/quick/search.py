@@ -102,8 +102,7 @@ class Search(QObject):
             library = self.page.library
             collections = [CollectionCriterion(c.id, c.name, c.is_album) for c in library.collections]
             elements = self.page.grid.elements
-            if self.page.shows_faces:  # A face is found by its photo.
-                elements = list({id(m.element): m.element for m in elements}.values())
+            elements = self.page.view.source.photos_of(elements)  # A face, a camera: by its photos.
             people = [PersonCriterion(p.id, p.name) for p in library.people]
             things = [ThingCriterion(t.id, t.name) for t in library.things]
             self._suggester = Suggester(elements, collections,

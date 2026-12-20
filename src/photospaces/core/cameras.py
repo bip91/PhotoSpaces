@@ -71,27 +71,74 @@ class Cameras:
             return False, None
         return True, people.get(links[0].target)
 
-    def set_owner(self, model: str, person_id: str | None, people) -> Change:
-        """« C'est l'appareil de Lucie » (``person_id``), or of someone not
-        identified (None: the node « Personnes » itself). One operation."""
-        with self.engine.operation(f"Propriétaire de « {model} »", self.author) as op:
+    def set_owner(self, models, person_id: str | None, people, new_name: str = "") -> Change:
+        """« C'est l'appareil de Lucie » (``person_id``), of a new person
+        (``new_name``), or of someone not identified (neither: the node
+        « Personnes » itself). ``models``: one or several. One operation."""
+        models = [models] if isinstance(models, str) else list(models)
+        target = person_id
+        if not new_name.strip() and all(self.owner(m, people) == (True, people.get(target) if target else None)
+                                        for m in models):
+            return Change("", None)
+        with self.engine.operation("Propriétaire de " + ", ".join(f"« {m} »" for m in models), self.author) as op:
+            if new_name.strip():
+                target = people._new(new_name.strip())
+            target = target or people._root()
+            for model in models:
+                camera_id = self._made(model)
+                for link in self.engine.links(OWNED_BY, source=camera_id):
+                    self.engine.unlink(link.id)
+                self.engine.link(OWNED_BY, camera_id, target)
+        return Change(target, op)
+
+    def rename(self, model: str, name: str) -> Change:
+        """« L'appareil de Papa »: as the person calls it (its photos still name its model)."""
+        name = name.strip() or model
+        found = self.get(model)
+        if found is not None and found.name == name or found is None and name == model:
+            return Change(found.id if found else "", None)
+        with self.engine.operation(f"Renommer « {model} »", self.author) as op:
             camera_id = self._made(model)
-            target = person_id or people._root()
-            known = self.engine.links(OWNED_BY, source=camera_id)
-            if [l.target for l in known] == [target]:
-                return Change(camera_id, None)
-            for link in known:
-                self.engine.unlink(link.id)
-            self.engine.link(OWNED_BY, camera_id, target)
+            self.engine.update(camera_id, {"name": name}, expected_rev=None)
         return Change(camera_id, op)
 
-    def set_offset(self, model: str, seconds: int) -> Change:
-        """« Son horloge avance d'une heure »: the camera's clock corrected
-        (made in the universe the first time). One operation."""
-        found = self.get(model)
-        if found is not None and found.offset == seconds:
-            return Change(found.id, None)
-        with self.engine.operation(f"Corriger l'horloge de « {model} »", self.author) as op:
-            camera_id = self._made(model)
-            self.engine.update(camera_id, {"offset": seconds or None}, expected_rev=None)
-        return Change(camera_id, op)
+    def set_offset(self, models, seconds: int) -> Change:
+        """« Son horloge avance d'une heure »: the clocks of one or several
+        cameras corrected (made in the universe the first time). One operation."""
+        models = [models] if isinstance(models, str) else list(models)
+        if all((self.get(m).offset if self.get(m) else 0) == seconds for m in models):
+            return Change("", None)
+        with self.engine.operation("Corriger l'horloge de " + ", ".join(f"« {m} »" for m in models),
+                                   self.author) as op:
+            for model in models:
+                self.engine.update(self._made(model), {"offset": seconds or None}, expected_rev=None)
+        return Change("", op)
+
+
+def say_offset(seconds: int) -> str:
+    """« +1 h », « −30 min », « +1 h 30 »; « à l'heure » for none."""
+    if not seconds:
+        return "à l'heure"
+    sign, rest = ("+" if seconds > 0 else "−"), abs(seconds) // 60
+    hours, minutes = divmod(rest, 60)
+    if hours and minutes:
+        return f"{sign}{hours} h {minutes:02}"
+    return f"{sign}{hours} h" if hours else f"{sign}{minutes} min"
+
+
+def read_offset(text: str) -> int | None:
+    """What the person typed as a correction, in seconds: « +1 », « -1 h »,
+    « −30 min », « +1 h 30 », « 1:30 »; None if it says nothing readable."""
+    import re
+    t = text.strip().replace("−", "-").replace(",", ".").lower()
+    if not t:
+        return None
+    sign = -1 if t.startswith("-") else 1
+    t = t.lstrip("+-").strip()
+    if m := re.fullmatch(r"(\d+):(\d{1,2})", t):
+        return sign * (int(m[1]) * 3600 + int(m[2]) * 60)
+    if m := re.fullmatch(r"(\d+(?:\.\d+)?)\s*(min|mn|m)", t):
+        return sign * round(float(m[1]) * 60)
+    if m := re.fullmatch(r"(\d+(?:\.\d+)?)\s*(?:h|heures?)?(?:\s*(\d{1,2})\s*(?:min|mn)?)?", t):
+        return sign * (round(float(m[1]) * 3600) + int(m[2] or 0) * 60)
+    return None

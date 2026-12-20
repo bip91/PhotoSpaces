@@ -297,6 +297,7 @@ class GridModel(QAbstractListModel):
                 "ext": e.extension.lstrip(".").upper() or "?",
                 "checked": e.key in self.selection(), "checkable": self.checks,
                 "stars": self.stars(e.path) if photo else 0,
+                "caption": getattr(e, "caption", ""),  # A card's (a camera): what it says under its name.
                 "current": i == self.current}
 
     # -- the current photo ------------------------------------------------------

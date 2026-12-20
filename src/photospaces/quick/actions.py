@@ -138,10 +138,7 @@ class Actions(QObject):
 
     def suggester(self) -> ActionSuggester:
         page, library = self.page, self.page.library
-        if page.shows_faces:  # The faces checked (the tab « Étiquettes »).
-            checked = library.faces.of_keys(library, page.selection) if hasattr(library, "faces") else []
-        else:
-            checked = [e for e in map(library.get, page.selection) if e is not None]
+        checked = page.view.source.checked(library, page.selection)  # Photos, faces, cameras.
         if page.trash_mode:  # The checks do not reach into the trash.
             checked = []
         return self._suggester(checked or page.grid.elements, len(checked), not page.trash_mode)
@@ -164,7 +161,7 @@ class Actions(QObject):
             can_undo=page.controller.undo_stack.canUndo(),
             trash_count=library.trash_count(),
             faces=page.controller.offered("faces"),
-            people=self._people() if page.shows_faces else (),
+            people=self._people() if page.view.source.offers_people else (),
             current_person=(person.id, person.name) if person is not None and page.shows_faces else None,
             things=self._things(),
             current_thing=self._current_thing(),
@@ -263,9 +260,8 @@ class Actions(QObject):
     def _checked_paths(self) -> list:
         """What the checks hold, for an action: photos' paths, or faces' keys."""
         page, library = self.page, self.page.library
-        if page.shows_faces:
-            return [m.key for m in library.faces.of_keys(library, page.selection)] \
-                if hasattr(library, "faces") else []
+        if page.view.source.members:  # Faces, cameras: their keys.
+            return [m.key for m in page.view.source.checked(library, page.selection)]
         if page.tab == "tags":  # The tab's own checks, in the order shown.
             return [e.path for e in page.grid.elements if e.path in page.selection]
         return [e.path for e in View(CheckedSource()).elements(library)]

@@ -125,6 +125,10 @@ class Host(Protocol):
     def not_person(self, keys: Sequence, person_id: str) -> None: ...  # « Pas Lucie ».
     def unidentify(self, keys: Sequence) -> None: ...  # « Non identifié ».
     def show_face_photo(self, key) -> None: ...  # The photo of a face, seen large.
+    def set_camera_owner(self, keys: Sequence, person: str, new: bool = False) -> None: ...  # « »: not identified.
+    def set_camera_clock(self, keys: Sequence, text: str) -> None: ...  # « +1 h ».
+    def rename_camera(self, keys: Sequence, name: str) -> None: ...
+    def show_camera_photos(self, keys: Sequence) -> None: ...
     def confirm_thing(self, paths: Sequence[Path], key: str) -> None: ...  # « C'est : Bateau ».
     def refuse_thing(self, paths: Sequence[Path], key: str) -> None: ...  # « Pas : Bateau ».
     def choose_folder(self) -> None: ...
@@ -205,6 +209,10 @@ def _person_shown(word: str):
     def values(c: ActionContext) -> list[tuple[str, str]]:
         return [(c.current_person[0], word.format(c.current_person[1]))] if c.current_person else []
     return values
+
+
+def _owners(c: ActionContext) -> list[tuple[str, str]]:
+    return [(person_id, f"De {name}") for person_id, name in c.people] + [("", "Non identifié")]
 
 
 def _things_to_say(c: ActionContext) -> list[tuple[str, str]]:
@@ -330,6 +338,31 @@ ACTIONS: list[ActionSpec] = [
                run=lambda h, t, a: h.unidentify(t.paths),
                word="Non identifié", icon="faces",
                tip="Personne à nommer : ces visages vont dans « Non identifiés », on pourra les nommer plus tard"),
+    # The cameras checked, « Autres données » (trait Clocked, core/records).
+    ActionSpec("camera_owner", "Propriétaire…", "Ranger", ("proprietaire", "a qui", "appareil", "photographe"),
+               values=_owners, trait="Clocked", remembered=False,
+               run=lambda h, t, a: h.set_camera_owner(t.paths, a),
+               word="À qui", icon="person", tip="Dire à qui sont les appareils cochés"),
+    ActionSpec("camera_owner_new", "Propriétaire : nouvelle personne…", "Ranger",
+               ("proprietaire", "nouvelle", "personne", "appareil"),
+               free=lambda name: f"Propriétaire : « {name} »", trait="Clocked", remembered=False,
+               run=lambda h, t, a: h.set_camera_owner(t.paths, a, new=True),
+               asks=AskName("Propriétaire", lambda t: "Nom de la personne :", "Choisir")),
+    ActionSpec("camera_clock", "Corriger l'horloge…", "Ranger", ("horloge", "heure", "decalage", "fuseau", "date"),
+               free=lambda text: f"Horloge : {text}", trait="Clocked", remembered=False,
+               run=lambda h, t, a: h.set_camera_clock(t.paths, a),
+               asks=AskName("Corriger l'horloge",
+                            lambda t: "De combien l'horloge avance-t-elle (+) ou retarde-t-elle (−) ?\n"
+                                      "Par exemple « +1 h », « −30 min » ; « 0 » : à l'heure.", "Corriger"),
+               word="Horloge", icon="clock", tip="Corriger l'heure des photos prises par les appareils cochés"),
+    ActionSpec("camera_rename", "Renommer l'appareil…", "Ranger", ("renommer", "nom", "appareil"),
+               free=lambda name: f"Renommer : « {name} »", trait="Clocked", remembered=False,
+               run=lambda h, t, a: h.rename_camera(t.paths, a),
+               asks=AskName("Renommer l'appareil", lambda t: "Nom de l'appareil :", "Renommer")),
+    ActionSpec("camera_photos", "Voir ses photos", "Voir", ("photos", "voir", "appareil"), trait="Clocked",
+               menus=("line", "photo"), remembered=False,
+               run=lambda h, t, a: h.show_camera_photos(t.paths),
+               word="Ses photos", icon="album", tip="Les photos prises par les appareils cochés, sur l'onglet Photos"),
     # The photos checked, on the page « Étiquettes », kind « Objets » (core/things).
     ActionSpec("confirm_thing", "C'est bien cela", "Nommer", ("oui", "confirmer", "c'est", "objet"),
                values=_things_to_say, available=lambda c: bool(c.things), remembered=False,

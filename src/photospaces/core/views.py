@@ -55,6 +55,10 @@ class BaseSource:
     person_id: str | None = None  # The person whose photos it shows, if any.
     keeps_order = False  # Its members come in their own order (by group), not by date.
     shows_faces = False  # Its members are faces (core/naming), not photos.
+    members = False  # Its members are not photos (faces, cameras): checked and found their own way.
+    offers_people = False  # Its verbs choose among the people (faces: « Nommer »).
+    kind_words = ("photo", "photos")  # What its members are called.
+    feminine = True  # « cochées » or « cochés ».
     container = "Everything"  # The type of the container it shows (engine/photos.py).
 
     def shows(self, library: Library) -> str:
@@ -81,6 +85,18 @@ class BaseSource:
         """« Enregistrer » with ``query``: the rule's base (« all », « recent »,
         « checked ») and its criteria; None when it cannot be a rule."""
         return "all", query
+
+    def found(self, members: list, matches) -> list:
+        """Its members a search finds (``matches``: a test of a photo)."""
+        return [e for e in members if matches(e)]
+
+    def photos_of(self, members: list) -> list:
+        """The photos behind its members (what the suggestions count among)."""
+        return members
+
+    def checked(self, library: Library, selection) -> list:
+        """Its members checked, those still there."""
+        return [e for e in map(library.get, selection) if e is not None]
 
 
 @dataclass(frozen=True)
@@ -317,10 +333,7 @@ class View:
         members = self.source.elements(library) if given is None else given
         if self.query:
             matches = self.query.expression.bound(LibraryResolver(library)).test()
-            if self.source.shows_faces:  # A face is found by its photo.
-                found = [m for m in members if matches(m.element)]
-            else:
-                found = [e for e in members if matches(e)]
+            found = self.source.found(members, matches)
         else:
             found = list(members)
         if self.source.keeps_order:

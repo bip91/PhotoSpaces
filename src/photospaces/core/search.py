@@ -553,6 +553,33 @@ class LabelCriterion(Condition):
 
 
 @dataclass(frozen=True, slots=True)
+class ChoiceCriterion(Condition):
+    """One value among a few, exactly (« Appareil : NIKON Z 5 »):
+    ``attribute`` is required, ``title`` names it."""
+
+    value: str
+    attribute: str = ""
+    title: str = field(default="", compare=False)
+    data = "choice"
+    saved_as = "choice"
+
+    def saved(self) -> dict:
+        return self._with_attribute({"choice": self.value})
+
+    @classmethod
+    def restored(cls, data: dict) -> ChoiceCriterion:
+        return cls(data["choice"], **_on(data))
+
+    def accepting(self) -> Callable[[object], bool]:
+        wanted = self.value
+        return lambda value: value == wanted
+
+    @property
+    def label(self) -> str:
+        return f"{self.title or 'Valeur'} : {self.value}"
+
+
+@dataclass(frozen=True, slots=True)
 class Not(Expression):
     """« Sauf … »: leaves out what its part matches."""
 

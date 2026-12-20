@@ -185,6 +185,41 @@ class PageHost:
         self.page.selection.uncheck(paths)
         self.controller.selection_changed.emit()
 
+    # -- cameras (core/records): their keys are CameraKey(model) --------------------------
+
+    def set_camera_owner(self, keys: Sequence, person: str, new: bool = False) -> None:
+        """Whose these cameras are: a person's identity, a new name (``new``), or « » (not identified)."""
+        models = [k.model for k in keys]
+        if models:
+            self.controller.set_camera_owner(models, None if new else (person or None),
+                                             person if new else "")
+
+    def set_camera_clock(self, keys: Sequence, text: str) -> None:
+        from photospaces.core.cameras import read_offset
+        seconds = read_offset(text)
+        if seconds is None:
+            self.page.questions.tell("Corriger l'horloge", f"« {text} » ne dit pas un décalage.",
+                                     "Écrivez par exemple « +1 h », « −30 min » ou « 0 » (à l'heure).")
+            return
+        self.controller.set_camera_clock([k.model for k in keys], seconds)
+
+    def rename_camera(self, keys: Sequence, name: str) -> None:
+        if keys:
+            self.controller.rename_camera(keys[0].model, name)
+
+    def show_camera_photos(self, keys: Sequence) -> None:
+        """« Voir ses photos »: the tab « Photos », found by « Appareil : … »."""
+        from photospaces.core.search import ChoiceCriterion, Query
+        from photospaces.core.views import AllSource, View
+        if not keys:
+            return
+        self.page.setTab("photos")
+        query = Query()
+        for key in keys:
+            query = query.add(ChoiceCriterion(key.model, "Captured.camera", "Appareil"))
+        self.page.query = query
+        self.page.set_view(View(AllSource()))
+
     def show_face_photo(self, key) -> None:
         self.page.open_large(key.path)
 

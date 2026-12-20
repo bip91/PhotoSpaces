@@ -274,7 +274,7 @@ def test_a_query_follows_its_collections_renamed_or_deleted(lib):
 def test_every_kind_of_criterion_is_saved_and_read_back():
     from datetime import date
     from photospaces.core.search import (
-        SAVED, All, Any, CollectionCriterion, Expression, DateCriterion, ExtensionCriterion, FolderCriterion,
+        SAVED, All, Any, ChoiceCriterion, CollectionCriterion, Expression, DateCriterion, ExtensionCriterion, FolderCriterion,
         Kind, KindCriterion, LabelCriterion, NameCriterion, Not, PersonCriterion, RatingCriterion, ThingCriterion,
         criterion_from_dict, criterion_to_dict,
     )
@@ -282,7 +282,7 @@ def test_every_kind_of_criterion_is_saved_and_read_back():
                 FolderCriterion(Path("/p/Noël")), KindCriterion(Kind.VIDEO), ExtensionCriterion(".heic"),
                 CollectionCriterion("c1", "Mamie", False), RatingCriterion(2), PersonCriterion("p1", "Mamie"), ThingCriterion("t1", "Bateau"),
                 Not(RatingCriterion(1)), LabelCriterion("voiture", "Detected.objects", "Contient"),
-                NameCriterion("gaie", "Moody.mood", "Humeur"),
+                NameCriterion("gaie", "Moody.mood", "Humeur"), ChoiceCriterion("NIKON Z 5", "Captured.camera", "Appareil"),
                 All((Any((KindCriterion(Kind.PHOTO), ExtensionCriterion(".mp4"))), Not(NameCriterion("x")))),
                 Any((All((RatingCriterion(3), NameCriterion("a"))), NameCriterion("b")))]
     assert {type(c).saved_as for c in examples} == set(SAVED)  # Each kind has its example here.

@@ -56,6 +56,9 @@ def photo_schema() -> Schema:
         # it is found by, whatever the person calls it); ``offset``: seconds to add to
         # its clock, the person's correction. Not the device the application runs on (A11).
         Trait("Clocked", (Field("model", indexed=True), Field("offset", "int"))),
+        # What took the photo: its camera, read from the header (core/cameras), not stored.
+        Trait("Captured", (Field("camera", data="choice", label="Appareil",
+                                 words=("appareil", "appareils", "camera", "boitier"), stored=False),)),
         Trait("Place", (Field("latitude", "real"), Field("longitude", "real")),
               verbs=("Voir sur la carte",)),
         Trait("Located", verbs=("Voir sur la carte",)),
@@ -96,7 +99,7 @@ def photo_schema() -> Schema:
               verbs=("Diaporama", "Livre")),
         # Types.
         ObjectType("Element", None, ("Previewable", "Trashable", "Member", "Checkable")),
-        ObjectType("Media", "Element", ("Datable", "Rateable", "Locatable")),
+        ObjectType("Media", "Element", ("Datable", "Rateable", "Locatable", "Captured")),
         ObjectType("Photo", "Media", ("Editable",)),
         ObjectType("Video", "Media"),
         ObjectType("Document", "Element"),

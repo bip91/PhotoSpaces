@@ -108,6 +108,7 @@ class Controller(QObject):
     layouts_changed = Signal()  # The person's page templates.
     people_changed = Signal()  # Who is on the photos (core/people).
     things_changed = Signal()  # What they show (core/things).
+    records_changed = Signal()  # The other data: cameras (core/records).
     edits_changed = Signal()
     # Any wait: text ("" when nothing is going on), done, total (0: unknown).
     progress = Signal(str, int, int)
@@ -275,6 +276,25 @@ class Controller(QObject):
         """« Pas : Bateau »: never proposed on these photos again."""
         change = self.library.things.refuse(key, name, self.library.ids_of(paths))
         self._things_change(change, f"Pas : {name}")
+
+    def _records_change(self, change: Change, text: str) -> None:
+        if change.operation is None:
+            return
+        self.undo_stack.push(EngineCommand(self, change.operation, text, self.records_changed))
+        self.records_changed.emit()
+
+    def set_camera_owner(self, models, person_id: str | None, new_name: str = "") -> None:
+        """Whose these cameras are (None, no new name: not identified)."""
+        change = self.library.cameras.set_owner(models, person_id, self.library.people, new_name)
+        self._records_change(change, "Propriétaire de l'appareil")
+        if new_name.strip() and change.operation is not None:
+            self.people_changed.emit()
+
+    def set_camera_clock(self, models, seconds: int) -> None:
+        self._records_change(self.library.cameras.set_offset(models, seconds), "Corriger l'horloge")
+
+    def rename_camera(self, model: str, name: str) -> None:
+        self._records_change(self.library.cameras.rename(model, name), f"Renommer « {model} »")
 
     def _things_change(self, change: Change, text: str) -> None:
         if change.operation is None:

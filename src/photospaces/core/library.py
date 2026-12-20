@@ -19,6 +19,7 @@ from .traits import kind_traits
 from .layouts import LayoutStore
 from .tags import Tags
 from .cameras import Cameras
+from .records import Records
 from .things import ThingStore
 from .people import PeopleStore
 from .collections import CollectionKind, CollectionStore, read_poc_collections
@@ -135,6 +136,7 @@ class Library:
         # its root go under it, once.
         self.tags = Tags(self.engine, [self.people, self.things], self.author)
         self.cameras = Cameras(self.engine, self.author)  # Their clocks, as corrected (core/cameras).
+        self.records = Records()  # « Autres données »: the small objects (core/records).
         self.tags.tidy()
         # Edit recipes, in the universe (step 4); the originals are never modified.
         self.edits = EditStore(self)
