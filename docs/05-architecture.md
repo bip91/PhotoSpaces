@@ -26,7 +26,7 @@ Le modèle reprend les concepts d'openspaces (`~/src/openspaces`, `docs/spec.md`
 | A13 | Un affichage (grille, bande, liste…) est porté par la vue et demande ; l'aperçu est fourni par l'élément (trait `Previewable`, un décodeur par type) et ne donne que le contenu, jamais la mise en page. Voir « Affichages et aperçus » (à valider) | 19/12/2026 |
 | A14 | Un seul langage de critères sur les attributs : une expression (conditions, ET, OU, Sauf, parenthèses) sur des attributs déclarés par les traits, chacun géré selon son type de données. Il sert la barre de recherche, les règles, le regroupement de la grille, et demain la perméabilité et les calques. Voir « Critères : un langage sur les attributs » (à valider) | 19/12/2026 |
 | A15 | Vue en grand, diaporama, album mis en page, livre et sorties sont un même mécanisme en trois objets : une **suite** (une vue ou les cochées, son ordre et ses groupes), un **gabarit** (une page à cadres : aperçus, textes par attribut, titres de groupe) et une **présentation**, générique, dont dérivent Parcours (vue en grand), Défilement (diaporama) et Composition (impression, livre, PDF, Web) ; un diaporama ou un livre gardé est un objet de l'univers. Les verbes d'une page viennent des traits de ses éléments ; une sortie passe par le calque de sortie. Voir « Visualiseurs et gabarits » (à valider) | 19/12/2026 |
-| A16 | La reconnaissance s'arrête aux **personnes** : on ne descend pas dans la compréhension de la photo (pas d'objets reconnus, pas de hiérarchie de parties). Le but est le lien entre une personne et toutes ses photos, **recalculable**. Les membres de vue restent les photos ; un visage n'est que la zone portée par le lien photo → personne. Les liens posés par la personne sont des faits ; ceux que la reconnaissance propose se recalculent (cache jetable) et deviennent des faits quand on les confirme. Tout se fait sur la page principale. Voir « Personnes et reconnaissance » (à valider) | 20/12/2026 |
+| A16 | La reconnaissance **propose des liens d'une photo vers un sujet**, et rien de plus : une personne (« Lucie », par la ressemblance des visages), une étiquette (« bateau », « voiture », par un classement de la photo entière). On ne descend pas dans la compréhension de la photo : pas d'objet « partie », pas de hiérarchie de détections ; un visage n'est que la zone portée par le lien. Les membres de vue restent les photos. Chaque reconnaisseur est un calcul d'un registre (comme les décodeurs), qui propose vers les sujets sous un nœud ; ses propositions se **recalculent** (cache jetable) et deviennent des faits quand on les confirme. Tout se fait sur la page principale. Voir « Sujets et reconnaissance » (à valider) | 20/12/2026 |
 | A8 | Les tags porteurs de rôles sont des objets : un nœud joue le rôle de classe pour ce qui est en dessous (prototypes), une feuille comme « Mamie » est une instance persistée | 17/12/2026 |
 
 ## Glossaire
@@ -252,21 +252,31 @@ Un tag classe. S'il est placé sous un nœud porteur de rôle, il apporte aussi 
 - **Poser un rôle sur un nœud enrichit tout ce qui est en dessous**, sans toucher aux photos ni migrer de données.
 - **Une seule Mamie par univers**, vue de tous les espaces ; la perméabilité décide quels attributs passent.
 
-## Personnes et reconnaissance (A16, à valider)
+## Sujets et reconnaissance (A16, à valider)
 
-Constat (20/12/2026) : la reconnaissance des visages a d'abord eu son écran à elle (une carte sombre, des groupes, un champ de nom), avec ses propres gestes (un clic met de côté) et ses propres structures (`FoundFace`, `FaceGroup`), hors du modèle des vues. Une première idée en faisait une hiérarchie générale (partie d'un élément, détection, visage, objet reconnu) : c'est aller trop loin dans la compréhension de la photo. On s'arrête aux personnes ; ce qui compte est le **lien entre une personne et l'ensemble de ses photos**, et de pouvoir le **recalculer**.
+Constat (20/12/2026) : la reconnaissance des visages a d'abord eu son écran à elle (une carte sombre, des groupes, un champ de nom), avec ses propres gestes (un clic met de côté) et ses propres structures (`FoundFace`, `FaceGroup`), hors du modèle des vues. Demain viendra la reconnaissance d'objets, pour des étiquettes (« bateau », « voiture ») : sans modèle commun, un troisième écran. Une première idée en faisait une hiérarchie de parties de la photo (zone, détection, visage, objet) : c'est aller trop loin dans la compréhension de la photo. Ce qui compte est le **lien entre un sujet et l'ensemble de ses photos**, et de pouvoir le **recalculer**.
 
-**Le modèle ne gagne aucun type.**
+**Le modèle ne gagne aucun type d'objet.** Il y a deux hiérarchies, et elles existent déjà ou presque :
 
-- Une **personne** est un sujet sous « Personnes » (déjà en place). Une **photo** est un élément (inchangé).
-- Le **lien** photo → personne (`tagged`) porte ce qui appartient au couple : la zone du visage (`region`) et qui l'a posé. Un lien posé ou confirmé par la personne est un **fait** de l'univers. « Personne à nommer ici » est le lien `unidentified` (déjà en place).
-- La **reconnaissance** est un calcul, refait à volonté (meilleur modèle, nouvelles photos, nouveaux noms) : elle trouve les visages, les regroupe par ressemblance et **propose** des liens : « peut-être Lucie » sur toutes les photos dont un visage ressemble à ceux que la personne a nommés Lucie. Les propositions vivent dans le cache jetable (`faces.sqlite`), jamais dans l'univers ; confirmer une proposition en fait un lien ; refuser (« Ce n'est pas Lucie ») est aussi un fait, pour qu'elle ne revienne pas.
-- Un visage n'est pas un objet : c'est la zone que porte le lien. Il se montre recadré (`preview(élément, côté, partie)`, A13), sans devenir un membre de vue.
+```
+Arbre des sujets (dans l'univers ; un rôle sur un nœud donne un comportement)
+├── Personnes        rôle Personne : Lucie, Paul…        lien photo → personne, avec la zone du visage
+├── Lieux            rôle Lieu
+└── Étiquettes       bateau, voiture, plage…             lien photo → étiquette, sur la photo entière
+
+Reconnaisseurs (dans le code, un registre comme DECODERS ; des calculs, jamais dans l'univers)
+├── Visages          YuNet + SFace : trouve les visages, propose vers les Personnes par ressemblance
+└── Objets           (plus tard) un classeur d'images : propose vers des Étiquettes par classe
+```
+
+- Un **fait** est un lien de la photo vers un sujet (`tagged`), posé ou confirmé par la personne. Il porte ce qui appartient au couple : pour un visage, sa zone (`region`, MWG Regions dans le XMP) ; pour une étiquette, rien. « Ce n'est pas Lucie », « Non identifié » sont aussi des faits, pour que la proposition ne revienne pas.
+- Une **proposition** est un lien que la reconnaissance calcule : « peut-être Lucie », « peut-être bateau ». Elle vit dans le cache jetable, se recalcule à volonté (meilleur modèle, nouvelles photos, nouveaux noms) et devient un fait quand on la confirme. Un reconnaisseur déclare vers quel nœud il propose, ce qu'il lit de la photo et comment il compare ; un nouveau reconnaisseur s'ajoute au registre, sans écran neuf.
+- Un visage n'est pas un objet : c'est la zone qu'un lien porte. Il se montre recadré (`preview(élément, côté, partie)`, A13), sans devenir un membre de vue.
 
 **Tout se fait sur la page principale, en photos.** Les membres de vue restent les photos ; la sélection reste celle des photos ; les gestes sont ceux de la grille.
 
-- Une **personne** (« Lucie », dans la colonne) montre ses photos ; un regroupement sépare « Lucie » (les liens confirmés) et « Peut-être Lucie » (les propositions), chacun avec « Tout cocher » ; les verbes des photos cochées : « C'est Lucie », « Ce n'est pas Lucie ».
-- **Visages à nommer** (colonne, section « Personnes ») montre les photos qui portent un visage sans lien, regroupées par ressemblance (« 38 photos du même visage ») ; la vignette met le visage en avant ; « Nommer… » sur les photos cochées se complète comme « Que faire ? » (les personnes déjà nommées, filtrées par la saisie) ; « Non identifié » écarte. Une photo à deux visages inconnus apparaît dans deux groupes : c'est le cas du regroupement sur un attribut à plusieurs valeurs (question ouverte plus bas), à régler pour cette vue.
+- Un **sujet** (« Lucie », « Bateau », dans la colonne) montre ses photos ; un regroupement sépare les liens confirmés et les propositions (« Peut-être Lucie »), chacun avec « Tout cocher » ; les verbes des photos cochées : « C'est Lucie », « Ce n'est pas Lucie ». Le même mécanisme sert aux étiquettes.
+- **À nommer** (colonne) montre les photos qui portent un visage sans lien, regroupées par ressemblance ; la vignette met le visage en avant ; « Nommer… » se complète comme « Que faire ? » ; « Non identifié » écarte. Une photo à deux visages inconnus apparaît dans deux groupes : c'est le regroupement sur un attribut à plusieurs valeurs (question ouverte plus bas), à régler pour cette vue.
 - Le **fond sombre** reste aux présentations (vue en grand, planche contact, diaporama, livre : on regarde) ; le travail se fait sur la page principale. La carte « Visages à nommer » de décembre 2026 est provisoire.
 
 ## Variantes et versions
