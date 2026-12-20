@@ -119,6 +119,13 @@ def _shown(library: Library, condition: Condition) -> frozenset[Path]:
     return frozenset(e.path for e in library.elements_of(library.things.tagged_below(condition.thing_id)))
 
 
+def _tagged(library: Library, condition: Condition) -> frozenset[Path]:
+    """A kind of tag's subject and those under it (core/search.TagCriterion)."""
+    kind = library.tags.get(condition.kind)
+    found = kind.tagged_below(condition.subject_id) if kind is not None else []
+    return frozenset(e.path for e in library.elements_of(found))
+
+
 ORIGINS: dict[str, Origin] = {
     "Datable.taken_at": Projection(attrgetter("day")),
     "Stored.folder": Projection(attrgetter("path")),
@@ -129,6 +136,7 @@ ORIGINS: dict[str, Origin] = {
     "Member.collections": Fact(_in_collection),
     "Depicts.people": Fact(_depicted),
     "Shows.things": Fact(_shown),
+    "Located.places": Fact(_tagged),
 }
 
 

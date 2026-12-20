@@ -11,7 +11,7 @@ from photospaces.core import (
 )
 from photospaces.core import traits
 from photospaces.core.attributes import parse_term
-from photospaces.core.search import PersonCriterion, ThingCriterion
+from photospaces.core.search import PersonCriterion, TagCriterion, ThingCriterion
 from photospaces.core.suggest import Suggester
 from photospaces.core.views import LibraryResolver
 from photospaces.ui import style
@@ -105,9 +105,10 @@ class Search(QObject):
             elements = self.page.view.source.photos_of(elements)  # A face, a camera: by its photos.
             people = [PersonCriterion(p.id, p.name) for p in library.people]
             things = [ThingCriterion(t.id, t.name) for t in library.things]
+            tags = {"Located.places": [TagCriterion(p.id, library.places.title(p.id)) for p in library.places]}
             self._suggester = Suggester(elements, collections,
                                         traits.element_traits(library, elements),
-                                        LibraryResolver(library), library.engine.schema, people, things)
+                                        LibraryResolver(library), library.engine.schema, people, things, tags)
         return self._suggester
 
     def add(self, criterion) -> None:

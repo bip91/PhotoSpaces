@@ -165,6 +165,7 @@ class Actions(QObject):
             current_person=(person.id, person.name) if person is not None and page.shows_faces else None,
             things=self._things(),
             current_thing=self._current_thing(),
+            places=self._places(),
             traits=traits.in_play(library, in_play, page.view.source),
         )
         return ActionSuggester(context, self.history)
@@ -186,6 +187,15 @@ class Actions(QObject):
         counted = library.faces.counts(library) if hasattr(library, "faces") else {}
         people = sorted(library.people, key=lambda p: (-counted.get(p.id, 0), p.name.casefold()))
         return tuple((p.id, p.name) for p in people)
+
+    def _places(self) -> tuple[tuple[str, str], ...]:
+        """The places known, most photos first (« Localiser » offers them)."""
+        places = self.page.library.places
+        counted: dict[str, int] = {}
+        for place in places.located().values():
+            counted[place] = counted.get(place, 0) + 1
+        known = sorted(places, key=lambda p: (-counted.get(p.id, 0), p.name.casefold()))
+        return tuple((p.id, places.title(p.id)) for p in known)
 
     def _things(self) -> tuple[tuple[str, str], ...]:
         """Every category, those near what is shown first (``_near_things``)."""

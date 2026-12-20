@@ -19,6 +19,7 @@ from .traits import kind_traits
 from .layouts import LayoutStore
 from .tags import Tags
 from .cameras import Cameras
+from .places import PlaceStore
 from .records import Records
 from .things import ThingStore
 from .people import PeopleStore
@@ -134,7 +135,8 @@ class Library:
         self.things = ThingStore(self.engine, self.author)  # What they show (core/things).
         # The tree of tags, its kinds composed (core/tags); the nodes made before
         # its root go under it, once.
-        self.tags = Tags(self.engine, [self.people, self.things], self.author)
+        self.places = PlaceStore(self.engine, self.author)  # Where they were taken (core/places).
+        self.tags = Tags(self.engine, [self.people, self.things, self.places], self.author)
         self.cameras = Cameras(self.engine, self.author)  # Their clocks, as corrected (core/cameras).
         self.records = Records()  # « Autres données »: the small objects (core/records).
         self.tags.tidy()

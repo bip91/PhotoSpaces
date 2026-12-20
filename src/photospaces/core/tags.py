@@ -46,6 +46,7 @@ class TagKind:
     root_name = ""
     opens_by_click = False  # Its column a tree that a click opens (docs/05, A16).
     vocabulary = None  # The reference it consults (core/vocabulary.Vocabulary), if any.
+    ready_alone = False  # Offered in the tab without a recogniser proposing to it (places).
 
     def __init__(self, engine: Engine, author: str | None = None) -> None:
         self.engine = engine
