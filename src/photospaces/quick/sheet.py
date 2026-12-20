@@ -138,8 +138,11 @@ class Sheet(QObject):
         things = self._things(element)
         if things is not None:
             found.append(things)
-        found += [self._section("stars", "Note", stars=library.stars(element.path)), self._albums(element),
-                  self._file(element)]
+        found += [self._section("stars", "Note", stars=library.stars(element.path)), self._albums(element)]
+        versions = self._versions(element)
+        if versions is not None:
+            found.append(versions)
+        found.append(self._file(element))
         return found
 
     @staticmethod
@@ -252,6 +255,40 @@ class Sheet(QObject):
         albums = [a for a in self.library.collections.albums() if element.id in a.members]
         return self._section("albums", "Albums", "Ajouter…",
                              chips=[{"id": a.id, "text": a.name} for a in albums])
+
+    def _versions(self, element) -> dict | None:
+        """A version: the photo it was made from; an original: its versions.
+        A click on one shows it (``goTo``); none to take away."""
+        library = self.library
+        original = library.original_of(element)
+        if original is not None:
+            return self._section("versions", "Version de", chips=[{"id": str(original.path), "text": original.name,
+                                                                   "go": True}],
+                                 sub="Une image à part, faite d'après l'original.")
+        if element.derived_from:  # Says it comes from a photo not here.
+            return self._section("versions", "Version de", text=Path(element.derived_from).name,
+                                 sub="L'original n'est pas dans la photothèque.")
+        versions = library.versions_of(element)
+        if not versions:
+            return None
+        return self._section("versions", "Versions", chips=[{"id": str(v.path), "text": v.name, "go": True}
+                                                            for v in versions])
+
+    @Slot(str)
+    def goTo(self, path: str) -> None:
+        """A version or its original, shown: in the big view if it is there,
+        else the grid's current photo, when the view holds it."""
+        page, target = self.page, Path(path)
+        viewer = page.viewer
+        if viewer.shown and viewer.presentation is not None:
+            elements = viewer.presentation.elements
+            index = next((i for i, e in enumerate(elements) if e.path == target), -1)
+            if index >= 0:
+                viewer.showAt(index)
+                return
+        index = page.grid.index_of(target)
+        if index >= 0:
+            page.grid.set_current(index)
 
     def _file(self, element) -> dict:
         """« Propriétés du fichier »: what the file says of itself, folded at first."""

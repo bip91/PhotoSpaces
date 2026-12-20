@@ -317,6 +317,7 @@ class GridModel(QAbstractListModel):
                 "checked": e.key in self.selection(), "checkable": self.checks,
                 "stars": self.stars(e.path) if photo else 0,
                 "caption": getattr(e, "caption", ""),  # A card's (a camera): what it says under its name.
+                "version": bool(photo and e.derived_from),  # Made from another photo (core/versions).
                 "current": i == self.current}
 
     # -- the current photo ------------------------------------------------------

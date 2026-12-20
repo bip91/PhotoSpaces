@@ -124,6 +124,12 @@ Rectangle {
                                     width: Math.min(chipRow.implicitWidth + 20, panel.inner)
                                     radius: height / 2
                                     color: colours.accent_light
+                                    MouseArea {  // A version, its original: shown.
+                                        anchors.fill: parent
+                                        enabled: !!modelData.go
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: page.sheet.goTo(modelData.id)
+                                    }
                                     Row {
                                         id: chipRow
                                         anchors.centerIn: parent
@@ -132,6 +138,7 @@ Rectangle {
                                               font.pixelSize: page.display.fontSize - 2
                                               width: Math.min(implicitWidth, panel.inner - 52) }
                                         Txt {
+                                            visible: !modelData.go
                                             text: "✕"; color: colours.muted
                                             font.pixelSize: page.display.fontSize - 3
                                             MouseArea { anchors.fill: parent; anchors.margins: -6

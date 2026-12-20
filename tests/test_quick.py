@@ -1891,3 +1891,28 @@ def test_a_version_is_saved_in_sorties_unless_beside_is_allowed(page, tmp_path):
     (beside,) = page.versions.last
     assert beside == path.with_name(path.stem + "_ps.jpg")
     assert page.asked[-1][2] == "Version enregistrée" and "à côté de l'original" in page.asked[-1][4]
+
+
+def test_a_version_is_marked_on_its_tile_and_tied_to_its_original_on_the_sheet(page, root):
+    """A version (ours, LightZone's « _lzn »…) known by what its file says:
+    « Version » on its tile; the sheet of each says the other, a click shows it."""
+    from photospaces.core.edits import Orient, Recipe
+    from photospaces.core.versions import save_version
+    original = root.resolve() / "Noël" / "n0.jpg"
+    made = save_version(original, Recipe((Orient(1, False),)))
+    page.library.refresh(root.resolve(), read_dates=True)
+    page.refresh(keep_position=False)
+    tiles = {t["name"]: t for row in range(page.grid.rowCount())
+             for t in (page.grid.data(page.grid.index(row), page.grid.TILES) or [])}
+    assert tiles[made.name]["version"] and not tiles["n0.jpg"]["version"]
+    sheet = page.sheet
+    sheet.toggle()
+    page.grid.set_current(page.grid.index_of(original))
+    (versions,) = [s for s in sheet.sections if s["key"] == "versions"]
+    assert versions["title"] == "Versions" and [c["text"] for c in versions["chips"]] == [made.name]
+    sheet.goTo(versions["chips"][0]["id"])
+    assert page.grid.element(page.grid.current).path == made
+    (of,) = [s for s in sheet.sections if s["key"] == "versions"]
+    assert of["title"] == "Version de" and of["chips"][0]["text"] == "n0.jpg"
+    page.grid.set_current(page.grid.index_of(root.resolve() / "Noël" / "n1.jpg"))
+    assert not [s for s in sheet.sections if s["key"] == "versions"]
