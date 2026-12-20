@@ -217,4 +217,65 @@ def write(photo: Path, values: dict) -> Path:
     return path
 
 
-__all__ = ["FORMAT", "NS", "SidecarError", "merged", "parse", "read", "sidecar_path", "strip", "write"]
+class SidecarWriter:
+    """The universe projected beside the photos (step 2, decided 2026-12-20):
+    each photo's recipe in its sidecar. It follows the journal
+    (``Engine.touched_since``): what changed since its last write is written,
+    undoing included; where it stopped is kept in the universe's bookkeeping,
+    so a write cut short is done at the next start. The first time, every
+    recipe there is. A sidecar it cannot change safely, a folder it cannot
+    write in: left as they are, the recipe stays in the universe (``failed``).
+    ``allowed(path)``: the folders it may write in (decided by the volume)."""
+
+    META = "sidecars/seq"
+
+    def __init__(self, library, allowed=lambda path: True) -> None:
+        self.library = library
+        self.allowed = allowed
+        self.failed: dict[Path, str] = {}
+        engine = library.engine
+        seq = engine.meta(self.META)
+        if seq is None:  # First time: every recipe there is.
+            self._pending = {i for i, _ in engine.having("Media", "recipe")}
+            self._seq = engine.event_seq()
+        else:
+            self._seq, self._pending = engine.touched_since(int(seq))
+        self._changes = engine.changes
+
+    def pending(self) -> set[str]:
+        """The objects to write again (the journal read up to now)."""
+        engine = self.library.engine
+        if engine.changes != self._changes:
+            self._seq, touched = engine.touched_since(self._seq)
+            self._pending |= touched
+            self._changes = engine.changes
+        return self._pending
+
+    def flush(self) -> int:
+        """Write what is pending; returns how many sidecars were written."""
+        pending = self.pending()
+        if not pending:
+            return 0
+        recipes = self.library.edits.recipes()
+        written = 0
+        for element in self.library.elements_of(sorted(pending)):
+            if not self.allowed(element.path):
+                continue
+            recipe = recipes.get(element.id)
+            try:
+                before = read(element.path) if sidecar_path(element.path).exists() else {}
+                values = {**before, "recipe": recipe.to_list()} if recipe else \
+                    {k: v for k, v in before.items() if k != "recipe"}
+                if values != before:
+                    write(element.path, values)
+                    written += 1
+                self.failed.pop(element.path, None)
+            except (SidecarError, OSError, ValueError) as error:
+                self.failed[element.path] = str(error)
+        pending.clear()
+        self.library.engine.set_meta(self.META, str(self._seq))
+        return written
+
+
+__all__ = ["FORMAT", "NS", "SidecarError", "SidecarWriter", "merged", "parse", "read", "sidecar_path", "strip",
+           "write"]
