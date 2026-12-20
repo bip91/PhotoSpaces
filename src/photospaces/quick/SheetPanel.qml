@@ -95,11 +95,7 @@ Rectangle {
                                 id: addLink
                                 visible: s.add !== ""
                                 text: s.add
-                                onClicked: {
-                                    const items = page.sheet.addMenu(s.key)
-                                    if (items.length) menu.show(items, addLink, false)
-                                    else page.sheet.add(s.key)
-                                }
+                                onClicked: menu.show(page.sheet.addMenu(s.key), addLink, false)
                             }
                         }
 
@@ -194,28 +190,20 @@ Rectangle {
                                         // Round: the panel's colour over the corners.
                                         Rectangle { anchors.fill: parent; anchors.margins: -10; radius: 38
                                                     color: "transparent"; border.width: 10; border.color: colours.panel }
-                                        MouseArea {  // A face to name: to the faces to name.
+                                        MouseArea {  // The bar's « Nommer ▾ », on this face alone.
+                                            id: faceArea
                                             anchors.fill: parent
-                                            visible: modelData.unnamed
+                                            enabled: modelData.id >= 0  // Said without a face found: nothing to name.
                                             cursorShape: Qt.PointingHandCursor
-                                            onClicked: page.sheet.add("people")
+                                            onClicked: menu.show(page.sheet.faceMenu(modelData.id), faceArea, false)
                                         }
                                     }
-                                    Row {
+                                    Txt {
                                         anchors.horizontalCenter: parent.horizontalCenter
-                                        spacing: 4
-                                        Txt { text: modelData.name; width: Math.min(implicitWidth, modelData.unnamed ? 76 : 60)
-                                              font.pixelSize: page.display.fontSize - 3
-                                              color: modelData.unnamed ? colours.warning_text : colours.text
-                                              font.weight: modelData.unnamed ? Font.DemiBold : Font.Normal }
-                                        Txt {
-                                            visible: !modelData.unnamed
-                                            text: "✕"; color: colours.muted
-                                            font.pixelSize: page.display.fontSize - 4
-                                            MouseArea { anchors.fill: parent; anchors.margins: -6
-                                                        cursorShape: Qt.PointingHandCursor
-                                                        onClicked: page.sheet.remove("people", modelData.id) }
-                                        }
+                                        text: modelData.name; width: Math.min(implicitWidth, 76)
+                                        font.pixelSize: page.display.fontSize - 3
+                                        color: modelData.unnamed ? colours.warning_text : colours.text
+                                        font.weight: modelData.unnamed ? Font.DemiBold : Font.Normal
                                     }
                                 }
                             }
@@ -258,7 +246,7 @@ Rectangle {
             }
         }
     }
-    MenuPopup { id: menu; menuWidth: 320 }
+    MenuPopup { id: menu; menuWidth: 320; alignRight: true }
 
     // A word to click, in the accent's colour.
     component Link: Txt {

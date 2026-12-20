@@ -8,12 +8,13 @@ Popup {
     property var items: []
     property bool above: false
     property int menuWidth: 360
+    property bool alignRight: false  // Its right edge on the anchor's (a panel on the right).
 
     function show(list, anchor, upwards) {
         items = list
         above = !!upwards
         parent = anchor
-        x = 0
+        x = alignRight ? anchor.width - implicitWidth : 0
         y = above ? -implicitHeight - 6 : anchor.height + 6
         open()
     }

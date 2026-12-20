@@ -1672,3 +1672,38 @@ def test_the_map_zooms_by_the_slider_and_looks_again_at_what_changes(page):
     assert fitted and sorted(p["checked"] for p in m.points) == [False, True]
     near = m.fit(800, 600, False)  # The checked one alone: closer.
     assert near["zoom"] > whole["zoom"] and m.fit(800, 600, True) == whole
+
+
+def test_a_face_on_the_sheet_is_named_by_the_bars_menu_on_it_alone(face_page):
+    """A click on a face of the sheet: « Nommer ▾ » on that face alone, the
+    sheet staying on its photo."""
+    page, lib = face_page, face_page.library
+    found_faces(page)
+    page.setTab("photos")
+    photo = lib.get(min((m.element.path for m in lib.faces.members(lib) if m.element.path.parent.name == "Vacances"),
+                        key=lambda p: p.name))
+    page.grid.set_current(page.grid.index_of(photo.path))
+    page.sheet.toggle()
+    people = next(s for s in page.sheet.sections if s["key"] == "people")
+    assert [(f["name"], f["unnamed"]) for f in people["faces"]] == [("À nommer", True)]
+    menu = page.sheet.faceMenu(people["faces"][0]["id"])
+    assert [i["text"] for i in menu] == ["Nouvelle personne…", "Non identifié"]
+    page.menus.run(menu[0]["id"])
+    page.questions.answer(page.asked[-1][0], True, "Mamie")
+    mamie = lib.people.find("Mamie")
+    assert [p.id for p, _ in lib.people.on(photo.id)] == [mamie.id]  # That face alone.
+    assert page.sheet.title == photo.name
+    people = next(s for s in page.sheet.sections if s["key"] == "people")
+    assert [f["name"] for f in people["faces"]] == ["Mamie"]
+    assert [i["text"] for i in page.sheet.faceMenu(0)][:2] == ["Pas Mamie", "Nouvelle personne…"]
+
+
+def test_the_files_properties_are_what_the_file_says(page):
+    """No trait list, no « Aucun lieu » against a place said: the file, the shot,
+    its GPS position only if it has one."""
+    page.sheet.toggle()
+    page.sheet.toggleFile()
+    rows = next(s for s in page.sheet.sections if s["key"] == "file")["rows"]
+    headings = [r["value"] for r in rows if r["heading"]]
+    assert headings == ["Fichier", "Prise de vue"]
+    assert not any("c'est un élément" in r["value"] for r in rows)

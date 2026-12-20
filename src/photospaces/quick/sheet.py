@@ -17,12 +17,11 @@ from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
-from photospaces.core import traits
 from photospaces.core.actions import Invocation, Target
 from photospaces.core.attributes import day_title
 from photospaces.core.metadata import read_info
 from photospaces.ui.text import number
-from photospaces.ui.viewerpanels import describe
+from photospaces.ui.viewerpanels import describe_file
 
 # Shown at first: in the big view yes, in the grid no (decided 2026-12-20).
 SHOWN_AT_FIRST = {"grid": False, "large": True}
@@ -38,6 +37,7 @@ class Sheet(QObject):
         self.settings = page.settings
         self._infos: dict[Path, object] = {}
         self._file_open = False
+        self._faces: list = []  # The faces shown, by their place in the section.
 
     # -- shown or not, by display -------------------------------------------------------
 
@@ -167,20 +167,57 @@ class Sheet(QObject):
         return self._section("events", "Événements", "Ajouter…", chips=chips, maybe=maybe)
 
     def _people(self, element) -> dict:
-        page, faces = self.page, []
-        for person, tag in self.library.people.on(element.id):
-            image = ""
-            if tag.region:
-                x, y, w, h = tag.region
-                image = f"image://face/{page.keys(element.path)}/{x:.4f},{y:.4f},{w:.4f},{h:.4f}"
-            faces.append({"id": person.id, "image": image, "name": person.name, "unnamed": False})
+        """Its faces, named or to name (each its own menu: the bar's « Nommer ▾ »
+        on that face alone); without faces found, the people said to be on it."""
+        page, faces, self._faces = self.page, [], []
         index = getattr(self.library, "faces", None)
-        if index is not None:
-            for member in index.members(self.library):
-                if member.element.id == element.id and member.state == "unnamed":
-                    faces.append({"id": "", "image": page._face_picture(member), "name": "À nommer",
-                                  "unnamed": True})
-        return self._section("people", "Personnes", "Nommer…" if index is not None else "", faces=faces)
+        members = [m for m in index.members(self.library) if m.element.id == element.id] if index else []
+        shown = {"named", "unnamed"}
+        for member in members:
+            if member.state not in shown:
+                continue  # « Non identifié »: set aside, not shown again.
+            named = member.state == "named"
+            self._faces.append(member)
+            faces.append({"id": len(self._faces) - 1, "image": page._face_picture(member),
+                          "name": member.person.name if named else "À nommer", "unnamed": not named})
+        if not members:
+            for person, tag in self.library.people.on(element.id):
+                image = ""
+                if tag.region:
+                    x, y, w, h = tag.region
+                    image = f"image://face/{page.keys(element.path)}/{x:.4f},{y:.4f},{w:.4f},{h:.4f}"
+                faces.append({"id": -1, "person": person.id, "image": image, "name": person.name,
+                              "unnamed": False})
+        return self._section("people", "Personnes", faces=faces)
+
+    @Slot(int, result="QVariantList")
+    def faceMenu(self, i: int):
+        """A click on a face: the bar's « Nommer ▾ », on this face alone."""
+        if not 0 <= i < len(self._faces):
+            return []
+        member, actions, menus = self._faces[i], self.page.actions, self.page.menus
+        target = Target((member.key,))
+        menus.start()
+        items = []
+
+        def run(action, argument="", name=""):
+            return lambda: actions.run(Invocation(action, argument, name), target)
+        proposal = member.proposal
+        if member.state == "unnamed" and proposal is not None:
+            items += [menus.item(f"C'est {proposal.name}", run("confirm_person", proposal.subject, proposal.name)),
+                      menus.item(f"Pas {proposal.name}", run("not_person", proposal.subject, proposal.name))]
+        if member.state == "named":
+            items.append(menus.item(f"Pas {member.person.name}",
+                                    run("not_person", member.person.id, member.person.name)))
+        items.append(menus.item("Nouvelle personne…", run("name_new", "", "Nouvelle personne")))
+        people = [(p, n) for p, n in actions.suggester().context.people
+                  if member.person is None or p != member.person.id]
+        if people:
+            items.append(menus.heading("C'est…"))
+            items += [menus.item(n, run("name_person", p, f"Nommer : {n}"), indent=True) for p, n in people[:12]]
+        if member.state == "unnamed":
+            items.append(menus.item("Non identifié", run("unidentify")))
+        return items
 
     def _things(self, element) -> dict | None:
         things = self.library.things
@@ -212,8 +249,7 @@ class Sheet(QObject):
             if info is None:
                 rows = [{"label": "", "value": "Ce fichier n'a pas pu être lu."}]
             else:
-                for title, lines in describe(info, element, self.library.edits.get(path),
-                                             traits.provenance(self.library, element)):
+                for title, lines in describe_file(info):
                     rows.append({"label": "", "value": title, "heading": True})
                     rows += [{"label": label, "value": value, "heading": False} for label, value in lines]
         return self._section("file", "Propriétés du fichier", rows=rows, open=self._file_open)
@@ -239,14 +275,6 @@ class Sheet(QObject):
             return actions.album_menu(target)
         return []
 
-    @Slot(str)
-    def add(self, key: str) -> None:
-        """A word without a menu: « Nommer… » goes to the faces to name."""
-        if key == "people":
-            page = self.page
-            page.setTab("tags")
-            page.set_tag_kind("people")
-
     @Slot(str, str)
     def remove(self, key: str, subject: str) -> None:
         """A chip's cross: this photo out of it (nothing destroyed)."""
@@ -258,7 +286,7 @@ class Sheet(QObject):
             c.unlocate(paths)
         elif key == "events":
             c.remove_from_event(paths, subject)
-        elif key == "people":
+        elif key == "people":  # Said without a face found.
             c.untag_person(subject, paths)
         elif key == "things":
             entry = self.library.things.categories.get(subject)

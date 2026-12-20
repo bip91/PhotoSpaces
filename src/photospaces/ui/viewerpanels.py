@@ -66,7 +66,7 @@ def _file_section(info: FileInfo, element: Element | None, recipe: Recipe) -> Ro
     if info.width and info.height:
         megapixels = info.width * info.height / 1_000_000
         rows.append(("Dimensions", f"{dimensions(info.width, info.height)} pixels "
-                                   f"({decimal(megapixels)} mégapixels)"))
+                                   f"({decimal(megapixels)} mégapixel{'s' if megapixels >= 2 else ''})"))
     rows.append(("Modifié le", date_time(info.modified)))
     return rows
 
@@ -369,3 +369,15 @@ class EditPanel(_Panel):
         self.viewer.controller.edit(targets, lambda r: Recipe(),
                                     f"Revenir à l'original ({plural(len(targets), 'photo')})")
         self.refresh()
+
+
+def describe_file(info: FileInfo) -> list[tuple[str, Rows]]:
+    """What the file says of itself, and nothing else (the sheet's « Propriétés
+    du fichier »: the place, the edits, the stars are facts said elsewhere):
+    the file, the shot, its GPS position if it has one."""
+    sections = [("Fichier", _file_section(info, None, None))]
+    if info.format:
+        sections.append(("Prise de vue", _shot_section(info, None, None)))
+        if info.latitude is not None and info.longitude is not None:
+            sections.append(("Position GPS", _place_section(info, None, None)))
+    return sections
