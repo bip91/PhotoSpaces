@@ -142,10 +142,11 @@ class Viewer(QObject):
                     "empty": element is None}
             if element is not None:
                 path = element.path
+                shown, crop = self.page.retouch.frame_recipe(path, self.library.edits.get(path))
                 item.update({
                     "path": str(path), "name": element.name,
-                    "image": self.large.address(path, self.library.edits.get(path))
-                    if is_decodable(path) else "",
+                    "image": self.large.address(path, shown) if is_decodable(path) else "",
+                    "crop": crop,  # Retouching: the crop frame, on the photo uncropped.
                     "checked": path in self.library.selection,
                     "checkable": self.page.grid.checks,
                     "stars": self.library.stars(path),
@@ -280,20 +281,14 @@ class Viewer(QObject):
 
     @Slot()
     def editCurrent(self) -> None:
-        """« Retoucher » (R): the current photo."""
-        path = self._current_path()
-        if path is not None:
-            self._edit(path)
+        """« Retoucher » (R): the panel « Retouche » on the current photo."""
+        self.page.retouch.open()
 
     def _edit(self, path: Path) -> None:
-        """The Widgets view and its panel, until the editing page (step V2b)
-        is made."""
-        p = self.presentation
-        if p is None:
-            return
-        self.page._show_big([e.path for e in p.elements], path, self.title_text, per_page=1)
-        if self.page.big_view is not None:
-            self.page.big_view.show_panel("edit")
+        """« Retoucher… » in a photo's menu: that photo, the panel « Retouche »."""
+        if self.presentation is not None:
+            self.presentation.choose(path)
+        self.page.retouch.open()
 
     @Property(str, notify=changed)
     def counts(self) -> str:

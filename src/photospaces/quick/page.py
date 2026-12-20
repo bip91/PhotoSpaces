@@ -41,6 +41,7 @@ from .outputs import OutputsView
 from .recognising import Recognising
 from .slideshow import SlideshowView
 from .mapview import MapView
+from .retouch import Retouch
 from .sheet import Sheet
 from .viewer import Viewer
 from .questions import Questions
@@ -110,6 +111,7 @@ class MainPage(QObject):
         self._book = BookView(self, self.large_images)
         self._map = MapView(self, map_cache)  # « Carte »: the photos by their places.
         self._sheet = Sheet(self)  # « Fiche »: the current photo's facts, said and written.
+        self._retouch = Retouch(self)  # « Retouche »: the sheet's other tab, in the big view.
         # « Grille | En grand | Carte »: one display at a time, the other closed when it opens.
         self._viewer.shownChanged.connect(lambda: self._viewer.shown and self._map.close())
         self._map.shownChanged.connect(lambda: self._map.shown and self._viewer.close())
@@ -118,6 +120,7 @@ class MainPage(QObject):
         for moved in (self._display.changed, self._viewer.changed, self.grid.currentRowChanged,
                       self.stateChanged, self.viewChanged):
             moved.connect(self._sheet.refresh)
+            moved.connect(self._retouch.refresh)
         # Each presentation one can open on the page's photos (core/viewers.VIEWERS).
         self.presenters = {"slideshow": self._slideshow, "book": self._book}
         self._outputs = OutputsView(self, outputs)
@@ -159,6 +162,7 @@ class MainPage(QObject):
     book = Property(QObject, lambda self: self._book, constant=True)
     map = Property(QObject, lambda self: self._map, constant=True)
     sheet = Property(QObject, lambda self: self._sheet, constant=True)
+    retouch = Property(QObject, lambda self: self._retouch, constant=True)
     outputs = Property(QObject, lambda self: self._outputs, constant=True)
 
     # -- the tabs -------------------------------------------------------------------------

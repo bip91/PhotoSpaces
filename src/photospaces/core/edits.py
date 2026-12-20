@@ -14,6 +14,7 @@ same on it.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -70,9 +71,272 @@ class Resize:
         return cls(int(data["long_side"]))
 
 
+@dataclass(frozen=True)
+class Orient:
+    """Quarter turns clockwise (0 to 3), then a mirror (left ↔ right)."""
+
+    turns: int = 0
+    mirror: bool = False
+    kind: ClassVar[str] = "orient"
+    trait: ClassVar[str] = "Editable"
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "turns", self.turns % 4)
+
+    def __bool__(self) -> bool:
+        return bool(self.turns or self.mirror)
+
+    def output_size(self, size: Size) -> Size:
+        return (size[1], size[0]) if self.turns % 2 else size
+
+    def apply(self, image, size: Size):
+        from PIL import Image
+
+        turned = {1: Image.Transpose.ROTATE_270, 2: Image.Transpose.ROTATE_180,
+                  3: Image.Transpose.ROTATE_90}.get(self.turns)
+        if turned is not None:
+            image = image.transpose(turned)
+        if self.mirror:
+            image = image.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+        return image, self.output_size(size)
+
+    def to_dict(self) -> dict:
+        return {"op": self.kind, "turns": self.turns, "mirror": self.mirror}
+
+    @classmethod
+    def from_dict(cls, data: dict) -> Orient:
+        return cls(int(data.get("turns", 0)), bool(data.get("mirror", False)))
+
+
+MAX_STRAIGHTEN = 45.0
+
+
+def inner_scale(width: float, height: float, degrees: float) -> float:
+    """The part of the photo that stays, on each side, once turned by
+    ``degrees``: the largest rectangle of its proportions with no empty corner."""
+    a = math.radians(abs(degrees))
+    c, s = math.cos(a), math.sin(a)
+    return min(width / (width * c + height * s), height / (width * s + height * c))
+
+
+@dataclass(frozen=True)
+class Straighten:
+    """A turn of a few degrees (clockwise when positive), the corners left
+    empty cut away: the photo keeps its proportions."""
+
+    degrees: float
+    kind: ClassVar[str] = "straighten"
+    trait: ClassVar[str] = "Editable"
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "degrees",
+                           round(max(-MAX_STRAIGHTEN, min(MAX_STRAIGHTEN, float(self.degrees))), 1))
+
+    def __bool__(self) -> bool:
+        return self.degrees != 0
+
+    def output_size(self, size: Size) -> Size:
+        scale = inner_scale(*size, self.degrees)
+        return max(1, round(size[0] * scale)), max(1, round(size[1] * scale))
+
+    def apply(self, image, size: Size):
+        from PIL import Image
+
+        if not self.degrees:
+            return image, size
+        width, height = image.size
+        turned = image.rotate(-self.degrees, resample=Image.Resampling.BICUBIC, expand=False)
+        scale = inner_scale(width, height, self.degrees)
+        w, h = width * scale, height * scale
+        box = (round((width - w) / 2), round((height - h) / 2),
+               round((width + w) / 2), round((height + h) / 2))
+        return turned.crop(box), self.output_size(size)
+
+    def to_dict(self) -> dict:
+        return {"op": self.kind, "degrees": self.degrees}
+
+    @classmethod
+    def from_dict(cls, data: dict) -> Straighten:
+        return cls(float(data["degrees"]))
+
+
+@dataclass(frozen=True)
+class Crop:
+    """The part kept, in parts of the photo as it is then (turned, straightened):
+    left, top, width, height, each between 0 and 1."""
+
+    x: float
+    y: float
+    w: float
+    h: float
+    kind: ClassVar[str] = "crop"
+    trait: ClassVar[str] = "Editable"
+
+    def __post_init__(self) -> None:
+        x, y = (min(max(float(v), 0.0), 0.99) for v in (self.x, self.y))
+        w = min(max(float(self.w), 0.01), 1.0 - x)
+        h = min(max(float(self.h), 0.01), 1.0 - y)
+        for name, value in (("x", x), ("y", y), ("w", w), ("h", h)):
+            object.__setattr__(self, name, round(value, 4))
+
+    def __bool__(self) -> bool:
+        return (self.x, self.y, self.w, self.h) != (0.0, 0.0, 1.0, 1.0)
+
+    def output_size(self, size: Size) -> Size:
+        return max(1, round(size[0] * self.w)), max(1, round(size[1] * self.h))
+
+    def apply(self, image, size: Size):
+        width, height = image.size
+        box = (round(self.x * width), round(self.y * height),
+               max(round((self.x + self.w) * width), round(self.x * width) + 1),
+               max(round((self.y + self.h) * height), round(self.y * height) + 1))
+        return image.crop(box), self.output_size(size)
+
+    def to_dict(self) -> dict:
+        return {"op": self.kind, "x": self.x, "y": self.y, "w": self.w, "h": self.h}
+
+    @classmethod
+    def from_dict(cls, data: dict) -> Crop:
+        return cls(data["x"], data["y"], data["w"], data["h"])
+
+
+ADJUSTMENTS = (("light", "Lumière"), ("contrast", "Contraste"), ("colours", "Couleurs"), ("warmth", "Chaleur"))
+
+
+@dataclass(frozen=True)
+class Adjust:
+    """Light, contrast, colours, warmth: each from -100 to +100, 0 unchanged."""
+
+    light: int = 0
+    contrast: int = 0
+    colours: int = 0
+    warmth: int = 0
+    kind: ClassVar[str] = "adjust"
+    trait: ClassVar[str] = "Editable"
+
+    def __post_init__(self) -> None:
+        for name, _ in ADJUSTMENTS:
+            object.__setattr__(self, name, max(-100, min(100, int(round(getattr(self, name))))))
+
+    def __bool__(self) -> bool:
+        return any(getattr(self, name) for name, _ in ADJUSTMENTS)
+
+    def output_size(self, size: Size) -> Size:
+        return size
+
+    def apply(self, image, size: Size):
+        from PIL import Image, ImageEnhance
+
+        if self.light:
+            image = ImageEnhance.Brightness(image).enhance(1 + self.light / 100 * 0.6)
+        if self.contrast:
+            image = ImageEnhance.Contrast(image).enhance(1 + self.contrast / 100 * 0.6)
+        if self.colours:
+            image = ImageEnhance.Color(image).enhance(1 + self.colours / 100)
+        if self.warmth:
+            k = self.warmth / 100 * 0.15
+            r, g, b = image.split()
+            r = r.point(lambda v: min(255, round(v * (1 + k))))
+            b = b.point(lambda v: min(255, round(v * (1 - k))))
+            image = Image.merge("RGB", (r, g, b))
+        return image, size
+
+    def to_dict(self) -> dict:
+        return {"op": self.kind, **{name: getattr(self, name) for name, _ in ADJUSTMENTS}}
+
+    @classmethod
+    def from_dict(cls, data: dict) -> Adjust:
+        return cls(**{name: int(data.get(name, 0)) for name, _ in ADJUSTMENTS})
+
+
+def _bw(image):
+    from PIL import ImageOps
+    return ImageOps.grayscale(image).convert("RGB")
+
+
+def _sepia(image):
+    from PIL import ImageOps
+    return ImageOps.colorize(ImageOps.grayscale(image), "#2B1D0E", "#F3E3C3")
+
+
+def _vivid(image):
+    from PIL import ImageEnhance
+    return ImageEnhance.Contrast(ImageEnhance.Color(image).enhance(1.6)).enhance(1.15)
+
+
+def _soft(image):
+    from PIL import Image, ImageFilter
+    return Image.blend(image, image.filter(ImageFilter.GaussianBlur(max(1, image.width // 300))), 0.6)
+
+
+def _vintage(image):
+    from PIL import Image, ImageEnhance
+    faded = ImageEnhance.Color(ImageEnhance.Contrast(image).enhance(0.8)).enhance(0.6)
+    return Image.blend(faded, _sepia(image), 0.35)
+
+
+def _vignette(image):
+    from PIL import Image, ImageDraw, ImageFilter
+    w, h = image.size
+    mask = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(mask).ellipse((-w * 0.15, -h * 0.15, w * 1.15, h * 1.15), fill=255)
+    mask = mask.filter(ImageFilter.GaussianBlur(max(w, h) / 8))
+    return Image.composite(image, Image.new("RGB", (w, h), "black"), mask)
+
+
+def _sharp(image):
+    from PIL import ImageFilter
+    return image.filter(ImageFilter.UnsharpMask(radius=max(1, image.width // 800), percent=160, threshold=2))
+
+
+# The effects: one setting each, how much (docs/05, « Retoucher »).
+EFFECTS = {"bw": ("Noir et blanc", _bw), "sepia": ("Sépia", _sepia), "vivid": ("Éclatant", _vivid),
+           "soft": ("Doux", _soft), "vintage": ("Ancien", _vintage), "vignette": ("Vignette", _vignette),
+           "sharp": ("Net", _sharp)}
+
+
+@dataclass(frozen=True)
+class Effect:
+    """One effect (``EFFECTS``), ``amount`` from 0 to 100 %."""
+
+    name: str
+    amount: int = 100
+    kind: ClassVar[str] = "effect"
+    trait: ClassVar[str] = "Editable"
+
+    def __post_init__(self) -> None:
+        if self.name not in EFFECTS:
+            raise ValueError(f"unknown effect {self.name!r}")
+        object.__setattr__(self, "amount", max(0, min(100, int(round(self.amount)))))
+
+    def __bool__(self) -> bool:
+        return self.amount > 0
+
+    @property
+    def label(self) -> str:
+        return EFFECTS[self.name][0]
+
+    def output_size(self, size: Size) -> Size:
+        return size
+
+    def apply(self, image, size: Size):
+        from PIL import Image
+
+        done = EFFECTS[self.name][1](image)
+        return (done if self.amount >= 100 else Image.blend(image, done, self.amount / 100)), size
+
+    def to_dict(self) -> dict:
+        return {"op": self.kind, "name": self.name, "amount": self.amount}
+
+    @classmethod
+    def from_dict(cls, data: dict) -> Effect:
+        return cls(str(data["name"]), int(data.get("amount", 100)))
+
+
 # Every kind of operation, each declared by a trait (``trait``); a new one is
-# added here.
-OPERATIONS = {Resize.kind: Resize}
+# added here. They apply in this order, whatever the order they were set in.
+OPERATIONS = {op.kind: op for op in (Orient, Straighten, Crop, Adjust, Effect, Resize)}
+ORDER = tuple(OPERATIONS)
 
 
 def operations_of(traits: frozenset[str]) -> dict[str, type]:
@@ -96,11 +360,13 @@ class Recipe:
         return next((op for op in self.operations if op.kind == kind), None)
 
     def with_operation(self, operation) -> Recipe:
-        """Set an operation: one of the same kind is replaced in place."""
-        if self.get(operation.kind) is None:
-            return Recipe(self.operations + (operation,))
-        return Recipe(tuple(operation if op.kind == operation.kind else op
-                            for op in self.operations))
+        """Set an operation: one of the same kind is replaced; one that does
+        nothing (no turn, an effect at 0 %) is taken away. Kept in the order
+        they apply (``ORDER``)."""
+        kept = [op for op in self.operations if op.kind != operation.kind]
+        if bool(operation):
+            kept.append(operation)
+        return Recipe(tuple(sorted(kept, key=lambda op: ORDER.index(op.kind))))
 
     def without(self, kind: str) -> Recipe:
         return Recipe(tuple(op for op in self.operations if op.kind != kind))
@@ -123,8 +389,9 @@ class Recipe:
 
     @classmethod
     def from_list(cls, data: Iterable[dict]) -> Recipe:
-        # An operation this version does not know is skipped.
-        return cls(tuple(OPERATIONS[d["op"]].from_dict(d) for d in data if d.get("op") in OPERATIONS))
+        # An operation this version does not know is skipped; they apply in ``ORDER``.
+        found = [OPERATIONS[d["op"]].from_dict(d) for d in data if d.get("op") in OPERATIONS]
+        return cls(tuple(sorted(found, key=lambda op: ORDER.index(op.kind))))
 
 
 def render(path: Path, max_side: int, recipe: Recipe):

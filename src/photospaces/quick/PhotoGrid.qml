@@ -111,6 +111,11 @@ ListView {
             event.accepted = true
             return
         }
+        if (event.key === Qt.Key_R && !event.modifiers) {  // « Retoucher »: large, the panel « Retouche ».
+            page.retouch.open()
+            event.accepted = true
+            return
+        }
         const pageRows = Math.max(1, Math.floor(height / 200))
         event.accepted = page.rows.key(event.key, event.modifiers, pageRows)
     }

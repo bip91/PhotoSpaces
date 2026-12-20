@@ -78,17 +78,22 @@ class LargeImages(QQuickImageProvider):
                          QQuickImageProvider.Flag.ForceAsynchronousImageLoading)
         self.keys = keys
         self.synthetic = synthetic
-        self._recipes: dict[int, object] = {}
+        self._recipes: dict[tuple[int, str], object] = {}
 
     def address(self, path: Path, recipe) -> str:
-        n = self.keys(path)
-        self._recipes[n] = recipe
-        return f"image://large/{n}/{hash(recipe) & 0xFFFFFF:x}"
+        """By the file and its recipe: one photo can show with several (the
+        retouching's effects side by side, before and after)."""
+        n, v = self.keys(path), f"{hash(recipe) & 0xFFFFFF:x}"
+        if len(self._recipes) > 2000:  # The ones asked lately are enough.
+            self._recipes = dict(list(self._recipes.items())[-500:])
+        self._recipes[(n, v)] = recipe
+        return f"image://large/{n}/{v}"
 
     def requestImage(self, id_, size, requested):
         from photospaces.core.edits import Recipe, render
         try:
-            n = int(id_.split("/")[0])
+            n, v = id_.split("/")[:2]
+            n = int(n)
             path = self.keys.paths[n]
         except (ValueError, IndexError):
             return QImage()
@@ -100,7 +105,7 @@ class LargeImages(QQuickImageProvider):
             image.fill(QColor.fromHsv(digest[0] * 360 // 256, 40 + digest[1] % 50,
                                       150 + digest[2] % 70))
         else:
-            rendered = render(path, side, self._recipes.get(n, Recipe()))
+            rendered = render(path, side, self._recipes.get((n, v), Recipe()))
             if rendered is None:
                 image = QImage()
             else:

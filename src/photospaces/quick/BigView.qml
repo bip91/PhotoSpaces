@@ -48,8 +48,9 @@ Rectangle {
                 spacing: 14
                 Txt { text: page.viewer.title; font.weight: Font.Bold }
                 Txt { text: page.viewer.where; color: colours.muted; Layout.fillWidth: true }
-                Txt { text: "Afficher"; color: colours.muted }
-                Rectangle {  // 1 · 2 · 4, side by side.
+                Txt { text: "Afficher"; color: colours.muted; visible: !page.retouch.shown }
+                Rectangle {  // 1 · 2 · 4, side by side (retouching: one photo).
+                    visible: !page.retouch.shown
                     implicitWidth: choices.width + 2; implicitHeight: 34
                     radius: 8; color: colours.panel
                     border.color: colours.border_strong
@@ -81,6 +82,7 @@ Rectangle {
                     }
                 }
                 Btn {
+                    visible: !page.retouch.shown  // Retouching: the panel's tabs say it.
                     text: "Fiche"
                     small: true
                     primary: page.sheet.shown
@@ -88,10 +90,26 @@ Rectangle {
                     onClicked: page.sheet.toggle()
                 }
                 Btn {
+                    visible: !page.retouch.shown
                     text: "Retoucher"
                     small: true
                     tip: "Retoucher la photo courante (touche R)"
                     onClicked: page.viewer.editCurrent()
+                }
+                Btn {  // Held: the original.
+                    visible: page.retouch.shown
+                    text: "◐ Avant / après"
+                    small: true
+                    tip: "Tenir enfoncé : la photo d'origine"
+                    onPressedChanged: page.retouch.setComparing(pressed)
+                }
+                Btn {
+                    visible: page.retouch.shown
+                    text: "Revenir à l'original"
+                    small: true
+                    enabled: page.retouch.values.edited
+                    tip: "Retirer toutes les retouches de cette photo (« Annuler » les remet)"
+                    onClicked: page.retouch.original()
                 }
             }
         }
@@ -111,7 +129,7 @@ Rectangle {
                     id: sheet
                     anchors.fill: parent
                     anchors.leftMargin: 72; anchors.rightMargin: 72
-                    anchors.topMargin: 20; anchors.bottomMargin: 12
+                    anchors.topMargin: 20; anchors.bottomMargin: page.retouch.shown ? 66 : 12
                     Repeater {
                         model: page.viewer.frames
                         delegate: Item {
@@ -157,6 +175,8 @@ Rectangle {
                                 // The photo's marks and bar, on the photo as it is drawn.
                                 Item {
                                     id: shot
+                                    // The dial held: the photo turns as it will (let go: the recipe).
+                                    rotation: f.crop && dial.pressed ? dial.value - page.retouch.values.degrees : 0
                                     readonly property bool ready: picture.status === Image.Ready || !f.image
                                     anchors.centerIn: picture
                                     width: f.image ? picture.paintedWidth : Math.min(picture.width, 360)
@@ -209,6 +229,105 @@ Rectangle {
                                         }
                                     }
 
+                                    // Retouching: the crop frame on the photo uncropped; its
+                                    // edges and corners drawn, the frame moved; let go: the recipe.
+                                    Item {
+                                        id: cropper
+                                        visible: !!f.crop
+                                        anchors.fill: parent
+                                        z: 2
+                                        property real x0: 0
+                                        property real y0: 0
+                                        property real x1: 1
+                                        property real y1: 1
+                                        readonly property var given: f.crop
+                                        readonly property real ratio: page.retouch.ratioValue
+                                        function reset() {
+                                            if (!given) return
+                                            x0 = given.x; y0 = given.y; x1 = given.x + given.w; y1 = given.y + given.h
+                                        }
+                                        onGivenChanged: reset()
+                                        Component.onCompleted: reset()
+                                        function commit() { page.retouch.crop(x0, y0, x1 - x0, y1 - y0) }
+                                        // An edge or a corner moved to (px, py), in parts; ``sx``, ``sy``: which.
+                                        function drag(sx, sy, px, py) {
+                                            const least = 0.05
+                                            if (sx < 0) x0 = Math.max(0, Math.min(px, x1 - least))
+                                            if (sx > 0) x1 = Math.min(1, Math.max(px, x0 + least))
+                                            if (sy < 0) y0 = Math.max(0, Math.min(py, y1 - least))
+                                            if (sy > 0) y1 = Math.min(1, Math.max(py, y0 + least))
+                                            if (ratio > 0 && sx !== 0 && sy !== 0) {  // Its proportions kept.
+                                                const h = (x1 - x0) * width / ratio / height
+                                                if (sy < 0) y0 = Math.max(0, y1 - h); else y1 = Math.min(1, y0 + h)
+                                            }
+                                        }
+                                        readonly property real edgeL: x0 * width
+                                        readonly property real edgeT: y0 * height
+                                        readonly property real edgeR: x1 * width
+                                        readonly property real edgeB: y1 * height
+                                        // Outside the frame, shaded.
+                                        Rectangle { x: 0; y: 0; width: parent.width; height: cropper.edgeT; color: "#73141412" }
+                                        Rectangle { x: 0; y: cropper.edgeB; width: parent.width; height: parent.height - cropper.edgeB; color: "#73141412" }
+                                        Rectangle { x: 0; y: cropper.edgeT; width: cropper.edgeL; height: cropper.edgeB - cropper.edgeT; color: "#73141412" }
+                                        Rectangle { x: cropper.edgeR; y: cropper.edgeT; width: parent.width - cropper.edgeR
+                                                    height: cropper.edgeB - cropper.edgeT; color: "#73141412" }
+                                        Rectangle {  // The frame, its thirds.
+                                            id: box
+                                            x: cropper.edgeL; y: cropper.edgeT
+                                            width: cropper.edgeR - cropper.edgeL; height: cropper.edgeB - cropper.edgeT
+                                            color: "transparent"; border.color: "white"; border.width: 2
+                                            Repeater {
+                                                model: 2
+                                                Rectangle { x: box.width * (index + 1) / 3; width: 1; height: box.height; color: "#8CFFFFFF" }
+                                            }
+                                            Repeater {
+                                                model: 2
+                                                Rectangle { y: box.height * (index + 1) / 3; height: 1; width: box.width; color: "#8CFFFFFF" }
+                                            }
+                                            MouseArea {  // Inside: the whole frame moves.
+                                                anchors.fill: parent; anchors.margins: 14
+                                                cursorShape: Qt.SizeAllCursor
+                                                property point from
+                                                property real fx: 0
+                                                property real fy: 0
+                                                onPressed: (m) => { from = mapToItem(cropper, m.x, m.y); fx = cropper.x0; fy = cropper.y0 }
+                                                onPositionChanged: (m) => {
+                                                    const p = mapToItem(cropper, m.x, m.y)
+                                                    const w = cropper.x1 - cropper.x0, h = cropper.y1 - cropper.y0
+                                                    const nx = Math.max(0, Math.min(1 - w, fx + (p.x - from.x) / cropper.width))
+                                                    const ny = Math.max(0, Math.min(1 - h, fy + (p.y - from.y) / cropper.height))
+                                                    cropper.x0 = nx; cropper.x1 = nx + w; cropper.y0 = ny; cropper.y1 = ny + h
+                                                }
+                                                onReleased: cropper.commit()
+                                            }
+                                        }
+                                        // Its handles: the corners, and the edges when the proportions are free.
+                                        Repeater {
+                                            model: [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [0, 1], [-1, 0], [1, 0]]
+                                            Rectangle {
+                                                readonly property int sx: modelData[0]
+                                                readonly property int sy: modelData[1]
+                                                visible: cropper.ratio === 0 || (sx !== 0 && sy !== 0)
+                                                width: sx === 0 ? 34 : (sy === 0 ? 6 : 16)
+                                                height: sy === 0 ? 34 : (sx === 0 ? 6 : 16)
+                                                radius: 3
+                                                color: "white"
+                                                x: (sx < 0 ? cropper.edgeL : sx > 0 ? cropper.edgeR : (cropper.edgeL + cropper.edgeR) / 2) - width / 2
+                                                y: (sy < 0 ? cropper.edgeT : sy > 0 ? cropper.edgeB : (cropper.edgeT + cropper.edgeB) / 2) - height / 2
+                                                MouseArea {
+                                                    anchors.fill: parent; anchors.margins: -12
+                                                    cursorShape: sx === 0 ? Qt.SizeVerCursor : sy === 0 ? Qt.SizeHorCursor
+                                                                 : (sx === sy ? Qt.SizeFDiagCursor : Qt.SizeBDiagCursor)
+                                                    onPositionChanged: (m) => {
+                                                        const p = mapToItem(cropper, m.x, m.y)
+                                                        cropper.drag(sx, sy, p.x / cropper.width, p.y / cropper.height)
+                                                    }
+                                                    onReleased: cropper.commit()
+                                                }
+                                            }
+                                        }
+                                    }
+
                                     // The round mark: one click checks or unchecks.
                                     Rectangle {
                                         visible: f.checkable
@@ -239,7 +358,7 @@ Rectangle {
                                     // alone on the left, its other verbs on the right.
                                     readonly property var buttons: f.current ? page.viewer.bar(f.path, f.stars, width) : []
                                     Item {
-                                        visible: f.current
+                                        visible: f.current && !f.crop  // Retouching: the crop frame instead.
                                         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
                                         height: 46
                                         Rectangle { anchors.fill: parent; color: "#8C141412" }
@@ -280,6 +399,51 @@ Rectangle {
                         }
                     }
                     MenuPopup { id: menu; menuWidth: 300 }
+                }
+
+                // Retouching: under the photo, in the middle, the straightening dial.
+                Rectangle {
+                    visible: page.retouch.shown
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom; anchors.bottomMargin: 10
+                    width: dialRow.implicitWidth + 28; height: 44; radius: 10
+                    color: colours.panel; border.color: colours.border
+                    z: 3
+                    RowLayout {
+                        id: dialRow
+                        anchors.centerIn: parent
+                        spacing: 10
+                        Txt { text: "Redresser"; color: colours.muted; font.pixelSize: page.display.fontSize - 3 }
+                        Txt { text: "−45°"; color: colours.muted; font.pixelSize: page.display.fontSize - 4 }
+                        Slider {
+                            id: dial
+                            Layout.preferredWidth: 300
+                            from: -45; to: 45; stepSize: 0.5
+                            value: page.retouch.values.degrees || 0
+                            focusPolicy: Qt.NoFocus
+                            onPressedChanged: if (!pressed && value !== page.retouch.values.degrees) page.retouch.straighten(value)
+                            background: Rectangle {
+                                x: dial.leftPadding; y: dial.topPadding + dial.availableHeight / 2 - 5
+                                width: dial.availableWidth; height: 10; color: "transparent"
+                                Repeater {
+                                    model: 19
+                                    Rectangle { x: index * (parent.width - 1) / 18; width: 1; height: index % 3 === 0 ? 10 : 6
+                                                y: index % 3 === 0 ? 0 : 2; color: colours.border_strong }
+                                }
+                            }
+                            handle: Rectangle {
+                                x: dial.leftPadding + dial.visualPosition * (dial.availableWidth - width)
+                                y: dial.topPadding + dial.availableHeight / 2 - height / 2
+                                width: 3; height: 24; radius: 1; color: colours.accent
+                            }
+                        }
+                        Txt { text: "+45°"; color: colours.muted; font.pixelSize: page.display.fontSize - 4 }
+                        Txt {
+                            Layout.preferredWidth: 52
+                            text: (dial.value > 0 ? "+" : dial.value < 0 ? "−" : "") + Math.abs(dial.value).toFixed(1).replace(".0", "").replace(".", ",") + "°"
+                            color: colours.accent_dark; font.weight: Font.DemiBold; font.pixelSize: page.display.fontSize - 2
+                        }
+                    }
                 }
 
                 Arrow {
