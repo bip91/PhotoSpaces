@@ -52,6 +52,10 @@ def photo_schema() -> Schema:
         Trait("Shows", (Field("things", "list", data="thing", label="Objet",
                               words=("objet", "objets", "quoi", "scene", "lieu", "paysage"),
                               stored=False),)),
+        # A camera (core/cameras): ``model``, as its photos name it (« NIKON Z 5 »: what
+        # it is found by, whatever the person calls it); ``offset``: seconds to add to
+        # its clock, the person's correction. Not the device the application runs on (A11).
+        Trait("Clocked", (Field("model", indexed=True), Field("offset", "int"))),
         Trait("Place", (Field("latitude", "real"), Field("longitude", "real")),
               verbs=("Voir sur la carte",)),
         Trait("Located", verbs=("Voir sur la carte",)),
@@ -105,7 +109,8 @@ def photo_schema() -> Schema:
         ObjectType("Album", "Container", ("Presented",)),
         ObjectType("SavedSearch", "Container", ("Searching", "Presented")),
         ObjectType("Trash", "Container", ("Bin",)),
-        ObjectType("PageTemplate", None, ("Named", "Laid")),  # « Gabarit »: held by the space.
+        ObjectType("PageTemplate", None, ("Named", "Laid")),
+        ObjectType("Camera", None, ("Named", "Clocked")),  # Held by the universe: the person's.  # « Gabarit »: held by the space.
         # The space's standard containers (step 6): what the left column lists.
         ObjectType("Everything", "Container"),
         ObjectType("Selection", "Container", ("Checklist",)),

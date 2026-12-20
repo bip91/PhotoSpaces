@@ -9,7 +9,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from .exif import EXIF_IFD, TAG_DATETIME, TAG_DATETIME_DIGITIZED, TAG_DATETIME_ORIGINAL, parse_exif_datetime
+from .exif import (EXIF_IFD, TAG_DATETIME, TAG_DATETIME_DIGITIZED, TAG_DATETIME_ORIGINAL, camera_name,
+                   parse_exif_datetime, text_of)
 from .imaging import ensure_heif_support, upright_size
 
 GPS_IFD = 0x8825
@@ -41,13 +42,7 @@ class FileInfo:
     altitude: float | None = None  # Metres.
 
 
-def _text(value) -> str | None:
-    if isinstance(value, bytes):
-        value = value.decode("utf-8", errors="ignore")
-    if not isinstance(value, str):
-        return None
-    value = value.strip().strip("\x00").strip()
-    return value or None
+_text = text_of
 
 
 def _number(value) -> float | None:
@@ -69,10 +64,7 @@ def _degrees(value, ref) -> float | None:
     return -degrees if _text(ref) in ("S", "W") else degrees
 
 
-def _camera(make: str | None, model: str | None) -> str | None:
-    if make and model and model.casefold().startswith(make.casefold().split()[0]):
-        return model  # « Canon Canon EOS 80D » reads « Canon EOS 80D ».
-    return " ".join(p for p in (make, model) if p) or None
+_camera = camera_name
 
 
 def read_info(path: Path) -> FileInfo:
