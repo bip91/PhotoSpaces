@@ -1120,34 +1120,52 @@ def test_the_kind_of_tag_is_chosen_from_a_list_the_kinds_to_come_greyed(face_pag
         ("✓ Personnes", True), ("Objets", True), ("Toutes les étiquettes  (bientôt)", False)]
 
 
+def entries(page):
+    return [(l["depth"], l["label"], l["count"]) for l in page.column.lines if l["kind"] == "entry"]
+
+
 def test_things_proposed_are_confirmed_from_the_tab_and_found_on_the_photos(face_page):
     page, lib = face_page, face_page.library
     objects = page.recognisers["objects"].recogniser
-    classes = objects.thing("sea").classes
+    passerine = objects.thing("passerine.n.01").classes[0]
     photos = sorted((e for e in lib.elements() if e.kind.value == "photo"), key=lambda e: e.name)[:3]
-    objects.cache.put([(e, [(classes[0], 0.9)]) for e in photos])
+    objects.cache.put([(e, [(passerine, 0.9)]) for e in photos])
     page.setTab("tags")
     page.set_tag_kind("objects")
     assert page.view.source.key == "things:proposed" and len(page.grid.elements) == 3
-    assert [(l["label"], l["count"]) for l in page.column.lines if l["kind"] == "entry"] == [
-        ("À confirmer", "3"), ("Bord de mer", "3")]
+    assert page.grid.days[0].title.startswith("Peut-être : Passereaux")
+    assert entries(page) == [(0, "À confirmer", "3"), (0, "Animaux", "3")]  # The roots, closed.
+    page.column.choose("thing:animal.n.01")  # One click: its photos, its branch open.
+    assert page.view.source.key == "thing:animal.n.01"
+    assert entries(page)[1:] == [(0, "Animaux", "3"), (1, "Oiseaux", "3")]
+    page.column.choose("thing:animal.n.01")  # Again, open and shown: closed.
+    assert entries(page)[1:] == [(0, "Animaux", "3")]
+    page.column.choose("things:proposed")
     assert page.checks.text == "0 photo cochée"
     page.checks.toggleDay(0)
     assert page.checks.count == 3 and len(lib.selection) == 0  # The tab's own checks.
-    page.actions.run(Invocation("confirm_thing", "", "C'est bien ce qui est proposé"))
+    menu = [i["text"] for i in page.actions.thingMenu()]
+    assert menu == ["C'est bien cela", "C'est : Passereaux", "C'est : Oiseaux", "Autre catégorie…"]
+    page.actions.run(Invocation("confirm_thing", "", "C'est bien cela"))
     assert page.grid.elements == [] and page.checks.count == 0
-    page.column.choose("thing:sea")
+    assert lib.things.of("passerine.n.01") is not None
+    assert lib.things.of("animal.n.01") is not None  # Its parents made with it, in the universe.
+    page.column.choose("thing:animal.n.01")
+    page.column.choose("thing:bird.n.01")
+    assert entries(page)[1:] == [(0, "Animaux", "3"), (1, "Oiseaux", "3"), (2, "Passereaux", "3")]
     assert len(page.grid.elements) == 3 and page.actions.item("refuse_thing").shown
+    assert page.grid.days[0].title.startswith("Passereaux")  # Confirmed: no « Peut-être ».
     page.controller.set_selection(frozenset({page.grid.elements[0].path}), "Coche", selection=page.selection)
-    page.actions.run(page.actions.invocation(core_find("refuse_thing")))  # « Pas : Bord de mer ».
-    assert len(page.grid.elements) == 2
+    page.actions.run(page.actions.invocation(core_find("refuse_thing")))  # « Pas cela »: not a passerine.
+    assert len(page.grid.elements) == 3  # Still a bird, maybe: proposed as « Oiseaux ».
+    assert page.grid.days[-1].title.startswith("Peut-être : Oiseaux")
     page.setTab("photos")
-    page.search.typed("bord", True)
-    found = next(s for s in page.suggestions.items if s.criterion is not None and s.text == "Objet : Bord de mer")
-    assert found.count == 2
+    page.search.typed("anim", True)
+    found = next(s for s in page.suggestions.items if s.criterion is not None and s.text == "Objet : Animaux")
+    assert found.count == 2  # A category's filter finds what is under it.
     page.undo()  # The refusal,
     page.undo()  # the check before it,
     page.undo()  # then the confirmation: back to be confirmed.
-    assert lib.things.of("sea") is None  # Made by the confirmation: gone with it.
+    assert lib.things.of("passerine.n.01") is None  # Made by the confirmation: gone with it.
     page.setTab("tags")
-    assert page.view.source.key == "thing:sea" and len(page.grid.elements) == 3  # All proposed again.
+    assert page.view.source.key == "thing:bird.n.01" and len(page.grid.elements) == 3  # All proposed again.

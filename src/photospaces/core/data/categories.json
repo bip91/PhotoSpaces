@@ -1,0 +1,1723 @@
+{
+ "notice": "Categories built by tools/build_categories.py from WordNet 3.0 (Copyright 2006 by Princeton University. All rights reserved; WordNet licence: permission to use, copy, modify and distribute for any purpose, this notice kept) and the WOLF, Wordnet Libre du Français (CeCILL-C). See CATEGORIES-NOTICE.txt.",
+ "categories": [
+  {
+   "key": "animal.n.01",
+   "name": "Animaux",
+   "parents": [],
+   "classes": [
+    69,
+    79,
+    107,
+    108,
+    109,
+    110,
+    111,
+    327,
+    328,
+    329
+   ]
+  },
+  {
+   "key": "mammal.n.01",
+   "name": "Mammifères",
+   "parents": [
+    "animal.n.01"
+   ],
+   "classes": [
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    269,
+    270,
+    271,
+    272,
+    273,
+    274,
+    275,
+    276,
+    277,
+    278,
+    279,
+    280,
+    298,
+    299,
+    330,
+    331,
+    332,
+    356,
+    357,
+    358,
+    359,
+    360,
+    361,
+    362,
+    363,
+    364,
+    385,
+    386,
+    387,
+    388
+   ]
+  },
+  {
+   "key": "dog.n.01",
+   "name": "Chiens",
+   "parents": [
+    "mammal.n.01",
+    "domestic_animal.n.01"
+   ],
+   "classes": [
+    151,
+    152,
+    153,
+    154,
+    155,
+    156,
+    157,
+    158,
+    159,
+    160,
+    161,
+    162,
+    163,
+    164,
+    165,
+    166,
+    167,
+    168,
+    169,
+    170,
+    171,
+    172,
+    173,
+    174,
+    175,
+    176,
+    177,
+    178,
+    179,
+    180,
+    181,
+    182,
+    183,
+    184,
+    185,
+    186,
+    187,
+    188,
+    189,
+    190,
+    191,
+    192,
+    193,
+    194,
+    195,
+    196,
+    197,
+    198,
+    199,
+    200,
+    201,
+    202,
+    203,
+    204,
+    205,
+    206,
+    207,
+    208,
+    209,
+    210,
+    211,
+    212,
+    213,
+    214,
+    215,
+    216,
+    217,
+    218,
+    219,
+    220,
+    221,
+    222,
+    223,
+    224,
+    225,
+    226,
+    227,
+    228,
+    229,
+    230,
+    231,
+    232,
+    233,
+    234,
+    235,
+    236,
+    237,
+    238,
+    239,
+    240,
+    241,
+    242,
+    243,
+    244,
+    245,
+    246,
+    247,
+    248,
+    249,
+    250,
+    251,
+    252,
+    253,
+    254,
+    255,
+    256,
+    257,
+    258,
+    259,
+    260,
+    261,
+    262,
+    263,
+    264,
+    265,
+    266,
+    267,
+    268
+   ]
+  },
+  {
+   "key": "primate.n.02",
+   "name": "Singes",
+   "parents": [
+    "mammal.n.01"
+   ],
+   "classes": [
+    365,
+    366,
+    367,
+    368,
+    369,
+    370,
+    371,
+    372,
+    373,
+    374,
+    375,
+    376,
+    377,
+    378,
+    379,
+    380,
+    381,
+    382,
+    383,
+    384
+   ]
+  },
+  {
+   "key": "ungulate.n.01",
+   "name": "Ongulés",
+   "parents": [
+    "mammal.n.01"
+   ],
+   "classes": [
+    341,
+    342,
+    343,
+    344,
+    354,
+    355
+   ]
+  },
+  {
+   "key": "bovid.n.01",
+   "name": "Bovins et chèvres",
+   "parents": [
+    "ungulate.n.01"
+   ],
+   "classes": [
+    345,
+    346,
+    347,
+    348,
+    349,
+    350,
+    351,
+    352,
+    353
+   ]
+  },
+  {
+   "key": "equine.n.01",
+   "name": "Chevaux",
+   "parents": [
+    "ungulate.n.01"
+   ],
+   "classes": [
+    339,
+    340
+   ]
+  },
+  {
+   "key": "feline.n.01",
+   "name": "Félins",
+   "parents": [
+    "mammal.n.01"
+   ],
+   "classes": [
+    286,
+    287
+   ]
+  },
+  {
+   "key": "big_cat.n.01",
+   "name": "Grands félins",
+   "parents": [
+    "feline.n.01"
+   ],
+   "classes": [
+    288,
+    289,
+    290,
+    291,
+    292,
+    293
+   ]
+  },
+  {
+   "key": "domestic_cat.n.01",
+   "name": "Chats",
+   "parents": [
+    "feline.n.01",
+    "domestic_animal.n.01"
+   ],
+   "classes": [
+    281,
+    282,
+    283,
+    284,
+    285
+   ]
+  },
+  {
+   "key": "rodent.n.01",
+   "name": "Rongeurs",
+   "parents": [
+    "mammal.n.01"
+   ],
+   "classes": [
+    333,
+    334,
+    335,
+    336,
+    337,
+    338
+   ]
+  },
+  {
+   "key": "bear.n.01",
+   "name": "Ours",
+   "parents": [
+    "mammal.n.01"
+   ],
+   "classes": [
+    294,
+    295,
+    296,
+    297
+   ]
+  },
+  {
+   "key": "aquatic_mammal.n.01",
+   "name": "Mammifères marins",
+   "parents": [
+    "mammal.n.01"
+   ],
+   "classes": [
+    147,
+    148,
+    149,
+    150
+   ]
+  },
+  {
+   "key": "domestic_animal.n.01",
+   "name": "Animaux domestiques",
+   "parents": [
+    "animal.n.01"
+   ],
+   "classes": []
+  },
+  {
+   "key": "bird.n.01",
+   "name": "Oiseaux",
+   "parents": [
+    "animal.n.01"
+   ],
+   "classes": [
+    7,
+    8,
+    9,
+    91,
+    92,
+    93,
+    94,
+    95,
+    96
+   ]
+  },
+  {
+   "key": "aquatic_bird.n.01",
+   "name": "Oiseaux d'eau",
+   "parents": [
+    "bird.n.01"
+   ],
+   "classes": [
+    97,
+    98,
+    99,
+    100,
+    127,
+    128,
+    129,
+    130,
+    131,
+    132,
+    133,
+    134,
+    135,
+    136,
+    137,
+    138,
+    139,
+    140,
+    141,
+    142,
+    143,
+    144,
+    145,
+    146
+   ]
+  },
+  {
+   "key": "passerine.n.01",
+   "name": "Passereaux",
+   "parents": [
+    "bird.n.01"
+   ],
+   "classes": [
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20
+   ]
+  },
+  {
+   "key": "gallinaceous_bird.n.01",
+   "name": "Gallinacés",
+   "parents": [
+    "bird.n.01"
+   ],
+   "classes": [
+    80,
+    81,
+    82,
+    83,
+    84,
+    85,
+    86
+   ]
+  },
+  {
+   "key": "bird_of_prey.n.01",
+   "name": "Rapaces",
+   "parents": [
+    "bird.n.01"
+   ],
+   "classes": [
+    21,
+    22,
+    23,
+    24
+   ]
+  },
+  {
+   "key": "parrot.n.01",
+   "name": "Perroquets",
+   "parents": [
+    "bird.n.01"
+   ],
+   "classes": [
+    87,
+    88,
+    89,
+    90
+   ]
+  },
+  {
+   "key": "reptile.n.01",
+   "name": "Reptiles",
+   "parents": [
+    "animal.n.01"
+   ],
+   "classes": [
+    49,
+    50,
+    51
+   ]
+  },
+  {
+   "key": "snake.n.01",
+   "name": "Serpents",
+   "parents": [
+    "reptile.n.01"
+   ],
+   "classes": [
+    52,
+    53,
+    54,
+    55,
+    56,
+    57,
+    58,
+    59,
+    60,
+    61,
+    62,
+    63,
+    64,
+    65,
+    66,
+    67,
+    68
+   ]
+  },
+  {
+   "key": "lizard.n.01",
+   "name": "Lézards",
+   "parents": [
+    "reptile.n.01"
+   ],
+   "classes": [
+    38,
+    39,
+    40,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48
+   ]
+  },
+  {
+   "key": "turtle.n.02",
+   "name": "Tortues",
+   "parents": [
+    "reptile.n.01"
+   ],
+   "classes": [
+    33,
+    34,
+    35,
+    36,
+    37
+   ]
+  },
+  {
+   "key": "insect.n.01",
+   "name": "Insectes",
+   "parents": [
+    "animal.n.01"
+   ],
+   "classes": [
+    308,
+    309,
+    310,
+    311,
+    312,
+    313,
+    314,
+    315,
+    316,
+    317,
+    318,
+    319,
+    320
+   ]
+  },
+  {
+   "key": "beetle.n.01",
+   "name": "Coléoptères",
+   "parents": [
+    "insect.n.01"
+   ],
+   "classes": [
+    300,
+    301,
+    302,
+    303,
+    304,
+    305,
+    306,
+    307
+   ]
+  },
+  {
+   "key": "butterfly.n.01",
+   "name": "Papillons",
+   "parents": [
+    "insect.n.01"
+   ],
+   "classes": [
+    321,
+    322,
+    323,
+    324,
+    325,
+    326
+   ]
+  },
+  {
+   "key": "fish.n.01",
+   "name": "Poissons",
+   "parents": [
+    "animal.n.01"
+   ],
+   "classes": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    389,
+    390,
+    391,
+    392,
+    393,
+    394,
+    395,
+    396,
+    397
+   ]
+  },
+  {
+   "key": "arachnid.n.01",
+   "name": "Araignées et scorpions",
+   "parents": [
+    "animal.n.01"
+   ],
+   "classes": [
+    70,
+    71,
+    72,
+    73,
+    74,
+    75,
+    76,
+    77,
+    78
+   ]
+  },
+  {
+   "key": "crustacean.n.01",
+   "name": "Crustacés",
+   "parents": [
+    "animal.n.01"
+   ],
+   "classes": [
+    118,
+    119,
+    120,
+    121,
+    122,
+    123,
+    124,
+    125,
+    126
+   ]
+  },
+  {
+   "key": "amphibian.n.03",
+   "name": "Amphibiens",
+   "parents": [
+    "animal.n.01"
+   ],
+   "classes": [
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32
+   ]
+  },
+  {
+   "key": "mollusk.n.01",
+   "name": "Mollusques",
+   "parents": [
+    "animal.n.01"
+   ],
+   "classes": [
+    112,
+    113,
+    114,
+    115,
+    116,
+    117
+   ]
+  },
+  {
+   "key": "artifact.n.01",
+   "name": "Objets",
+   "parents": [],
+   "classes": [
+    398,
+    418,
+    419,
+    426,
+    434,
+    443,
+    446,
+    447,
+    448,
+    455,
+    461,
+    462,
+    464,
+    475,
+    476,
+    477,
+    479,
+    480,
+    488,
+    490,
+    501,
+    507,
+    517,
+    523,
+    524,
+    533,
+    535,
+    538,
+    539,
+    540,
+    542,
+    545,
+    551,
+    556,
+    557,
+    563,
+    570,
+    571,
+    583,
+    584,
+    585,
+    589,
+    591,
+    592,
+    595,
+    597,
+    600,
+    616,
+    619,
+    622,
+    626,
+    629,
+    631,
+    632,
+    633,
+    635,
+    640,
+    644,
+    645,
+    646,
+    650,
+    669,
+    673,
+    674,
+    676,
+    677,
+    678,
+    679,
+    680,
+    685,
+    686,
+    691,
+    693,
+    694,
+    695,
+    696,
+    700,
+    701,
+    710,
+    711,
+    713,
+    714,
+    715,
+    718,
+    721,
+    723,
+    732,
+    733,
+    739,
+    745,
+    746,
+    749,
+    750,
+    752,
+    753,
+    754,
+    755,
+    758,
+    759,
+    761,
+    767,
+    769,
+    772,
+    777,
+    778,
+    782,
+    783,
+    787,
+    789,
+    795,
+    796,
+    800,
+    801,
+    807,
+    810,
+    811,
+    815,
+    816,
+    819,
+    823,
+    827,
+    828,
+    836,
+    837,
+    838,
+    840,
+    844,
+    845,
+    851,
+    853,
+    856,
+    858,
+    862,
+    872,
+    878,
+    879,
+    885,
+    886,
+    902,
+    904,
+    905,
+    908,
+    911,
+    917,
+    921
+   ],
+   "proposed": false
+  },
+  {
+   "key": "container.n.01",
+   "name": "Récipients et sacs",
+   "parents": [
+    "artifact.n.01"
+   ],
+   "classes": [
+    412,
+    414,
+    427,
+    435,
+    438,
+    440,
+    441,
+    463,
+    469,
+    478,
+    481,
+    492,
+    503,
+    504,
+    505,
+    519,
+    549,
+    572,
+    588,
+    618,
+    636,
+    637,
+    647,
+    653,
+    659,
+    666,
+    692,
+    709,
+    712,
+    719,
+    720,
+    725,
+    728,
+    737,
+    738,
+    748,
+    756,
+    771,
+    773,
+    790,
+    797,
+    804,
+    809,
+    849,
+    855,
+    868,
+    876,
+    883,
+    893,
+    896,
+    898,
+    899,
+    900,
+    901,
+    907,
+    910
+   ]
+  },
+  {
+   "key": "electronic_equipment.n.01",
+   "name": "Électronique",
+   "parents": [
+    "artifact.n.01"
+   ],
+   "classes": [
+    482,
+    485,
+    487,
+    508,
+    528,
+    605,
+    613,
+    662,
+    664,
+    688,
+    707,
+    742,
+    848
+   ]
+  },
+  {
+   "key": "computer.n.01",
+   "name": "Ordinateurs",
+   "parents": [
+    "electronic_equipment.n.01"
+   ],
+   "classes": [
+    527,
+    590,
+    620,
+    681,
+    798
+   ]
+  },
+  {
+   "key": "tool.n.01",
+   "name": "Outils",
+   "parents": [
+    "artifact.n.01"
+   ],
+   "classes": [
+    473,
+    491,
+    499,
+    512,
+    587,
+    596,
+    621,
+    623,
+    726,
+    730,
+    731,
+    740,
+    784,
+    792
+   ]
+  },
+  {
+   "key": "weapon.n.01",
+   "name": "Armes",
+   "parents": [
+    "artifact.n.01"
+   ],
+   "classes": [
+    413,
+    456,
+    471,
+    657,
+    744,
+    763,
+    764
+   ]
+  },
+  {
+   "key": "conveyance.n.03",
+   "name": "Transports",
+   "parents": [],
+   "classes": [
+    408,
+    428,
+    450,
+    537,
+    561,
+    565,
+    573,
+    575,
+    586,
+    603,
+    612,
+    657,
+    660,
+    670,
+    690,
+    705,
+    757,
+    791,
+    802,
+    803,
+    812,
+    829,
+    830,
+    847,
+    866,
+    870,
+    880
+   ]
+  },
+  {
+   "key": "vessel.n.02",
+   "name": "Bateaux",
+   "parents": [
+    "conveyance.n.03"
+   ],
+   "classes": [
+    403,
+    472,
+    484,
+    510,
+    554,
+    576,
+    625,
+    628,
+    724,
+    780,
+    814,
+    833,
+    871,
+    913,
+    914
+   ]
+  },
+  {
+   "key": "car.n.01",
+   "name": "Voitures",
+   "parents": [
+    "conveyance.n.03"
+   ],
+   "classes": [
+    407,
+    436,
+    468,
+    511,
+    609,
+    627,
+    656,
+    661,
+    751,
+    817
+   ]
+  },
+  {
+   "key": "truck.n.01",
+   "name": "Camions",
+   "parents": [
+    "conveyance.n.03"
+   ],
+   "classes": [
+    555,
+    569,
+    656,
+    675,
+    717,
+    734,
+    864,
+    867
+   ]
+  },
+  {
+   "key": "aircraft.n.01",
+   "name": "Avions",
+   "parents": [
+    "conveyance.n.03"
+   ],
+   "classes": [
+    404,
+    405,
+    417,
+    895
+   ]
+  },
+  {
+   "key": "bus.n.01",
+   "name": "Bus",
+   "parents": [
+    "conveyance.n.03"
+   ],
+   "classes": [
+    654,
+    779,
+    874
+   ]
+  },
+  {
+   "key": "locomotive.n.01",
+   "name": "Trains",
+   "parents": [
+    "conveyance.n.03"
+   ],
+   "classes": [
+    466,
+    547,
+    820
+   ]
+  },
+  {
+   "key": "bicycle.n.01",
+   "name": "Vélos",
+   "parents": [
+    "conveyance.n.03"
+   ],
+   "classes": [
+    444,
+    671
+   ]
+  },
+  {
+   "key": "motorcycle.n.01",
+   "name": "Motos",
+   "parents": [
+    "conveyance.n.03"
+   ],
+   "classes": [
+    665
+   ]
+  },
+  {
+   "key": "structure.n.01",
+   "name": "Constructions",
+   "parents": [],
+   "classes": [
+    406,
+    421,
+    437,
+    460,
+    483,
+    489,
+    506,
+    525,
+    536,
+    562,
+    581,
+    582,
+    599,
+    634,
+    660,
+    672,
+    682,
+    706,
+    708,
+    716,
+    729,
+    743,
+    781,
+    799,
+    825,
+    863,
+    877,
+    884,
+    912,
+    919,
+    920
+   ]
+  },
+  {
+   "key": "building.n.01",
+   "name": "Bâtiments",
+   "parents": [
+    "structure.n.01"
+   ],
+   "classes": [
+    410,
+    425,
+    449,
+    498,
+    580,
+    598,
+    624,
+    663,
+    698,
+    727,
+    762
+   ]
+  },
+  {
+   "key": "place_of_worship.n.01",
+   "name": "Lieux de culte",
+   "parents": [
+    "building.n.01"
+   ],
+   "classes": [
+    442,
+    497,
+    668,
+    832
+   ]
+  },
+  {
+   "key": "shop.n.01",
+   "name": "Boutiques",
+   "parents": [
+    "structure.n.01"
+   ],
+   "classes": [
+    415,
+    424,
+    454,
+    467,
+    509,
+    788,
+    860,
+    865
+   ]
+  },
+  {
+   "key": "dwelling.n.01",
+   "name": "Habitations",
+   "parents": [
+    "structure.n.01"
+   ],
+   "classes": [
+    500,
+    663,
+    698,
+    915
+   ]
+  },
+  {
+   "key": "bridge.n.01",
+   "name": "Ponts",
+   "parents": [
+    "structure.n.01"
+   ],
+   "classes": [
+    821,
+    839,
+    888
+   ]
+  },
+  {
+   "key": "memorial.n.03",
+   "name": "Monuments",
+   "parents": [
+    "structure.n.01"
+   ],
+   "classes": [
+    458,
+    649,
+    873
+   ]
+  },
+  {
+   "key": "furnishing.n.02",
+   "name": "Maison",
+   "parents": [],
+   "classes": [
+    741,
+    794,
+    854
+   ]
+  },
+  {
+   "key": "piece_of_furniture.n.01",
+   "name": "Meubles",
+   "parents": [
+    "furnishing.n.02"
+   ],
+   "classes": [
+    423,
+    431,
+    453,
+    493,
+    495,
+    516,
+    520,
+    526,
+    532,
+    548,
+    553,
+    559,
+    564,
+    648,
+    703,
+    736,
+    765,
+    831,
+    846,
+    857,
+    861,
+    894
+   ]
+  },
+  {
+   "key": "home_appliance.n.01",
+   "name": "Électroménager",
+   "parents": [
+    "furnishing.n.02"
+   ],
+   "classes": [
+    534,
+    544,
+    550,
+    606,
+    651,
+    760,
+    766,
+    786,
+    859,
+    882,
+    891,
+    897
+   ]
+  },
+  {
+   "key": "timepiece.n.01",
+   "name": "Horloges et montres",
+   "parents": [
+    "furnishing.n.02"
+   ],
+   "classes": [
+    409,
+    530,
+    531,
+    604,
+    704,
+    826,
+    835,
+    892
+   ]
+  },
+  {
+   "key": "kitchen_utensil.n.01",
+   "name": "Ustensiles de cuisine",
+   "parents": [
+    "furnishing.n.02"
+   ],
+   "classes": [
+    469,
+    505,
+    521,
+    567,
+    813,
+    849,
+    909
+   ]
+  },
+  {
+   "key": "lamp.n.01",
+   "name": "Lampes",
+   "parents": [
+    "furnishing.n.02"
+   ],
+   "classes": [
+    470,
+    607,
+    818
+   ]
+  },
+  {
+   "key": "clothing.n.01",
+   "name": "Vêtements",
+   "parents": [],
+   "classes": [
+    399,
+    400,
+    411,
+    445,
+    451,
+    457,
+    459,
+    465,
+    474,
+    496,
+    529,
+    552,
+    568,
+    578,
+    601,
+    608,
+    610,
+    614,
+    615,
+    617,
+    638,
+    639,
+    643,
+    652,
+    655,
+    658,
+    689,
+    697,
+    735,
+    775,
+    785,
+    806,
+    824,
+    834,
+    841,
+    842,
+    869,
+    887,
+    903,
+    906
+   ]
+  },
+  {
+   "key": "headdress.n.01",
+   "name": "Couvre-chefs",
+   "parents": [
+    "clothing.n.01"
+   ],
+   "classes": [
+    433,
+    439,
+    452,
+    515,
+    518,
+    560,
+    667,
+    793,
+    808
+   ]
+  },
+  {
+   "key": "footwear.n.02",
+   "name": "Chaussures",
+   "parents": [
+    "clothing.n.01"
+   ],
+   "classes": [
+    502,
+    514,
+    630,
+    770,
+    774
+   ]
+  },
+  {
+   "key": "food.n.02",
+   "name": "Nourriture",
+   "parents": [],
+   "classes": [
+    922,
+    923,
+    924,
+    927,
+    928,
+    929,
+    958,
+    959,
+    960,
+    961
+   ]
+  },
+  {
+   "key": "vegetable.n.01",
+   "name": "Légumes",
+   "parents": [
+    "food.n.02"
+   ],
+   "classes": [
+    935,
+    936,
+    937,
+    938,
+    939,
+    940,
+    941,
+    942,
+    943,
+    944,
+    945,
+    946,
+    947
+   ]
+  },
+  {
+   "key": "edible_fruit.n.01",
+   "name": "Fruits",
+   "parents": [
+    "food.n.02",
+    "plant.n.02"
+   ],
+   "classes": [
+    948,
+    949,
+    950,
+    951,
+    952,
+    953,
+    954,
+    955,
+    956,
+    957
+   ]
+  },
+  {
+   "key": "dish.n.02",
+   "name": "Plats",
+   "parents": [
+    "food.n.02"
+   ],
+   "classes": [
+    925,
+    926,
+    933,
+    934,
+    962,
+    963,
+    964,
+    965
+   ]
+  },
+  {
+   "key": "baked_goods.n.01",
+   "name": "Pâtisseries et pains",
+   "parents": [
+    "food.n.02"
+   ],
+   "classes": [
+    930,
+    931,
+    932,
+    962
+   ]
+  },
+  {
+   "key": "beverage.n.01",
+   "name": "Boissons",
+   "parents": [
+    "food.n.02"
+   ],
+   "classes": [
+    966,
+    967,
+    968,
+    969
+   ]
+  },
+  {
+   "key": "leisure",
+   "name": "Loisirs",
+   "parents": [],
+   "classes": []
+  },
+  {
+   "key": "musical_instrument.n.01",
+   "name": "Instruments de musique",
+   "parents": [
+    "leisure"
+   ],
+   "classes": [
+    401,
+    402,
+    420,
+    432,
+    486,
+    494,
+    513,
+    541,
+    546,
+    558,
+    566,
+    577,
+    579,
+    593,
+    594,
+    641,
+    642,
+    683,
+    684,
+    687,
+    699,
+    776,
+    822,
+    875,
+    881,
+    889
+   ]
+  },
+  {
+   "key": "game_equipment.n.01",
+   "name": "Jeux",
+   "parents": [
+    "leisure"
+   ],
+   "classes": [
+    429,
+    430,
+    522,
+    574,
+    611,
+    722,
+    736,
+    747,
+    768,
+    805,
+    852,
+    890,
+    918
+   ]
+  },
+  {
+   "key": "sports_equipment.n.01",
+   "name": "Sport",
+   "parents": [
+    "leisure"
+   ],
+   "classes": [
+    416,
+    422,
+    429,
+    430,
+    522,
+    543,
+    574,
+    575,
+    602,
+    702
+   ]
+  },
+  {
+   "key": "toy.n.01",
+   "name": "Jouets",
+   "parents": [
+    "leisure"
+   ],
+   "classes": [
+    843,
+    850
+   ]
+  },
+  {
+   "key": "plant.n.02",
+   "name": "Plantes",
+   "parents": [],
+   "classes": [
+    984,
+    987,
+    988,
+    989,
+    990,
+    998
+   ]
+  },
+  {
+   "key": "flower.n.01",
+   "name": "Fleurs",
+   "parents": [
+    "plant.n.02"
+   ],
+   "classes": [
+    985,
+    986
+   ]
+  },
+  {
+   "key": "geological_formation.n.01",
+   "name": "Paysages",
+   "parents": [],
+   "classes": [
+    972,
+    974,
+    979
+   ]
+  },
+  {
+   "key": "shore.n.01",
+   "name": "Rivages",
+   "parents": [
+    "geological_formation.n.01"
+   ],
+   "classes": [
+    975,
+    976,
+    977,
+    978
+   ]
+  },
+  {
+   "key": "natural_elevation.n.01",
+   "name": "Reliefs",
+   "parents": [
+    "geological_formation.n.01"
+   ],
+   "classes": [
+    970,
+    973,
+    976,
+    980
+   ]
+  },
+  {
+   "key": "fungus.n.01",
+   "name": "Champignons",
+   "parents": [],
+   "classes": [
+    991,
+    992,
+    993,
+    994,
+    995,
+    996,
+    997
+   ]
+  },
+  {
+   "key": "screenshots",
+   "name": "Captures d'écran",
+   "parents": [],
+   "classes": [
+    916
+   ]
+  }
+ ]
+}

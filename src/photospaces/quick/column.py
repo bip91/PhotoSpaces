@@ -16,6 +16,7 @@ def _line(kind: str, label: str = "", **values) -> dict:
     line = {"kind": kind, "key": "", "label": label, "depth": 0, "count": "", "icon": "",
             "tooltip": "", "emphasis": False, "children": False, "open": False, "hint": ""}
     line.update(values)
+    line.setdefault("line", line["key"])  # Which line: a category under two parents is two lines.
     return line
 
 
@@ -34,19 +35,21 @@ class Column(QObject):
     def rebuild(self) -> None:
         lines, end, entries = [], [], {}
 
-        def add(target, entry, depth):
-            entries[entry.key] = entry
+        def add(target, entry, depth, above=""):
+            line = entry.key if entry.key not in entries else f"{above}>{entry.key}"
+            entries[line] = entry
+            entries.setdefault(entry.key, entry)
             open_ = bool(entry.children) and (
-                entry.key in self._expanded
-                or (entry.expanded and entry.key not in self._collapsed))
+                line in self._expanded
+                or (entry.expanded and line not in self._collapsed))
             target.append(_line(
-                "entry", entry.label, key=entry.key, depth=depth,
+                "entry", entry.label, key=entry.key, line=line, depth=depth,
                 count=number(entry.count) if entry.count is not None else "",
                 icon=entry.icon or "", tooltip=entry.tooltip, emphasis=entry.emphasis,
                 children=bool(entry.children), open=open_))
             if open_:
                 for child in entry.children:
-                    add(target, child, depth + 1)
+                    add(target, child, depth + 1, line)
 
         page = self.page
         if page.tab != "tags":
@@ -146,12 +149,29 @@ class Column(QObject):
                 self.page.recognising.start()
             return
         entry = self.entries.get(key)
-        if entry is not None:
-            self.page.set_view(View(entry.source))
+        if entry is None:
+            return
+        line = next((l for l in self._lines if l["line"] == key), None)
+        if self._one_gesture and line is not None and line["children"]:
+            # The tree of categories (docs/05, A16): a click shows the photos and
+            # opens the branch; a click on the line shown, open, closes it.
+            if line["open"] and entry.key == self.page.view.source.key:
+                self._expanded.discard(key)
+            else:
+                self._expanded.add(key)
+            if entry.key != self.page.view.source.key:
+                self.page.set_view(View(entry.source))
+            self.rebuild()
+            return
+        self.page.set_view(View(entry.source))
+
+    @property
+    def _one_gesture(self) -> bool:
+        return self.page.tab == "tags" and self.page.tag_kind == "objects"
 
     @Slot(str)
     def toggleOpen(self, key: str) -> None:
-        line = next((l for l in self._lines if l["key"] == key), None)
+        line = next((l for l in self._lines if l["line"] == key), None)
         if line is None:
             return
         if line["open"]:

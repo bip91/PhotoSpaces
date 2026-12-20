@@ -29,7 +29,7 @@ Item {
         enabled: line.isEntry
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onClicked: page.column.choose(data_.key)
+        onClicked: page.column.choose(data_.line)
         ToolTip.visible: containsMouse && data_.tooltip !== ""
         ToolTip.text: data_.tooltip
         ToolTip.delay: 800
@@ -68,7 +68,7 @@ Item {
                 anchors.fill: parent
                 enabled: data_.children
                 cursorShape: Qt.PointingHandCursor
-                onClicked: page.column.toggleOpen(data_.key)
+                onClicked: page.column.toggleOpen(data_.line)
             }
         }
         Rectangle {

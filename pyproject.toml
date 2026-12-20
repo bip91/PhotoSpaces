@@ -28,6 +28,7 @@ photospaces-widgets = "photospaces.ui.app:main"  # The Widgets interface, until 
 where = ["src"]
 
 [tool.setuptools.package-data]
+"photospaces.core" = ["data/*.json", "data/*.txt"]
 "photospaces.ui" = ["fonts/*.ttf", "fonts/*.txt"]
 "photospaces.quick" = ["*.qml", "icons/*.svg"]
 
