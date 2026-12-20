@@ -132,6 +132,7 @@ class Host(Protocol):
     def locate(self, paths: Sequence[Path], place: str, new: bool = False) -> None: ...  # A place, or a new name.
     def unlocate(self, paths: Sequence[Path]) -> None: ...  # « Pas ici »: said, or proposed.
     def locate_proposed(self, paths: Sequence[Path]) -> None: ...  # « C'est bien ici ».
+    def locate_online(self, paths: Sequence[Path], text: str) -> None: ...  # A name sent, after a warning.
     def set_camera_clock(self, keys: Sequence, text: str) -> None: ...  # « +1 h ».
     def rename_camera(self, keys: Sequence, name: str) -> None: ...
     def show_camera_photos(self, keys: Sequence) -> None: ...
@@ -359,6 +360,14 @@ ACTIONS: list[ActionSpec] = [
                asks=AskName("Localiser", lambda t: f"Où ont été prises ces {_plural(len(t.paths), 'photo')} ?\n"
                                                    "Le nom du lieu (« Cancale », « chez Mamie ») :", "Localiser"),
                word="Nouveau lieu", icon="place"),
+    ActionSpec("locate_online", "Chercher le lieu en ligne…", "Ranger",
+               ("localiser", "lieu", "chercher", "en ligne", "internet", "carte", "ou"),
+               free=lambda name: f"Chercher « {name} » en ligne", trait="Locatable", remembered=False,
+               run=lambda h, t, a: h.locate_online(t.paths, a),
+               asks=AskName("Chercher le lieu en ligne",
+                            lambda t: "Le nom du lieu (« Cancale », « Mont-Saint-Michel ») :\n"
+                                      "seul ce nom sera envoyé, après votre accord.", "Chercher"),
+               word="En ligne", icon="place", tip="Trouver le lieu sur une carte en ligne, et où il se trouve"),
     ActionSpec("locate_proposed", "C'est bien ici", "Ranger", ("oui", "confirmer", "lieu", "ici"),
                available=lambda c: c.place_proposed, trait="Locatable", remembered=False,
                run=lambda h, t, a: h.locate_proposed(t.paths),

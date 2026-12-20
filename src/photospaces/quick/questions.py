@@ -1,4 +1,5 @@
-"""Questions to the person: a name, a confirmation, a message.
+"""Questions to the person: a name, a confirmation, a message, a warning
+before something leaves the machine, a choice in a list.
 
 A question goes out by ``ask`` (AskDialog.qml shows it) and comes back by
 ``answer(token, yes, text)``; what to do then is kept here by token.
@@ -12,8 +13,9 @@ from PySide6.QtCore import QObject, Signal, Slot
 
 
 class Questions(QObject):
-    # token, kind (« name », « confirm », « message »), title, text, detail,
-    # the yes button, the no button, the name proposed.
+    # token, kind (« name », « confirm », « message », « warn », « choose »), title,
+    # text, detail, the yes button, the no button, the name proposed (« choose »: the
+    # choices, one a line; it answers the number of the one chosen).
     ask = Signal(int, str, str, str, str, str, str, str)
 
     def __init__(self, parent=None) -> None:
@@ -36,6 +38,19 @@ class Questions(QObject):
              then: Callable[[str], None]) -> None:
         self.question("name", title, label, "", yes, "Ne rien faire", value,
                       lambda ok, text: then(text) if ok and text else None)
+
+    def warn(self, title: str, text: str, detail: str, yes: str, then: Callable[[bool], None]) -> None:
+        """Before something leaves the machine; ``then(remember)``: « Ne plus me prévenir » ticked."""
+        self.question("warn", title, text, detail, yes, "Ne rien envoyer", "",
+                      lambda ok, text: then(text == "remember") if ok else None)
+
+    def choose(self, title: str, text: str, choices: list[str], yes: str, then: Callable[[int], None]) -> None:
+        """One of ``choices``; ``then(its number)``."""
+        def chosen(ok: bool, answer: str) -> None:
+            if ok and answer.isdigit() and int(answer) < len(choices):
+                then(int(answer))
+        self.question("choose", title, text, "", yes, "Ne rien faire",
+                      "\n".join(c.replace("\n", " ") for c in choices), chosen)
 
     def tell(self, title: str, text: str, detail: str = "") -> None:
         self.question("message", title, text, detail, "Fermer", "", "", lambda *_: None)
