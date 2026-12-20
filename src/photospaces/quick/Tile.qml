@@ -11,7 +11,7 @@ import QtQuick.Controls
 Item {
     id: tile
     objectName: "tile-" + t.i
-    property var t  // i, w, h, name, image, src, ext, checked, checkable, stars, caption, current
+    property var t  // i, w, h, name, image, src, ext, checked, checkable, stars, caption, current, version
     signal focusGrid()
     signal menu(int i, Item anchor)
     width: t.w
@@ -77,6 +77,19 @@ Item {
                 Txt { width: parent.width; text: t.name; color: "white"; font.weight: Font.DemiBold; elide: Text.ElideRight }
                 Txt { width: parent.width; text: t.caption; color: "#DDFFFFFF"; font.pixelSize: page.display.fontSize - 3; elide: Text.ElideRight }
             }
+        }
+    }
+
+    Loader {  // A version (« _lzn », « _ps »): said in a corner, out of the bar's way.
+        active: !!t.version && !t.current
+        anchors.left: parent.left; anchors.bottom: parent.bottom
+        anchors.margins: 8
+        sourceComponent: Rectangle {
+            width: versionWord.implicitWidth + 14; height: versionWord.implicitHeight + 6
+            radius: height / 2
+            color: "#CC141414"
+            Txt { id: versionWord; anchors.centerIn: parent; text: "Version"; color: "white"
+                  font.pixelSize: page.display.fontSize - 4; font.weight: Font.Medium }
         }
     }
 

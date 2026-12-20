@@ -75,6 +75,7 @@ class Element:
     width: int | None = None
     height: int | None = None
     camera: str | None = None  # Make and model, from the header (core/cameras).
+    derived_from: str | None = None  # A version: its original's name, as the file says (core/versions).
     # Worked out from the fields above.
     date: datetime = field(init=False, repr=False, compare=False)  # Capture date, else modification.
     day: int = field(init=False, repr=False, compare=False)  # ``date``'s ordinal day.
@@ -146,4 +147,5 @@ def make_element(
         width=width,
         height=height,
         camera=header.camera,
+        derived_from=header.derived_from,
     )

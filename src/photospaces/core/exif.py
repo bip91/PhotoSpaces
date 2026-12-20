@@ -3,6 +3,7 @@ shown (orientation applied) and camera. One opening of the file, no decoding."""
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -55,6 +56,40 @@ class Header:
     taken_at: datetime | None = None
     size: tuple[int, int] | None = None  # Width, height as shown; None if unreadable.
     camera: str | None = None  # Make and model (core/cameras): what the outings are cut by.
+    # The original this picture is a version of, as the file says it (core/versions).
+    derived_from: str | None = None
+
+
+_DERIVED = (re.compile(rb'DerivedFrom="([^"]+)"'), re.compile(rb"<xmpMM:DerivedFrom>([^<]+)</xmpMM:DerivedFrom>"))
+_LIGHTZONE = re.compile(rb'<Image [^>]*relativePath="([^"]+)"')
+
+
+def derived_from(image) -> str | None:
+    """The original's name an opened picture says it comes from: LightZone's
+    « _lzn » keep it in their own segment (``relativePath``), ours and other
+    programs' in the standard XMP field (``xmpMM:DerivedFrom``)."""
+    try:
+        for marker, data in getattr(image, "applist", ()):
+            if marker == "APP4" and data.startswith(b"<LightZoneTransform"):
+                found = _LIGHTZONE.search(data)
+                if found:
+                    return _text(found.group(1))
+        xmp = image.info.get("xmp")
+        if isinstance(xmp, str):
+            xmp = xmp.encode("utf-8")
+        for pattern in _DERIVED if xmp else ():
+            found = pattern.search(xmp)
+            if found:
+                return _text(found.group(1))
+    except Exception:
+        return None
+    return None
+
+
+def _text(raw: bytes) -> str | None:
+    from html import unescape
+    text = unescape(raw.decode("utf-8", "replace")).strip()
+    return text or None
 
 
 def read_header(path: Path) -> Header:
@@ -66,6 +101,7 @@ def read_header(path: Path) -> Header:
             width, height = image.size
             exif = image.getexif()
             sub = exif.get_ifd(EXIF_IFD)
+            derived = derived_from(image)
     except Exception:  # Any unreadable file simply has nothing to say.
         return Header()
     size = (height, width) if exif.get(ORIENTATION) in QUARTER_TURNS else (width, height)
@@ -77,8 +113,8 @@ def read_header(path: Path) -> Header:
     ):
         parsed = parse_exif_datetime(raw)
         if parsed is not None:
-            return Header(parsed, size, camera)
-    return Header(None, size, camera)
+            return Header(parsed, size, camera, derived)
+    return Header(None, size, camera, derived)
 
 
 def read_capture_date(path: Path) -> datetime | None:

@@ -46,3 +46,38 @@ def test_a_version_of_a_photo_turned_by_its_exif_is_upright_and_says_so(tmp_path
     with Image.open(made) as image:
         assert image.size == (300, 200) and image.getexif().get(0x0112) == 1
     assert read_header(made).size == (300, 200)
+
+
+def test_a_version_is_known_by_what_its_file_says_ours_and_lightzones(tmp_path):
+    """Read with the header (one opening): our « _ps » by its XMP, LightZone's
+    « _lzn » by the segment it keeps (relativePath); each found beside its
+    original; a photo naming itself, or an original not here, is no version."""
+    from photospaces.core.exif import read_header
+    from photospaces.core.library import Library
+    root = tmp_path / "p"
+    original = make_photo(root / "IMG_1.jpg", datetime(2024, 7, 14, 10, 30))
+    ours = save_version(original, Recipe((Orient(1, False),)))
+    lzn = make_photo(root / "IMG_1_lzn.jpg")
+    with Image.open(lzn) as image:  # As LightZone writes it: its transform in an APP4 segment.
+        data = image.tobytes(), image.size
+    picture = Image.frombytes("RGB", data[1], data[0])
+    picture.save(lzn, "JPEG", extra=b"")
+    raw = lzn.read_bytes()
+    transform = (b'<LightZoneTransform xmlns="http://www.lightcrafts.com/lightzone/LightZoneTransform" version="8">'
+                 b'<Image orientation="1" path="/ailleurs/IMG_1.jpg" relativePath="IMG_1.jpg"/></LightZoneTransform>')
+    segment = b"\xff\xe4" + (len(transform) + 2).to_bytes(2, "big") + transform
+    lzn.write_bytes(raw[:2] + segment + raw[2:])
+    lonely = save_version(make_photo(tmp_path / "q" / "Z.jpg"), Recipe((Orient(1, False),)))
+    (tmp_path / "q" / "Z.jpg").unlink()
+    assert read_header(ours).derived_from == "IMG_1.jpg"
+    assert read_header(lzn).derived_from == "IMG_1.jpg"
+    assert read_header(original).derived_from is None
+    lib = Library()
+    lib.open_folder(root)
+    lib.open_folder(tmp_path / "q")
+    lib.apply_dates([(p, h.taken_at, h.size, h.camera, h.derived_from)
+                     for p in (ours, lzn, original, lonely) for h in [read_header(p)]])
+    first = lib.get(original.resolve())
+    assert [e.name for e in lib.versions_of(first)] == ["IMG_1_lzn.jpg", "IMG_1_ps.jpg"]
+    assert lib.original_of(lib.get(lzn.resolve())) is first
+    assert lib.original_of(first) is None and lib.original_of(lib.get(lonely.resolve())) is None

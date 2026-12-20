@@ -347,6 +347,27 @@ class Library:
     def __len__(self) -> int:
         return len(self._elements)
 
+    # -- versions (core/versions): what a file says it was made from ----------
+
+    def original_of(self, element: Element) -> Element | None:
+        """The photo a version was made from (« _lzn » of LightZone, « _ps » of
+        ours…), looked for beside it, as the version names it; None if it is
+        not a version, or its original is not here."""
+        name = element.derived_from
+        if not name:
+            return None
+        place = Path(os.path.normpath(element.path.parent.joinpath(*Path(name.replace("\\", "/")).parts)))
+        found = self._elements.get(place)
+        return found if found is not None and found is not element and found.path != element.path else None
+
+    def versions_of(self, element: Element) -> list[Element]:
+        """The versions made from this photo, here now (in their folder's order of names)."""
+        folder = element.path.parent
+        found = [e for e in self._elements.values()
+                 if e.derived_from and e.path.parent == folder and e is not element
+                 and self.original_of(e) is element]
+        return sorted(found, key=lambda e: e.name)
+
     def checked(self) -> list[Element]:
         return [self._elements[p] for p in self.selection if p in self._elements]
 
@@ -357,7 +378,7 @@ class Library:
     def apply_dates(self, dates: Iterable[tuple]) -> list[Element]:
         """Record what the headers say, read in the background (by
         ``exif.read_header``): (path, capture date) or (path, capture date,
-        size as shown[, camera]). Pass them in batches: each call is one index
+        size as shown[, camera[, derived from]]). Pass them in batches: each call is one index
         transaction."""
         updated, recorded = [], []
         for path, taken_at, *rest in dates:
@@ -367,10 +388,12 @@ class Library:
                 continue
             width, height = (rest[0] if rest and rest[0] else (None, None))
             camera = rest[1] if len(rest) > 1 else None
-            element = replace(element, taken_at=taken_at, width=width, height=height, camera=camera)
+            derived = rest[2] if len(rest) > 2 else None
+            element = replace(element, taken_at=taken_at, width=width, height=height, camera=camera,
+                              derived_from=derived)
             self._elements[path] = element
             updated.append(element)
-            recorded.append((path, taken_at, width, height, camera))
+            recorded.append((path, taken_at, width, height, camera, derived))
         self.dates_read += 1
         if self.index is not None and recorded:
             self.index.set_dates(recorded)
