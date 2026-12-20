@@ -275,12 +275,12 @@ def test_every_kind_of_criterion_is_saved_and_read_back():
     from datetime import date
     from photospaces.core.search import (
         SAVED, All, Any, CollectionCriterion, Expression, DateCriterion, ExtensionCriterion, FolderCriterion,
-        Kind, KindCriterion, LabelCriterion, NameCriterion, Not, PersonCriterion, RatingCriterion,
+        Kind, KindCriterion, LabelCriterion, NameCriterion, Not, PersonCriterion, RatingCriterion, ThingCriterion,
         criterion_from_dict, criterion_to_dict,
     )
     examples = [NameCriterion("img"), DateCriterion(date(2024, 1, 1), date(2024, 12, 31), "2024", "Année"),
                 FolderCriterion(Path("/p/Noël")), KindCriterion(Kind.VIDEO), ExtensionCriterion(".heic"),
-                CollectionCriterion("c1", "Mamie", False), RatingCriterion(2), PersonCriterion("p1", "Mamie"),
+                CollectionCriterion("c1", "Mamie", False), RatingCriterion(2), PersonCriterion("p1", "Mamie"), ThingCriterion("t1", "Bateau"),
                 Not(RatingCriterion(1)), LabelCriterion("voiture", "Detected.objects", "Contient"),
                 NameCriterion("gaie", "Moody.mood", "Humeur"),
                 All((Any((KindCriterion(Kind.PHOTO), ExtensionCriterion(".mp4"))), Not(NameCriterion("x")))),

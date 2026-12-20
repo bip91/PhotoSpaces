@@ -134,7 +134,16 @@ class ObjectRecogniser(Recogniser):
         return {t.key: round(sum(likely.get(c, 0.0) for c in t.classes), 4) for t in self.things}
 
     def proposed(self) -> dict[Path, list[tuple[str, float]]]:
-        """The things proposed on each photo analysed, the likeliest first."""
+        """The things proposed on each photo analysed, the likeliest first;
+        read again when the analysis has found more."""
+        read = self.__dict__.get("_proposed")
+        if read is not None and read[0] == self.cache.changes:
+            return read[1]
+        found = self._proposed()
+        self.__dict__["_proposed"] = (self.cache.changes, found)
+        return found
+
+    def _proposed(self) -> dict[Path, list[tuple[str, float]]]:
         found = {}
         for path, classes in self.cache.everything().items():
             things = sorted(((k, v) for k, v in self.scores(classes).items() if v >= PROPOSE),

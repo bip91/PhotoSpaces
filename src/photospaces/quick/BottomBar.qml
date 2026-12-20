@@ -138,6 +138,16 @@ Rectangle {
                     onClicked: nameMenu.show(page.actions.nameMenu(), nameTool, true)
                     MenuPopup { id: nameMenu }
                 }
+                Tool {
+                    id: thingTool
+                    // The photos checked (tab « Étiquettes », « Objets »): what they show.
+                    visible: page.actions.item("confirm_thing").shown; enabled: bar.some
+                    text: "C'est ▾"; glyph: "check"
+                    tip: "Les photos cochées montrent bien ce qui est proposé, ou autre chose"
+                    onClicked: thingMenu.show(page.actions.thingMenu(), thingTool, true)
+                    MenuPopup { id: thingMenu; menuWidth: 300 }
+                }
+                ActionTool { verb: page.actions.item("refuse_thing") }
                 ActionTool { verb: page.actions.item("confirm_person") }
                 ActionTool { verb: page.actions.item("not_person") }
                 ActionTool { verb: page.actions.item("unidentify") }

@@ -115,6 +115,10 @@ def _depicted(library: Library, condition: Condition) -> frozenset[Path]:
         t.element for t in library.people.tags(condition.person_id)))
 
 
+def _shown(library: Library, condition: Condition) -> frozenset[Path]:
+    return frozenset(e.path for e in library.elements_of(library.things.tagged(condition.thing_id)))
+
+
 ORIGINS: dict[str, Origin] = {
     "Datable.taken_at": Projection(attrgetter("day")),
     "Stored.folder": Projection(attrgetter("path")),
@@ -123,6 +127,7 @@ ORIGINS: dict[str, Origin] = {
     "Rateable.rating": Fact(_rated),
     "Member.collections": Fact(_in_collection),
     "Depicts.people": Fact(_depicted),
+    "Shows.things": Fact(_shown),
 }
 
 

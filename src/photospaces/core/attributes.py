@@ -311,6 +311,17 @@ class PersonType(DataType):
         return sorted((f for f in found if f.count), key=lambda f: (-f.count, f.criterion.name.lower()))
 
 
+class ThingType(DataType):
+    name = "thing"
+    rank = 2
+
+    def values(self, s: Suggester, attribute: Attribute, level: Level) -> list[Suggestion]:
+        """The things confirmed on some of the photos shown, most often first."""
+        paths = s.paths()
+        found = [Suggestion(t, len(s.members(t) & paths)) for t in s.things]
+        return sorted((f for f in found if f.count), key=lambda f: (-f.count, f.criterion.name.lower()))
+
+
 class StarsType(DataType):
     name = "stars"
     rank = 4
@@ -375,7 +386,7 @@ def _count_labels(s: Suggester, attribute: Attribute) -> Counter[str]:
 
 
 DATA_TYPES: dict[str, DataType] = {
-    t.name: t for t in (DateType(), PathType(), FileType(), CollectionType(), PersonType(), StarsType(),
+    t.name: t for t in (DateType(), PathType(), FileType(), CollectionType(), PersonType(), ThingType(), StarsType(),
                         TextType(), LabelsType())
 }
 

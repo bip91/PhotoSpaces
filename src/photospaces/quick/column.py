@@ -7,7 +7,7 @@ from __future__ import annotations
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from photospaces.core import AllSource, View
-from photospaces.core.containers import column, tags_column
+from photospaces.core.containers import column, tags_column, things_column
 from photospaces.core.viewers import VIEWERS
 from photospaces.ui.text import number
 
@@ -49,7 +49,12 @@ class Column(QObject):
                     add(target, child, depth + 1)
 
         page = self.page
-        sections = tags_column(page.library) if page.tab == "tags" else column(page.library)
+        if page.tab != "tags":
+            sections = column(page.library)
+        elif page.tag_kind == "objects":
+            sections = things_column(page.library, page.recognising.recogniser)
+        else:
+            sections = tags_column(page.library)
         for section, section_entries in sections:
             target = end if section.key == "end" else lines
             if section.label and (section_entries or section.empty_hint):
