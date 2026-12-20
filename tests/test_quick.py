@@ -1488,3 +1488,42 @@ def test_an_event_proposes_its_outing_and_the_person_says_yes_or_no(page):
     assert maybe[1].path not in {e.path for e in page.grid.elements}
     page.controller.undo_stack.undo()
     assert lib.events.proposals(lib)[maybe[1].id].subject == event
+
+
+def test_a_person_line_says_her_birth_and_an_event_line_its_dates_and_people(page):
+    """« Date de naissance… » on a person's line writes her birth event (core/events);
+    « Dates… » and « Ajouter une personne… » on an event's line."""
+    from datetime import date
+    from photospaces.core.people import Tag
+    lib = page.library
+    elements = lib.elements()
+    lib.people.name("Lucie", [Tag(elements[0].id)])
+    lucie = lib.people.find("Lucie").id
+    page.tag_kinds = [(k, label, ready or k == "people") for k, label, ready in page.tag_kinds]  # As with faces.
+    page.set_tag_kind("people")
+    page.setTab("tags")
+    page.column.rebuild()
+
+    def menu(line):
+        return {i["text"]: i for i in page.column.lineMenu(line)}
+    page.menus.run(menu(f"faces:{lucie}")["Date de naissance…"]["id"])
+    page.questions.answer(page.asked[-1][0], True, "14 juin 2015")
+    assert lib.events.born(lucie) == date(2015, 6, 14)
+    line = next(l for l in page.column.lines if l.get("line") == f"faces:{lucie}")
+    assert "14/06/2015" in line["tooltip"]
+    page.controller.undo_stack.undo()
+    assert lib.events.born(lucie) is None
+    event = lib.events.create([elements[1].id], "Kermesse 2019", "school_fair").id
+    page.set_tag_kind("events")
+    for node in ("École et travail", "Kermesse"):
+        page.column.toggleOpen(f"event:{lib.events.find(node).id}")
+    page.menus.run(menu(f"event:{event}")["Dates…"]["id"])
+    page.questions.answer(page.asked[-1][0], True, "22/06/2019 – 23/06/2019")
+    assert lib.events.period(event, lib) == (date(2019, 6, 22), date(2019, 6, 23))
+    page.menus.run(menu(f"event:{event}")["Ajouter une personne…"]["id"])
+    page.questions.answer(page.asked[-1][0], True, "0")  # Lucie.
+    page.questions.answer(page.asked[-1][0], True, "0")  # The principal.
+    assert lib.events.people_of(event) == [(lucie, "principal")]
+    page.menus.run(menu(f"event:{event}")["Dates…"]["id"])
+    page.questions.answer(page.asked[-1][0], True, "")  # Empty: from its photos again.
+    assert not lib.events.get(event).start

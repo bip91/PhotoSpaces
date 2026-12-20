@@ -226,6 +226,11 @@ class FacesSource(BaseSource):
     feminine = False
 
     @property
+    def subject(self) -> str | None:
+        """The person its line stands for (its « … » menu: core/people.PeopleStore.row_verbs)."""
+        return self.person_id
+
+    @property
     def key(self) -> str:
         return f"faces:{self.person_id}" if self.person_id else f"faces:{self.which}"
 

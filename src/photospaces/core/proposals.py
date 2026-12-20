@@ -20,3 +20,4 @@ class Proposal:
     score: float  # How likely, between 0 and 1.
     by: str  # What proposes: a recogniser and the version of its analysis (« objects:1 »).
     region: tuple[float, float, float, float] | None = None  # Where, if on a part (a face).
+    about: str | None = None  # Who it concerns, if anyone (a birthday: the person's identity).

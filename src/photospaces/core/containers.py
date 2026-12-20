@@ -241,9 +241,17 @@ def tags_column(library: Library) -> list[tuple[Section, list[Entry]]]:
                  counted["unidentified"], icon="faces",
                  tooltip="Les visages laissés de côté : on peut encore les nommer")]
     people = sorted((Entry(f"faces:{p.id}", p.name, FacesSource(person_id=p.id, label=p.name),
-                           counted[p.id], sort=p.name.casefold(), icon="person", verbs=("rename",))
+                           counted[p.id], sort=p.name.casefold(), icon="person", verbs=("rename",),
+                           tooltip=_born(library, p), menu=True)
                      for p in library.people), key=lambda e: e.sort)
     return [(TAG_SECTIONS[0], top), (TAG_SECTIONS[1], people)]
+
+
+def _born(library: Library, person) -> str:
+    """« Lucie, née le 14/06/1975 » (her birth event, core/events), or her name."""
+    events = getattr(library, "events", None)
+    born = events.born(person.id) if events is not None else None
+    return f"{person.name}, naissance le {born.day:02d}/{born.month:02d}/{born.year}" if born else person.name
 
 
 def things_column(library: Library, recogniser) -> list[tuple[Section, list[Entry]]]:

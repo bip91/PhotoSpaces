@@ -320,6 +320,19 @@ class Controller(QObject):
         """« Pas cet événement »: never proposed again."""
         self._records_change(self.library.events.refuse(self._proposed_events(paths)), "Pas cet événement")
 
+    def set_event_dates(self, event_id: str, start, end) -> None:
+        self._records_change(self.library.events.set_dates(event_id, start, end),
+                             f"Dates : {self.library.events.get(event_id).name}")
+
+    def involve(self, event_id: str, person_id: str, role: str) -> None:
+        self._records_change(self.library.events.involve(event_id, person_id, role),
+                             f"{self.library.events.get(event_id).name} : {self.library.people.get(person_id).name}")
+
+    def set_born(self, person_id: str, day) -> None:
+        """Her birth event's date (core/events): the people's column and the birthdays proposed change."""
+        name = self.library.people.get(person_id).name
+        self._records_change(self.library.events.set_born(person_id, day, name), f"Naissance de {name}")
+
     def remove_from_event(self, paths, event_id: str) -> None:
         change = self.library.events.remove(self.library.ids_of(paths), event_id)
         self._records_change(change, f"Retirer de « {self.library.events.get(event_id).name} »")

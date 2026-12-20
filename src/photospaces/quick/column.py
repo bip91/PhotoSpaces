@@ -4,6 +4,8 @@ opened or closed, choosing a view, and the verbs of the chosen entry
 
 from __future__ import annotations
 
+from datetime import date
+
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from photospaces.core import AllSource, View
@@ -128,9 +130,76 @@ class Column(QObject):
         deeds = {"wikipedia": lambda: page.online.wikipedia(subject),
                  "map": lambda: page.online.map(subject),
                  "rank": lambda: page.online.rank(subject),
-                 "rename": lambda: self._rename(kind, subject)}
+                 "rename": lambda: self._rename(kind, subject),
+                 "dates": lambda: self._event_dates(subject),
+                 "person": lambda: self._event_person(subject),
+                 "born": lambda: self._born(subject)}
         return [page.menus.item(text, deeds[key], possible)
                 for key, text, possible in kind.row_verbs(subject)]
+
+    def _event_dates(self, event_id: str) -> None:
+        """« Dates… »: its day, or from one day to another; empty, read from its photos again."""
+        from photospaces.core.events import parse_period, say_day
+        page, events = self.page, self.page.library.events
+        event = events.get(event_id)
+        if event is None:
+            return
+        said = ""
+        if event.start:
+            start, end = (date.fromisoformat(d) for d in (event.start, event.end or event.start))
+            said = say_day(start) if start == end else f"{say_day(start)} – {say_day(end)}"
+
+        def chosen(text: str) -> None:
+            if not text.strip():
+                page.controller.set_event_dates(event_id, None, None)
+                return
+            period = parse_period(text)
+            if period is None:
+                page.questions.tell("Dates", f"« {text} » n'est pas une date comprise.",
+                                    "Par exemple : 14/07/2024, ou 14/07/2024 – 20/07/2024.")
+            else:
+                page.controller.set_event_dates(event_id, *period)
+        page.questions.question("name", "Dates de l'événement",
+                                f"« {event.name} » : le jour (14/07/2024), ou du premier au dernier jour "
+                                "(14/07/2024 – 20/07/2024).\nVide : d'après ses photos.", "", "Enregistrer",
+                                "Ne rien faire", said, lambda ok, text: chosen(text) if ok else None)
+
+    def _event_person(self, event_id: str) -> None:
+        """« Ajouter une personne… »: who, then as what."""
+        from photospaces.core.events import ROLES
+        page = self.page
+        people = sorted(page.library.people, key=lambda p: p.name.casefold())
+        if not people:
+            page.questions.tell("Ajouter une personne", "Personne n'est encore nommé.",
+                                "Nommez d'abord des visages, dans « Étiquettes », « Personnes ».")
+            return
+        roles = list(ROLES)
+
+        def person_chosen(i: int) -> None:
+            page.questions.choose("Ajouter une personne", f"{people[i].name} : à quel titre ?",
+                                  [ROLES[r] for r in roles], "Ajouter",
+                                  lambda j: page.controller.involve(event_id, people[i].id, roles[j]))
+        page.questions.choose("Ajouter une personne", "Qui concerne cet événement ?",
+                              [p.name for p in people], "Continuer", person_chosen)
+
+    def _born(self, person_id: str) -> None:
+        """« Date de naissance… »: her birth event's date."""
+        from photospaces.core.events import parse_day, say_day
+        page = self.page
+        person = page.library.people.get(person_id)
+        if person is None:
+            return
+        born = page.library.events.born(person_id)
+
+        def chosen(text: str) -> None:
+            day = parse_day(text)
+            if day is None:
+                page.questions.tell("Date de naissance", f"« {text} » n'est pas une date comprise.",
+                                    "Par exemple : 14/06/1975, ou 14 juin 1975.")
+            else:
+                page.controller.set_born(person_id, day)
+        page.questions.name("Date de naissance", f"Date de naissance de {person.name}\n"
+                            "(14/06/1975, ou 14 juin 1975) :", say_day(born) if born else "", "Enregistrer", chosen)
 
     def _rename(self, kind, subject_id: str) -> None:
         page = self.page

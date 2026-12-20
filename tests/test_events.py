@@ -122,3 +122,62 @@ def test_a_long_event_proposes_nothing_by_its_period(photos):
     with library.engine.operation("dire", "test"):
         library.engine.update(event, {"start": "2024-01-01", "end": "2024-12-31"}, expected_rev=None)
     assert by_name["IMG_0003.jpg"].id not in events.proposals(library)  # The day after: not by a year.
+
+
+def test_days_as_typed():
+    from photospaces.core.events import parse_day, parse_period
+    assert parse_day("14/06/1975") == date(1975, 6, 14) == parse_day("14 juin 1975") == parse_day("1975-06-14")
+    assert parse_day("1er août 2024") == date(2024, 8, 1)
+    assert parse_day("31/02/2024") is None and parse_day("bientôt") is None
+    assert parse_period("14/07/2024 – 20/07/2024") == (date(2024, 7, 14), date(2024, 7, 20))
+    assert parse_period("14/07/2024 au 20/07/2024") == (date(2024, 7, 14), date(2024, 7, 20))
+    assert parse_period("20/07/2024 – 14/07/2024") is None
+
+
+def test_a_birth_is_an_event_and_a_birthday_is_proposed(photos):
+    from photospaces.core.events import BY_BIRTHDAY, CONCERNS
+    from photospaces.core.people import Tag
+    library, elements = library_with(photos)
+    events = library.events
+    by_name = {e.name: e for e in elements}
+    library.people.name("Mamie", [Tag(by_name["IMG_0003.jpg"].id)])
+    mamie = library.people.find("Mamie").id
+    change = events.set_born(mamie, date(1950, 12, 25), "Mamie")
+    birth = events.get(change.id)
+    assert birth.name == "Naissance de Mamie" and events.category_of(birth.id).name == "Naissance"
+    assert events.people_of(birth.id) == [(mamie, "principal")]
+    assert events.born(mamie) == date(1950, 12, 25)
+    events.set_born(mamie, date(1950, 12, 24), "Mamie")  # Changed: the same event.
+    assert events.birth(mamie).id == birth.id and events.born(mamie) == date(1950, 12, 24)
+    events.set_born(mamie, date(1950, 12, 25), "Mamie")
+    tree = by_name["Sapin.jpg"]  # 25 December 2023: her birthday before Christmas.
+    p = events.proposals(library)[tree.id]
+    assert (p.name, p.by, p.about) == ("Anniversaire de Mamie 2023", BY_BIRTHDAY, mamie)
+    made = events.confirm([p]).id
+    assert events.category_of(made).name == "Anniversaire" and events.people_of(made) == [(mamie, "principal")]
+    assert library.engine.links(CONCERNS, source=made)[0].attributes["role"] == "principal"
+
+
+def test_who_an_event_is_about_and_as_what(photos):
+    from photospaces.core.people import Tag
+    library, elements = library_with(photos)
+    events = library.events
+    library.people.name("Paul", [Tag(elements[0].id)])
+    paul = library.people.find("Paul").id
+    wedding = events.create([elements[1].id], "Mariage de Paul et Marie", "wedding").id
+    events.involve(wedding, paul, "witness")
+    assert events.people_of(wedding) == [(paul, "witness")]
+    events.involve(wedding, paul, "husband")  # Changed, not twice.
+    assert events.people_of(wedding) == [(paul, "husband")]
+    assert [e.id for e in events.events_of(paul)] == [wedding]
+    assert events.involve(wedding, paul, "husband").operation is None
+
+
+def test_a_born_said_before_events_is_still_read(photos):
+    from photospaces.core.people import Tag
+    library, elements = library_with(photos)
+    library.people.name("Lucie", [Tag(elements[0].id)])
+    lucie = library.people.find("Lucie").id
+    with library.engine.operation("avant", "test"):
+        library.engine.update(lucie, {"born": "2010-03-02"}, expected_rev=None)
+    assert library.events.born(lucie) == date(2010, 3, 2)
