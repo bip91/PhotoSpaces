@@ -23,6 +23,7 @@ from photospaces.core import (
 )
 from photospaces.core.actions import Invocation, Target
 from photospaces.core.naming import FaceIndex, FacesSource
+from photospaces.core.perspectives import Perspective, key_of
 from photospaces.core.selection import Selection
 from photospaces.ui.controller import Controller
 
@@ -68,11 +69,12 @@ class MainPage(QObject):
         faces = recognition.get("faces") if recognition is not None else None
         if faces is not None:
             library.faces = FaceIndex(faces.cache, faces.provenance)  # The faces found, as members of views (core/naming).
-        # Two tabs (decided 2026-12-20): « Photos », and « Étiquettes » (the
-        # faces, by person; objects later). Each has its view, its query and
-        # its checks; one undo stack. The tab not shown keeps its own here.
+        # Two tabs (decided 2026-12-20): « Photos », and « Étiquettes ». What one
+        # works in is a perspective (core/perspectives): a view, its query, its
+        # checks; one per tab and per kind of tag, kept as left; one undo stack.
         self.tab = "photos"
-        self.tag_checks: dict[str, Selection] = {}  # The tab's checks, one per kind of tag.
+        self.perspective = Perspective("photos", View(AllSource()), Query(), library.selection)
+        self.perspectives: dict[str, Perspective] = {"photos": self.perspective}
         # The kinds of tag the tab shows: those of the tree of tags (core/tags), ready when
         # something proposes to them; then all the tags (to come).
         proposed = {r.proposes_to for r in (recognition or ())}
@@ -80,13 +82,10 @@ class MainPage(QObject):
             + [("all", "Toutes les étiquettes", False)]
         self.tag_kind = next((key for key, _, ready in self.tag_kinds if ready), self.tag_kinds[0][0])
         self._recognition = recognition
-        self._other = (View(AllSource()), Query())  # Set to the first kind's view below.
         self.keys = keys or ThumbKeys()
         self.large_images = LargeImages(self.keys)
         self.grid = GridModel(lambda: self.selection, library.stars, self.keys, self)
         self.grid.picture = self._face_picture
-        self.view = View(AllSource())
-        self.query = Query()
         self.total = 0  # Elements of the view, before the query.
         self.big_view = None
         # Services the zones use.
@@ -111,8 +110,6 @@ class MainPage(QObject):
         for work in self.recognisers.values():
             work.found.connect(self._found)
         self._connect()
-        if self.recognisers:
-            self._other = (self.tag_view(self.tag_kind), Query())
         self.set_view(self.view)
 
     def _connect(self) -> None:
@@ -148,11 +145,32 @@ class MainPage(QObject):
     # -- the tabs -------------------------------------------------------------------------
 
     @property
+    def view(self) -> View:
+        return self.perspective.view
+
+    @view.setter
+    def view(self, view: View) -> None:
+        self.perspective.view = view
+
+    @property
+    def query(self) -> Query:
+        return self.perspective.query
+
+    @query.setter
+    def query(self, query: Query) -> None:
+        self.perspective.query = query
+
+    @property
     def selection(self) -> Selection:
-        """The checks of the tab shown: the photos' (the library's), or the faces'."""
-        if self.tab == "photos":
-            return self.library.selection
-        return self.tag_checks.setdefault(self.tag_kind, Selection())
+        """The checks of the perspective shown: the photos' (the library's), or a kind of tag's."""
+        return self.perspective.selection
+
+    def _perspective(self, key: str) -> Perspective:
+        """The perspective ``key``, made the first time (a kind of tag: its first view)."""
+        found = self.perspectives.get(key)
+        if found is None:
+            found = self.perspectives[key] = Perspective(key, self.tag_view(key.split(":", 1)[1]))
+        return found
 
     @property
     def shows_faces(self) -> bool:
@@ -176,13 +194,12 @@ class MainPage(QObject):
     def setTab(self, tab: str) -> None:
         if tab == self.tab or tab not in ("photos", "tags"):
             return
-        kept, self._other = self._other, (self.view, self.query)
         self.tab = tab
-        self.query = kept[1]
+        self.perspective = self._perspective(key_of(tab, self.tag_kind))
         self._suggestions.hide()
         self._column.entries = {}  # Another column.
         self.tabChanged.emit()
-        self.set_view(kept[0])
+        self.set_view(self.view)
 
     def tag_view(self, kind: str) -> View:
         """What a kind of tag shows first (its ``first_source``: faces to name, things to confirm)."""
@@ -194,11 +211,9 @@ class MainPage(QObject):
             return
         self.tag_kind = kind
         self._column.entries = {}
-        if self.tab == "tags":
-            self.query = Query()
-            self.set_view(self.tag_view(kind))
-        else:
-            self._other = (self.tag_view(kind), Query())
+        if self.tab == "tags":  # Its perspective, as it was left.
+            self.perspective = self._perspective(key_of("tags", kind))
+            self.set_view(self.view)
 
     def show_person_photos(self, person_id: str) -> None:
         """« Voir ses photos »: the tab « Photos », found by the filter « Personne : … »."""

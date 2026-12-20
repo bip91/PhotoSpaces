@@ -1171,3 +1171,24 @@ def test_things_proposed_are_confirmed_from_the_tab_and_found_on_the_photos(face
     assert lib.things.of("passerine.n.01") is None  # Made by the confirmation: gone with it.
     page.setTab("tags")
     assert page.view.source.key == "thing:bird.n.01" and len(page.grid.elements) == 3  # All proposed again.
+
+
+def test_each_kind_of_tag_is_found_again_as_it_was_left(face_page):
+    """A perspective per tab and kind of tag (core/perspectives): view, search, checks."""
+    page, lib = face_page, face_page.library
+    objects = page.recognisers["objects"].recogniser
+    photos = sorted((e for e in lib.elements() if e.kind.value == "photo"), key=lambda e: e.name)[:2]
+    objects.cache.put([(e, [(objects.thing("passerine.n.01").classes[0], 0.9)]) for e in photos])
+    page.setTab("tags")
+    page.set_tag_kind("things")
+    page.column.choose("thing:animal.n.01")
+    page.checks.toggleDay(0)
+    assert page.checks.count == 2
+    page.set_tag_kind("people")
+    assert page.view.source.key == "faces:unnamed" and page.checks.count == 0  # Its own.
+    page.setTab("photos")
+    assert page.view.source.key == "all" and page.selection is lib.selection
+    page.setTab("tags")
+    page.set_tag_kind("things")
+    assert page.view.source.key == "thing:animal.n.01" and page.checks.count == 2  # As left.
+    assert set(page.perspectives) == {"photos", "tags:people", "tags:things"}
