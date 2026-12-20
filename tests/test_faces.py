@@ -163,3 +163,21 @@ def test_faces_left_unidentified_have_their_view_and_can_be_named_from_it(photos
     paul = library.people.name("Paul", tags(aside[:1])).id  # Named after all: no longer aside.
     assert len(FacesSource("unidentified").elements(library)) == 2
     assert len(FacesSource(person_id=paul).elements(library)) == 1  # Those left aside are not proposed.
+
+
+def test_a_group_keeps_its_place_when_some_of_its_faces_are_named(photos):
+    """Naming two faces of the largest group: the others stay first, now
+    « peut-être … », not sent after the smaller groups."""
+    from photospaces.core.naming import FacesSource, tags
+    cache = FaceCache()
+    library, elements = faces_library(photos, cache)
+    big, small = person(11, 4, spread=0.1), person(12, 3, spread=0.1)
+    cache.put([(e, [f]) for e, f in zip(elements[:4], big)]
+              + [(e, [f]) for e, f in zip(elements[4:7], small)])
+    source = FacesSource("unnamed")
+    before = source.elements(library)
+    first = before[0].likeness
+    library.people.name("Lucie", tags(before[:2]))
+    after = source.elements(library)
+    assert [m.likeness for m in after[:2]] == [first, first]
+    assert source.groups(after)[0].title == "Visages semblables · peut-être Lucie"

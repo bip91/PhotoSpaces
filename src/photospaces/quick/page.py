@@ -72,6 +72,7 @@ class MainPage(QObject):
         # its checks; one undo stack. The tab not shown keeps its own here.
         self.tab = "photos"
         self.face_checks = Selection()
+        self.tag_kind = "people"  # The kind of tag the tab shows (core/containers.TAG_KINDS).
         self._other = (View(FacesSource("unnamed")), Query())
         self.keys = keys or ThumbKeys()
         self.large_images = LargeImages(self.keys)
@@ -163,6 +164,12 @@ class MainPage(QObject):
         self._column.entries = {}  # Another column.
         self.tabChanged.emit()
         self.set_view(kept[0])
+
+    def set_tag_kind(self, kind: str) -> None:
+        """Only people for now: the others are offered greyed."""
+        if kind != self.tag_kind:
+            self.tag_kind = kind
+            self._column.rebuild()
 
     def show_person_photos(self, person_id: str) -> None:
         """« Voir ses photos »: the tab « Photos », found by the filter « Personne : … »."""
