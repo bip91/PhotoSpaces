@@ -6,12 +6,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from .backup import BackupError, BackupPolicy, backup_now, backups, maybe_backup, restore
+from .backup import BackupError, BackupPolicy, backup_now, backups, maybe_backup, prune, restore
 from .engine import (
     SCHEMA_VERSION, ConflictError, EffectError, EffectHandler, Engine, EngineError, IrreversibleError, Link,
     ALSO_IN, NewerUniverseError, Obj, Outcome, current_author,
 )
-from .media import Known, forget, known_files, mount_of, register, volume_for
+from .media import Known, forget, known_files, mount_of, mounted, mounts, rebase, register, volume_for
 from .model import Field, LinkType, ObjectType, Provenance, Role, Schema, SchemaError, Trait
 from .photos import photo_schema
 
@@ -42,7 +42,7 @@ __all__ = [
     "ALSO_IN", "BACKUP_FOLDER", "CACHE_FILE", "SCHEMA_VERSION", "UNIVERSE_FILE", "BackupError", "BackupPolicy",
     "ConflictError", "EffectError", "EffectHandler", "Engine", "EngineError", "IrreversibleError",
     "Outcome", "Field", "Known", "Link", "LinkType", "NewerUniverseError", "Obj",
-    "ObjectType", "Provenance", "Role", "Schema", "SchemaError", "Trait", "backup_now", "backups",
+    "ObjectType", "Provenance", "Role", "Schema", "SchemaError", "Trait", "backup_now", "backups", "prune",
     "current_author", "default_backup_policy", "forget", "known_files", "maybe_backup", "memory_universe",
-    "mount_of", "open_universe", "photo_schema", "register", "restore", "volume_for",
+    "mount_of", "mounted", "mounts", "open_universe", "rebase", "photo_schema", "register", "restore", "volume_for",
 ]

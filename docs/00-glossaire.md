@@ -86,7 +86,7 @@ Seule référence du vocabulaire de PhotoSpaces : les autres documents et le cod
 | Terme | Code | openspaces | Interface | Définition |
 | --- | --- | --- | --- | --- |
 | Fichier | `File` | Blob (proche) | — | représente un élément (`represents`), sur un volume (`stored_on`) à un chemin relatif |
-| Volume | `Volume` | — à proposer | — | disque, carte, partage, dossier ouvert (pour le POC) ; souvent débranché |
+| Volume | `Volume` | — à proposer | — | disque, carte, partage : un système de fichiers, reconnu par son identité (UUID, adresse du partage), jamais par son point de montage ; souvent débranché, ses photos restent connues |
 | Point d'accès ⚠ | — (`local_mount`) | — | — | ce par quoi un appareil atteint un volume, avec sa configuration propre (chemin, identifiants, lecture seule) ; local à l'appareil. Aujourd'hui : la table `local_mount` |
 | Empreinte | `fingerprint` | empreinte (Blob) | — | identité du contenu d'un fichier ; pour retrouver un fichier renommé (lot 1) |
 

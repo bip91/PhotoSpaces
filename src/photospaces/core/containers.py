@@ -19,7 +19,7 @@ from operator import attrgetter
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from photospaces.engine import Obj, mount_of
+from photospaces.engine import Obj
 from photospaces.engine.engine import HOLDS, SYSTEM
 
 from .folding import fold
@@ -187,12 +187,16 @@ def folder_tree(library: Library) -> tuple[dict[Path, int], dict[Path, set[Path]
 
 
 def _volume(library: Library, obj: Obj) -> list[Entry]:
-    """An opened folder (its volume, for the POC), with its subfolders. A
-    volume that is not opened on this device is not listed."""
-    root = mount_of(library.engine, obj.id)
-    if root is None or root not in library.roots:
+    """The folders opened on a volume (a disk), each with its subfolders. A
+    volume with no folder opened on this device is not listed."""
+    roots = [r for r in library.roots if library.volume_of(r) == obj.id]
+    if not roots:
         return []
     counts, children = folder_tree(library)
+    return [line for root in roots for line in _opened(library, root, counts, children)]
+
+
+def _opened(library: Library, root: Path, counts: dict, children: dict) -> list[Entry]:
 
     away = root in library.unplugged
 

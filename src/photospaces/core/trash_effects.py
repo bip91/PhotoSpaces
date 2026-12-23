@@ -11,7 +11,7 @@ interrupted one waits for its disk.
 from __future__ import annotations
 
 from datetime import datetime
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 from photospaces.engine import EffectError, mount_of
 
@@ -26,18 +26,23 @@ class _OnVolume:
         self.library = library
 
     def _root(self, data: dict) -> Path:
-        mount = mount_of(self.library.engine, data["volume"])
-        if mount is None or mount not in self.library.roots or mount in self.library.unplugged:
+        """The opened folder the file is in (its trash is there), its disk here."""
+        library = self.library
+        if "path" in data:
+            original = library.at(data["volume"], data["path"])
+            root = library.root_of(original) if original is not None else None
+        else:  # Emptied before the volumes were known by their disk: the folder was the volume.
+            root = mount_of(library.engine, data["volume"])
+        if root is None or root not in library.roots or root in library.unplugged:
             raise EffectError("le dossier de cette photo n'est pas ouvert, ou son disque n'est pas branché")
-        return mount
+        return root
 
     def _trash(self, data: dict) -> tuple[Path, Trash]:
         root = self._root(data)
         return root, self.library.trash_of(root)
 
-    @staticmethod
-    def _path(root: Path, relative: str) -> Path:
-        return root.joinpath(*PurePosixPath(relative).parts)
+    def _path(self, root: Path, data: dict) -> Path:
+        return self.library.at(data["volume"], data["path"])
 
     def ready(self, data: dict) -> bool:
         try:
@@ -65,7 +70,7 @@ class TrashMove(_OnVolume):
         root, trash = self._trash(data)
         earlier = datetime.fromisoformat(data["trashed_at"]) if "trashed_at" in data else None
         try:
-            entry = trash.put(self._path(root, data["path"]), data.get("entry"), earlier)
+            entry = trash.put(self._path(root, data), data.get("entry"), earlier)
         except TrashError as error:
             raise EffectError(str(error)) from error
         return self._result(data, entry)
@@ -80,7 +85,7 @@ class TrashMove(_OnVolume):
 
     def check(self, action: str, data: dict) -> dict | None:
         root, trash = self._trash(data)
-        original = self._path(root, data["path"])
+        original = self._path(root, data)
         entry = trash.find(original)
         in_trash = entry is not None and entry.stored.exists()
         if in_trash and original.exists():
@@ -103,7 +108,7 @@ class TrashDestroy(_OnVolume):
             trash.destroy(data["entry"])
         except TrashError as error:
             raise EffectError(str(error)) from error
-        return {"volume": data["volume"], "entry": data["entry"], "destroyed_at":
+        return {"volume": data["volume"], "path": data.get("path"), "entry": data["entry"], "destroyed_at":
                 datetime.now().isoformat(timespec="seconds")}
 
     def compensate(self, data: dict) -> dict:
@@ -113,4 +118,4 @@ class TrashDestroy(_OnVolume):
         _, trash = self._trash(data)
         if any(e.id == data["entry"] for e in trash.entries()):
             return None
-        return {"volume": data["volume"], "entry": data["entry"]}
+        return {"volume": data["volume"], "path": data.get("path"), "entry": data["entry"]}

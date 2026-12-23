@@ -198,13 +198,12 @@ class Actions(QObject):
 
     def _unplugged(self, in_play) -> str:
         """The name of an unplugged folder some of these are in, if any."""
-        away = self.page.library.unplugged
-        if not away:
+        library = self.page.library
+        if not library.anything_away:
             return ""
         for member in in_play:
-            root = getattr(member, "root", None)
-            if root in away:
-                return root.name or str(root)
+            if hasattr(member, "root") and library.is_unplugged(member):
+                return library.disk_name(member)
         return ""
 
     def invocation(self, spec: ActionSpec) -> Invocation:

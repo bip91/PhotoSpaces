@@ -10,9 +10,11 @@ from operator import attrgetter
 from pathlib import Path
 
 from photospaces.engine import (
-    EffectError, Engine, current_author, forget, known_files, memory_universe, register, volume_for,
+    EffectError, Engine, Known, current_author, forget, known_files, memory_universe, mount_of, mounts,
+    rebase, register, volume_for,
 )
 from photospaces.engine.engine import HOLDS, SYSTEM
+from photospaces.engine.media import REPRESENTS, STORED_ON
 
 from .elements import Element, Kind, kind_for, make_element
 from .traits import kind_traits
@@ -28,10 +30,11 @@ from .collections import CollectionKind, CollectionStore, read_poc_collections
 from .containers import ensure_standard
 from .edits import EditStore, read_poc_edits
 from .index import Index
-from .paths import relative_to, within
+from .paths import within
 from .scan import TRASH_DIR_NAME, iter_files
 from .selection import Selection
 from .thumbnails import Stamp
+from .volumes import Mount, Place, deepest, prefix_of, settle, system_mounts, under
 from .trash import Trash, TrashEntry, TrashError
 from .trash_effects import TRASH_DESTROY, TRASH_MOVE, TrashDestroy, TrashMove
 
@@ -63,6 +66,14 @@ class RestoreResult:
     paths: list[Path] = field(default_factory=list)
     operation: int | None = None
 
+
+
+def _has_entries(folder: Path) -> bool:
+    try:
+        with os.scandir(folder) as entries:
+            return next(entries, None) is not None
+    except OSError:
+        return False
 
 
 class _Elements(dict):
@@ -121,11 +132,13 @@ class Library:
     at once from the index and only new or modified files are read again."""
 
     def __init__(self, index: Index | None = None,
-                 engine: Engine | None = None, poc_data: Path | None = None) -> None:
+                 engine: Engine | None = None, poc_data: Path | None = None,
+                 mounts: Callable[[], list[Mount]] = system_mounts) -> None:
         self.roots: list[Path] = []
         # Opened folders that cannot be reached now (``reachable``): unplugged,
         # not empty; their photos are kept, searchable, from the index.
         self.unplugged: set[Path] = set()
+        self._away_inside: tuple[str, ...] = ()  # Disks mounted inside opened folders, not here now.
         self.selection = Selection()
         self.index = index
         self._elements = _Elements()
@@ -135,7 +148,11 @@ class Library:
         # The object engine (docs/05), taking over step by step (migration
         # plan). Without one, a universe in memory: one code path everywhere.
         self.engine = engine if engine is not None else memory_universe()
-        self._volumes: dict[Path, str] = {}  # Opened folder → its volume.
+        # Opened folder → its places (core/volumes): the volume of its disk, and of
+        # each disk mounted inside it, the deepest first, its own last.
+        self._places: dict[Path, tuple[Place, ...]] = {}
+        self._mounts = mounts  # The file systems mounted now (core/volumes.system_mounts).
+        self.volume_notes: list[str] = []  # Said once: photos opened twice, kept apart.
         self.author = current_author()  # Who the person's operations are by.
         # Albums and rules, in the universe (migration step 3).
         self.collections = CollectionStore(self.engine, self.author)
@@ -192,7 +209,7 @@ class Library:
                 self._elements[element.path] = element
                 if not date_read:
                     self._pending_dates.add(element.path)
-        self._volumes[root] = volume_for(self.engine, root)
+        self._settle(root)
         self._identify(root)
         if not self.reachable(root):
             self.unplugged.add(root)
@@ -216,28 +233,125 @@ class Library:
                     return True
         except OSError:
             return False
-        return not any(e.root == root for e in self._elements.values()) \
-            and not known_files(self.engine, self._volumes[root])
+        return not any(e.root == root for e in self._elements.values()) and not self.files_known(root)
+
+    # -- volumes: each opened folder on the volume of its disk (core/volumes) ---------
+
+    def _settle(self, root: Path) -> None:
+        """Where the folder is: its disk, and the disks mounted inside it."""
+        now = self._mounts()
+        self._recognise_disks(now)
+        self._places[root] = settle(self.engine, root, now)
+        if self._places[root][-1].away:
+            self.unplugged.add(root)
+        self._away_inside = tuple(str(p.path) for places in self._places.values()
+                                  for p in places[:-1] if p.away)
+
+    def _recognise_disks(self, now: list[Mount]) -> None:
+        """The first volumes of the POC were opened folders: their files go
+        onto the volume of their disk, once, when it is here. The same file
+        known twice (a folder opened, then its parent): the first identity
+        stays; the other's work, if any, is kept without a file, and said."""
+        for path, old, fs in mounts(self.engine):
+            if fs is not None or not _has_entries(path):
+                continue
+            mount = deepest(path, now)
+            if mount is None:
+                continue
+            new = volume_for(self.engine, mount.path, mount.identity, mount.name)
+            prefix = prefix_of(path, mount.path)
+            with self.engine.operation(f"Disque reconnu : {path.name or path}", SYSTEM, "system"):
+                kept = rebase(self.engine, old, new, prefix)
+                for link in self.engine.links(IN_TRASH):
+                    if link.attributes.get("volume") == old:
+                        self.engine.update_link(link.id, {"volume": new,
+                                                          "path": prefix + link.attributes["path"]})
+            if kept:
+                self.volume_notes.append(
+                    f"{path} : {len(kept)} photos connues deux fois ; leur travail est gardé à part")
+
+    def place_of(self, root: Path, path: Path) -> Place:
+        places = self._places[root]
+        if len(places) == 1:
+            return places[0]
+        return next(p for p in places if p.contains(path))
+
+    def where(self, path: Path) -> tuple[str, str] | None:
+        """(volume, path on it) of a file inside an opened folder."""
+        root = self.root_of(path)
+        if root is None:
+            return None
+        place = self.place_of(root, path)
+        return place.volume, place.relative()(path)
+
+    def at(self, volume: str, relative: str) -> Path | None:
+        """Where a file of ``volume`` is seen now, if its disk was mounted here."""
+        mount = mount_of(self.engine, volume)
+        return None if mount is None else mount.joinpath(*relative.split("/"))
+
+    def files_known(self, root: Path) -> dict[str, Known]:
+        """The files the universe knows in the folder (on its own disk), by their
+        path in the folder."""
+        place = self._places[root][-1]
+        size = len(place.prefix)
+        return {path[size:]: known for path, known in known_files(self.engine, place.volume).items()
+                if path.startswith(place.prefix)}
+
+    def _known_by_place(self, root: Path) -> list[tuple[Place, dict[str, Known]]]:
+        """Each place of the folder and the files its volume has there."""
+        found = []
+        for place in self._places[root]:
+            known = known_files(self.engine, place.volume)
+            if place.prefix:
+                known = {p: k for p, k in known.items() if p.startswith(place.prefix)}
+            found.append((place, known))
+        return found
 
     def look_for_disks(self) -> tuple[list[Path], list[Path]]:
-        """The opened folders back (to scan again) and those gone since the
-        last look (unplugged now: kept as they are). Cheap: a look at each."""
+        """The opened folders back (to scan again: also when a disk was mounted
+        or unmounted inside one) and those gone since the last look (unplugged
+        now: kept as they are). Cheap: a look at each, and at the mounts."""
         back = [r for r in self.unplugged if self.reachable(r)]
         gone = [r for r in self.roots if r not in self.unplugged and not os.path.isdir(r)]
         self.unplugged.update(gone)
+        now = self._mounts()
+        for root in self.roots:  # A disk mounted or unmounted inside it: read it again.
+            if root in self.unplugged or root in back:
+                continue
+            inside = {m.path for m in under(root, now)}
+            if inside != {p.path for p in self._places[root][:-1] if not p.away}:
+                back.append(root)
         return back, gone
 
+    @property
+    def anything_away(self) -> bool:
+        """Some disk of the opened folders is not here."""
+        return bool(self.unplugged or self._away_inside)
+
+    def disk_name(self, element: Element) -> str:
+        """What to call the disk an element is on, to say « brancher … »: the
+        folder opened, or the disk mounted inside it."""
+        place = self.place_of(element.root, element.path) if element.root in self._places else None
+        if place is None or place is self._places[element.root][-1]:
+            return element.root.name or str(element.root)
+        return place.path.name or str(place.path)
+
     def is_unplugged(self, element: Element) -> bool:
-        """The element's folder cannot be reached now: its file can't be read."""
-        return bool(self.unplugged) and element.root in self.unplugged
+        """The element's disk is not here: its file can't be read."""
+        if not self.unplugged and not self._away_inside:
+            return False
+        if element.root in self.unplugged:
+            return True
+        text = str(element.path)
+        return any(text.startswith(away + os.sep) for away in self._away_inside)
 
     def stamp(self, path: Path) -> Stamp | None:
         """For a file whose disk is unplugged, what the index knows of it: its
         thumbnail is found in the cache by it (core/thumbnails). None otherwise."""
-        if not self.unplugged:
+        if not self.unplugged and not self._away_inside:
             return None
         element = self._elements.get(path)
-        if element is None or element.root not in self.unplugged:
+        if element is None or not self.is_unplugged(element):
             return None
         return Stamp(element.size, element.mtime, element.width, element.height)
 
@@ -258,8 +372,12 @@ class Library:
         if not self.reachable(root):  # After a scan made apart: unplugged meanwhile.
             self.unplugged.add(root)
             return RefreshResult(unplugged=True)
+        was_away = root in self.unplugged
+        self.unplugged.discard(root)
+        self._settle(root)  # Disks inside it may have come or gone.
         if root in self.unplugged:
-            self.unplugged.discard(root)
+            return RefreshResult(unplugged=True)
+        if was_away:
             self._arrived(root)
         result = RefreshResult()
         known = {p: e for p, e in self._elements.items() if e.root == root}
@@ -280,7 +398,7 @@ class Library:
                 result.added += 1
             elif not unchanged:
                 result.changed += 1
-        gone = [p for p in known if p not in seen]
+        gone = [p for p in known if p not in seen and not self.is_unplugged(known[p])]
         for path in gone:
             del self._elements[path]
         self._pending_dates.difference_update(gone)
@@ -302,7 +420,9 @@ class Library:
         self.roots.remove(root)
         self.unplugged.discard(root)
         del self._trashes[root]
-        del self._volumes[root]
+        del self._places[root]
+        self._away_inside = tuple(str(p.path) for places in self._places.values()
+                                  for p in places[:-1] if p.away)
         gone = [p for p, e in self._elements.items() if e.root == root]
         for path in gone:
             del self._elements[path]
@@ -314,15 +434,16 @@ class Library:
     # universe; the folder is its volume (docs/05, migration step 1).
 
     def volume_of(self, root: Path) -> str:
-        return self._volumes[root]
+        """The volume of the folder's own disk."""
+        return self._places[root][-1].volume
 
     def _identify(self, root: Path) -> None:
         """Give each element of the folder the identity the universe knows."""
-        known = known_files(self.engine, self._volumes[root])
-        relative = relative_to(root)
+        by_place = [(place, place.relative(), known) for place, known in self._known_by_place(root)]
         for path, element in list(self._elements.items()):
             if element.root != root:
                 continue
+            place, relative, known = next(b for b in by_place if len(by_place) == 1 or b[0].contains(path))
             entry = known.get(relative(path))
             identity = entry.element if entry is not None else None
             if element.id != identity:
@@ -332,14 +453,18 @@ class Library:
         """After a refresh: files the universe knows but the disk no longer
         has are forgotten (an element the user worked on is kept). Files
         in the folder's trash are still the user's: they stay known."""
-        volume = self._volumes[root]
-        relative = relative_to(root)
-        present = {relative(p) for p in seen}
-        trash_prefix = TRASH_DIR_NAME + "/"
-        present |= {p for p in known_files(self.engine, volume) if p.startswith(trash_prefix)}
-        vanished = [p for p in known_files(self.engine, volume) if p not in present]
-        if vanished:
-            forget(self.engine, volume, vanished)
+        for place, known in self._known_by_place(root):
+            if place.away:  # Its disk is not here: nothing is known to be gone.
+                continue
+            relative = place.relative()
+            present = {relative(p) for p in seen if place.contains(p)}
+            inner = [p.prefix for p in self._places[root] if p is not place and p.volume == place.volume
+                     and len(str(p.path)) > len(str(place.path))]
+            trash_prefix = place.prefix + TRASH_DIR_NAME + "/"
+            vanished = [p for p in known if p not in present and not p.startswith(trash_prefix)
+                        and not any(p.startswith(i) for i in inner)]
+            if vanished:
+                forget(self.engine, place.volume, vanished)
         self._identify(root)
 
     def ensure_identities(self, paths: Iterable[Path]) -> None:
@@ -354,12 +479,16 @@ class Library:
             self._register(root, pending)
 
     def _register(self, root: Path, paths: list[Path]) -> None:
-        """One operation: the files get their elements in the universe."""
-        relative = relative_to(root)
-        created = register(self.engine, self._volumes[root],
-                           [(relative(p), self._elements[p].kind.value) for p in paths])
+        """The files get their elements in the universe: one operation a disk."""
+        by_place: dict[Place, list[Path]] = {}
         for path in paths:
-            self._elements[path] = replace(self._elements[path], id=created[relative(path)])
+            by_place.setdefault(self.place_of(root, path), []).append(path)
+        for place, some in by_place.items():
+            relative = place.relative()
+            created = register(self.engine, place.volume,
+                               [(relative(p), self._elements[p].kind.value) for p in some])
+            for path in some:
+                self._elements[path] = replace(self._elements[path], id=created[relative(path)])
 
     def pending_identities(self, root: Path) -> list[Path]:
         """Files of the folder without an identity yet."""
@@ -429,10 +558,10 @@ class Library:
     def pending_dates(self) -> list[Path]:
         """Photos whose capture date has not been read yet (and can be: not
         those whose disk is unplugged, they wait for it)."""
-        if self.unplugged:
+        if self.unplugged or self._away_inside:
             elements = self._elements
             return sorted(p for p in self._pending_dates
-                          if p in elements and elements[p].root not in self.unplugged)
+                          if p in elements and not self.is_unplugged(elements[p]))
         return sorted(self._pending_dates)
 
     def apply_dates(self, dates: Iterable[tuple]) -> list[Element]:
@@ -621,18 +750,33 @@ class Library:
         return {element for _, element, _ in self._in_trash()}
 
     def _trash_entry(self, root: Path, attributes: dict) -> TrashEntry:
-        return TrashEntry(attributes["entry"], root.joinpath(*attributes["path"].split("/")),
+        return TrashEntry(attributes["entry"], self.at(attributes["volume"], attributes["path"]),
                           self._trashes[root].folder / attributes["stored"],
                           datetime.fromisoformat(attributes["trashed_at"]))
 
-    def _root_of_volume(self, volume: str) -> Path | None:
-        return next((r for r, v in self._volumes.items() if v == volume), None)
+    def _root_of_trashed(self, attributes: dict) -> Path | None:
+        """The opened folder whose trash holds it, if its disk is here."""
+        original = self.at(attributes["volume"], attributes["path"])
+        root = self.root_of(original) if original is not None else None
+        return None if root is None or root in self.unplugged else root
 
-    def _move_file_record(self, files: dict, from_path: str, to_path: str) -> None:
-        """``files``: ``known_files`` of the volume, read once per operation."""
-        file = files[from_path].file
+    def _trash_place(self, root: Path, stored: str) -> tuple[str, str]:
+        """(volume, path) of a file in the folder's trash: on the folder's own disk."""
+        place = self._places[root][-1]
+        return place.volume, f"{place.prefix}{TRASH_DIR_NAME}/{stored}"
+
+    def _file_of(self, element: str) -> str:
+        return self.engine.links(REPRESENTS, target=element)[0].source
+
+    def _move_file_record(self, file: str, volume: str, path: str) -> None:
+        """The file is now at ``path`` on ``volume`` (into a trash on another disk)."""
         obj = self.engine.get(file)
-        self.engine.update(file, {"path": to_path}, expected_rev=obj.rev)
+        self.engine.update(file, {"path": path}, expected_rev=obj.rev)
+        links = self.engine.links(STORED_ON, source=file)
+        if [link.target for link in links] != [volume]:
+            for link in links:
+                self.engine.unlink(link.id)
+            self.engine.link(STORED_ON, file, volume)
 
     def trash(self, paths: Iterable[Path]) -> TrashResult:
         """Move files to their volume's trash, as one operation. They leave
@@ -648,18 +792,17 @@ class Library:
         if not items:
             return result
         self.ensure_identities([p for p, _ in items])
-        effects = [(TRASH_MOVE, "apply", {"volume": self._volumes[root], "path": relative_to(root)(path)})
+        effects = [(TRASH_MOVE, "apply", dict(zip(("volume", "path"), self.where(path))))
                    for path, root in items]
 
         def record(done) -> None:
             trash = self._trash_container()
-            files = {v: known_files(self.engine, v) for v in {o.result["volume"] for o in done}}
             for outcome in done:
                 path, root = items[outcome.index]
                 moved = outcome.result
-                self.engine.link(IN_TRASH, self._elements[path].id, trash, moved)
-                self._move_file_record(files[moved["volume"]], moved["path"],
-                                       f"{TRASH_DIR_NAME}/{moved['stored']}")
+                element = self._elements[path].id
+                self.engine.link(IN_TRASH, element, trash, moved)
+                self._move_file_record(self._file_of(element), *self._trash_place(root, moved["stored"]))
 
         operation, outcomes = self.engine.perform("Mettre à la corbeille", self.author, "human",
                                                   effects, record)
@@ -694,12 +837,10 @@ class Library:
         effects = [(TRASH_MOVE, "compensate", attributes) for _, _, attributes in found]
 
         def record(done) -> None:
-            files = {v: known_files(self.engine, v) for v in {a["volume"] for _, _, a in found}}
             for outcome in done:
-                link, _, attributes = found[outcome.index]
+                link, element, attributes = found[outcome.index]
                 self.engine.unlink(link)
-                self._move_file_record(files[attributes["volume"]],
-                                       f"{TRASH_DIR_NAME}/{attributes['stored']}", attributes["path"])
+                self._move_file_record(self._file_of(element), attributes["volume"], attributes["path"])
 
         try:
             operation, _ = self.engine.perform("Restaurer", self.author, "human", effects, record,
@@ -708,11 +849,11 @@ class Library:
             raise TrashError(str(error)) from error
         paths = []
         for _, _, attributes in found:
-            root = self._root_of_volume(attributes["volume"])
+            root = self._root_of_trashed(attributes)
             path = self._trash_entry(root, attributes).original
             self._elements[path] = make_element(path, root)
             paths.append(path)
-        for root in {self._root_of_volume(a["volume"]) for _, _, a in found}:
+        for root in {self._root_of_trashed(a) for _, _, a in found}:
             self._identify(root)  # The universe kept their identity.
         if self.index is not None:
             self.index.upsert([self._elements[p] for p in paths])
@@ -723,7 +864,7 @@ class Library:
         at the stored files."""
         items = []
         for _, element_id, attributes in self._in_trash():
-            root = self._root_of_volume(attributes["volume"])
+            root = self._root_of_trashed(attributes)
             if root is None:
                 continue
             entry = self._trash_entry(root, attributes)
@@ -733,7 +874,7 @@ class Library:
         return items
 
     def trash_count(self) -> int:
-        return sum(1 for _, _, a in self._in_trash() if self._root_of_volume(a["volume"]) is not None)
+        return sum(1 for _, _, a in self._in_trash() if self._root_of_trashed(a) is not None)
 
     def empty_trash(self) -> int:
         """« Vider la corbeille »: destructive, irreversible. The UI must
@@ -741,18 +882,16 @@ class Library:
         too (the journal keeps their last state, for history). What is in
         the trash of a volume that is not here stays."""
         found = [(link, element, a) for link, element, a in self._in_trash()
-                 if self._root_of_volume(a["volume"]) is not None]
+                 if self._root_of_trashed(a) is not None]
         if not found:
             return 0
-        effects = [(TRASH_DESTROY, "apply", {"volume": a["volume"], "entry": a["entry"]})
+        effects = [(TRASH_DESTROY, "apply", {"volume": a["volume"], "path": a["path"], "entry": a["entry"]})
                    for _, _, a in found]
 
         def record(done) -> None:
-            files = {v: known_files(self.engine, v) for v in {a["volume"] for _, _, a in found}}
             for outcome in done:
                 _, element, attributes = found[outcome.index]
-                self._destroy_element(element, files[attributes["volume"]][
-                    f"{TRASH_DIR_NAME}/{attributes['stored']}"].file)
+                self._destroy_element(element, self._file_of(element))
 
         _, outcomes = self.engine.perform("Vider la corbeille", self.author, "human", effects, record)
         return sum(1 for o in outcomes if o.ok)
@@ -777,20 +916,24 @@ class Library:
     def _resync(self, root: Path) -> None:
         """After files moved by an undo: elements whose file went to the trash
         leave, those whose file came back return."""
-        volume = self._volumes[root]
-        trashed = {element for _, element, a in self._in_trash() if a["volume"] == volume}
+        trashed = {element for _, element, _ in self._in_trash()}
         gone = [p for p, e in self._elements.items() if e.root == root and e.id in trashed]
         for path in gone:
             del self._elements[path]
         self._pending_dates.difference_update(gone)
         self.selection.uncheck(gone)
         back = []
-        for relative, known in known_files(self.engine, volume).items():
-            path = root.joinpath(*relative.split("/"))
-            if (not relative.startswith(TRASH_DIR_NAME + "/") and path not in self._elements
-                    and known.element not in trashed and path.is_file()):
-                self._elements[path] = replace(make_element(path, root), id=known.element)
-                back.append(self._elements[path])
+        for place, known_here in self._known_by_place(root):
+            if place.away:
+                continue
+            size, trash = len(place.prefix), place.prefix + TRASH_DIR_NAME + "/"
+            for relative, known in known_here.items():
+                path = place.path.joinpath(*relative[size:].split("/"))
+                if (not relative.startswith(trash) and path not in self._elements
+                        and known.element not in trashed and place is self.place_of(root, path)
+                        and path.is_file()):
+                    self._elements[path] = replace(make_element(path, root), id=known.element)
+                    back.append(self._elements[path])
         if self.index is not None:
             if gone:
                 self.index.remove(gone)
@@ -802,38 +945,43 @@ class Library:
         put there by another version) get their element and their link, by a
         system operation. A link whose file is not in the trash is a
         divergence: reported, never corrected in silence."""
-        volume = self._volumes[root]
         trash = self._trashes[root]
         try:
             entries = [e for e in trash.entries() if e.stored.exists()]
         except TrashError as error:
             self.trash_divergences.append(f"{root.name} : {error}")
             return
-        linked = {a["entry"] for _, _, a in self._in_trash() if a["volume"] == volume}
+        inside = within(root)
+        mine = [a for _, _, a in self._in_trash()
+                if (lambda at: at is not None and inside(at))(self.at(a["volume"], a["path"]))]
+        linked = {a["entry"] for a in mine}
         missing = [e for e in entries if e.id not in linked]
         on_disk = {e.id for e in entries}
-        for _, _, a in self._in_trash():
-            if a["volume"] == volume and a["entry"] not in on_disk:
-                self.trash_divergences.append(f"{root.name} : {a['path']} n'est plus dans la corbeille")
+        for a in mine:
+            if a["entry"] not in on_disk:
+                where = self.at(a["volume"], a["path"]).relative_to(root).as_posix()
+                self.trash_divergences.append(f"{root.name} : {where} n'est plus dans la corbeille")
         if not missing:
             return
-        relative = relative_to(root)
-        known = known_files(self.engine, volume)
-        new = [e for e in missing if relative(e.original) not in known]
-        if new:
-            register(self.engine, volume, [(f"{TRASH_DIR_NAME}/{e.stored.name}", kind_for(e.original).value)
-                                           for e in new])
-            known = known_files(self.engine, volume)
+        places = {e.id: (self.where(e.original), self._trash_place(root, e.stored.name)) for e in missing}
+        known = {v: known_files(self.engine, v) for pair in places.values() for v, _ in pair}
+        new: dict[str, list] = {}
+        for entry in missing:
+            (volume, original), (trash_volume, stored) = places[entry.id]
+            if original not in known[volume]:
+                new.setdefault(trash_volume, []).append((stored, kind_for(entry.original).value))
+        for trash_volume, items in new.items():
+            register(self.engine, trash_volume, items)
+            known[trash_volume] = known_files(self.engine, trash_volume)
         with self.engine.operation(f"Reprise de la corbeille : {root.name}", SYSTEM, "system"):
             container = self._trash_container()
             for entry in missing:
-                original = relative(entry.original)
-                stored = f"{TRASH_DIR_NAME}/{entry.stored.name}"
-                if original in known:
-                    element = known[original].element
-                    self._move_file_record(known, original, stored)
+                (volume, original), (trash_volume, stored) = places[entry.id]
+                if original in known[volume]:
+                    element = known[volume][original].element
+                    self._move_file_record(known[volume][original].file, trash_volume, stored)
                 else:
-                    element = known[stored].element
+                    element = known[trash_volume][stored].element
                 self.engine.link(IN_TRASH, element, container, {
                     "volume": volume, "path": original, "entry": entry.id, "stored": entry.stored.name,
                     "trashed_at": entry.trashed_at.isoformat()})

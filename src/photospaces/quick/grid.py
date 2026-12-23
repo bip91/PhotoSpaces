@@ -101,9 +101,9 @@ class GridModel(QAbstractListModel):
     trash_one = Signal(object)  # Path
     currentRowChanged = Signal(int)  # The row to bring into sight.
 
-    def __init__(self, selection, stars, thumb_key, parent=None, unplugged=frozenset()) -> None:
+    def __init__(self, selection, stars, thumb_key, parent=None, away=None) -> None:
         super().__init__(parent)
-        self.unplugged = unplugged  # The library's set of opened folders away (core/library).
+        self.away = away  # element -> its disk is not here (core/library.Library.is_unplugged).
         self.selection = selection  # () -> Selection
         self.stars = stars  # path -> 0 to 3
         self.thumb_key = thumb_key  # path -> int, for the thumbnails' provider
@@ -319,7 +319,7 @@ class GridModel(QAbstractListModel):
                 "stars": self.stars(e.path) if photo else 0,
                 "caption": getattr(e, "caption", ""),  # A card's (a camera): what it says under its name.
                 "version": bool(photo and e.derived_from),  # Made from another photo (core/versions).
-                "away": bool(self.unplugged) and getattr(e, "root", None) in self.unplugged,  # Its disk unplugged.
+                "away": bool(photo and self.away is not None and self.away(e)),  # Its disk unplugged.
                 "current": i == self.current}
 
     # -- the current photo ------------------------------------------------------
