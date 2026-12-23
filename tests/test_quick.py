@@ -1945,3 +1945,22 @@ def test_an_unplugged_folder_is_said_and_what_needs_its_files_waits(page, root, 
     page.controller.pool.waitForDone()
     QCoreApplication.processEvents()  # The scan's result, signalled from the pool.
     assert not any(t["away"] for t in tiles()) and item("trash").enabled
+
+
+def test_a_folder_read_again_finds_its_moved_photos_and_says_so(page, root):
+    from PySide6.QtCore import QCoreApplication
+    folder = root.resolve()
+    old = folder / "Noël" / "n0.jpg"
+    element = page.library.get(old).id
+    old.rename(folder / "Vacances" / "n0-renommée.jpg")
+    page.column.choose(f"folder:{folder}")
+    assert page.column.folderChosen
+    page.column.rereadChosenFolder()
+    for _ in range(200):
+        page.controller.pool.waitForDone(50)
+        QCoreApplication.processEvents()
+        if page.asked:
+            break
+    assert page.library.get(folder / "Vacances" / "n0-renommée.jpg").id == element
+    title, text = page.asked[-1][2], page.asked[-1][3]
+    assert title == "Dossier relu" and "1 photo déplacée ou renommée" in text

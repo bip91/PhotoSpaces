@@ -12,6 +12,7 @@ from PySide6.QtGui import QUndoCommand, QUndoStack
 from photospaces.core import Collection, Library, Query, Recipe, Selection, TrashEntry, TrashResult
 from photospaces.core.collections import Change
 from photospaces.core.library import STARS
+from photospaces.core.paths import within
 
 from .text import number, plural
 from .workers import ComputeJob, DatesJob, FetchJob, LazyFinder, ScanJob
@@ -110,6 +111,9 @@ class Controller(QObject):
     things_changed = Signal()  # What they show (core/things).
     records_changed = Signal()  # The other data (core/records: cameras) and the places (core/places).
     edits_changed = Signal()
+    # A folder read again (``reindex``), its photos' headers too: (root, files found
+    # elsewhere in it, photos whose header says another photo than before).
+    reread = Signal(object, int, list)
     # Any wait: text ("" when nothing is going on), done, total (0: unknown).
     progress = Signal(str, int, int)
     # An analysis gave results (core/origins.Computed): the attribute's key.
@@ -146,6 +150,7 @@ class Controller(QObject):
         self._dates_total = 0
         self._dates_done = 0
         self._analyses: dict[str, list] = {}  # Key -> [job, done, total, label].
+        self._rereading: dict[Path, int] = {}  # Folders read again: how many files were found moved.
         # A disk plugged back is scanned again; one unplugged keeps its photos (core/library).
         self._disks = QTimer(self)
         self._disks.setInterval(self.DISKS_LOOK)
@@ -524,7 +529,9 @@ class Controller(QObject):
         self._jobs = {j for j in self._jobs if getattr(j, "root", None) != root}
         self._scanning -= 1
         if root in self.library.roots:
-            self.library.refresh(root, files=files)
+            result = self.library.refresh(root, files=files)
+            if root in self._rereading:
+                self._rereading[root] += result.moved
             self.content_changed.emit()
             self._start_identities(root)
         else:
@@ -569,6 +576,7 @@ class Controller(QObject):
         pending = self.library.pending_dates()
         if not pending:
             self._dates_total = self._dates_done = 0
+            self._reread_done()
             return
         self._dates_total, self._dates_done = len(pending), 0
         job = DatesJob(pending)
@@ -589,6 +597,24 @@ class Controller(QObject):
         self.content_changed.emit()
         self._start_dates()  # Folders opened meanwhile.
         self._update_status()
+
+    def reindex(self, root: Path) -> None:
+        """Read an opened folder again, its photos' headers too: ``reread`` says
+        what was found once it is done."""
+        if root not in self.library.roots or root in self.library.unplugged:
+            return
+        self.library.reindex(root)
+        self._rereading.setdefault(root, 0)
+        self.rescan(root)
+
+    def _reread_done(self) -> None:
+        if not self._rereading or self._jobs or self._identity_roots:
+            return
+        differing, self.library.differing = self.library.differing, []
+        for root, moved in list(self._rereading.items()):
+            del self._rereading[root]
+            inside = within(root)
+            self.reread.emit(root, moved, [p for p in differing if inside(p)])
 
     # -- analyses (attributes worked out from the files) ----------------------
 

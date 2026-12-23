@@ -49,6 +49,7 @@ class RefreshResult:
     added: int = 0
     changed: int = 0
     removed: int = 0
+    moved: int = 0  # Found elsewhere in the folder (moved, renamed): their identity kept.
     # The folder could not be reached (a disk unplugged, a share away): nothing
     # was changed, its photos stay as the index and the universe know them.
     unplugged: bool = False
@@ -139,6 +140,11 @@ class Library:
         # not empty; their photos are kept, searchable, from the index.
         self.unplugged: set[Path] = set()
         self._away_inside: tuple[str, ...] = ()  # Disks mounted inside opened folders, not here now.
+        # What was read of a file before it is read again (changed on disk, or the
+        # folder read again: ``reindex``): its capture date and camera. A file that
+        # says otherwise now may be another photo under the same name: ``differing``.
+        self._before: dict[Path, tuple] = {}
+        self.differing: list[Path] = []
         self.selection = Selection()
         self.index = index
         self._elements = _Elements()
@@ -216,6 +222,55 @@ class Library:
             return root
         self._arrived(root)
         return root
+
+    def reindex(self, root: Path) -> int:
+        """Read the folder again, the headers of its photos too (asked by the
+        person, or on a doubt): moved files found again (``refresh``), and those
+        whose header says another photo than before (``differing``). Returns how
+        many photos will be read; the scan and the reading are the caller's."""
+        count = 0
+        for path, element in self._elements.items():
+            if element.root == root and element.kind is Kind.PHOTO and not self.is_unplugged(element):
+                if element.taken_at is not None:
+                    self._before[path] = (element.taken_at, element.camera)
+                self._pending_dates.add(path)
+                count += 1
+        return count
+
+    def _moved(self, root: Path, gone: list[Element], new: list[Path]) -> list[tuple[Path, Path]]:
+        """Files gone from a place and files new elsewhere in the folder, the
+        same size and modification time (kept by a move or a rename on a disk):
+        the same file. Its element keeps its identity, its work, what was read
+        of it; the universe records where it is now (one operation). Only
+        unambiguous pairs, the same name first. Returns (before, now)."""
+        if not gone or not new:
+            return []
+        arrived: dict[tuple, list[Path]] = {}
+        for path in new:
+            e = self._elements[path]
+            arrived.setdefault((e.size, e.mtime), []).append(path)
+        pairs = []
+        for before in gone:
+            if before.id is None:
+                continue
+            candidates = arrived.get((before.size, before.mtime), [])
+            named = [p for p in candidates if p.name == before.path.name]
+            pick = named if len(named) == 1 else candidates
+            if len(pick) == 1:
+                pairs.append((before, pick[0]))
+                candidates.remove(pick[0])
+        if not pairs:
+            return []
+        with self.engine.operation(f"Fichiers déplacés : {root.name}", SYSTEM, "system"):
+            for before, now in pairs:
+                place = self.place_of(root, now)
+                self._move_file_record(self._file_of(before.id), place.volume, place.relative()(now))
+                self._elements[now] = replace(
+                    self._elements[now], id=before.id, taken_at=before.taken_at, width=before.width,
+                    height=before.height, camera=before.camera, derived_from=before.derived_from)
+                if before.path not in self._pending_dates:
+                    self._pending_dates.discard(now)  # Read already: the same file.
+        return [(before.path, now) for before, now in pairs]
 
     def _arrived(self, root: Path) -> None:
         """What waits for the folder's disk to be there."""
@@ -382,12 +437,15 @@ class Library:
         result = RefreshResult()
         known = {p: e for p, e in self._elements.items() if e.root == root}
         seen: set[Path] = set()
+        new: list[Path] = []
         for path, st in files:
             seen.add(path)
             old = known.get(path)
             unchanged = old is not None and old.size == st.st_size and old.mtime == st.st_mtime
             if unchanged and not (read_dates and path in self._pending_dates):
                 continue
+            if old is not None and not unchanged and old.taken_at is not None:
+                self._before.setdefault(path, (old.taken_at, old.camera))
             element = make_element(path, root, stat=st, read_date=read_dates)
             self._elements[path] = element
             if element.kind is Kind.PHOTO and not read_dates:
@@ -396,14 +454,21 @@ class Library:
                 self._pending_dates.discard(path)
             if old is None:
                 result.added += 1
+                new.append(path)
             elif not unchanged:
                 result.changed += 1
         gone = [p for p in known if p not in seen and not self.is_unplugged(known[p])]
+        moved = self._moved(root, [known[p] for p in gone], new)
+        result.moved = len(moved)
         for path in gone:
             del self._elements[path]
         self._pending_dates.difference_update(gone)
+        checked = [m for g, m in moved if g in self.selection]
         self.selection.uncheck(gone)
-        result.removed = len(gone)
+        for path in checked:
+            self.selection.set_checked(path, True)
+        result.removed = len(gone) - len(moved)
+        result.added -= len(moved)
         self._sync_identities(root, seen)
         self._take_up_poc_album_members(root)
         self._take_up_poc_edits(root)
@@ -578,6 +643,9 @@ class Library:
             width, height = (rest[0] if rest and rest[0] else (None, None))
             camera = rest[1] if len(rest) > 1 else None
             derived = rest[2] if len(rest) > 2 else None
+            before = self._before.pop(path, None)
+            if before is not None and (before[0] != taken_at or (before[1] and camera and before[1] != camera)):
+                self.differing.append(path)
             element = replace(element, taken_at=taken_at, width=width, height=height, camera=camera,
                               derived_from=derived)
             self._elements[path] = element

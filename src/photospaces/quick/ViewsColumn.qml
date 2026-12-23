@@ -49,6 +49,16 @@ Rectangle {
             Layout.bottomMargin: 6
             visible: page.column.folderChosen
             small: true
+            text: "Relire le dossier"
+            tip: "Relire le dossier sur le disque : les photos déplacées ou renommées sont retrouvées, "
+                 + "avec leur travail ; celles qui ne sont plus les mêmes vous sont dites."
+            onClicked: page.column.rereadChosenFolder()
+        }
+        Btn {
+            Layout.fillWidth: true
+            Layout.bottomMargin: 6
+            visible: page.column.folderChosen
+            small: true
             text: "Retirer de la liste"
             tip: "Retirer ce dossier de la liste : le dossier et ses photos restent sur le disque, intacts."
             onClicked: page.column.closeChosenFolder()

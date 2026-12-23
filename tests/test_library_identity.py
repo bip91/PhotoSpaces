@@ -117,18 +117,44 @@ def test_a_file_removed_outside_is_forgotten(photos):
     assert "Noël/Sapin.jpg" not in known_files(lib.engine, lib.volume_of(photos.resolve()))
 
 
-def test_a_file_renamed_outside_gets_a_new_identity(photos):
-    """Without fingerprints (lot 1), a rename outside the application is a
-    removal and an addition: the known limit of this step."""
+def test_a_file_renamed_or_moved_outside_keeps_its_identity(photos):
+    """A rename or a move inside the folder keeps the file's size and time:
+    the same file, its element and its work kept, its check too."""
     lib = Library()
     lib.open_folder(photos)
-    old = photos.resolve() / "Noël" / "Sapin.jpg"
+    root = photos.resolve()
+    old = root / "Noël" / "Sapin.jpg"
     element = lib.get(old).id
+    lib.set_stars([old], 2)
+    lib.selection.set_checked(old, True)
     old.rename(old.with_name("Sapin de Noël.jpg"))
-    lib.refresh(photos.resolve())
-    lib.register_identities(photos.resolve())
+    result = lib.refresh(root)
+    assert (result.moved, result.added, result.removed) == (1, 0, 0)
     renamed = lib.get(old.with_name("Sapin de Noël.jpg"))
-    assert renamed.id is not None and renamed.id != element
+    assert renamed.id == element and lib.rating(renamed.path) == 2
+    assert renamed.path in lib.selection and old not in lib.selection
+    moved = root / "2024 Bretagne" / "Sapin de Noël.jpg"
+    renamed.path.rename(moved)
+    assert lib.refresh(root).moved == 1 and lib.get(moved).id == element
+    assert "2024 Bretagne/Sapin de Noël.jpg" in lib.files_known(root)
+    assert lib.get(moved).taken_at == renamed.taken_at  # Read already: not again.
+    assert moved not in lib.pending_dates()
+
+
+def test_two_files_alike_are_not_guessed(photos):
+    """Two new files with the size and time of the one gone: no guess."""
+    import shutil
+    lib = Library()
+    lib.open_folder(photos)
+    root = photos.resolve()
+    old = root / "Noël" / "Sapin.jpg"
+    element = lib.get(old).id
+    shutil.copy2(old, root / "a.jpg")
+    shutil.copy2(old, root / "b.jpg")
+    old.unlink()
+    assert lib.refresh(root).moved == 0
+    lib.register_identities(root)
+    assert element not in {lib.get(root / "a.jpg").id, lib.get(root / "b.jpg").id}
 
 
 def test_registering_writes_nothing_in_the_photo_folders(photos, universe):
