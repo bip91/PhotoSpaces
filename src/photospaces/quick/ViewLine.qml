@@ -114,6 +114,27 @@ Item {
             font.italic: true
             color: colours.muted
         }
+        Rectangle {  // A section's « + »: « Ajouter un dossier… ».
+            id: plus
+            visible: data_.kind === "section" && !!data_.add
+            Layout.alignment: Qt.AlignBottom
+            Layout.bottomMargin: 2
+            Layout.preferredWidth: 26; Layout.preferredHeight: 24
+            radius: 6
+            color: plusArea.containsMouse ? colours.border : "transparent"
+            Txt { anchors.centerIn: parent; text: "+"; color: colours.accent
+                  font.pixelSize: page.display.fontSize + 2; font.weight: Font.Bold }
+            MouseArea {
+                id: plusArea
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: page.column.sectionAdd(data_.add)
+                ToolTip.visible: containsMouse && data_.tooltip !== ""
+                ToolTip.text: data_.tooltip
+                ToolTip.delay: 400
+            }
+        }
         Rectangle {  // « … »: its own verbs (also by a right click), shown on the line chosen or under the mouse.
             id: dots
             visible: data_.menu === true

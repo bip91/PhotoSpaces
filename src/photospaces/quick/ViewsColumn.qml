@@ -43,37 +43,7 @@ Rectangle {
             delegate: ViewLine { Layout.fillWidth: true; data_: modelData }
         }
         Item { Layout.preferredHeight: 8 }
-        // The chosen line's own verbs, visible (no right click needed).
-        Btn {
-            Layout.fillWidth: true
-            Layout.bottomMargin: 6
-            visible: page.column.folderChosen
-            small: true
-            text: "Relire le dossier"
-            tip: "Relire le dossier sur le disque : les photos déplacées ou renommées sont retrouvées, "
-                 + "avec leur travail ; celles qui ne sont plus les mêmes vous sont dites."
-            onClicked: page.column.rereadChosenFolder()
-        }
-        Btn {
-            id: writingButton
-            Layout.fillWidth: true
-            Layout.bottomMargin: 6
-            visible: page.column.folderChosen
-            small: true
-            text: page.column.writingText
-            tip: "Quand les retouches sont écrites à côté des photos de ce disque, dans un fichier XMP "
-                 + "que d'autres logiciels lisent (darktable…). Les photos elles-mêmes ne sont jamais modifiées."
-            onClicked: lineMenu.show(page.column.writingMenu(), writingButton, false)
-        }
-        Btn {
-            Layout.fillWidth: true
-            Layout.bottomMargin: 6
-            visible: page.column.folderChosen
-            small: true
-            text: "Retirer de la liste"
-            tip: "Retirer ce dossier de la liste : le dossier et ses photos restent sur le disque, intacts."
-            onClicked: page.column.closeChosenFolder()
-        }
+        // The chosen line's own verbs, visible (no right click needed); a folder's are in its « … ».
         RowLayout {
             Layout.fillWidth: true
             Layout.bottomMargin: 6
@@ -101,12 +71,6 @@ Rectangle {
                 tip: "Supprime la collection seulement : ses photos restent en place."
                 onClicked: page.column.deleteChosen()
             }
-        }
-        Btn {
-            Layout.fillWidth: true
-            visible: page.currentTab === "photos"
-            text: "Ouvrir un dossier…"
-            onClicked: page.askFolder()
         }
     }
 }
