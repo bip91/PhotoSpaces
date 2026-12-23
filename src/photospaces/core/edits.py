@@ -460,7 +460,7 @@ class EditStore:
             recipes = {i: Recipe.from_list(v) for i, v in engine.having("Media", "recipe")}
             state = self._state = [engine.changes, seq, recipes]
         elif state[0] != engine.changes:
-            state[1], touched = engine.touched_since(state[1])
+            state[1], touched = engine.touched_since(state[1], "recipe")
             state[0] = engine.changes
             for object_id in touched:
                 obj = engine.get(object_id)

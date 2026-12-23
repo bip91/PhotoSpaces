@@ -283,7 +283,7 @@ class SidecarWriter:
             self._pending = self._recipes()
             self._seq = engine.event_seq()
         else:
-            self._seq, self._pending = engine.touched_since(int(seq))
+            self._seq, self._pending = engine.touched_since(int(seq), "recipe")
         self._pending |= set(json.loads(engine.meta(self.held_meta) or "[]"))
         self._changes = engine.changes
 
@@ -294,7 +294,7 @@ class SidecarWriter:
         """The objects to write again (the journal read up to now)."""
         engine = self.library.engine
         if engine.changes != self._changes:
-            self._seq, touched = engine.touched_since(self._seq)
+            self._seq, touched = engine.touched_since(self._seq, "recipe")  # Only the recipe is written.
             self._pending |= touched
             self._changes = engine.changes
         return self._pending
@@ -317,7 +317,7 @@ class SidecarWriter:
         """The photos whose recipe waits for a later write (« batch », « manual »)."""
         library = self.library
         return [e for e in library.elements_of(sorted(self.pending()))
-                if library.writing(e) in ("batch", "manual") and self.allowed(e.path)]
+                if self.allowed(e.path) and library.writing(e) in ("batch", "manual")]
 
     def flush(self, when: tuple[str, ...] = ("now",)) -> int:
         """Write what is pending on the disks whose policy is in ``when``; the

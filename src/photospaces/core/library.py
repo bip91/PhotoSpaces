@@ -16,7 +16,7 @@ from photospaces.engine import (
 from photospaces.engine.engine import HOLDS, SYSTEM
 from photospaces.engine.media import REPRESENTS, STORED_ON
 
-from .elements import Element, Kind, kind_for, make_element
+from .elements import SHOT, Element, Kind, kind_for, make_element
 from .traits import kind_traits
 from .layouts import LayoutStore
 from .tags import Tags
@@ -85,7 +85,10 @@ class _Elements(dict):
         super().__init__()
         self._changed()
 
+    generation = 0  # One more at each change: what is worked out from them kept until then.
+
     def _changed(self) -> None:
+        self.generation += 1
         self._by_id: dict[str, Element] | None = None
         self._in_order: list[Element] | None = None
 
@@ -150,6 +153,7 @@ class Library:
         self._elements = _Elements()
         self._trashes: dict[Path, Trash] = {}
         self._pending_dates: set[Path] = set()
+        self._outings: tuple = (None, [])
         self.dates_read = 0  # Batches of dates read so far: what is worked out from the dates is kept until the next.
         # The object engine (docs/05), taking over step by step (migration
         # plan). Without one, a universe in memory: one code path everywhere.
@@ -669,6 +673,18 @@ class Library:
         place = Path(os.path.normpath(element.path.parent.joinpath(*Path(name.replace("\\", "/")).parts)))
         found = self._elements.get(place)
         return found if found is not None and found is not element and found.path != element.path else None
+
+    def outings(self) -> list:
+        """The outings of all the photos and videos (core/outings), kept until
+        the elements or a camera's clock change: places and events propose from them."""
+        from .outings import outings
+        offsets = self.cameras.offsets()
+        state = (self._elements.generation, tuple(sorted(offsets.items())))
+        if self._outings[0] != state:
+            photos = [e for e in self._elements.values()
+                      if e.taken_at is not None and e.kind in SHOT]
+            self._outings = (state, outings(photos, offsets))
+        return self._outings[1]
 
     def versions_of(self, element: Element) -> list[Element]:
         """The versions made from this photo, here now (in their folder's order of names)."""

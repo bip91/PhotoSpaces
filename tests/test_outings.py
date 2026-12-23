@@ -8,7 +8,7 @@ from PIL import Image
 from photospaces.core.elements import Element, Kind
 from photospaces.core.exif import read_header
 from photospaces.core.library import Library
-from photospaces.core.outings import GAP, outing_of, outings
+from photospaces.core.outings import GAP, among, outing_of, outings
 
 
 def shot(name, when, camera="NIKON Z 5"):
@@ -68,3 +68,18 @@ def test_a_camera_is_someone_s_maybe_not_identified():
     assert cameras.set_owner("NIKON D3200", lucie, people).operation is None
     library.undo_operation(change.operation, "Annuler")
     assert cameras.owner("NIKON D3200", people) == (True, None)
+
+
+def test_some_photos_are_cut_as_all_of_them():
+    """« À localiser » shows the photos not located by the outings of all of
+    them: two runs bridged by a located photo stay one outing, from its first
+    shown to its last; a photo the library does not know is cut by itself."""
+    t = datetime(2024, 7, 14, 9, 0)
+    day = [shot(f"a{i}", t + timedelta(minutes=50 * i)) for i in range(3)]  # 9:00, 9:50, 10:40.
+    later = shot("b", t + timedelta(hours=6))
+    whole = outings(day + [later])
+    stranger = shot("s", t + timedelta(days=1))
+    found = among(whole, [day[0], day[2], later, stranger, shot("x", None)])
+    assert [o.elements for o in found] == [(day[0], day[2]), (later,), (stranger,)]
+    assert (found[0].start, found[0].end) == (t, t + timedelta(minutes=100))
+    assert found[1] is whole[1]  # Whole: taken as it is.
