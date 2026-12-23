@@ -25,11 +25,20 @@ class ThumbKeys:
         self.paths: list[Path] = []
         self.recipe_of = None  # path -> Recipe, given by the page (core/edits.EditStore.shown).
         self.recipes: dict[tuple[int, str], object] = {}  # Read on the main thread, used in Qt's.
+        # path -> core/thumbnails.Stamp of a file whose disk is unplugged, given by the
+        # page; by number, read on the main thread, for its thumbnail kept in the cache.
+        self.stamp_of = None
+        self.stamps: dict[int, object] = {}
 
     def address(self, path: Path) -> str:
         """« image://thumb/<n> », or « …/<n>/<digest> » for a photo edited:
         its thumbnail as edited, a new address when the recipe changes."""
         n = self(path)
+        stamp = self.stamp_of(path) if self.stamp_of is not None else None
+        if stamp is not None:
+            self.stamps[n] = stamp
+        else:
+            self.stamps.pop(n, None)
         recipe = self.recipe_of(path) if self.recipe_of is not None else None
         if recipe is not None:
             recipe = recipe.without("resize")
@@ -74,7 +83,7 @@ class Thumbnails(QQuickImageProvider):
             time.sleep(0.002)  # About what reading a cached thumbnail costs.
         else:
             recipe = self.keys.recipes.get((n, digest)) if digest else None
-            thumb = self.cache.get(path, recipe)
+            thumb = self.cache.get(path, recipe, self.keys.stamps.get(n))
             image = QImage(str(thumb)) if thumb else QImage()
         if size is not None:
             size.setWidth(image.width())
@@ -98,14 +107,24 @@ class LargeImages(QQuickImageProvider):
         self.keys = keys
         self.synthetic = synthetic
         self._recipes: dict[tuple[int, str], object] = {}
+        # Where a photo whose disk is unplugged is shown from: its kept thumbnail.
+        self.thumbnails = None  # core/thumbnails.ThumbnailCache, given by the application.
+        self._stamps: dict[int, object] = {}
 
     def address(self, path: Path, recipe) -> str:
         """By the file and its recipe: one photo can show with several (the
         retouching's effects side by side, before and after)."""
         n, v = self.keys(path), f"{hash(recipe) & 0xFFFFFF:x}"
+        stamp = self.keys.stamp_of(path) if self.keys.stamp_of is not None else None
+        if stamp is not None:
+            v += "-t"  # Shown from its thumbnail: another address once its disk is back.
         if len(self._recipes) > 2000:  # The ones asked lately are enough.
             self._recipes = dict(list(self._recipes.items())[-500:])
         self._recipes[(n, v)] = recipe
+        if stamp is not None:
+            self._stamps[n] = stamp
+        else:
+            self._stamps.pop(n, None)
         return f"image://large/{n}/{v}"
 
     def requestImage(self, id_, size, requested):
@@ -124,9 +143,14 @@ class LargeImages(QQuickImageProvider):
             image.fill(QColor.fromHsv(digest[0] * 360 // 256, 40 + digest[1] % 50,
                                       150 + digest[2] % 70))
         else:
-            rendered = render(path, side, self._recipes.get((n, v), Recipe()))
+            recipe = self._recipes.get((n, v), Recipe())
+            stamp = self._stamps.get(n)
+            rendered = render(path, side, recipe) if stamp is None else None
             if rendered is None:
-                image = QImage()
+                # Its disk unplugged: the thumbnail kept, as edited, rather than nothing.
+                thumb = (self.thumbnails.get(path, recipe, stamp)
+                         if stamp is not None and self.thumbnails is not None else None)
+                image = QImage(str(thumb)) if thumb else QImage()
             else:
                 picture, _ = rendered
                 image = QImage(picture.tobytes(), picture.width, picture.height, 3 * picture.width,

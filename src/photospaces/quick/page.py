@@ -92,8 +92,9 @@ class MainPage(QObject):
         self._recognition = recognition
         self.keys = keys or ThumbKeys()
         self.keys.recipe_of = library.edits.shown  # The thumbnails as edited.
+        self.keys.stamp_of = library.stamp  # Kept ones, for a disk unplugged.
         self.large_images = LargeImages(self.keys)
-        self.grid = GridModel(lambda: self.selection, library.stars, self.keys, self)
+        self.grid = GridModel(lambda: self.selection, library.stars, self.keys, self, library.unplugged)
         self.grid.picture = self._face_picture
         self.grid.edited = library.edits.recipes  # A tile as its photo is edited.
         # The recipes beside the photos (core/sidecar.SidecarWriter): written a

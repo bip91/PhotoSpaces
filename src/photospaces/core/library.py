@@ -31,6 +31,7 @@ from .index import Index
 from .paths import relative_to, within
 from .scan import TRASH_DIR_NAME, iter_files
 from .selection import Selection
+from .thumbnails import Stamp
 from .trash import Trash, TrashEntry, TrashError
 from .trash_effects import TRASH_DESTROY, TRASH_MOVE, TrashDestroy, TrashMove
 
@@ -45,6 +46,9 @@ class RefreshResult:
     added: int = 0
     changed: int = 0
     removed: int = 0
+    # The folder could not be reached (a disk unplugged, a share away): nothing
+    # was changed, its photos stay as the index and the universe know them.
+    unplugged: bool = False
 
 
 @dataclass
@@ -119,6 +123,9 @@ class Library:
     def __init__(self, index: Index | None = None,
                  engine: Engine | None = None, poc_data: Path | None = None) -> None:
         self.roots: list[Path] = []
+        # Opened folders that cannot be reached now (``reachable``): unplugged,
+        # not empty; their photos are kept, searchable, from the index.
+        self.unplugged: set[Path] = set()
         self.selection = Selection()
         self.index = index
         self._elements = _Elements()
@@ -186,11 +193,53 @@ class Library:
                 if not date_read:
                     self._pending_dates.add(element.path)
         self._volumes[root] = volume_for(self.engine, root)
+        self._identify(root)
+        if not self.reachable(root):
+            self.unplugged.add(root)
+            return root
+        self._arrived(root)
+        return root
+
+    def _arrived(self, root: Path) -> None:
+        """What waits for the folder's disk to be there."""
         self.engine.recover()  # Effects interrupted on this volume, now that it is here.
         self._take_up_trash(root)
-        self._identify(root)
         self._take_up_poc_favorites(root)
-        return root
+
+    def reachable(self, root: Path) -> bool:
+        """Whether the opened folder is there to be read. Not there: missing,
+        unreadable, or empty while it is known to hold files (a mount point
+        without its disk: an empty folder never makes its photos forgotten)."""
+        try:
+            with os.scandir(root) as entries:
+                if next(entries, None) is not None:
+                    return True
+        except OSError:
+            return False
+        return not any(e.root == root for e in self._elements.values()) \
+            and not known_files(self.engine, self._volumes[root])
+
+    def look_for_disks(self) -> tuple[list[Path], list[Path]]:
+        """The opened folders back (to scan again) and those gone since the
+        last look (unplugged now: kept as they are). Cheap: a look at each."""
+        back = [r for r in self.unplugged if self.reachable(r)]
+        gone = [r for r in self.roots if r not in self.unplugged and not os.path.isdir(r)]
+        self.unplugged.update(gone)
+        return back, gone
+
+    def is_unplugged(self, element: Element) -> bool:
+        """The element's folder cannot be reached now: its file can't be read."""
+        return bool(self.unplugged) and element.root in self.unplugged
+
+    def stamp(self, path: Path) -> Stamp | None:
+        """For a file whose disk is unplugged, what the index knows of it: its
+        thumbnail is found in the cache by it (core/thumbnails). None otherwise."""
+        if not self.unplugged:
+            return None
+        element = self._elements.get(path)
+        if element is None or element.root not in self.unplugged:
+            return None
+        return Stamp(element.size, element.mtime, element.width, element.height)
 
     def refresh(
         self,
@@ -205,8 +254,13 @@ class Library:
         it in a worker thread and pass it here, on the main thread.
         """
         root = Path(root).resolve()
-        if files is None:
-            files = iter_files(root)
+        files = iter_files(root) if files is None else files
+        if not self.reachable(root):  # After a scan made apart: unplugged meanwhile.
+            self.unplugged.add(root)
+            return RefreshResult(unplugged=True)
+        if root in self.unplugged:
+            self.unplugged.discard(root)
+            self._arrived(root)
         result = RefreshResult()
         known = {p: e for p, e in self._elements.items() if e.root == root}
         seen: set[Path] = set()
@@ -246,6 +300,7 @@ class Library:
     def close_folder(self, root: Path) -> None:
         root = Path(root).resolve()
         self.roots.remove(root)
+        self.unplugged.discard(root)
         del self._trashes[root]
         del self._volumes[root]
         gone = [p for p, e in self._elements.items() if e.root == root]
@@ -372,7 +427,12 @@ class Library:
         return [self._elements[p] for p in self.selection if p in self._elements]
 
     def pending_dates(self) -> list[Path]:
-        """Photos whose capture date has not been read yet."""
+        """Photos whose capture date has not been read yet (and can be: not
+        those whose disk is unplugged, they wait for it)."""
+        if self.unplugged:
+            elements = self._elements
+            return sorted(p for p in self._pending_dates
+                          if p in elements and elements[p].root not in self.unplugged)
         return sorted(self._pending_dates)
 
     def apply_dates(self, dates: Iterable[tuple]) -> list[Element]:

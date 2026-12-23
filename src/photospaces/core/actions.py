@@ -58,6 +58,9 @@ class ActionContext:
     event_proposed: bool = False  # Some photos in play have an event proposed (outing, dates, holiday).
     # The traits of the objects in play (traits.in_play); None: all of them.
     traits: frozenset[str] | None = None
+    # The name of an opened folder unplugged that some photos in play are in: what
+    # needs their file waits for its disk (``ActionSpec.needs_file``).
+    unplugged: str = ""
 
 
 @dataclass(frozen=True)
@@ -177,6 +180,8 @@ class ActionSpec:
     remembered: bool = True  # In the history, for « Répéter ».
     # Why it cannot be done now, though offered (greyed, with its reason).
     blocked: Callable[[ActionContext], str] = lambda c: ""
+    # It reads or moves the photos' files: not while their disk is unplugged.
+    needs_file: bool = False
     # How a button shows it: its word under the icon, its icon, its tooltip.
     word: str = ""
     icon: str = ""
@@ -294,19 +299,19 @@ ACTIONS: list[ActionSpec] = [
     # Outputs (core/outputs): through the output layer, into « Sorties ».
     ActionSpec("save_version", "Enregistrer comme version", "Partager",
                ("version", "enregistrer", "copie", "exporter", "jpeg", "retouchée", "lzn"),
-               trait="Editable",  # In « Que faire ? », « Autres », and the retouching's head.
+               trait="Editable", needs_file=True,  # In « Que faire ? », « Autres », the retouching's head.
                run=lambda h, t, a: h.save_versions(t.paths),
                tip="La photo telle que retouchée, en une image à part ; l'original n'est pas modifié"),
     ActionSpec("pdf", "Faire un PDF…", "Partager", ("pdf", "fichier", "envoyer", "livre", "exporter"),
-               needs_checked=False, trait="Previewable",
+               needs_checked=False, trait="Previewable", needs_file=True,
                run=lambda h, t, a: h.output("pdf", t.paths),
                tip="Les photos cochées, ou celles de la vue, mises en pages dans un fichier PDF"),
     ActionSpec("print", "Imprimer…", "Partager", ("imprimante", "papier", "tirage"),
-               needs_checked=False, trait="Previewable",
+               needs_checked=False, trait="Previewable", needs_file=True,
                run=lambda h, t, a: h.output("print", t.paths),
                tip="Les photos cochées, ou celles de la vue, mises en pages et imprimées"),
     ActionSpec("web", "Faire une page Web…", "Partager", ("web", "internet", "site", "html", "navigateur"),
-               needs_checked=False, trait="Previewable",
+               needs_checked=False, trait="Previewable", needs_file=True,
                run=lambda h, t, a: h.output("web", t.paths),
                tip="Les photos cochées, ou celles de la vue, avec leurs légendes, en une page "
                    "qui s'ouvre dans tout navigateur"),
@@ -486,12 +491,12 @@ ACTIONS: list[ActionSpec] = [
                run=lambda h, t, a: h.clear_checks(),
                word="Tout décocher", icon="uncheck_all", tip="Ne plus rien cocher, nulle part"),
     ActionSpec("trash", "Mettre à la corbeille", "Corbeille",
-               ("supprimer", "effacer", "jeter", "poubelle", "detruire"), trait="Trashable",
+               ("supprimer", "effacer", "jeter", "poubelle", "detruire"), trait="Trashable", needs_file=True,
                run=lambda h, t, a: h.trash(t.paths),
                word="Corbeille", icon="trash", tip="Mettre les photos cochées à la corbeille (récupérables)",
                bar="left"),
     ActionSpec("restore", "Remettre en place", "Corbeille", ("restaurer", "recuperer"),
-               menus=("photo",), trait="Restorable", needs_checked=False,
+               menus=("photo",), trait="Restorable", needs_checked=False, needs_file=True,
                run=lambda h, t, a: h.restore(t.paths), icon="restore_arrow",
                tip="Remettre à sa place", bar="left"),
     ActionSpec("restore_all", "Tout remettre en place", "Corbeille",
@@ -524,9 +529,9 @@ ACTIONS: list[ActionSpec] = [
                run=lambda h, t, a: h.change_font_size(-1)),
     # The « … » menu of one photo.
     ActionSpec("open_with", "Ouvrir avec l'application habituelle", "Autres", needs_checked=False,
-               menus=("photo",), run=lambda h, t, a: h.open_externally(t.paths[0])),
+               menus=("photo",), needs_file=True, run=lambda h, t, a: h.open_externally(t.paths[0])),
     ActionSpec("show_folder", "Montrer le dossier", "Autres", needs_checked=False,
-               menus=("photo",), run=lambda h, t, a: h.show_folder(t.paths[0])),
+               menus=("photo",), needs_file=True, run=lambda h, t, a: h.show_folder(t.paths[0])),
     ActionSpec("check_day", "Cocher toute la journée", "Cocher", needs_checked=False,
                menus=("photo",), trait="Checkable", run=lambda h, t, a: h.check_days(t.paths)),
     ActionSpec("info", "Informations…", "Autres", needs_checked=False,
@@ -588,6 +593,8 @@ class ActionSuggester:
         """Why ``spec`` cannot be done on the checked photos now ("" if it can)."""
         if spec.needs_checked and not self.context.checked:
             return "cochez d'abord des photos"
+        if spec.needs_file and self.context.unplugged:
+            return f"le disque de « {self.context.unplugged} » n'est pas branché"
         return spec.blocked(self.context)
 
     def _suggestion(self, spec: ActionSpec, argument: str = "", label: str = "",

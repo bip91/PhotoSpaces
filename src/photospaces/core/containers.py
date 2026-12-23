@@ -65,6 +65,7 @@ class Entry:
     children: tuple[Entry, ...] = ()
     expanded: bool = False
     menu: bool = False  # Its line has a « … » menu (and a right click): its own verbs (a place's).
+    note: str = ""  # A word after its name, in grey: « débranché ».
 
 
 @dataclass(frozen=True)
@@ -193,11 +194,18 @@ def _volume(library: Library, obj: Obj) -> list[Entry]:
         return []
     counts, children = folder_tree(library)
 
+    away = root in library.unplugged
+
     def entry(folder: Path, top: bool) -> Entry:
         subfolders = sorted(children.get(folder, ()), key=lambda f: f.name.lower())
+        tooltip = str(folder)
+        if away and top:
+            tooltip += ("\nDébranché : ses photos restent visibles et cherchables ; "
+                        "branchez son disque pour les ouvrir, les retoucher ou les jeter.")
         return Entry(f"folder:{folder}", folder.name or str(folder), FolderSource(folder),
-                     counts.get(folder, 0), tooltip=str(folder), verbs=("close",) if top else (),
-                     children=tuple(entry(f, False) for f in subfolders), expanded=top)
+                     counts.get(folder, 0), tooltip=tooltip, verbs=("close",) if top else (),
+                     children=tuple(entry(f, False) for f in subfolders), expanded=top,
+                     note="débranché" if away and top else "")
 
     return [replace(entry(root, True), sort=f"{library.roots.index(root):06}")]
 

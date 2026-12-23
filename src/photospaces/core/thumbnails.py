@@ -10,6 +10,7 @@ import hashlib
 import os
 import sys
 import uuid
+from dataclasses import dataclass
 from pathlib import Path
 
 from PIL import Image, ImageOps
@@ -32,32 +33,53 @@ def default_cache_dir() -> Path:
     return base / "photospaces"
 
 
+@dataclass(frozen=True)
+class Stamp:
+    """What the index knows of a file, for a thumbnail when the file can't be
+    read (its disk unplugged): the cache key, and its upright size."""
+
+    size: int
+    mtime: float
+    width: int | None = None
+    height: int | None = None
+
+
 class ThumbnailCache:
     def __init__(self, cache_dir: Path | None = None, size: int = DEFAULT_SIZE) -> None:
         self.folder = Path(cache_dir or default_cache_dir()) / "thumbnails"
         self.size = size
 
-    def _key(self, path: Path, st: os.stat_result) -> str:
-        text = f"{Path(path).resolve()}|{st.st_size}|{st.st_mtime_ns}|{self.size}"
+    def _key(self, path: Path, size: int, mtime: float) -> str:
+        # The modification time as the index keeps it (st_mtime, a float): the
+        # same key with the file there or its disk unplugged (``Stamp``).
+        text = f"{Path(path).resolve()}|{size}|{mtime!r}|{self.size}"
         return hashlib.sha1(text.encode("utf-8")).hexdigest()
 
-    def cached_path(self, path: Path) -> Path:
-        key = self._key(path, Path(path).stat())
+    def cached_path(self, path: Path, stamp: Stamp | None = None) -> Path:
+        try:
+            st = Path(path).stat()
+            size, mtime = st.st_size, st.st_mtime
+        except OSError:
+            if stamp is None:
+                raise
+            size, mtime = stamp.size, stamp.mtime
+        key = self._key(path, size, mtime)
         return self.folder / key[:2] / f"{key}.jpg"
 
-    def get(self, path: Path, recipe=None) -> Path | None:
+    def get(self, path: Path, recipe=None, stamp: Stamp | None = None) -> Path | None:
         """Path of the thumbnail, made if needed; None if the file can't be
         decoded. With a recipe (core/edits): the photo as edited, made once
-        from the plain thumbnail and kept under its recipe's digest."""
+        from the plain thumbnail and kept under its recipe's digest. With a
+        ``stamp``: the one kept, if the file can't be read (unplugged)."""
         path = Path(path)
         if recipe is not None:
             recipe = recipe.without("resize")  # A size is for the output, not the tile.
             if recipe.digest:
-                return self._edited(path, recipe)
+                return self._edited(path, recipe, stamp)
         if not is_decodable(path):
             return None
         try:
-            target = self.cached_path(path)
+            target = self.cached_path(path, stamp)
         except OSError:
             return None
         if target.exists():
@@ -77,8 +99,8 @@ class ThumbnailCache:
         os.replace(temporary, target)
         return target
 
-    def _edited(self, path: Path, recipe) -> Path | None:
-        plain = self.get(path)
+    def _edited(self, path: Path, recipe, stamp: Stamp | None = None) -> Path | None:
+        plain = self.get(path, stamp=stamp)
         if plain is None:
             return None
         target = plain.with_name(f"{plain.stem}-{recipe.digest}.jpg")
@@ -86,8 +108,11 @@ class ThumbnailCache:
             return target
         from .imaging import upright_size
         try:
-            with Image.open(path) as original:
-                size = upright_size(original)  # The recipe is in the original's pixels.
+            if stamp is not None and stamp.width and not path.exists():
+                size = (stamp.width, stamp.height)
+            else:
+                with Image.open(path) as original:
+                    size = upright_size(original)  # The recipe is in the original's pixels.
             with Image.open(plain) as image:
                 edited, _ = recipe.apply(image.convert("RGB"), size)
             edited.thumbnail((self.size, self.size))
