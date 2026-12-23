@@ -221,3 +221,21 @@ def test_a_disk_mounted_inside_an_opened_folder_is_noticed(tmp_path):
     assert library.look_for_disks() == ([], [])
     disks.now.append(Mount(images / "NAS", "net://nas/photos", "NAS"))
     assert library.look_for_disks() == ([images.resolve()], [])
+
+
+def test_read_again_a_photo_that_is_another_one_now_is_said(tmp_path):
+    """The same name, another photo (a camera's counter started again): its
+    header says another date; it is said, for the person to look."""
+    from photospaces.core import exif
+    folder = tmp_path / "Photos"
+    make_photo(folder / "IMG_0001.jpg", datetime(2020, 5, 1, 10))
+    make_photo(folder / "IMG_0002.jpg", datetime(2020, 5, 1, 11))
+    library = Library()
+    library.open_folder(folder)
+    root = folder.resolve()
+    make_photo(folder / "IMG_0001.jpg", datetime(2026, 2, 3, 9), color="blue")  # Another photo.
+    assert library.reindex(root) == 2
+    library.refresh(root)
+    library.apply_dates([(p, (h := exif.read_header(p)).taken_at, h.size, h.camera, h.derived_from)
+                         for p in library.pending_dates()])
+    assert library.differing == [root / "IMG_0001.jpg"]

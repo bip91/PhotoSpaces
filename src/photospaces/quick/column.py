@@ -303,6 +303,14 @@ class Column(QObject):
                                "Vous pourrez l'ouvrir de nouveau plus tard.", "Retirer", "Garder",
                                close)
 
+    @Slot()
+    def rereadChosenFolder(self) -> None:
+        """« Relire le dossier »: on disk again, its photos' headers too."""
+        entry = self.chosen()
+        if entry is None or "close" not in entry.verbs:
+            return
+        self.page.controller.reindex(entry.source.folder)
+
     def _chosen_collection(self):
         entry = self.chosen()
         if entry is not None and "rename" in entry.verbs and entry.source.collection_id:
