@@ -1916,3 +1916,32 @@ def test_a_version_is_marked_on_its_tile_and_tied_to_its_original_on_the_sheet(p
     assert of["title"] == "Version de" and of["chips"][0]["text"] == "n0.jpg"
     page.grid.set_current(page.grid.index_of(root.resolve() / "Noël" / "n1.jpg"))
     assert not [s for s in sheet.sections if s["key"] == "versions"]
+
+
+def test_an_unplugged_folder_is_said_and_what_needs_its_files_waits(page, root, tmp_path):
+    """Its disk unplugged: the photos stay, marked; its line says « débranché »;
+    trashing waits for the disk, rating does not; plugged back, all as before."""
+    import shutil
+
+    from PySide6.QtCore import QCoreApplication
+
+    def tiles():
+        return [t for row in range(page.grid.rowCount())
+                for t in (page.grid.data(page.grid.index(row), page.grid.TILES) or [])]
+
+    count = len(tiles())
+    shutil.move(root, tmp_path / "away")
+    page.controller.look_for_disks()
+    assert len(tiles()) == count and all(t["away"] for t in tiles())
+    (line,) = [l for l in page.column.lines if l["key"] == f"folder:{root.resolve()}"]
+    assert line["note"] == "débranché"
+    page.actions.item("check_all").trigger()
+    item = page.actions.item
+    assert not item("trash").enabled and item("trash").reason == "le disque de « photos » n'est pas branché"
+    assert item("rate").enabled  # The universe only: no need of the files.
+
+    shutil.move(tmp_path / "away", root)
+    page.controller.look_for_disks()  # Back: scanned again (here, at once).
+    page.controller.pool.waitForDone()
+    QCoreApplication.processEvents()  # The scan's result, signalled from the pool.
+    assert not any(t["away"] for t in tiles()) and item("trash").enabled

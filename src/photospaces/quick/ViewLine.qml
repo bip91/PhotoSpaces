@@ -107,6 +107,13 @@ Item {
             color: data_.kind === "section" ? colours.muted
                    : (line.chosen || data_.emphasis ? colours.accent_dark : colours.text)
         }
+        Txt {  // « débranché »: a volume away, its photos still shown.
+            visible: !!data_.note
+            text: data_.note || ""
+            font.pixelSize: page.display.fontSize - 3
+            font.italic: true
+            color: colours.muted
+        }
         Rectangle {  // « … »: its own verbs (also by a right click), shown on the line chosen or under the mouse.
             id: dots
             visible: data_.menu === true

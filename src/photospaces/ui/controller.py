@@ -146,6 +146,11 @@ class Controller(QObject):
         self._dates_total = 0
         self._dates_done = 0
         self._analyses: dict[str, list] = {}  # Key -> [job, done, total, label].
+        # A disk plugged back is scanned again; one unplugged keeps its photos (core/library).
+        self._disks = QTimer(self)
+        self._disks.setInterval(self.DISKS_LOOK)
+        self._disks.timeout.connect(self.look_for_disks)
+        self._disks.start()
 
     # -- selection ----------------------------------------------------------
 
@@ -473,6 +478,17 @@ class Controller(QObject):
 
     # -- folders and background work ----------------------------------------
 
+    DISKS_LOOK = 4000  # ms between two looks at the opened folders' disks.
+
+    def look_for_disks(self) -> None:
+        if self._stopped:
+            return
+        back, gone = self.library.look_for_disks()
+        for root in back:
+            self.rescan(root)
+        if gone:
+            self.content_changed.emit()
+
     def open_folder(self, folder: Path) -> Path | None:
         """Show what the index knows at once, then scan in the background."""
         root = self.library.add_folder(folder)
@@ -489,7 +505,7 @@ class Controller(QObject):
 
     def rescan(self, root: Path) -> None:
         """Look at an opened folder again (a file written there: a version)."""
-        if root not in self.library.roots:
+        if root not in self.library.roots or any(getattr(j, "root", None) == root for j in self._jobs):
             return
         job = ScanJob(root)
         job.signals.scanned.connect(self._on_scanned)
@@ -582,7 +598,7 @@ class Controller(QObject):
         bar how far it is."""
         if key in self._analyses:
             return
-        pending = origin.pending(elements)
+        pending = origin.pending(self._readable(elements))
         if not pending:
             return
         job = ComputeJob(origin.compute, pending)
@@ -647,13 +663,18 @@ class Controller(QObject):
         """``key`` (any recogniser if None) is looking at photos."""
         return bool(self._recognising.get(key)) if key else bool(self._recognising)
 
+    def _readable(self, elements: Iterable) -> list:
+        """Those whose file can be read now: an unplugged disk's wait for it
+        (an analysis of a missing file would be kept as « nothing found »)."""
+        return [e for e in elements if not self.library.is_unplugged(e)]
+
     def recognise(self, key: str, elements: Iterable) -> int:
         """Let ``key`` look at the photos it has not seen yet, on several
         threads; what it finds goes into its cache. Returns how many photos."""
         if key in self._recognising or not self.offered(key) or self.models_missing(key):
             return 0
         recogniser = self.recognition.get(key)
-        pending = recogniser.cache.pending(elements)
+        pending = recogniser.cache.pending(self._readable(elements))
         if not pending:
             return 0
         by_path = {e.path: e for e in pending}
@@ -702,6 +723,7 @@ class Controller(QObject):
 
     def stop(self) -> None:
         self._stopped = True
+        self._disks.stop()
         self._identity_roots.clear()
         if self._dates_job is not None:
             self._dates_job.cancelled = True

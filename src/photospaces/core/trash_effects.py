@@ -27,7 +27,7 @@ class _OnVolume:
 
     def _root(self, data: dict) -> Path:
         mount = mount_of(self.library.engine, data["volume"])
-        if mount is None or mount not in self.library.roots:
+        if mount is None or mount not in self.library.roots or mount in self.library.unplugged:
             raise EffectError("le dossier de cette photo n'est pas ouvert, ou son disque n'est pas branché")
         return mount
 

@@ -44,6 +44,7 @@ def load(page: MainPage, keys: ThumbKeys, cache: ThumbnailCache, synthetic: bool
     """The QML page, with its images and colours."""
     engine = QQmlApplicationEngine()
     engine.addImageProvider("thumb", Thumbnails(keys, cache, synthetic))
+    page.large_images.thumbnails = cache  # A photo whose disk is unplugged, shown large.
     engine.addImageProvider("icon", Icons())
     page.large_images.synthetic = synthetic
     engine.addImageProvider("large", page.large_images)

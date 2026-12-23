@@ -192,8 +192,20 @@ class Actions(QObject):
             current_event=self._current_event(),
             **self._place_state(in_play if checked else ()),
             traits=traits.in_play(library, in_play, page.view.source),
+            unplugged=self._unplugged(in_play),
         )
         return ActionSuggester(context, self.history)
+
+    def _unplugged(self, in_play) -> str:
+        """The name of an unplugged folder some of these are in, if any."""
+        away = self.page.library.unplugged
+        if not away:
+            return ""
+        for member in in_play:
+            root = getattr(member, "root", None)
+            if root in away:
+                return root.name or str(root)
+        return ""
 
     def invocation(self, spec: ActionSpec) -> Invocation:
         """What a button invokes: the action, with its only choice if it has one

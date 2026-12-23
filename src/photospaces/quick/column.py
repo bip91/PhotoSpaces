@@ -17,7 +17,7 @@ from photospaces.ui.text import number
 def _line(kind: str, label: str = "", **values) -> dict:
     line = {"kind": kind, "key": "", "label": label, "depth": 0, "count": "", "icon": "",
             "tooltip": "", "emphasis": False, "children": False, "open": False, "hint": "", "menu": False,
-            "menuTip": ""}
+            "menuTip": "", "note": ""}
     line.update(values)
     line.setdefault("line", line["key"])  # Which line: a category under two parents is two lines.
     return line
@@ -49,7 +49,7 @@ class Column(QObject):
                 "entry", entry.label, key=entry.key, line=line, depth=depth,
                 count=number(entry.count) if entry.count is not None else "",
                 icon=entry.icon or "", tooltip=entry.tooltip, emphasis=entry.emphasis,
-                children=bool(entry.children), open=open_, menu=entry.menu,
+                children=bool(entry.children), open=open_, menu=entry.menu, note=entry.note,
                 menuTip=self._menu_tip(entry) if entry.menu else ""))
             if open_:
                 for child in entry.children:
