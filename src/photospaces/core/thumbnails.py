@@ -55,16 +55,43 @@ class ThumbnailCache:
         text = f"{Path(path).resolve()}|{size}|{mtime!r}|{self.size}"
         return hashlib.sha1(text.encode("utf-8")).hexdigest()
 
-    def cached_path(self, path: Path, stamp: Stamp | None = None) -> Path:
+    @staticmethod
+    def _file(path: Path, stamp: Stamp | None) -> tuple[int, float]:
+        """Its size and time: the file's, else what the index knows (unplugged)."""
         try:
             st = Path(path).stat()
-            size, mtime = st.st_size, st.st_mtime
+            return st.st_size, st.st_mtime
         except OSError:
             if stamp is None:
                 raise
-            size, mtime = stamp.size, stamp.mtime
-        key = self._key(path, size, mtime)
+            return stamp.size, stamp.mtime
+
+    def cached_path(self, path: Path, stamp: Stamp | None = None) -> Path:
+        key = self._key(path, *self._file(path, stamp))
         return self.folder / key[:2] / f"{key}.jpg"
+
+    def face(self, path: Path, region: tuple, side: int, cut, stamp: Stamp | None = None) -> Path | None:
+        """A face's square picture, ``side`` pixels, made once by ``cut(path,
+        region, side)`` (a Pillow image, None if the photo can't be read) and
+        kept beside the thumbnails, by the file as they are: cutting it reads
+        the photo again (~180 ms, measured 2026-12-20), reading it back ~1 ms."""
+        try:
+            size, mtime = self._file(path, stamp)
+        except OSError:
+            return None
+        text = f"{self._key(path, size, mtime)}|face|{','.join(f'{v:.4f}' for v in region)}|{side}"
+        key = hashlib.sha1(text.encode("utf-8")).hexdigest()
+        target = self.folder.parent / "faces" / key[:2] / f"{key}.jpg"
+        if target.exists():
+            return target
+        picture = cut(path, region, side)
+        if picture is None:
+            return None
+        target.parent.mkdir(parents=True, exist_ok=True)
+        temporary = target.with_name(f"{target.stem}.{uuid.uuid4().hex}.tmp")
+        picture.convert("RGB").save(temporary, "JPEG", quality=88)
+        os.replace(temporary, target)
+        return target
 
     def get(self, path: Path, recipe=None, stamp: Stamp | None = None) -> Path | None:
         """Path of the thumbnail, made if needed; None if the file can't be

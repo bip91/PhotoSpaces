@@ -48,7 +48,7 @@ def load(page: MainPage, keys: ThumbKeys, cache: ThumbnailCache, synthetic: bool
     engine.addImageProvider("icon", Icons())
     page.large_images.synthetic = synthetic
     engine.addImageProvider("large", page.large_images)
-    engine.addImageProvider("face", FaceImages(keys))
+    engine.addImageProvider("face", FaceImages(keys, cache))
     context = engine.rootContext()
     context.setContextProperty("page", page)
     context.setContextProperty("colours", {

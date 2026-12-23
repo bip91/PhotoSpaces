@@ -247,12 +247,14 @@ def face_picture(path: Path, region: tuple[float, float, float, float], side: in
 class FaceImages(QQuickImageProvider):
     """A face, cut from its photo: « image://face/<n>/<x>,<y>,<w>,<h> »
     (``n`` the file's number, ThumbKeys; the region in the address, so
-    nothing is read from the cache of faces in Qt's loading threads)."""
+    nothing is read from the cache of faces in Qt's loading threads). Kept
+    on disk once cut, with a cache (core/thumbnails.ThumbnailCache.face)."""
 
-    def __init__(self, keys: ThumbKeys) -> None:
+    def __init__(self, keys: ThumbKeys, cache: ThumbnailCache | None = None) -> None:
         super().__init__(QQuickImageProvider.ImageType.Image,
                          QQuickImageProvider.Flag.ForceAsynchronousImageLoading)
         self.keys = keys
+        self.cache = cache
 
     def requestImage(self, id_, size, requested):
         try:
@@ -262,12 +264,15 @@ class FaceImages(QQuickImageProvider):
         except (ValueError, IndexError):
             return QImage()
         side = max(requested.width(), requested.height()) if requested is not None else 0
-        picture = face_picture(path, region, side if side > 0 else FACE_SIDE)
-        if picture is None:
-            image = QImage()
+        side = side if side > 0 else FACE_SIDE
+        if self.cache is not None:
+            kept = self.cache.face(path, region, side, face_picture, self.keys.stamps.get(int(n)))
+            image = QImage(str(kept)) if kept is not None else QImage()
         else:
-            image = QImage(picture.tobytes(), picture.width, picture.height, 3 * picture.width,
-                           QImage.Format.Format_RGB888).copy()
+            picture = face_picture(path, region, side)
+            image = QImage() if picture is None else QImage(
+                picture.tobytes(), picture.width, picture.height, 3 * picture.width,
+                QImage.Format.Format_RGB888).copy()
         if size is not None:
             size.setWidth(image.width())
             size.setHeight(image.height())
