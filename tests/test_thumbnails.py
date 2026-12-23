@@ -56,3 +56,30 @@ def test_source_untouched(tmp_path):
 def test_cache_dir_override(monkeypatch, tmp_path):
     monkeypatch.setenv("PHOTOSPACES_CACHE_DIR", str(tmp_path))
     assert default_cache_dir() == tmp_path
+
+
+def test_a_face_is_cut_once_and_kept_in_the_cache(tmp_path):
+    from photospaces.core.thumbnails import Stamp
+    src = tmp_path / "src"
+    photo = make_photo(src / "p.jpg", size=(1200, 800))
+    before = snapshot_tree(src)
+    cache, cuts = ThumbnailCache(tmp_path / "cache"), []
+
+    def cut(path, region, side):
+        cuts.append(region)
+        return Image.new("RGB", (side, side), "red")
+    region = (0.4, 0.3, 0.1, 0.15)
+    kept = cache.face(photo, region, 64, cut)
+    assert kept is not None and kept.is_relative_to(tmp_path / "cache")
+    with Image.open(kept) as face:
+        assert face.size == (64, 64)
+    assert cache.face(photo, region, 64, cut) == kept and len(cuts) == 1
+    assert cache.face(photo, region, 96, cut) != kept and len(cuts) == 2  # Another size, another picture.
+    st = photo.stat()
+    stamp = Stamp(st.st_size, st.st_mtime, 1200, 800)
+    photo.rename(tmp_path / "away.jpg")  # Its disk unplugged: the face kept is still there.
+    assert cache.face(photo, region, 64, cut, stamp) == kept and len(cuts) == 2
+    assert cache.face(photo, region, 64, cut) is None
+    (tmp_path / "away.jpg").rename(photo)
+    assert snapshot_tree(src) == before
+    assert cache.face(photo, region, 32, lambda *a: None) is None  # Unreadable: nothing kept.
