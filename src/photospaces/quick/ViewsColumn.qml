@@ -55,6 +55,17 @@ Rectangle {
             onClicked: page.column.rereadChosenFolder()
         }
         Btn {
+            id: writingButton
+            Layout.fillWidth: true
+            Layout.bottomMargin: 6
+            visible: page.column.folderChosen
+            small: true
+            text: page.column.writingText
+            tip: "Quand les retouches sont écrites à côté des photos de ce disque, dans un fichier XMP "
+                 + "que d'autres logiciels lisent (darktable…). Les photos elles-mêmes ne sont jamais modifiées."
+            onClicked: lineMenu.show(page.column.writingMenu(), writingButton, false)
+        }
+        Btn {
             Layout.fillWidth: true
             Layout.bottomMargin: 6
             visible: page.column.folderChosen

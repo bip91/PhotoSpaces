@@ -223,6 +223,40 @@ class Library:
         self._arrived(root)
         return root
 
+    def take_up_sidecars(self, found: Iterable[tuple[Path, dict]]):
+        """Our part read in the sidecars beside photos (core/sidecar.ours_beside):
+        a recipe the universe never had is taken (written by us on another
+        computer, or before the universe was lost), one system operation; one
+        that differs from the universe's is not, it is returned to be said
+        (another program changed it, or ours waits to be written). Returns
+        (the operation or None, the photos that differ)."""
+        from .edits import Recipe
+        taken, differing = {}, []
+        for photo, values in found:
+            element = self._elements.get(photo)
+            if element is None or element.kind is not Kind.PHOTO or self.is_unplugged(element):
+                continue
+            beside = Recipe.from_list(values.get("recipe") or [])
+            here = self.edits.get(photo)
+            if beside == here:
+                continue
+            if not here and not self._ever_edited(element):
+                taken[photo] = beside
+            else:
+                differing.append(photo)
+        operation = None
+        if taken:
+            self.ensure_identities(list(taken))
+            operation = self.edits.put(taken, "Retouches reprises des fichiers XMP", SYSTEM, "system")
+        return operation, differing
+
+    def _ever_edited(self, element: Element) -> bool:
+        """The universe said a recipe for it once (taken away since, maybe)."""
+        n = self.engine.key(element.id) if element.id else None
+        return n is not None and self.engine.db.execute(
+            "SELECT 1 FROM event WHERE target = ? AND kind = 'update' AND (json_extract(before, '$.recipe') "
+            "IS NOT NULL OR json_extract(after, '$.recipe') IS NOT NULL) LIMIT 1", (n,)).fetchone() is not None
+
     def reindex(self, root: Path) -> int:
         """Read the folder again, the headers of its photos too (asked by the
         person, or on a doubt): moved files found again (``refresh``), and those
@@ -343,6 +377,33 @@ class Library:
         """Where a file of ``volume`` is seen now, if its disk was mounted here."""
         mount = mount_of(self.engine, volume)
         return None if mount is None else mount.joinpath(*relative.split("/"))
+
+    def writing(self, element: Element) -> str:
+        """When the universe is written beside this photo: its disk's policy
+        (core/sidecar.POLICIES), « off » if never said or the disk unknown."""
+        root = element.root
+        if root not in self._places:
+            return "off"
+        volume = self.place_of(root, element.path).volume
+        obj = self.engine.get(volume)
+        return obj.attributes.get("writing", "off") if obj is not None else "off"
+
+    def writing_of_root(self, root: Path) -> str:
+        """The policy of the folder's own disk."""
+        obj = self.engine.get(self.volume_of(root))
+        return obj.attributes.get("writing", "off") if obj is not None else "off"
+
+    def set_writing(self, root: Path, policy: str):
+        """The policy of the folder's disk (it holds for every folder on it): an
+        operation of the person, undone like any; None if it was already so."""
+        volume = self.volume_of(root)
+        obj = self.engine.get(volume)
+        if obj.attributes.get("writing", "off") == policy:
+            return None
+        with self.engine.operation(f"Écriture à côté des photos : {obj.attributes.get('name', '')}",
+                                   self.author, "human") as op:
+            self.engine.update(volume, {"writing": None if policy == "off" else policy}, expected_rev=obj.rev)
+        return op
 
     def files_known(self, root: Path) -> dict[str, Known]:
         """The files the universe knows in the folder (on its own disk), by their

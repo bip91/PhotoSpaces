@@ -71,6 +71,12 @@ class PageHost:
         elif paths:
             self.page.viewer.open(list(paths), None, "Photos cochées")
 
+    def write_sidecars_now(self) -> None:
+        """« Écrire les retouches à côté des photos »: what waits, whatever the disk's pace."""
+        written = self.page.write_sidecars(("now", "batch", "manual"))
+        self.page.questions.tell("Retouches écrites", f"{plural(written, 'fichier XMP', 'fichiers XMP')} écrit"
+                                 f"{'s' if written > 1 else ''} à côté des photos.")
+
     def save_versions(self, paths: Sequence[Path]) -> None:
         self.page.versions.save(list(paths))
 

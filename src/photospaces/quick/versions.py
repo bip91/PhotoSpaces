@@ -47,7 +47,7 @@ class Versions(QObject):
 
     def beside(self, path: Path) -> bool:
         writer = self.page.sidecars
-        return writer is not None and writer.allowed(path)
+        return writer is not None and writer.writes_beside(path)
 
     def save(self, paths) -> None:
         """Each photo with a recipe, as a version; the others said."""
