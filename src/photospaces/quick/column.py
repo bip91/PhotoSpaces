@@ -6,6 +6,8 @@ from __future__ import annotations
 
 from datetime import date
 
+from pathlib import Path
+
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from photospaces.core import AllSource, View
@@ -19,7 +21,7 @@ from photospaces.ui.text import number
 def _line(kind: str, label: str = "", **values) -> dict:
     line = {"kind": kind, "key": "", "label": label, "depth": 0, "count": "", "icon": "",
             "tooltip": "", "emphasis": False, "children": False, "open": False, "hint": "", "menu": False,
-            "menuTip": "", "note": ""}
+            "menuTip": "", "note": "", "add": ""}
     line.update(values)
     line.setdefault("line", line["key"])  # Which line: a category under two parents is two lines.
     return line
@@ -66,7 +68,7 @@ class Column(QObject):
         for section, section_entries in sections:
             target = end if section.key == "end" else lines
             if section.label and (section_entries or section.empty_hint):
-                target.append(_line("section", section.label))
+                target.append(_line("section", section.label, add=section.add, tooltip=section.add_tip))
                 if not section_entries and section.empty_hint:
                     hint = section.empty_hint.replace("« ", "« ").replace(" »", " »")
                     target.append(_line("hint", hint, tooltip=section.hint_tooltip))
@@ -123,6 +125,8 @@ class Column(QObject):
 
     def _menu_tip(self, entry) -> str:
         """What its « … » holds, said on hover: the verbs of what the line stands for."""
+        if "close" in entry.verbs:  # An opened folder.
+            return "Relire le dossier, écrire les retouches à côté des photos, retirer de la liste…"
         subject, kind = getattr(entry.source, "subject", None), self.page.kind
         if subject is None or kind is None:
             return ""
@@ -136,6 +140,8 @@ class Column(QObject):
         page = self.page
         page.menus.start()
         entry = self.entries.get(line)
+        if entry is not None and "close" in entry.verbs:
+            return self._folder_menu(entry.source.folder)
         subject = getattr(entry.source, "subject", None) if entry is not None else None
         kind = page.kind
         if subject is None or kind is None:
@@ -292,43 +298,24 @@ class Column(QObject):
     @Slot()
     def closeChosenFolder(self) -> None:
         entry = self.chosen()
-        if entry is None or "close" not in entry.verbs:
-            return
-        root, page = entry.source.folder, self.page
+        if entry is not None and "close" in entry.verbs:
+            self._close(entry.source.folder)
 
-        def close() -> None:
-            page.controller.close_folder(root)
-            page.save_folders()
-            page.set_view(View(AllSource()))
-        page.questions.confirm("Retirer le dossier", f"Retirer « {root.name} » de la liste ?",
-                               "Le dossier et ses photos restent sur le disque, intacts. "
-                               "Vous pourrez l'ouvrir de nouveau plus tard.", "Retirer", "Garder",
-                               close)
-
-    @Property(str, notify=changed)
-    def writingText(self) -> str:
-        """The chosen folder's disk: when its photos get their retouches beside them."""
-        entry = self.chosen()
-        if entry is None or "close" not in entry.verbs:
-            return ""
-        root = self.page.library.root_of(entry.source.folder)
-        return f"Écrire à côté : {POLICIES[self.page.library.writing_of_root(root)].lower()} ▾" if root else ""
-
-    @Slot(result="QVariantList")
-    def writingMenu(self):
-        """« Écrire à côté ▾ »: when the retouches are written beside the photos
-        of the chosen folder's disk (an XMP file each, which other programs read)."""
+    def _folder_menu(self, folder: Path) -> list[dict]:
+        """An opened folder's « … » (and right click): read it again; when the
+        retouches are written beside the photos of its disk (an XMP file each,
+        which other programs read); out of the list."""
         page, menus = self.page, self.page.menus
-        menus.start()
-        entry = self.chosen()
-        if entry is None or "close" not in entry.verbs:
-            return []
         library = page.library
-        root = library.root_of(entry.source.folder)
+        root = library.root_of(folder)
+        if root is None:
+            return []
         disk = library.engine.get(library.volume_of(root)).attributes.get("name", "") or root.name
         writer = page.sidecars
         allowed = writer is not None and writer.allowed(root / "x")
-        items = [menus.heading(f"Les retouches, à côté des photos du disque « {disk} »")]
+        items = [menus.item("Relire le dossier", lambda: page.controller.reindex(root),
+                            root not in library.unplugged),
+                 menus.heading(f"Retouches à côté des photos · « {disk} »")]
         if not allowed:
             items.append(menus.heading("Pendant la phase d'essai, seulement dans le dossier d'essai"))
         now = library.writing_of_root(root)
@@ -339,15 +326,26 @@ class Column(QObject):
         if waiting:
             items.append(menus.item(f"Écrire maintenant ({waiting})",
                                     lambda: page.actions.run(Invocation("write_sidecars"))))
+        items.append(menus.item("Retirer de la liste…", lambda: self._close(root)))
         return items
 
-    @Slot()
-    def rereadChosenFolder(self) -> None:
-        """« Relire le dossier »: on disk again, its photos' headers too."""
-        entry = self.chosen()
-        if entry is None or "close" not in entry.verbs:
-            return
-        self.page.controller.reindex(entry.source.folder)
+    def _close(self, root: Path) -> None:
+        page = self.page
+
+        def close() -> None:
+            page.controller.close_folder(root)
+            page.save_folders()
+            page.set_view(View(AllSource()))
+        page.questions.confirm("Retirer le dossier", f"Retirer « {root.name} » de la liste ?",
+                               "Le dossier et ses photos restent sur le disque, intacts. "
+                               "Vous pourrez l'ouvrir de nouveau plus tard.", "Retirer", "Garder",
+                               close)
+
+    @Slot(str)
+    def sectionAdd(self, verb: str) -> None:
+        """A section's « + »: « Ajouter un dossier… »."""
+        if verb == "open_folder":
+            self.page.askFolder()
 
     def _chosen_collection(self):
         entry = self.chosen()

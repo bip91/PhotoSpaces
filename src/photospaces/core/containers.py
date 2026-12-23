@@ -38,11 +38,15 @@ class Section:
     label: str  # Empty: its entries are at the top level, without a header.
     empty_hint: str = ""
     hint_tooltip: str = ""
+    add: str = ""  # A verb shown « + » on its title (an action's id): « Ajouter un dossier… ».
+    add_tip: str = ""
 
 
 SECTIONS = (
     Section("top", ""),
-    Section("folders", "Dossiers"),
+    Section("folders", "Dossiers", "Aucun dossier pour l'instant : « + » pour en ajouter un",
+            add="open_folder", add_tip="Ajouter un dossier de photos : sur ce disque, une clé, une carte, "
+                                       "un disque externe, un partage…"),
     Section("collections", "Collections", "Cochez des photos, puis « Album »",
             "Ou bien enregistrez une recherche : c'est une règle."),
     Section("end", ""),
@@ -209,7 +213,7 @@ def _opened(library: Library, root: Path, counts: dict, children: dict) -> list[
         return Entry(f"folder:{folder}", folder.name or str(folder), FolderSource(folder),
                      counts.get(folder, 0), tooltip=tooltip, verbs=("close",) if top else (),
                      children=tuple(entry(f, False) for f in subfolders), expanded=top,
-                     note="débranché" if away and top else "")
+                     note="débranché" if away and top else "", menu=top)
 
     return [replace(entry(root, True), sort=f"{library.roots.index(root):06}")]
 

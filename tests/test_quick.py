@@ -1956,9 +1956,10 @@ def test_a_folder_read_again_finds_its_moved_photos_and_says_so(page, root):
     old = folder / "Noël" / "n0.jpg"
     element = page.library.get(old).id
     old.rename(folder / "Vacances" / "n0-renommée.jpg")
-    page.column.choose(f"folder:{folder}")
-    assert page.column.folderChosen
-    page.column.rereadChosenFolder()
+    (line,) = [l for l in page.column.lines if l["key"] == f"folder:{folder}"]
+    assert line["menu"] and line["menuTip"].startswith("Relire le dossier")
+    menu = page.column.lineMenu(f"folder:{folder}")  # Its « … » (or a right click).
+    page.menus.run(next(i for i in menu if i["text"] == "Relire le dossier")["id"])
     for _ in range(200):
         page.controller.pool.waitForDone(50)
         QCoreApplication.processEvents()
@@ -2012,11 +2013,13 @@ def test_the_disk_of_a_folder_says_when_retouches_are_written_beside_its_photos(
     from photospaces.core import sidecar
     from photospaces.core.paths import within
     folder = root.resolve()
-    page.column.choose(f"folder:{folder}")
-    assert page.column.writingText == "Écrire à côté : jamais ▾"
-    menu = page.column.writingMenu()  # No folder of trial: the phase's rule, nothing to choose.
-    assert "Pendant la phase d'essai" in menu[1]["text"]
-    assert not any(i["enabled"] for i in menu if not i["heading"])
+    menu = page.column.lineMenu(f"folder:{folder}")  # No folder of trial: the phase's rule, nothing to choose.
+    assert [i["text"] for i in menu if not i["heading"]] == [
+        "Relire le dossier", "Jamais", "Aussitôt", "De temps en temps", "Quand je le demande",
+        "Retirer de la liste…"]
+    assert "Pendant la phase d'essai" in menu[2]["text"]
+    assert [i["text"] for i in menu if not i["heading"] and i["enabled"]] == [
+        "Relire le dossier", "Retirer de la liste…"]
 
     page.sidecars = sidecar.SidecarWriter(page.library, within(folder), scope="trial")
     path = page.grid.elements[0].path
@@ -2025,13 +2028,12 @@ def test_the_disk_of_a_folder_says_when_retouches_are_written_beside_its_photos(
     page.write_sidecars()
     assert not sidecar.sidecar_path(path).exists()  # « Jamais »: nothing.
     page.show_as("grid")
-    page.column.choose(f"folder:{folder}")
-    menu = page.column.writingMenu()
-    assert [i["text"] for i in menu if not i["heading"]] == [
-        "Jamais", "Aussitôt", "De temps en temps", "Quand je le demande"]
+    menu = page.column.lineMenu(f"folder:{folder}")
     assert next(i for i in menu if i["text"] == "Jamais")["icon"] == "check"
     page.menus.run(next(i for i in menu if i["text"] == "Quand je le demande")["id"])
-    assert page.column.writingText == "Écrire à côté : quand je le demande ▾"
+    menu = page.column.lineMenu(f"folder:{folder}")
+    assert next(i for i in menu if i["text"] == "Quand je le demande")["icon"] == "check"
+    assert menu[-2]["text"] == "Écrire maintenant (1)"
     assert not sidecar.sidecar_path(path).exists()  # It waits for the person.
     item = page.actions.item("write_sidecars")
     assert item.enabled
@@ -2040,3 +2042,13 @@ def test_the_disk_of_a_folder_says_when_retouches_are_written_beside_its_photos(
     assert page.asked[-1][2] == "Retouches écrites" and not page.actions.item("write_sidecars").enabled
     page.undo()  # The policy back to « Jamais ».
     assert page.library.writing_of_root(folder) == "off"
+
+
+def test_the_folders_title_adds_a_folder(page):
+    (title,) = [l for l in page.column.lines if l["kind"] == "section" and l["label"] == "Dossiers"]
+    assert title["add"] == "open_folder" and title["tooltip"].startswith("Ajouter un dossier")
+    asked = []
+    page.folderDialog.connect(asked.append)
+    page.column.sectionAdd("open_folder")
+    assert asked
+
