@@ -100,7 +100,8 @@ def photo_schema() -> Schema:
         Trait("Volumes", verbs=("Ouvrir un dossier",)),
         # A volume is a file system, known by what the system says of it (core/volumes:
         # « uuid:… », « net:server:/share »), never by where it is mounted.
-        Trait("Mounted", (Field("fs"),)),
+        # ``writing``: when the universe is projected beside its photos (core/sidecar.POLICIES).
+        Trait("Mounted", (Field("fs"), Field("writing"))),
         Trait("Collecting", verbs=("Enregistrer la recherche",)),
         # The views of a collection kept (docs/05 A15): one per presentation
         # (core/viewers: « slideshow », « book »), each with its settings

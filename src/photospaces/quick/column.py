@@ -9,7 +9,9 @@ from datetime import date
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from photospaces.core import AllSource, View
+from photospaces.core.actions import Invocation
 from photospaces.core.containers import column
+from photospaces.core.sidecar import POLICIES
 from photospaces.core.viewers import VIEWERS
 from photospaces.ui.text import number
 
@@ -302,6 +304,42 @@ class Column(QObject):
                                "Le dossier et ses photos restent sur le disque, intacts. "
                                "Vous pourrez l'ouvrir de nouveau plus tard.", "Retirer", "Garder",
                                close)
+
+    @Property(str, notify=changed)
+    def writingText(self) -> str:
+        """The chosen folder's disk: when its photos get their retouches beside them."""
+        entry = self.chosen()
+        if entry is None or "close" not in entry.verbs:
+            return ""
+        root = self.page.library.root_of(entry.source.folder)
+        return f"Écrire à côté : {POLICIES[self.page.library.writing_of_root(root)].lower()} ▾" if root else ""
+
+    @Slot(result="QVariantList")
+    def writingMenu(self):
+        """« Écrire à côté ▾ »: when the retouches are written beside the photos
+        of the chosen folder's disk (an XMP file each, which other programs read)."""
+        page, menus = self.page, self.page.menus
+        menus.start()
+        entry = self.chosen()
+        if entry is None or "close" not in entry.verbs:
+            return []
+        library = page.library
+        root = library.root_of(entry.source.folder)
+        disk = library.engine.get(library.volume_of(root)).attributes.get("name", "") or root.name
+        writer = page.sidecars
+        allowed = writer is not None and writer.allowed(root / "x")
+        items = [menus.heading(f"Les retouches, à côté des photos du disque « {disk} »")]
+        if not allowed:
+            items.append(menus.heading("Pendant la phase d'essai, seulement dans le dossier d'essai"))
+        now = library.writing_of_root(root)
+        items += [menus.item(text, (lambda key=key: page.controller.set_writing(root, key)) if allowed else None,
+                             icon="check" if key == now else "", indent=key != now)
+                  for key, text in POLICIES.items()]
+        waiting = len(writer.waiting()) if writer is not None else 0
+        if waiting:
+            items.append(menus.item(f"Écrire maintenant ({waiting})",
+                                    lambda: page.actions.run(Invocation("write_sidecars"))))
+        return items
 
     @Slot()
     def rereadChosenFolder(self) -> None:

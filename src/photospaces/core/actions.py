@@ -61,6 +61,9 @@ class ActionContext:
     # The name of an opened folder unplugged that some photos in play are in: what
     # needs their file waits for its disk (``ActionSpec.needs_file``).
     unplugged: str = ""
+    # Recipes waiting to be written beside their photos (a disk « De temps en temps »
+    # or « Quand je le demande »: core/sidecar.SidecarWriter.waiting).
+    sidecars_waiting: int = 0
 
 
 @dataclass(frozen=True)
@@ -515,6 +518,12 @@ ACTIONS: list[ActionSpec] = [
                                "Après cela, on ne peut plus les récupérer.",
                                "Vider la corbeille", "Ne pas vider"),
                word="Vider…", icon="trash", tip="Vider la corbeille : détruit définitivement, après confirmation"),
+    ActionSpec("write_sidecars", "Écrire les retouches à côté des photos", "Autres",
+               ("xmp", "ecrire", "retouches", "fichier", "darktable", "sauver", "enregistrer"),
+               needs_checked=False, run=lambda h, t, a: h.write_sidecars_now(), remembered=False,
+               blocked=lambda c: "" if c.sidecars_waiting else "aucune retouche n'attend d'être écrite",
+               tip="Écrire maintenant, à côté des photos, les retouches qui attendent "
+                   "(disques « De temps en temps » ou « Quand je le demande »)"),
     ActionSpec("open_folder", "Ouvrir un dossier…", "Autres",
                ("ajouter", "importer", "dossier"), needs_checked=False, trait="Volumes",
                run=lambda h, t, a: h.choose_folder()),

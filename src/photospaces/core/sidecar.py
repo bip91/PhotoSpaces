@@ -24,6 +24,7 @@ from __future__ import annotations
 import json
 import os
 import re
+from collections.abc import Iterable
 from pathlib import Path
 from xml.etree import ElementTree
 from xml.sax.saxutils import escape
@@ -152,6 +153,29 @@ def read(photo: Path) -> dict:
     return parse(text)
 
 
+def ours_beside(sidecars: Iterable[Path]) -> list[tuple[Path, dict]]:
+    """Of the sidecars found beside photos (core/scan.iter_files), those with
+    our part, read: (photo, values). For a worker thread: files read only."""
+    found = []
+    for path in sidecars:
+        name = path.name
+        if not name.lower().endswith(".xmp") or "." not in name[:-4]:
+            continue  # Not « IMG.JPG.xmp »: not of our naming.
+        try:
+            text = path.read_bytes()
+        except OSError:
+            continue
+        if NS.encode() not in text:
+            continue
+        try:
+            values = parse(text)
+        except (SidecarError, ValueError):
+            continue
+        if values:
+            found.append((path.with_name(name[:-4]), values))
+    return found
+
+
 # -- writing -------------------------------------------------------------------------------
 
 def merged(old: bytes | None, values: dict) -> bytes | None:
@@ -217,33 +241,54 @@ def write(photo: Path, values: dict) -> Path:
     return path
 
 
+# When the universe is written beside the photos of a disk (docs/05 A10: the
+# policy of the volume), its words for the person; « off » until said.
+POLICIES = {
+    "off": "Jamais",
+    "now": "Aussitôt",
+    "batch": "De temps en temps",
+    "manual": "Quand je le demande",
+}
+
+
 class SidecarWriter:
-    """The universe projected beside the photos (step 2, decided 2026-12-20):
-    each photo's recipe in its sidecar. It follows the journal
-    (``Engine.touched_since``): what changed since its last write is written,
-    undoing included; where it stopped is kept in the universe's bookkeeping,
-    so a write cut short is done at the next start. The first time, every
-    recipe there is. A sidecar it cannot change safely, a folder it cannot
+    """The universe projected beside the photos: each photo's recipe in its
+    sidecar. It follows the journal (``Engine.touched_since``): what changed
+    since its last write is written, undoing included; where it stopped is
+    kept in the universe's bookkeeping, so a write cut short is done at the
+    next start. The first time, every recipe there is.
+
+    When, by the policy of each photo's disk (``Library.writing``, POLICIES):
+    « now » at each ``flush``, « batch » at a flush that says so (from time to
+    time, at closing), « manual » when the person asks; what waits is kept
+    (``held``), across starts too. « off »: never; set on later, its disk's
+    recipes are all taken (``take_volume``). ``allowed(path)``: where the
+    phase lets anything be written at all (decided 2026-12-20: only a folder
+    said, ``--xmp``). A sidecar it cannot change safely, a folder it cannot
     write in: left as they are, the recipe stays in the universe (``failed``).
-    ``allowed(path)``: the folders it may write in (decided by the volume);
-    ``scope``: names them, each scope following the journal on its own (a
-    folder tried first, every folder later: all the recipes taken up again)."""
+    ``scope``: names ``allowed``, each scope following the journal on its own."""
 
     META = "sidecars/seq"
+    HELD = "sidecars/held"
 
     def __init__(self, library, allowed=lambda path: True, scope: str = "all") -> None:
         self.library = library
         self.allowed = allowed
         self.failed: dict[Path, str] = {}
         self.meta = f"{self.META}/{scope}"
+        self.held_meta = f"{self.HELD}/{scope}"
         engine = library.engine
         seq = engine.meta(self.meta)
         if seq is None:  # First time: every recipe there is.
-            self._pending = {i for i, _ in engine.having("Media", "recipe")}
+            self._pending = self._recipes()
             self._seq = engine.event_seq()
         else:
             self._seq, self._pending = engine.touched_since(int(seq))
+        self._pending |= set(json.loads(engine.meta(self.held_meta) or "[]"))
         self._changes = engine.changes
+
+    def _recipes(self) -> set[str]:
+        return {i for i, _ in self.library.engine.having("Media", "recipe")}
 
     def pending(self) -> set[str]:
         """The objects to write again (the journal read up to now)."""
@@ -254,15 +299,42 @@ class SidecarWriter:
             self._changes = engine.changes
         return self._pending
 
-    def flush(self) -> int:
-        """Write what is pending; returns how many sidecars were written."""
+    def take_volume(self, volume: str) -> None:
+        """A disk whose policy now writes: every recipe on it, to write."""
+        library = self.library
+        for element in library.elements_of(sorted(self._recipes())):
+            where = library.where(element.path)
+            if where is not None and where[0] == volume:
+                self.pending().add(element.id)
+
+    def writes_beside(self, path: Path) -> bool:
+        """Something may be written beside this photo: the phase lets it, and
+        its disk's policy is not « off » (a version saved: core/versions)."""
+        element = self.library.get(path)
+        return element is not None and self.allowed(path) and self.library.writing(element) != "off"
+
+    def waiting(self) -> list:
+        """The photos whose recipe waits for a later write (« batch », « manual »)."""
+        library = self.library
+        return [e for e in library.elements_of(sorted(self.pending()))
+                if library.writing(e) in ("batch", "manual") and self.allowed(e.path)]
+
+    def flush(self, when: tuple[str, ...] = ("now",)) -> int:
+        """Write what is pending on the disks whose policy is in ``when``; the
+        rest waits (or is dropped, on a disk that never writes). Returns how
+        many sidecars were written."""
         pending = self.pending()
         if not pending:
             return 0
-        recipes = self.library.edits.recipes()
-        written = 0
-        for element in self.library.elements_of(sorted(pending)):
-            if not self.allowed(element.path):
+        library = self.library
+        recipes = library.edits.recipes()
+        written, held = 0, set()
+        for element in library.elements_of(sorted(pending)):
+            policy = library.writing(element)
+            if policy == "off" or not self.allowed(element.path):
+                continue
+            if policy not in when:
+                held.add(element.id)
                 continue
             recipe = recipes.get(element.id)
             try:
@@ -279,9 +351,11 @@ class SidecarWriter:
             except OSError:
                 self.failed[element.path] = "le dossier n'accepte pas l'écriture"
         pending.clear()
-        self.library.engine.set_meta(self.meta, str(self._seq))
+        pending |= held
+        library.engine.set_meta(self.meta, str(self._seq))
+        library.engine.set_meta(self.held_meta, json.dumps(sorted(held)))
         return written
 
 
-__all__ = ["FORMAT", "NS", "SidecarError", "SidecarWriter", "merged", "parse", "read", "sidecar_path", "strip",
+__all__ = ["FORMAT", "NS", "POLICIES", "SidecarError", "SidecarWriter", "merged", "parse", "read", "sidecar_path", "strip",
            "write"]

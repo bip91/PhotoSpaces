@@ -173,6 +173,7 @@ def test_the_recipes_are_written_beside_the_photos_undoing_too(photos):
     from photospaces.core.library import Library
     lib = Library()
     lib.open_folder(photos)
+    lib.set_writing(photos.resolve(), "now")
     before = snapshot_tree(photos)
     sapin = photos.resolve() / "Noël" / "Sapin.jpg"
     writer = sidecar.SidecarWriter(lib)
@@ -197,6 +198,7 @@ def test_a_sidecar_it_cannot_change_is_left_and_said(photos):
     from photospaces.core.library import Library
     lib = Library()
     lib.open_folder(photos)
+    lib.set_writing(photos.resolve(), "now")
     sapin = photos.resolve() / "Noël" / "Sapin.jpg"
     sidecar.sidecar_path(sapin).write_bytes(b"not xml")
     writer = sidecar.SidecarWriter(lib)
@@ -215,6 +217,7 @@ def test_only_inside_the_folder_allowed_each_scope_on_its_own(photos):
     lib = Library()
     lib.open_folder(photos)
     root = photos.resolve()
+    lib.set_writing(root, "now")
     sapin, bretagne = root / "Noël" / "Sapin.jpg", root / "2024 Bretagne" / "IMG_0001.jpg"
     trial = sidecar.SidecarWriter(lib, within(root / "Noël"), scope="folder:Noël")
     lib.edits.put({sapin: Recipe((Orient(1, False),)), bretagne: Recipe((Orient(2, False),))})
@@ -222,3 +225,66 @@ def test_only_inside_the_folder_allowed_each_scope_on_its_own(photos):
     assert sidecar.read(sapin) and not sidecar.sidecar_path(bretagne).exists()
     everywhere = sidecar.SidecarWriter(lib)
     assert everywhere.flush() == 1 and sidecar.read(bretagne)["recipe"][0]["turns"] == 2
+
+
+# -- step 3: the policy of each disk, and reading our part back --------------------------------
+
+def _lib(photos):
+    from photospaces.core.library import Library
+    lib = Library()
+    lib.open_folder(photos)
+    return lib, photos.resolve()
+
+
+def test_nothing_is_written_on_a_disk_that_never_writes(photos):
+    from photospaces.core.edits import Orient, Recipe
+    lib, root = _lib(photos)
+    sapin = root / "Noël" / "Sapin.jpg"
+    writer = sidecar.SidecarWriter(lib)
+    lib.edits.put({sapin: Recipe((Orient(1, False),))})
+    assert lib.writing_of_root(root) == "off"
+    assert writer.flush(("now", "batch", "manual")) == 0 and not sidecar.sidecar_path(sapin).exists()
+    lib.set_writing(root, "now")  # Set on later: every recipe of its disk is taken.
+    writer.take_volume(lib.volume_of(root))
+    assert writer.flush() == 1 and sidecar.read(sapin)
+
+
+def test_what_waits_for_the_person_waits_across_starts(photos):
+    from photospaces.core.edits import Orient, Recipe
+    lib, root = _lib(photos)
+    sapin = root / "Noël" / "Sapin.jpg"
+    lib.set_writing(root, "manual")
+    writer = sidecar.SidecarWriter(lib)
+    lib.edits.put({sapin: Recipe((Orient(1, False),))})
+    assert writer.flush() == 0 and writer.flush(("now", "batch")) == 0
+    assert [e.path for e in writer.waiting()] == [sapin]
+    again = sidecar.SidecarWriter(lib)  # A new start: still waiting.
+    assert [e.path for e in again.waiting()] == [sapin]
+    assert again.flush(("now", "batch", "manual")) == 1 and again.waiting() == []
+    lib.set_writing(root, "batch")
+    lib.edits.put({sapin: Recipe((Orient(2, False),))})
+    assert again.flush() == 0 and again.flush(("now", "batch")) == 1
+
+
+def test_a_recipe_beside_a_photo_is_taken_up_or_said(photos):
+    """Read back: a recipe the universe never had is taken; one that differs,
+    or one the person took away since, is not: said."""
+    from photospaces.core import scan
+    from photospaces.core.edits import Orient, Recipe
+    lib, root = _lib(photos)
+    sapin, other = root / "Noël" / "Sapin.jpg", root / "2024 Bretagne" / "IMG_0001.jpg"
+    sidecar.write(sapin, {"recipe": [{"op": "orient", "turns": 1, "mirror": False}]})
+    sidecar.write(other, {"recipe": [{"op": "orient", "turns": 3, "mirror": False}]})
+    found: list = []
+    files = list(scan.iter_files(root, found))
+    assert sidecar.sidecar_path(sapin) in found and all(not p.name.endswith(".xmp") for p, _ in files)
+    ours = sidecar.ours_beside(found)
+    assert sorted(p for p, _ in ours) == sorted([sapin, other])
+    lib.edits.put({other: Recipe((Orient(2, False),))})
+    operation, differing = lib.take_up_sidecars(ours)
+    assert operation is not None and lib.edits.get(sapin) == Recipe((Orient(1, False),))
+    assert differing == [other] and lib.edits.get(other) == Recipe((Orient(2, False),))
+    lib.edits.put({sapin: Recipe()})  # Back to the original: the XMP still says the old one.
+    operation, differing = lib.take_up_sidecars(ours)
+    assert operation is None and sorted(differing) == sorted([sapin, other])
+    assert not lib.edits.get(sapin)

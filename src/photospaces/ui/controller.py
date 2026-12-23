@@ -111,6 +111,8 @@ class Controller(QObject):
     things_changed = Signal()  # What they show (core/things).
     records_changed = Signal()  # The other data (core/records: cameras) and the places (core/places).
     edits_changed = Signal()
+    writing_changed = Signal()  # The writing policy of a disk (core/sidecar.POLICIES).
+    sidecars_differ = Signal(list)  # Photos whose recipe beside them is not the universe's.
     # A folder read again (``reindex``), its photos' headers too: (root, files found
     # elsewhere in it, photos whose header says another photo than before).
     reread = Signal(object, int, list)
@@ -525,13 +527,19 @@ class Controller(QObject):
         self.content_changed.emit()
         self.selection_changed.emit()
 
-    def _on_scanned(self, root: Path, files: list) -> None:
+    def _on_scanned(self, root: Path, files: list, ours: list = ()) -> None:
         self._jobs = {j for j in self._jobs if getattr(j, "root", None) != root}
         self._scanning -= 1
         if root in self.library.roots:
             result = self.library.refresh(root, files=files)
             if root in self._rereading:
                 self._rereading[root] += result.moved
+            if ours and not result.unplugged:
+                operation, differing = self.library.take_up_sidecars(ours)
+                if operation is not None:
+                    self.edits_changed.emit()
+                if differing:
+                    self.sidecars_differ.emit(differing)
             self.content_changed.emit()
             self._start_identities(root)
         else:
@@ -597,6 +605,14 @@ class Controller(QObject):
         self.content_changed.emit()
         self._start_dates()  # Folders opened meanwhile.
         self._update_status()
+
+    def set_writing(self, root: Path, policy: str) -> None:
+        """When the universe is written beside the photos of the folder's disk."""
+        op = self.library.set_writing(root, policy)
+        if op is None:
+            return
+        self.undo_stack.push(EngineCommand(self, op, "Écriture à côté des photos", self.writing_changed))
+        self.writing_changed.emit()
 
     def reindex(self, root: Path) -> None:
         """Read an opened folder again, its photos' headers too: ``reread`` says

@@ -13,6 +13,7 @@ from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal
 from PySide6.QtGui import QImage, QPixmap
 
 from photospaces.core import ThumbnailCache
+from photospaces.core.sidecar import ours_beside
 from photospaces.core import exif
 from photospaces.core.scan import iter_files
 
@@ -87,7 +88,7 @@ class ThumbnailLoader(QObject):
 
 
 class _ScanSignals(QObject):
-    scanned = Signal(object, object)  # root, list of (path, stat)
+    scanned = Signal(object, object, object)  # root, list of (path, stat), our sidecars read (core/sidecar)
 
 
 class ScanJob(QRunnable):
@@ -97,7 +98,9 @@ class ScanJob(QRunnable):
         self.signals = _ScanSignals()
 
     def run(self) -> None:
-        self.signals.scanned.emit(self.root, list(iter_files(self.root)))
+        sidecars: list[Path] = []
+        files = list(iter_files(self.root, sidecars))
+        self.signals.scanned.emit(self.root, files, ours_beside(sidecars))
 
 
 class _DateSignals(QObject):

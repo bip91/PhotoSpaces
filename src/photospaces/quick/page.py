@@ -52,6 +52,9 @@ from .search import Search
 from .suggestions import Suggestions
 
 
+
+BATCH_MS = 10 * 60 * 1000  # « De temps en temps »: the recipes written every ten minutes.
+
 class MainPage(QObject):
     viewChanged = Signal()  # The photos shown.
     searchChanged = Signal()  # The view or the query.
@@ -106,6 +109,14 @@ class MainPage(QObject):
         self._sidecar_timer.setSingleShot(True)
         self._sidecar_timer.setInterval(2000)
         self._sidecar_timer.timeout.connect(self.write_sidecars)
+        # « De temps en temps »: the disks whose policy says so, every few minutes (and at closing).
+        self._batch_timer = QTimer(self)
+        self._batch_timer.setInterval(BATCH_MS)
+        self._batch_timer.timeout.connect(lambda: self.write_sidecars(("now", "batch")))
+        self._batch_timer.start()
+        self.controller.writing_changed.connect(self._writing_changed)
+        self.controller.sidecars_differ.connect(self._sidecars_differ)
+        self._differ_said: set[Path] = set()
         self.total = 0  # Elements of the view, before the query.
         self.big_view = None
         # Services the zones use.
@@ -666,14 +677,43 @@ class MainPage(QObject):
         self.questions.tell("Dossier relu", f"« {root.name} » a été relu. "
                             + (" ".join(said) if said else "Rien n'a changé."), names)
 
-    def write_sidecars(self) -> None:
-        """The recipes changed since the last write, in their sidecars; what
-        could not be written is said once (the recipe stays in the universe)."""
-        if self.sidecars is None:
+    def _sidecars_differ(self, photos: list) -> None:
+        """Recipes beside photos that are not the universe's: said once each, unless
+        ours waits to be written (it will make them alike)."""
+        waiting = self.sidecars.pending() if self.sidecars is not None else set()
+        new = [p for p in photos if p not in self._differ_said
+               and (self.library.get(p) is None or self.library.get(p).id not in waiting)]
+        if not new:
             return
+        self._differ_said.update(new)
+        n = len(new)
+        self.questions.tell(
+            "Retouches différentes",
+            (f"La retouche de {n} photos n'est pas la même dans leur fichier XMP" if n > 1 else
+             "La retouche d'une photo n'est pas la même dans son fichier XMP")
+            + " : un autre logiciel ou un autre ordinateur l'a changée. La photothèque garde la sienne.",
+            ", ".join(p.name for p in new[:10]) + (f" … et {n - 10} autres" if n > 10 else ""))
+
+    def _writing_changed(self) -> None:
+        """A disk's policy changed (or was undone): a disk that writes now takes
+        all its recipes; « Aussitôt »: written at once."""
+        if self.sidecars is not None:
+            for root in self.library.roots:
+                if self.library.writing_of_root(root) != "off":
+                    self.sidecars.take_volume(self.library.volume_of(root))
+            self.write_sidecars()
+        self.column.rebuild()
+        self.stateChanged.emit()
+
+    def write_sidecars(self, when: tuple[str, ...] = ("now",)) -> int:
+        """The recipes changed since the last write, in their sidecars, on the
+        disks whose policy is in ``when``; what could not be written is said
+        once (the recipe stays in the universe). Returns how many were written."""
+        if self.sidecars is None:
+            return 0
         self._sidecar_timer.stop()
         known = set(self.sidecars.failed)
-        self.sidecars.flush()
+        written = self.sidecars.flush(when)
         new = sorted(set(self.sidecars.failed) - known)
         if new:
             n = len(new)
@@ -684,9 +724,11 @@ class MainPage(QObject):
                  "La retouche est gardée dans la photothèque, mais n'a pas pu être écrite à côté de la photo."),
                 "\n".join(f"{p.name} : {self.sidecars.failed[p]}" for p in new[:10])
                 + (f"\n… et {n - 10} autres" if n > 10 else ""))
+        return written
 
     def stop(self) -> None:
-        self.write_sidecars()
+        self._batch_timer.stop()
+        self.write_sidecars(("now", "batch"))  # Closing: « De temps en temps » too.
         self._slideshow.timer.stop()
         self._outputs.stop()
         self._outputs.wait()

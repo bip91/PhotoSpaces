@@ -1836,6 +1836,7 @@ def test_the_page_writes_the_recipes_beside_the_photos_when_asked(page):
     when the application closes; an undo written as well."""
     from photospaces.core import sidecar
     page.sidecars = sidecar.SidecarWriter(page.library)
+    page.library.set_writing(page.library.roots[0], "now")
     path = page.grid.elements[0].path
     page.open_large(path)
     page.retouch.turn(1)
@@ -1850,6 +1851,7 @@ def test_the_page_writes_the_recipes_beside_the_photos_when_asked(page):
 def test_a_sidecar_not_written_is_said_once(page):
     from photospaces.core import sidecar
     page.sidecars = sidecar.SidecarWriter(page.library)
+    page.library.set_writing(page.library.roots[0], "now")
     path = page.grid.elements[0].path
     sidecar.sidecar_path(path).write_bytes(b"not xml")
     page.open_large(path)
@@ -1883,6 +1885,7 @@ def test_a_version_is_saved_in_sorties_unless_beside_is_allowed(page, tmp_path):
     (made,) = page.versions.last
     assert made.parent == page.outputs.folder and made.name.endswith("_ps.jpg")
     page.sidecars = sidecar.SidecarWriter(page.library, within(path.parent))
+    page.library.set_writing(page.library.roots[0], "now")
     page.show_as("grid")
     page.actions.item("save_version").triggerOn(0)  # By the action, on this photo.
     page.versions.wait()
@@ -2003,3 +2006,37 @@ def test_the_sheet_says_what_a_photo_shows_and_lets_it_be_said_or_recognised(fac
     page.questions.answer(token, True, str(next(i for i, c in enumerate(choices) if c.startswith("Oiseaux"))))
     sheet.refresh()
     assert [c["text"] for c in section()["chips"]] == ["Oiseaux"]
+
+
+def test_the_disk_of_a_folder_says_when_retouches_are_written_beside_its_photos(page, root):
+    from photospaces.core import sidecar
+    from photospaces.core.paths import within
+    folder = root.resolve()
+    page.column.choose(f"folder:{folder}")
+    assert page.column.writingText == "Écrire à côté : jamais ▾"
+    menu = page.column.writingMenu()  # No folder of trial: the phase's rule, nothing to choose.
+    assert "Pendant la phase d'essai" in menu[1]["text"]
+    assert not any(i["enabled"] for i in menu if not i["heading"])
+
+    page.sidecars = sidecar.SidecarWriter(page.library, within(folder), scope="trial")
+    path = page.grid.elements[0].path
+    page.open_large(path)
+    page.retouch.turn(1)
+    page.write_sidecars()
+    assert not sidecar.sidecar_path(path).exists()  # « Jamais »: nothing.
+    page.show_as("grid")
+    page.column.choose(f"folder:{folder}")
+    menu = page.column.writingMenu()
+    assert [i["text"] for i in menu if not i["heading"]] == [
+        "Jamais", "Aussitôt", "De temps en temps", "Quand je le demande"]
+    assert next(i for i in menu if i["text"] == "Jamais")["icon"] == "check"
+    page.menus.run(next(i for i in menu if i["text"] == "Quand je le demande")["id"])
+    assert page.column.writingText == "Écrire à côté : quand je le demande ▾"
+    assert not sidecar.sidecar_path(path).exists()  # It waits for the person.
+    item = page.actions.item("write_sidecars")
+    assert item.enabled
+    page.actions.run(Invocation("write_sidecars"))
+    assert sidecar.read(path)["recipe"][0]["op"] == "orient"
+    assert page.asked[-1][2] == "Retouches écrites" and not page.actions.item("write_sidecars").enabled
+    page.undo()  # The policy back to « Jamais ».
+    assert page.library.writing_of_root(folder) == "off"

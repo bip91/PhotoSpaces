@@ -62,9 +62,10 @@ def companions_of(photo: Path) -> list[Path]:
     return found
 
 
-def iter_files(root: Path) -> Iterator[tuple[Path, os.stat_result]]:
+def iter_files(root: Path, sidecars: list | None = None) -> Iterator[tuple[Path, os.stat_result]]:
     """Yield every visible file under ``root``, but the sidecars that go with
-    a photo (``accompanies``); unreadable folders are skipped."""
+    a photo (``accompanies``: put in ``sidecars`` if given); unreadable
+    folders are skipped."""
     stack = [root]
     while stack:
         folder = stack.pop()
@@ -83,6 +84,8 @@ def iter_files(root: Path) -> Iterator[tuple[Path, os.stat_result]]:
                         if names is None:
                             names = {e.name.lower() for e in entries}
                         if accompanies(entry.name, names):
+                            if sidecars is not None:
+                                sidecars.append(Path(entry.path))
                             continue
                     yield Path(entry.path), entry.stat(follow_symlinks=False)
             except OSError:
