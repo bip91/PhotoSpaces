@@ -138,24 +138,35 @@ def proposals(library: Library, recogniser: ObjectRecogniser) -> dict:
     a category refused, nothing above or at one confirmed (something finer
     may be); of what is left, the finest. By element, the likeliest first
     (core/proposals.Proposal)."""
-    from .proposals import Proposal
-    categories = library.things.categories
-    confirmed, refused = library.things.said()
+    said = library.things.said()
     found = {}
     for path, likely in recogniser.proposed().items():
         element = library.get(path)
         if element is None:
             continue
-        no = set().union(*(categories.below(k) for k in refused.get(element.id, ())))
-        for k in confirmed.get(element.id, ()):
-            no |= {k} | categories.ancestors(k)
-        score = dict(likely)
-        keys = categories.finest(k for k, _ in sorted((kv for kv in likely if kv[0] not in no),
-                                                      key=lambda kv: -kv[1]))
-        if keys:
-            found[element] = [Proposal(element, k, categories.get(k).name, score[k], recogniser.provenance)
-                              for k in keys]
+        made = _proposed(library, recogniser, element, likely, said)
+        if made:
+            found[element] = made
     return found
+
+
+def proposals_of(library: Library, recogniser: ObjectRecogniser, element) -> list:
+    """What to propose on one photo (its sheet), as ``proposals``."""
+    likely = recogniser.proposed().get(element.path)
+    return _proposed(library, recogniser, element, likely, library.things.said()) if likely else []
+
+
+def _proposed(library, recogniser, element, likely, said) -> list:
+    from .proposals import Proposal
+    categories = library.things.categories
+    confirmed, refused = said
+    no = set().union(*(categories.below(k) for k in refused.get(element.id, ())))
+    for k in confirmed.get(element.id, ()):
+        no |= {k} | categories.ancestors(k)
+    score = dict(likely)
+    keys = categories.finest(k for k, _ in sorted((kv for kv in likely if kv[0] not in no),
+                                                  key=lambda kv: -kv[1]))
+    return [Proposal(element, k, categories.get(k).name, score[k], recogniser.provenance) for k in keys]
 
 
 def shown(library: Library, recogniser: ObjectRecogniser) -> dict:

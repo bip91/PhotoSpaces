@@ -145,6 +145,7 @@ class MainPage(QObject):
         self.recognisers = {r.key: Recognising(self, r) for r in (recognition or ())}
         for work in self.recognisers.values():
             work.found.connect(self._found)
+            work.found.connect(self._sheet.refresh)  # What it proposes on the photo shown.
         self._connect()
         self.set_view(self.view)
 
