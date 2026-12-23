@@ -58,6 +58,9 @@ CREATE TABLE IF NOT EXISTS object (
 );
 CREATE INDEX IF NOT EXISTS object_type ON object(type);
 CREATE INDEX IF NOT EXISTS object_parent ON object(parent);
+-- A file by its path on its disk (engine/media: a batch of new files checked
+-- without reading every one known); made at the next opening of an older universe.
+CREATE INDEX IF NOT EXISTS file_path ON object(json_extract(attributes, '$.path')) WHERE type = 'File';
 CREATE TABLE IF NOT EXISTS link (
     n INTEGER PRIMARY KEY AUTOINCREMENT,
     nature TEXT NOT NULL,
