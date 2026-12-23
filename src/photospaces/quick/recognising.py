@@ -29,6 +29,7 @@ class Recognising(QObject):
         self.key = recogniser.key
         self.controller = page.controller
         self._stopped = False  # « Arrêter »: no new look until asked again.
+        self._wanted: list | None = None  # Asked on some photos (the sheet's): those, once the models are here.
         self._timer = QTimer(self, singleShot=True, interval=FOUND_DELAY_MS)
         self._timer.timeout.connect(self.found)
         c = self.controller
@@ -53,6 +54,7 @@ class Recognising(QObject):
         """« Reconnaître … »: the models first if they are not there, then
         the photos not looked at yet."""
         self._stopped = False
+        self._wanted = None
         title = self.recogniser.verb
         if not self.offered:
             self.page.questions.tell(title, "La reconnaissance n'est pas installée sur cet ordinateur.")
@@ -71,7 +73,30 @@ class Recognising(QObject):
             return
         self._look()
 
+    def look_at(self, elements: list) -> None:
+        """« Reconnaître … » on these photos alone (the sheet's): the models
+        first if they are not there, as ``start``."""
+        title = self.recogniser.verb
+        if not self.offered:
+            self.page.questions.tell(title, "La reconnaissance n'est pas installée sur cet ordinateur.")
+            return
+        if self.controller.models_missing(self.key):
+            self.start()  # The question of the download; then these photos only.
+            self._wanted = list(elements)
+            return
+        if self.running:
+            self.page.questions.tell(title, "La reconnaissance regarde déjà les photos : "
+                                            "celle-ci viendra à son tour.")
+            return
+        if not self.controller.recognise(self.key, list(elements)):
+            self.page.questions.tell(title, "Cette photo a déjà été regardée.",
+                                     "Ce qui est probable sur elle est proposé dans la fiche.")
+
     def _look(self) -> None:
+        wanted, self._wanted = self._wanted, None
+        if wanted is not None:
+            self.controller.recognise(self.key, wanted)
+            return
         if not self.controller.recognise(self.key, list(self.page.library.elements())):
             self.page.questions.tell(self.recogniser.verb, "Toutes les photos ont déjà été regardées.")
 

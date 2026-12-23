@@ -96,9 +96,11 @@ Rectangle {
                                 font.weight: Font.Bold
                                 font.letterSpacing: s.key === "file" ? 0 : 1
                                 Layout.fillWidth: true
-                                MouseArea { anchors.fill: parent; enabled: s.key === "file"
-                                            cursorShape: s.key === "file" ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                            onClicked: page.sheet.toggleFile() }
+                                // The file: opened or closed; a section one can add to: its « Ajouter… ».
+                                MouseArea { anchors.fill: parent; enabled: s.key === "file" || s.add !== ""
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: s.key === "file" ? page.sheet.toggleFile()
+                                                       : menu.show(page.sheet.addMenu(s.key), addLink, false) }
                             }
                             Link {
                                 id: addLink
@@ -151,7 +153,7 @@ Rectangle {
                         }
                         Txt {
                             visible: s.chips.length === 0 && s.maybe.length === 0 && s.faces.length === 0
-                                     && s.stars < 0 && s.text === "" && s.key !== "file"
+                                     && s.stars < 0 && s.text === "" && s.sub === "" && s.key !== "file"
                             text: "Rien encore"
                             color: colours.muted
                             font.pixelSize: page.display.fontSize - 2

@@ -1964,3 +1964,42 @@ def test_a_folder_read_again_finds_its_moved_photos_and_says_so(page, root):
     assert page.library.get(folder / "Vacances" / "n0-renommée.jpg").id == element
     title, text = page.asked[-1][2], page.asked[-1][3]
     assert title == "Dossier relu" and "1 photo déplacée ou renommée" in text
+
+
+def test_the_sheet_says_what_a_photo_shows_and_lets_it_be_said_or_recognised(face_page):
+    page, lib = face_page, face_page.library
+    objects = page.recognisers["objects"].recogniser
+    passerine = objects.thing("passerine.n.01").classes[0]
+    photos = sorted((e for e in lib.elements() if e.kind.value == "photo"), key=lambda e: e.name)
+    objects.cache.put([(photos[0], [(passerine, 0.9)])])
+    sheet = page.sheet
+    sheet.toggle() if not sheet.shown else None
+    page.grid.set_current(page.grid.index_of(photos[0].path))
+
+    def section():
+        (found,) = [s for s in sheet.sections if s["key"] == "things"]
+        return found
+
+    assert section()["add"] == "Ajouter…" and section()["maybe"] == [
+        {"id": "thing:passerine.n.01", "text": "Passereaux"}]
+    texts = [i["text"] for i in sheet.addMenu("things")]
+    assert texts[:2] == ["Proposé par la reconnaissance", "C'est : Passereaux"]
+    assert "Animaux" in texts and "Autre catégorie…" in texts and texts[-1] == "Déjà regardée par la reconnaissance"
+    sheet.settle("thing:passerine.n.01", True)  # « C'est cela ».
+    sheet.refresh()
+    assert section()["chips"] == [{"id": "passerine.n.01", "text": "Passereaux"}] and section()["maybe"] == []
+
+    page.grid.set_current(page.grid.index_of(photos[1].path))  # Not looked at yet.
+    assert "Pas encore regardée" in section()["sub"] and section()["maybe"] == []
+    menu = sheet.addMenu("things")
+    (look,) = [i for i in menu if i["text"] == "Reconnaître les objets de cette photo"]
+    page.menus.run(look["id"])  # The models first: the question of the download.
+    assert page.asked[-1][2] == objects.verb and "télécharger" in page.asked[-1][3]
+
+    (other,) = [i for i in sheet.addMenu("things") if i["text"] == "Autre catégorie…"]
+    page.menus.run(other["id"])
+    token, kind, choices = page.asked[-1][0], page.asked[-1][1], page.asked[-1][7].split("\n")
+    assert kind == "choose"
+    page.questions.answer(token, True, str(next(i for i, c in enumerate(choices) if c.startswith("Oiseaux"))))
+    sheet.refresh()
+    assert [c["text"] for c in section()["chips"]] == ["Oiseaux"]

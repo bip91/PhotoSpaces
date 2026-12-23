@@ -119,6 +119,11 @@ class AnalysisCache:
     def _keep(self, path: str, found) -> None:
         raise NotImplementedError
 
+    def seen(self, element: Element) -> bool:
+        """This photo was analysed, as it is now."""
+        row = self.db.execute("SELECT * FROM analysed WHERE path = ?", (str(element.path),)).fetchone()
+        return row is not None and tuple(row[1:]) == (element.size, element.mtime, self.version)
+
     def analysed(self) -> int:
         return self.db.execute("SELECT count(*) FROM analysed").fetchone()[0]
 

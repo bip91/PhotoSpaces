@@ -19,7 +19,9 @@ from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
 from photospaces.core.actions import Invocation, Target
 from photospaces.core.attributes import day_title
+from photospaces.core.elements import Kind
 from photospaces.core.metadata import read_info
+from photospaces.core.things import proposals_of as things_proposals_of
 from photospaces.ui.text import number
 from photospaces.ui.viewerpanels import describe_file
 
@@ -135,9 +137,8 @@ class Sheet(QObject):
             return []
         library = self.library
         found = [self._when(element), self._where(element), self._events(element), self._people(element)]
-        things = self._things(element)
-        if things is not None:
-            found.append(things)
+        if element.kind is Kind.PHOTO:
+            found.append(self._things(element))
         found += [self._section("stars", "Note", stars=library.stars(element.path)), self._albums(element)]
         versions = self._versions(element)
         if versions is not None:
@@ -240,16 +241,69 @@ class Sheet(QObject):
             items.append(menus.item("Non identifié", run("unidentify")))
         return items
 
-    def _things(self, element) -> dict | None:
+    def _objects(self):
+        """The recognition of objects (quick/recognising), if the application has it."""
+        return self.page.recognisers.get("objects")
+
+    def _things(self, element) -> dict:
+        """What the photo shows: the categories said (a chip each), those the
+        recognition proposes (« Peut-être »), and how to say more (« Ajouter… »)."""
         things = self.library.things
         confirmed, _ = things.said()
-        keys = confirmed.get(element.id, set())
-        if not keys and not any(key == "things" and ready for key, _, ready in self.page.tag_kinds):
-            return None  # Nothing said, nothing to propose: not a fact of this library yet.
         categories = things.categories
         chips = [{"id": k, "text": categories.get(k).name if categories.get(k) is not None else k}
-                 for k in sorted(keys)]
-        return self._section("things", "Objets", chips=chips)
+                 for k in sorted(confirmed.get(element.id, set()))]
+        work, maybe, sub = self._objects(), [], ""
+        if work is not None and work.offered:
+            maybe = [{"id": f"thing:{p.subject}", "text": p.name}
+                     for p in things_proposals_of(self.library, work.recogniser, element)[:3]]
+            if not work.recogniser.cache.seen(element):
+                sub = ("La reconnaissance la regarde…" if work.running
+                       else "Pas encore regardée par la reconnaissance : «\u00a0Ajouter…\u00a0» le propose.")
+        return self._section("things", "Objets", "Ajouter…", chips=chips, maybe=maybe, sub=sub)
+
+    def _things_menu(self, element) -> list[dict]:
+        """« Objets », « Ajouter… »: say what the photo shows (a category: those
+        proposed, then the big ones, then any), or let the recognition look at it."""
+        menus, things, c = self.page.menus, self.library.things, self.page.controller
+        categories, paths = things.categories, [element.path]
+        menus.start()
+        work = self._objects()
+        items = []
+        proposed = (things_proposals_of(self.library, work.recogniser, element)
+                    if work is not None and work.offered else [])
+        said = things.said()[0].get(element.id, set())
+
+        def say(key: str, by: str | None = None):
+            return lambda: c.confirm_thing(key, categories.get(key).name, paths, by)
+
+        if proposed:
+            items.append(menus.heading("Proposé par la reconnaissance"))
+            items += [menus.item(f"C'est : {p.name}", say(p.subject, p.by)) for p in proposed]
+        items.append(menus.heading("C'est…"))
+        items += [menus.item(c_.name, say(c_.key), c_.key not in said, indent=True)
+                  for c_ in sorted(categories.roots(), key=lambda c_: c_.name.casefold())]
+        items.append(menus.item("Autre catégorie…", lambda: self._choose_thing(paths)))
+        if work is not None:
+            items.append(menus.heading("Reconnaissance"))
+            seen = work.offered and work.recogniser.cache.seen(element)
+            items.append(menus.item("Déjà regardée par la reconnaissance" if seen
+                                    else "Reconnaître les objets de cette photo",
+                                    (lambda: work.look_at([element])) if not seen else None))
+        return items
+
+    def _choose_thing(self, paths: list) -> None:
+        """Any category of the tree, by its name (its parents said, to tell apart)."""
+        categories = self.library.things.categories
+        every = sorted(categories, key=lambda c_: c_.name.casefold())
+
+        def label(entry) -> str:
+            parents = [categories.get(p).name for p in entry.parents if categories.get(p) is not None]
+            return entry.name + (f" ({', '.join(parents)})" if parents else "")
+
+        self.page.questions.choose(
+            "Ce que montre la photo", "Choisissez une catégorie :", [label(e) for e in every], "C'est cela",
+            lambda i: self.page.controller.confirm_thing(every[i].key, every[i].name, paths))
 
     def _albums(self, element) -> dict:
         albums = [a for a in self.library.collections.albums() if element.id in a.members]
@@ -328,6 +382,8 @@ class Sheet(QObject):
             return actions.event_menu(target)
         if key == "albums":
             return actions.album_menu(target)
+        if key == "things":
+            return self._things_menu(self.element())
         return []
 
     @Slot(str, str)
@@ -360,6 +416,14 @@ class Sheet(QObject):
             c.locate_proposed(paths) if yes else c.unlocate(paths)
         elif kind == "event":
             c.confirm_events(paths) if yes else c.refuse_events(paths)
+        elif kind.startswith("thing:"):
+            key, work = kind.partition(":")[2], self._objects()
+            entry = self.library.things.categories.get(key)
+            name = entry.name if entry is not None else key
+            if yes:
+                c.confirm_thing(key, name, paths, work.recogniser.provenance if work is not None else None)
+            else:
+                c.refuse_thing(key, name, paths)
 
     @Slot(int)
     def setStars(self, stars: int) -> None:
