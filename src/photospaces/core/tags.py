@@ -55,12 +55,18 @@ class TagKind:
 
     # -- the subtree ------------------------------------------------------------------
 
+    # Kept until the universe changes (read many times a gesture, for each photo and title).
+    _found_root: tuple = (None, None)
+    _listed: tuple = (None, [], {})
+
     def root(self) -> str | None:
         """The node that carries the role, if there is one yet."""
-        for node_id, node in self.engine.subjects.items():
-            if self.role in node.attributes.get("roles", []):
-                return node_id
-        return None
+        if self._found_root[0] == self.engine.changes:
+            return self._found_root[1]
+        found = next((node_id for node_id, node in self.engine.subjects.items()
+                      if self.role in node.attributes.get("roles", [])), None)
+        self._found_root = (self.engine.changes, found)
+        return found
 
     def _root(self) -> str:
         """The node, made at the first subject (in the operation), under « Étiquettes »."""
@@ -112,22 +118,28 @@ class TagKind:
 
     def tagged_below(self, node_id: str) -> list[str]:
         """The elements linked to the node or to one under it (« Objet : Animaux »)."""
-        return list(dict.fromkeys(e for node in self.below(node_id) for e in self.tagged(node)))
+        return list(dict.fromkeys(source for source, _ in self.engine.pairs(TAGGED, self.below(node_id))))
 
     def legacy_refs(self, attributes: dict) -> dict | None:
         """A node made before references: the ``refs`` it should have (None: nothing to do)."""
         return None
 
+    def _subjects(self) -> tuple[list, dict]:
+        """Its subjects by name, and by identity."""
+        changes = self.engine.changes
+        if self._listed[0] != changes:
+            root = self.root()
+            found = [] if root is None else sorted(
+                (self._subject(n, self.engine.subjects[n].attributes)
+                 for n in self.engine.descendants(root) if n != root), key=lambda p: p.name.casefold())
+            self._listed = (changes, found, {p.id: p for p in found})
+        return self._listed[1], self._listed[2]
+
     def __iter__(self) -> Iterator:
-        root = self.root()
-        if root is None:
-            return iter(())
-        found = [self._subject(n, self.engine.subjects[n].attributes)
-                 for n in self.engine.descendants(root) if n != root]
-        return iter(sorted(found, key=lambda p: p.name.casefold()))
+        return iter(self._subjects()[0])
 
     def get(self, subject_id: str):
-        return next((p for p in self if p.id == subject_id), None)
+        return self._subjects()[1].get(subject_id)
 
     def find(self, name: str):
         folded = name.strip().casefold()

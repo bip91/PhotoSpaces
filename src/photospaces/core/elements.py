@@ -21,6 +21,9 @@ class Kind(StrEnum):
     OTHER = "other"
 
 
+SHOT = frozenset((Kind.PHOTO, Kind.VIDEO))  # What a camera takes: what places and events are about.
+
+
 RAW_EXTENSIONS = frozenset(
     {".arw", ".cr2", ".cr3", ".dng", ".nef", ".orf", ".raf", ".rw2", ".srw", ".pef"}
 )

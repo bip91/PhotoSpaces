@@ -9,11 +9,13 @@ No Qt.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from typing import NamedTuple
 
 
-@dataclass(frozen=True)
-class Proposal:
+class Proposal(NamedTuple):
+    """Immutable; a named tuple, three times quicker to make than a frozen
+    dataclass: one per photo not said yet (37 000 of 50 000; perf review, 2026-12-24)."""
+
     element: object  # The photo (core/elements.Element).
     subject: str  # What is proposed: a subject's identity (a person), or a vocabulary's key (a category).
     name: str  # As the person reads it.

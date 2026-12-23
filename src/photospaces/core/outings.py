@@ -30,6 +30,7 @@ class Outing:
     start: datetime  # Its first photo, the camera's clock corrected.
     end: datetime
     elements: tuple  # In the order they were taken.
+    times: tuple = ()  # When each was, the camera's clock corrected.
 
 
 def outings(elements, offsets: dict | None = None, gap: timedelta = GAP) -> list[Outing]:
@@ -52,7 +53,30 @@ def outings(elements, offsets: dict | None = None, gap: timedelta = GAP) -> list
 
 
 def _outing(camera: str, run: list) -> Outing:
-    return Outing(camera or None, run[0][1], run[-1][1], tuple(e for _, _, e in run))
+    return Outing(camera or None, run[0][1], run[-1][1], tuple(e for _, _, e in run), tuple(t for _, t, _ in run))
+
+
+def among(found: list[Outing], elements, offsets: dict | None = None) -> list[Outing]:
+    """These elements by outing, as ``found`` (the outings of all of them
+    and more: the library's) cuts them: each outing's part among them, by
+    start; those in none of ``found`` cut by themselves."""
+    # By the objects themselves (both from the library as it is now); one that is
+    # not the same object is cut with those in none.
+    wanted = {id(e) for e in elements if e.taken_at is not None}
+    parts, placed = [], 0
+    for o in found:
+        mine = tuple(e for e in o.elements if id(e) in wanted)
+        if len(mine) == len(o.elements):
+            parts.append(o)  # Whole, the most of the time.
+        elif mine:
+            times = tuple(t for e, t in zip(o.elements, o.times) if id(e) in wanted)
+            parts.append(Outing(o.camera, times[0], times[-1], mine, times))
+        placed += len(mine)
+    if placed < len(wanted):
+        seen = {id(e) for o in parts for e in o.elements}
+        parts += outings([e for e in elements if e.taken_at is not None and id(e) not in seen], offsets)
+        parts.sort(key=lambda o: (o.start, o.camera or ""))
+    return parts
 
 
 def outing_of(found: list[Outing]) -> dict:

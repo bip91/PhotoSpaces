@@ -212,3 +212,28 @@ def test_a_link_is_of_a_kind_the_schema_declares(engine, family):
         with pytest.raises(SchemaError):
             engine.update_link(link, {"position": 3})
     assert engine.schema.links["also_in"].classifies and not engine.schema.links["tagged"].classifies
+
+
+def test_touched_since_one_attribute(engine):
+    """What follows one attribute (the recipes written beside the photos) is
+    told only of what names it: set, changed, undone, created with it, deleted."""
+    with engine.operation("Préparer", "test"):
+        plain = engine.create("Photo", {"taken_at": "2024"})
+        edited = engine.create("Photo", {"taken_at": "2024", "recipe": [["resize", {"side": 800}]]})
+    start = engine.event_seq()
+    assert engine.touched_since(0, "recipe")[1] == {edited}
+    with engine.operation("Noter", "test"):
+        engine.update(plain, {"rating": 2}, None)
+    assert engine.touched_since(start, "recipe")[1] == set()
+    assert engine.touched_since(start)[1] == {plain}
+    with engine.operation("Retoucher", "test") as op:
+        engine.update(plain, {"recipe": [["resize", {"side": 400}]]}, None)
+    seq, touched = engine.touched_since(start, "recipe")
+    assert touched == {plain}
+    engine.undo(op, "test")
+    assert engine.touched_since(seq, "recipe")[1] == {plain}
+    seq = engine.event_seq()
+    with engine.operation("Oublier", "test"):
+        engine.delete(edited)
+        engine.delete(plain)  # Its recipe undone: nothing to write for it any more.
+    assert engine.touched_since(seq, "recipe")[1] == {edited}

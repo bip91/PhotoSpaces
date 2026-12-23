@@ -451,15 +451,26 @@ class Engine:
         """Where the journal stands: ``touched_since`` from here."""
         return self.db.execute("SELECT coalesce(max(seq), 0) FROM event").fetchone()[0]
 
-    def touched_since(self, seq: int) -> tuple[int, set[str]]:
+    def touched_since(self, seq: int, attribute: str | None = None) -> tuple[int, set[str]]:
         """The objects created, changed or deleted after the journal's ``seq``
-        (undoing too: it is written there), and where the journal stands now."""
+        (undoing too: it is written there), and where the journal stands now;
+        ``attribute``: only where the event names it, before or after (a recipe
+        set, changed, undone, or an object that had one deleted)."""
+        if attribute is None:
+            kinds, args, gone, gone_args = "e.kind IN ('create', 'update', 'delete', 'move')", [seq], "", [seq]
+        else:  # A creation logs nothing: the object as it is now says.
+            path, held = f"$.{attribute}", f"$.attributes.{attribute}"
+            kinds = ("((e.kind = 'update' AND (json_type(e.after, ?) IS NOT NULL OR json_type(e.before, ?) IS NOT NULL))"
+                     " OR (e.kind = 'create' AND json_type(o.attributes, ?) IS NOT NULL))")
+            args = [seq, path, path, path]
+            gone, gone_args = " AND json_type(e.before, ?) IS NOT NULL", [seq, held]
         rows = self.db.execute(
             "SELECT lower(hex(o.id)) FROM event e LEFT JOIN object o ON o.n = e.target "
-            "WHERE e.seq > ? AND e.kind IN ('create', 'update', 'delete', 'move')", (seq,)).fetchall()
+            f"WHERE e.seq > ? AND {kinds}", args).fetchall()
         touched = {i for (i,) in rows if i}
         deleted = self.db.execute(
-            "SELECT json_extract(before, '$.id') FROM event WHERE seq > ? AND kind = 'delete'", (seq,)).fetchall()
+            f"SELECT json_extract(e.before, '$.id') FROM event e WHERE e.seq > ? AND e.kind = 'delete'{gone}",
+            gone_args).fetchall()
         touched |= {i for (i,) in deleted if i}
         return self.event_seq(), touched
 
@@ -474,6 +485,23 @@ class Engine:
                     return []
                 sql, args = sql + f" AND l.{column} = ?", args + [n]
         return [Link(r[0], r[1], r[2], r[3], _load(r[4]) or {}) for r in self.db.execute(sql, args)]
+
+    def pairs(self, nature: str, targets: Iterable[str]) -> list[tuple[str, str]]:
+        """(source, target) of the links of ``nature`` toward these objects,
+        without what they carry: what a whole subtree is linked from, in one read."""
+        keys = {}
+        for target in targets:
+            n = self.subject_keys.get(target) or self.key(target)
+            if n is not None:
+                keys[n] = target
+        found, wanted = [], list(keys)
+        for start in range(0, len(wanted), 500):
+            chunk = wanted[start:start + 500]
+            rows = self.db.execute(
+                "SELECT lower(hex(s.id)), l.target FROM link l JOIN object s ON s.n = l.source "
+                f"WHERE l.nature = ? AND l.target IN ({','.join('?' * len(chunk))})", [nature, *chunk])
+            found += [(source, keys[target]) for source, target in rows]
+        return found
 
     # -- the subject tree (prototypes) ----------------------------------------------
     # The tree is small (hundreds, a few thousand nodes) and every role and

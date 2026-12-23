@@ -25,9 +25,10 @@ from typing import TYPE_CHECKING
 
 from .attributes import day_title
 from .collections import Change
-from .outings import outings
+from .outings import among
 from .people import REJECTED
 from .proposals import Proposal
+from .elements import SHOT
 from .tags import TAGGED, Subject, TagKind
 from .views import BaseSource
 
@@ -98,8 +99,7 @@ class PlaceStore(TagKind):
             return self._located[1]
         root = self.root()
         nodes = self.engine.descendants(root) if root is not None else set()
-        found = {link.source: link.target for link in self.engine.links(TAGGED) if link.target in nodes} \
-            if nodes else {}
+        found = dict(self.engine.pairs(TAGGED, nodes))
         self._located = (self.engine.changes, found)
         return found
 
@@ -247,10 +247,8 @@ class PlaceStore(TagKind):
         root = self.root()
         found = {}
         if root is not None:
-            nodes = self.engine.descendants(root)
-            for link in self.engine.links(REJECTED):
-                if link.target in nodes:
-                    found.setdefault(link.source, set()).add(link.target)
+            for source, target in self.engine.pairs(REJECTED, self.engine.descendants(root)):
+                found.setdefault(source, set()).add(target)
         self._rejected = (self.engine.changes, found)
         return found
 
@@ -263,21 +261,29 @@ class PlaceStore(TagKind):
             return self._proposed[1]
         located, rejected, found = self.located(), self.rejected(), {}
         if located:
-            photos = [e for e in library.elements() if e.kind.value in ("photo", "video")]
             titles: dict[str, str] = {}
-            for outing in outings(photos, library.cameras.offsets()):
+
+            def title(place: str) -> str:
+                return titles.get(place) or titles.setdefault(place, self.title(place))
+            for outing in library.outings():
                 counts = Counter(located[e.id] for e in outing.elements if e.id in located)
                 if not counts:
                     continue
-                total = sum(counts.values())
+                total, ranked = sum(counts.values()), counts.most_common()
+                first = None  # The outing's choice, for each photo not refused it (most of them).
                 for e in outing.elements:
                     if e.id in located:
                         continue
-                    place, n = next(((p, n) for p, n in counts.most_common()
-                                     if p not in rejected.get(e.id, ())), (None, 0))
-                    if place is not None:
-                        title = titles.setdefault(place, self.title(place))
-                        found[e.id] = Proposal(e, place, title, round(n / total, 3), BY)
+                    refused = rejected.get(e.id)
+                    if refused and ranked[0][0] in refused:
+                        place, n = next(((p, n) for p, n in ranked if p not in refused), (None, 0))
+                        if place is not None:
+                            found[e.id] = Proposal(e, place, title(place), round(n / total, 3), BY)
+                        continue
+                    if first is None:
+                        place, n = ranked[0]
+                        first = (place, title(place), round(n / total, 3))
+                    found[e.id] = Proposal(e, first[0], first[1], first[2], BY)
         self._proposed = (state, found)
         return found
 
@@ -361,10 +367,10 @@ class PlacesSource(BaseSource):
 
     def unlocated(self, library: Library) -> list:
         located = library.places.located()
-        return [e for e in library.elements() if e.kind.value in ("photo", "video") and e.id not in located]
+        return [e for e in library.elements() if e.kind in SHOT and e.id not in located]
 
     def elements(self, library: Library) -> list:
-        places, offsets = library.places, library.cameras.offsets()
+        places = library.places
         proposed = places.proposals(library)
         if self.place:
             here = places.below(self.place)
@@ -372,24 +378,26 @@ class PlacesSource(BaseSource):
             maybe = [p.element for p in proposed.values() if p.subject in here]
         else:
             said, maybe = self.unlocated(library), []
-        return by_outings(self.memo, said, maybe, offsets, proposed if not self.place else {})
+        return by_outings(self.memo, said, maybe, library, proposed if not self.place else {})
 
     def groups(self, members: list) -> list[Group]:
         return outing_groups(self.memo, members)
 
 
-def by_outings(memo: dict, said: list, maybe: list, offsets: dict, proposed: dict) -> list:
+def by_outings(memo: dict, said: list, maybe: list, library: Library, proposed: dict) -> list:
     """Photos said, then those maybe, each by outing the latest first (those
-    without a capture date after); what ``outing_groups`` needs kept in ``memo``."""
+    without a capture date after), cut as all the library's photos are;
+    what ``outing_groups`` needs kept in ``memo``."""
     found, by_outing = [], {}
+    whole, offsets = library.outings(), library.cameras.offsets()
     for photos in (said, maybe):
-        cut = outings(photos, offsets)
+        cut = among(whole, photos, offsets)
         ordered = [e for o in reversed(cut) for e in o.elements]
         by_outing.update((e.path, o) for o in cut for e in o.elements)
         found += ordered + [e for e in photos if e.taken_at is None]
     memo.clear()
     memo.update(outings=by_outing, maybe={e.path for e in maybe},
-                proposed={p.element.path: p for p in proposed.values()})
+                proposed=proposed)  # By element identity.
     return found
 
 
@@ -404,7 +412,7 @@ def outing_groups(memo: dict, members: list) -> list[Group]:
         title = outing_title(outing) if outing is not None else "Sans date de prise de vue"
         if is_maybe:
             return None, f"Peut-être · {title}"
-        said = Counter(proposed[e.path].name for e in run if e.path in proposed) if proposed else None
+        said = Counter(proposed[e.id].name for e in run if e.id in proposed) if proposed else None
         return None, f"Peut-être : {said.most_common(1)[0][0]} · {title}" if said else title
     found = []
     for (outing, is_maybe), run in groupby(members, key=lambda e: (by_outing.get(e.path), e.path in maybe)):
