@@ -9,8 +9,10 @@ The logical and the physical are kept apart (docs/05):
 - where a volume is mounted is local to this device: the ``local_mount``
   table, outside the objects, never part of the universe's content.
 
-For the POC every opened folder is a volume; detecting real volumes (file
-system identifiers, removable disks) comes with lot 1.
+A volume is a file system (core/volumes), known by its identity (``fs``):
+the same wherever it is mounted, its files' paths relative to its root. The
+first volumes of the POC were opened folders, without ``fs`` (``legacy``):
+``rebase`` brings their files onto the volume of their disk.
 
 Registering files is done by the application, on behalf of the user who
 opened the folder: operations of kind ``system``.
@@ -42,9 +44,13 @@ def _volume_name(engine: Engine, volume: str) -> str:
     return engine.get(volume).attributes.get("name", "")
 
 
-def volume_for(engine: Engine, mount: Path) -> str:
+def volume_for(engine: Engine, mount: Path, identity: str | None = None, name: str | None = None) -> str:
     """The volume mounted at ``mount`` on this device, created the first time.
-    The space holds it: its folders are in the space's « Dossiers »."""
+    The space holds it: its folders are in the space's « Dossiers ». With its
+    ``identity`` (core/volumes): found by it wherever it is mounted, and its
+    mount here recorded; without, by its mount (the POC's first volumes)."""
+    if identity is not None:
+        return _volume_of_fs(engine, Path(mount), identity, name or Path(mount).name or str(mount))
     mount_text = str(Path(mount))
     row = engine.db.execute("SELECT volume FROM local_mount WHERE path = ?", (mount_text,)).fetchone()
     if row is not None:
@@ -65,6 +71,74 @@ def volume_for(engine: Engine, mount: Path) -> str:
         engine.db.execute("INSERT INTO local_mount (path, volume) VALUES (?, ?)",
                           (mount_text, engine.key(volume)))
     return volume
+
+
+def _volume_of_fs(engine: Engine, mount: Path, identity: str, name: str) -> str:
+    row = engine.db.execute("SELECT lower(hex(id)) FROM object WHERE type = 'Volume' "
+                            "AND json_extract(attributes, '$.fs') = ?", (identity,)).fetchone()
+    if row is not None:
+        volume = row[0]  # The API's id is the hex of the stored one.
+        if not engine.links(HOLDS, source=engine.space, target=volume):  # Detached (made before step 6).
+            with engine.operation(f"Rattacher le volume : {name}", SYSTEM, "system"):
+                engine.link(HOLDS, engine.space, volume)
+    else:
+        with engine.operation(f"Nouveau volume : {name}", SYSTEM, "system"):
+            volume = engine.create("Volume", {"name": name, "fs": identity})
+            engine.link(HOLDS, engine.space, volume)
+    mounted(engine, volume, mount)
+    return volume
+
+
+def mounted(engine: Engine, volume: str, mount: Path) -> None:
+    """Where ``volume`` is seen on this device now (local, outside the objects)."""
+    n = engine.key(volume)
+    engine.db.execute("DELETE FROM local_mount WHERE volume = ? OR path = ?", (n, str(mount)))
+    engine.db.execute("INSERT INTO local_mount (path, volume) VALUES (?, ?)", (str(mount), n))
+
+
+def mounts(engine: Engine) -> list[tuple[Path, str, str | None]]:
+    """Every mount recorded on this device: (path, volume, its ``fs`` or None for
+    a first volume of the POC, an opened folder)."""
+    rows = engine.db.execute(
+        "SELECT m.path, m.volume, json_extract(o.attributes, '$.fs') FROM local_mount m "
+        "JOIN object o ON o.n = m.volume").fetchall()
+    return [(Path(path), engine._uuid(n), fs) for path, n, fs in rows]
+
+
+def rebase(engine: Engine, old: str, new: str, prefix: str) -> list[str]:
+    """Within an operation: the files of volume ``old`` (an opened folder of the
+    POC) go onto ``new`` (its disk's), their paths under ``prefix`` (the folder,
+    from the disk's root: « bruno/Images/ »). A file ``new`` already knows
+    stays its; the other goes, and its element too unless worked on: those
+    are returned, kept without a file. ``old`` goes, if not ``new``."""
+    files_new = known_files(engine, new) if old != new else {}
+    kept = []
+    for path, known in known_files(engine, old).items():
+        target = prefix + path
+        if target in files_new:  # Opened twice, the folder then its parent: two elements, one file.
+            for link in engine.links(REPRESENTS, source=known.file) + engine.links(STORED_ON, source=known.file):
+                engine.unlink(link.id)
+            engine.delete(known.file)
+            n = engine.key(known.element)
+            linked = engine.db.execute("SELECT 1 FROM link WHERE source = ? OR target = ? LIMIT 1",
+                                       (n, n)).fetchone()
+            if engine.get(known.element).attributes or linked:
+                kept.append(known.element)
+            else:
+                engine.delete(known.element)
+            continue
+        if old != new:
+            for link in engine.links(STORED_ON, source=known.file):
+                engine.unlink(link.id)
+            engine.link(STORED_ON, known.file, new)
+        obj = engine.get(known.file)
+        engine.update(known.file, {"path": target}, expected_rev=obj.rev)
+    if old != new:
+        for link in engine.links(HOLDS, target=old):
+            engine.unlink(link.id)
+        engine.db.execute("DELETE FROM local_mount WHERE volume = ?", (engine.key(old),))
+        engine.delete(old)
+    return kept
 
 
 def mount_of(engine: Engine, volume: str) -> Path | None:

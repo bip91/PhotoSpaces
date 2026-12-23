@@ -20,7 +20,7 @@ def test_an_unplugged_folder_keeps_its_photos_known_and_shown(tmp_path, photos):
     while library.register_identities(root):
         pass
     count, ids = len(library), {e.path: e.id for e in library.elements()}
-    volume = library._volumes[root]
+    volume = library.volume_of(root)
 
     shutil.move(photos, tmp_path / "away")  # The disk unplugged.
     library, root = _open(tmp_path, photos)
@@ -67,3 +67,157 @@ def test_an_unplugged_photo_keeps_its_thumbnails_plain_and_edited(tmp_path, phot
     assert cache.get(path) is None  # Without what the index knows: nothing to go by.
     assert cache.get(path, stamp=stamp) == plain
     assert cache.get(path, recipe, stamp) == edited
+
+
+# -- a volume is its disk (core/volumes) --------------------------------------------
+
+from datetime import datetime  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+from conftest import make_photo  # noqa: E402
+from photospaces.core.volumes import Mount, parse_mountinfo  # noqa: E402
+from photospaces.engine import mounts, register, volume_for  # noqa: E402
+
+
+class Disks:
+    """The mounts a test says are there: (path, identity)."""
+
+    def __init__(self, *mounts):
+        self.now = [Mount(Path(p), identity, Path(p).name) for p, identity in mounts]
+
+    def __call__(self):
+        return list(self.now)
+
+
+def _library(tmp_path, disks):
+    engine = open_universe(tmp_path / "data", tmp_path / "cache")
+    return Library(engine=engine, mounts=disks)
+
+
+def _ids(library):
+    return {e.path: e.id for e in library.elements()}
+
+
+def test_mountinfo_says_what_each_file_system_is():
+    lines = [
+        "44 1 8:6 / / rw - ext4 /dev/sda6 rw",
+        "60 44 8:7 / /home rw - ext4 /dev/sda7 rw",
+        "70 60 0:50 / /home/b/Images/NAS rw - cifs //nas/photos rw",
+        "80 44 0:51 / /media/b/Mon\\040disque rw - vfat /dev/sdb1 rw",
+        "90 44 0:31 /@data /data rw - btrfs /dev/sda8 rw",
+        "34 44 0:29 / /run rw - tmpfs tmpfs rw",
+    ]
+    uuids = {"/dev/sda6": "R", "/dev/sda7": "H", "/dev/sdb1": "B642-FEE2", "/dev/sda8": "D"}
+    found = {str(m.path): (m.identity, m.name) for m in
+             parse_mountinfo(lines, uuids, {"/dev/sdb1": "VACANCES"}, real=lambda p: p)}
+    assert found == {
+        "/": ("uuid:R", "/"), "/home": ("uuid:H", "home"),
+        "/home/b/Images/NAS": ("net://nas/photos", "NAS"),
+        "/media/b/Mon disque": ("uuid:B642-FEE2", "VACANCES"),
+        "/data": ("uuid:D/@data", "data"),  # A part of a file system: another tree.
+        "/run": ("tmpfs:tmpfs@/run", "run"),
+    }
+
+
+def test_a_folder_then_its_parent_keep_their_identities(tmp_path):
+    disk = tmp_path / "disk"
+    make_photo(disk / "Images" / "2026" / "a.jpg", datetime(2026, 1, 1))
+    make_photo(disk / "Images" / "b.jpg", datetime(2026, 1, 2))
+    disks = Disks((disk, "uuid:HOME"))
+    library = _library(tmp_path, disks)
+    library.open_folder(disk / "Images" / "2026")
+    a = library.get(disk / "Images" / "2026" / "a.jpg").id
+    library.close_folder((disk / "Images" / "2026").resolve())
+    library.open_folder(disk / "Images")
+    assert library.get(disk / "Images" / "2026" / "a.jpg").id == a
+    assert library.files_known((disk / "Images").resolve()).keys() == {"2026/a.jpg", "b.jpg"}
+
+
+def test_a_disk_mounted_elsewhere_is_the_same_volume(tmp_path):
+    make_photo(tmp_path / "usb1" / "Photos" / "a.jpg", datetime(2026, 1, 1))
+    disks = Disks((tmp_path / "usb1", "uuid:USB"))
+    library = _library(tmp_path, disks)
+    library.open_folder(tmp_path / "usb1" / "Photos")
+    a = library.get(tmp_path / "usb1" / "Photos" / "a.jpg").id
+    volume = library.volume_of((tmp_path / "usb1" / "Photos").resolve())
+    library.close_folder((tmp_path / "usb1" / "Photos").resolve())
+    shutil.move(tmp_path / "usb1", tmp_path / "usb2")  # Plugged in again: another mount point.
+    disks.now = [Mount(tmp_path / "usb2", "uuid:USB", "usb2")]
+    library.open_folder(tmp_path / "usb2" / "Photos")
+    assert library.get(tmp_path / "usb2" / "Photos" / "a.jpg").id == a
+    assert library.volume_of((tmp_path / "usb2" / "Photos").resolve()) == volume
+
+
+def test_a_disk_mounted_inside_an_opened_folder_is_its_own_volume_and_kept_away(tmp_path):
+    images = tmp_path / "disk" / "Images"
+    make_photo(images / "a.jpg", datetime(2026, 1, 1))
+    make_photo(images / "NAS" / "n.jpg", datetime(2026, 1, 2))
+    disks = Disks((tmp_path / "disk", "uuid:HOME"), (images / "NAS", "net://nas/photos"))
+    library = _library(tmp_path, disks)
+    library.open_folder(images)
+    root = images.resolve()
+    n = library.get(images / "NAS" / "n.jpg")
+    nas = volume_for(library.engine, images / "NAS", "net://nas/photos")
+    assert known_files(library.engine, nas).keys() == {"n.jpg"}
+    assert library.volume_of(root) != nas and "NAS/n.jpg" not in library.files_known(root)
+
+    shutil.move(images / "NAS", tmp_path / "nas-away")  # The share unmounted: an empty folder.
+    (images / "NAS").mkdir()
+    disks.now = disks.now[:1]
+    library.refresh(root)
+    assert library.get(images / "NAS" / "n.jpg").id == n.id  # Kept, not forgotten.
+    assert library.is_unplugged(library.get(images / "NAS" / "n.jpg"))
+    assert not library.is_unplugged(library.get(images / "a.jpg")) and root not in library.unplugged
+    assert known_files(library.engine, nas).keys() == {"n.jpg"}
+
+    (images / "NAS").rmdir()
+    shutil.move(tmp_path / "nas-away", images / "NAS")
+    disks.now.append(Mount(images / "NAS", "net://nas/photos", "NAS"))
+    library.refresh(root)
+    assert not library.is_unplugged(library.get(images / "NAS" / "n.jpg"))
+
+
+def test_an_opened_folder_on_a_disk_away_is_known_by_that_disk(tmp_path):
+    make_photo(tmp_path / "usb" / "Photos" / "a.jpg", datetime(2026, 1, 1))
+    disks = Disks((tmp_path, "uuid:HOME"), (tmp_path / "usb", "uuid:USB"))
+    library = _library(tmp_path, disks)
+    library.open_folder(tmp_path / "usb" / "Photos")
+    root = (tmp_path / "usb" / "Photos").resolve()
+    volume = library.volume_of(root)
+    library.close_folder(root)
+    shutil.move(tmp_path / "usb", tmp_path / "away")
+    disks.now = disks.now[:1]
+    assert library.add_folder(root) == root
+    assert root in library.unplugged and library.volume_of(root) == volume
+
+
+def test_the_first_volumes_go_onto_their_disk_once_with_their_work(tmp_path):
+    """Opened folders were the volumes of the POC: their files are rebased onto
+    their disk's volume; a file known twice keeps its first identity."""
+    disk = tmp_path / "disk"
+    make_photo(disk / "Images" / "2026" / "a.jpg", datetime(2026, 1, 1))
+    make_photo(disk / "Images" / "b.jpg", datetime(2026, 1, 2))
+    engine = open_universe(tmp_path / "data", tmp_path / "cache")
+    images, year = (disk / "Images").resolve(), (disk / "Images" / "2026").resolve()
+    first = register(engine, volume_for(engine, images), [("2026/a.jpg", "photo"), ("b.jpg", "photo")])
+    twice = register(engine, volume_for(engine, year), [("a.jpg", "photo")])
+    with engine.operation("Noter", "test"):
+        engine.update(twice["a.jpg"], {"rating": 2}, expected_rev=1)
+    library = Library(engine=engine, mounts=Disks((disk, "uuid:HOME")))
+    library.open_folder(images)
+    assert _ids(library) == {images / "2026" / "a.jpg": first["2026/a.jpg"], images / "b.jpg": first["b.jpg"]}
+    assert [fs for _, _, fs in mounts(engine)] == ["uuid:HOME"]  # One volume, its disk.
+    assert engine.get(twice["a.jpg"]).attributes == {"rating": 2}  # Its work kept, apart, and said.
+    assert library.volume_notes and "connues deux fois" in library.volume_notes[0]
+
+
+def test_a_disk_mounted_inside_an_opened_folder_is_noticed(tmp_path):
+    images = tmp_path / "disk" / "Images"
+    make_photo(images / "a.jpg", datetime(2026, 1, 1))
+    (images / "NAS").mkdir()
+    disks = Disks((tmp_path / "disk", "uuid:HOME"))
+    library = _library(tmp_path, disks)
+    library.open_folder(images)
+    assert library.look_for_disks() == ([], [])
+    disks.now.append(Mount(images / "NAS", "net://nas/photos", "NAS"))
+    assert library.look_for_disks() == ([images.resolve()], [])

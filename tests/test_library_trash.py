@@ -40,10 +40,9 @@ def test_trash_is_an_operation_with_an_effect(lib, photos):
     assert not sapin(photos).exists() and result.entries[0].stored.exists()
     assert lib.engine.effects(result.operation) == [("trash_move", "apply", "done", None)]
     (link,) = lib.engine.links(IN_TRASH, source=element)
-    assert link.attributes["path"] == "Noël/Sapin.jpg"
+    assert lib.at(link.attributes["volume"], link.attributes["path"]) == sapin(photos)
     # The file record says where the file is now; the element keeps its work.
-    volume = lib.volume_of(photos.resolve())
-    assert known_files(lib.engine, volume)[f"{TRASH_DIR_NAME}/{link.attributes['stored']}"].element == element
+    assert lib.files_known(photos.resolve())[f"{TRASH_DIR_NAME}/{link.attributes['stored']}"].element == element
     assert lib.engine.get(element).attributes == {"rating": 3}
     assert lib.collections.get(album).members == (element,)
     (entry, shown), = lib.trashed()
@@ -57,7 +56,7 @@ def test_restore_puts_everything_back(lib, photos):
     assert restored.paths == [sapin(photos)] and sapin(photos).exists()
     assert lib.get(sapin(photos)).id == element
     assert lib.engine.links(IN_TRASH) == [] and lib.trash_count() == 0
-    assert "Noël/Sapin.jpg" in known_files(lib.engine, lib.volume_of(photos.resolve()))
+    assert "Noël/Sapin.jpg" in lib.files_known(photos.resolve())
 
 
 def test_undo_and_redo_move_the_file(lib, photos):

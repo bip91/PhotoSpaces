@@ -98,6 +98,9 @@ def photo_schema() -> Schema:
         Trait("Restorable", verbs=("Remettre en place",)),
         Trait("Bin", verbs=("Tout remettre en place", "Vider la corbeille")),
         Trait("Volumes", verbs=("Ouvrir un dossier",)),
+        # A volume is a file system, known by what the system says of it (core/volumes:
+        # « uuid:… », « net:server:/share »), never by where it is mounted.
+        Trait("Mounted", (Field("fs"),)),
         Trait("Collecting", verbs=("Enregistrer la recherche",)),
         # The views of a collection kept (docs/05 A15): one per presentation
         # (core/viewers: « slideshow », « book »), each with its settings
@@ -120,7 +123,7 @@ def photo_schema() -> Schema:
         ObjectType("Document", "Element"),
         # Physical: a file represents an element and is on a volume.
         ObjectType("File", None, ("Stored",)),
-        ObjectType("Volume", None, ("Named",)),
+        ObjectType("Volume", None, ("Named", "Mounted")),
         ObjectType("Subject", None, ("Named", "Classifying")),
         ObjectType("Tag", "Subject"),
         ObjectType("Container", None, ("Named",)),

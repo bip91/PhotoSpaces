@@ -69,8 +69,15 @@ def _backup(engine, policy) -> None:
 
     from photospaces.engine import BackupError, maybe_backup
 
+    from photospaces.engine import backup_now, mounts, prune
+
     try:
-        maybe_backup(engine, policy)
+        if any(fs is None and path.is_dir() for path, _, fs in mounts(engine)):
+            # Volumes of the POC, about to go onto their disk's (core/library): a copy first.
+            backup_now(engine, policy.folder)
+            prune(policy.folder, policy.keep)
+        else:
+            maybe_backup(engine, policy)
     except (BackupError, OSError) as error:
         QMessageBox.warning(None, "Photothèque",
                             f"La sauvegarde de la photothèque n'a pas pu être faite :\n{error}")
