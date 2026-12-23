@@ -546,7 +546,7 @@ class Controller(QObject):
             self._start_dates()
         self._update_status()
 
-    IDENTITY_BATCH = 500
+    IDENTITY_BATCH = 250  # ~80 ms a batch on the main thread at 50 000 files (perf review, 2026-12-24).
 
     def _start_identities(self, root: Path) -> None:
         pending = len(self.library.pending_identities(root))

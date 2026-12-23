@@ -47,7 +47,9 @@ def test_a_file_is_registered_once(engine, tmp_path):
     volume = volume_for(engine, tmp_path / "Photos")
     register(engine, volume, [("a.jpg", "photo")])
     with pytest.raises(EngineError):
-        register(engine, volume, [("a.jpg", "photo")])
+        register(engine, volume, [("b.jpg", "photo"), ("a.jpg", "photo")])
+    other = volume_for(engine, tmp_path / "Autre")
+    assert set(register(engine, other, [("a.jpg", "photo")])) == {"a.jpg"}  # The same path, another disk.
 
 
 def test_forget_drops_a_bare_element_with_its_file(engine, tmp_path):
