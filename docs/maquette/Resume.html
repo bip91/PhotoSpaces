@@ -31,8 +31,22 @@
   .slider { width: 110px; height: 4px; background: #C9C6BE; border-radius: 2px; position: relative; }
   .slider::after { content: ""; position: absolute; left: 30px; top: -6px; width: 16px; height: 16px; border-radius: 50%;
                    background: #FFF; border: 2px solid #2457C5; box-sizing: border-box; }
+  /* « Les meilleures »: a toggle, by the size of the photos (how much one sees). */
+  .mosaic { width: 34px; height: 34px; box-sizing: border-box; border-radius: 8px; border: 1px solid #C9C6BE; background: #FFF;
+            display: inline-grid; grid-template-columns: 7px 7px; grid-template-rows: 7px 7px; gap: 3px;
+            place-content: center; position: relative; }
+  .mosaic i { background: #5F5F5A; border-radius: 1.5px; }
+  .mosaic.on { background: #E6EDFB; border-color: #2457C5; }
+  .mosaic.on i { background: #1A3F8F; }
+  .mosaic.hover { border-color: #2457C5; }
+  .sq { display: inline-block; border: 2px solid #5F5F5A; border-radius: 2px; box-sizing: border-box; }
+  .sq.s { width: 11px; height: 9px; } .sq.l { width: 20px; height: 16px; }
+  .tip { position: absolute; background: #1C1C1A; color: #FFF; font-size: 13px; border-radius: 6px; padding: 6px 10px;
+         white-space: nowrap; z-index: 6; line-height: 1.4; }
+  .tip small { color: #BDBAB2; font-size: 12px; }
+  .menu.alone { position: static; display: inline-block; vertical-align: top; }
   .seg { display: inline-flex; border: 1px solid #C9C6BE; border-radius: 8px; overflow: hidden; margin-left: auto; }
-  .seg span { padding: 0 12px; height: 34px; display: flex; align-items: center; border-right: 1px solid #E2E0DA; background: #FFF; }
+  .seg span { white-space: nowrap; padding: 0 12px; height: 34px; display: flex; align-items: center; border-right: 1px solid #E2E0DA; background: #FFF; }
   .seg span:last-child { border-right: 0; }
   .seg span.on { background: #E6EDFB; color: #1A3F8F; font-weight: 600; }
   .body { flex: 1; display: flex; min-height: 0; }
@@ -82,7 +96,7 @@
   une par mois quand on regroupe par année, une par jour quand on regroupe par mois. Un clic sur une case descend d'un niveau ;
   le chemin en tête de la grille fait remonter. Tout le reste de la page ne change pas.</p>
   <ul>
-    <li><b>Aucun bouton de plus</b> dans la bande du haut, déjà pleine : le choix est dans le menu du regroupement, et son libellé dit l'état (« Par année · les meilleures »).</li>
+    <li><b>Un seul petit bouton</b>, une mosaïque, à côté du curseur de taille des photos : voir les meilleures, c'est reculer pour voir plus large, et c'est là que la main va déjà. Le menu du regroupement offre le même choix, en mots, et le titre de chaque bande dit l'état (« 2019 · 1 942 photos · la meilleure de chaque mois ») : ce qu'on voit est toujours écrit, pas seulement dans une icône. Le libellé du regroupement reste court : la bande du haut doit tenir sur 1 366 px.</li>
     <li><b>La meilleure</b> d'une période : la plus étoilée ; à égalité, la plus étiquetée (personnes, lieu, événement, objets, albums) ; sans aucun indice, une photo du milieu de la plus grande sortie. Toujours la même tant que rien ne change. Une notation à nous viendra plus tard.</li>
     <li><b>Ça se combine avec tout</b> : la recherche, un dossier, un album, « Personne : Mamie » donne la meilleure photo de Mamie de chaque mois.</li>
     <li><b>Une case n'est pas une photo</b> : pas de pastille, pas de barre ; tout la case est une porte. La barre du bas agit sur la vue, comme d'habitude.</li>
@@ -90,27 +104,18 @@
 </div>
 
 <!-- ============================================================== 1 -->
-<h2>1. Le choix, dans le menu du regroupement</h2>
-<p class="note">Le menu garde ce qu'il a (jour, mois, année) et gagne une seconde partie. Avec « Par jour », « Les meilleures » est grisé : il n'y a rien de plus fin à résumer (une par sortie viendra peut-être plus tard).</p>
+<h2>1. Le bouton, à côté du curseur de taille</h2>
+<p class="note">Une bascule de 34 px, comme les autres : allumée en bleu pâle quand on voit les meilleures. Au survol, une bulle dit ce qu'elle fait. Jamais grisée : depuis « Par jour », elle passe à « Par mois » et aux meilleures ; depuis « Par mois » ou « Par année », elle garde le niveau ; un second clic revient à toutes les photos. En résumé, le curseur règle la taille des cases.</p>
 <div class="screen">
   <div class="band">
     <div class="tabs"><b>Photos</b><span>Étiquettes</span></div>
     <div class="search">Chercher : nom, 2024, juillet 2024…<div class="chips"><span class="chip">Type ▾</span><span class="chip" style="color:#A5A39C">Tout effacer</span></div></div>
     <span class="btn dim">Annuler</span><span class="btn">A−</span><span class="btn">A+</span>
-    <span class="slider"></span>
+    <span class="mosaic hover" title="Les meilleures"><i></i><i></i><i></i><i></i></span><span class="sq s"></span><span class="slider"></span><span class="sq l"></span>
     <span class="btn on">Par année ▾</span>
     <div class="seg"><span class="on">Grille</span><span>En grand</span><span>Carte</span><span>Retouche</span></div>
   </div>
-  <div class="menu" style="left:915px; top:78px">
-    <div class="t">REGROUPER</div>
-    <div class="i">Par jour</div>
-    <div class="i">Par mois</div>
-    <div class="i on">Par année</div>
-    <hr>
-    <div class="t">MONTRER</div>
-    <div class="i on">Toutes les photos</div>
-    <div class="i">Les meilleures<small>une par mois, pour retrouver une période</small></div>
-  </div>
+  <div class="tip" style="left:700px; top:70px">Les meilleures<br><small>une photo par mois, ou par jour, pour retrouver une période</small></div>
   <div class="body">
     <div class="column">
       <div class="line on">Toutes les photos <small>12 480</small></div>
@@ -129,6 +134,17 @@
   </div>
   <div class="bottom">0 photo cochée · Tout cocher · Inverser · …</div>
 </div>
+<p class="note" style="margin-top:20px">Le menu « Par année ▾ » garde ce qu'il a (jour, mois, année) et gagne une seconde partie, le même choix que le bouton, en mots :</p>
+<div class="menu alone">
+  <div class="t">REGROUPER</div>
+  <div class="i">Par jour</div>
+  <div class="i">Par mois</div>
+  <div class="i on">Par année</div>
+  <hr>
+  <div class="t">MONTRER</div>
+  <div class="i on">Toutes les photos</div>
+  <div class="i">Les meilleures<small>une par mois, pour retrouver une période (comme le bouton mosaïque)</small></div>
+  </div>
 
 <!-- ============================================================== 2 -->
 <h2>2. Par année · les meilleures : une case par mois</h2>
@@ -138,8 +154,8 @@
     <div class="tabs"><b>Photos</b><span>Étiquettes</span></div>
     <div class="search">Chercher : nom, 2024, juillet 2024…<div class="chips"><span class="chip">Type ▾</span><span class="chip" style="color:#A5A39C">Tout effacer</span></div></div>
     <span class="btn dim">Annuler</span><span class="btn">A−</span><span class="btn">A+</span>
-    <span class="slider"></span>
-    <span class="btn on">Par année · les meilleures ▾</span>
+    <span class="mosaic on" title="Les meilleures"><i></i><i></i><i></i><i></i></span><span class="sq s"></span><span class="slider"></span><span class="sq l"></span>
+    <span class="btn on">Par année ▾</span>
     <div class="seg"><span class="on">Grille</span><span>En grand</span><span>Carte</span><span>Retouche</span></div>
   </div>
   <div class="body">
@@ -151,7 +167,7 @@
       <div class="line">Images <small>12 480</small></div>
     </div>
     <div class="grid">
-      <div class="header"><b>2019</b><small>1 942 photos · 11 mois</small></div>
+      <div class="header"><b>2019</b><small>1 942 photos · la meilleure de chaque mois</small></div>
       <div class="tiles">
         <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#B9C7D6,#6F8BA6)"><span class="stars">★★★</span></div><div class="cap">Janvier <small>· 42</small></div><div class="what">Anniversaire de Léa</div></div>
         <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#E4E7EA,#9AA6B0)"></div><div class="cap">Février <small>· 18</small></div><div class="what">&nbsp;</div></div>
@@ -162,7 +178,7 @@
         <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#BFE0D0,#5E9C83)"><span class="stars">★</span></div><div class="cap">Août <small>· 380</small></div><div class="what">Vacances à Annecy</div></div>
         <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#E3CBB2,#9E7A5A)"></div><div class="cap">Septembre <small>· 27</small></div><div class="what">Rentrée</div></div>
       </div>
-      <div class="header"><b>2018</b><small>2 310 photos · 12 mois</small></div>
+      <div class="header"><b>2018</b><small>2 310 photos · la meilleure de chaque mois</small></div>
       <div class="tiles">
         <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#D9D2E8,#8D80B0)"></div><div class="cap">Janvier <small>· 64</small></div><div class="what">Noël · Rennes</div></div>
         <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#C8DCEB,#7FA3C2)"><span class="stars">★★</span></div><div class="cap">Février <small>· 22</small></div><div class="what">Neige</div></div>
@@ -177,14 +193,14 @@
 
 <!-- ============================================================== 3 -->
 <h2>3. Un clic sur Juillet 2019 : une case par jour</h2>
-<p class="note">Le clic pose le filtre « Date : juillet 2019 » dans la barre de recherche et regroupe par mois (comme un clic sur un titre de groupe aujourd'hui). Le chemin en tête de la grille dit où l'on est ; « ‹ Toutes les années » ou la croix du filtre ou Échap ramènent à l'écran 2, sur la case d'où l'on venait.</p>
+<p class="note">Le clic pose le filtre « Date : juillet 2019 » dans la barre de recherche et regroupe par mois, le bouton mosaïque toujours allumé (comme un clic sur un titre de groupe aujourd'hui). Le chemin en tête de la grille dit où l'on est ; « ‹ Toutes les années » ou la croix du filtre ou Échap ramènent à l'écran 2, sur la case d'où l'on venait.</p>
 <div class="screen">
   <div class="band">
     <div class="tabs"><b>Photos</b><span>Étiquettes</span></div>
     <div class="search">&nbsp;<div class="chips"><span class="chip on">Date : juillet 2019 <span class="x">✕</span></span><span class="chip">Type ▾</span><span class="chip">Tout effacer</span></div></div>
     <span class="btn">Annuler</span><span class="btn">A−</span><span class="btn">A+</span>
-    <span class="slider"></span>
-    <span class="btn on">Par mois · les meilleures ▾</span>
+    <span class="mosaic on" title="Les meilleures"><i></i><i></i><i></i><i></i></span><span class="sq s"></span><span class="slider"></span><span class="sq l"></span>
+    <span class="btn on">Par mois ▾</span>
     <div class="seg"><span class="on">Grille</span><span>En grand</span><span>Carte</span><span>Retouche</span></div>
   </div>
   <div class="body">
@@ -197,7 +213,7 @@
     </div>
     <div class="grid">
       <div class="path"><a class="back" href="#">‹ Toutes les années</a><span class="sep">›</span><span class="here">Juillet 2019</span></div>
-      <div class="header"><b>Juillet 2019</b><small>214 photos · 9 jours</small></div>
+      <div class="header"><b>Juillet 2019</b><small>214 photos · la meilleure de chaque jour</small></div>
       <div class="tiles">
         <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#D7E4EC,#93B1C6)"></div><div class="cap">Mer. 3 <small>· 6</small></div><div class="what">&nbsp;</div></div>
         <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#F3DDB5,#C99A55)"><span class="stars">★</span></div><div class="cap">Sam. 13 <small>· 22</small></div><div class="what">Fête au village</div></div>
@@ -223,7 +239,7 @@
     <div class="tabs"><b>Photos</b><span>Étiquettes</span></div>
     <div class="search">&nbsp;<div class="chips"><span class="chip on">Date : 22 juillet 2019 <span class="x">✕</span></span><span class="chip">Type ▾</span><span class="chip">Tout effacer</span></div></div>
     <span class="btn">Annuler</span><span class="btn">A−</span><span class="btn">A+</span>
-    <span class="slider"></span>
+    <span class="mosaic" title="Les meilleures"><i></i><i></i><i></i><i></i></span><span class="sq s"></span><span class="slider"></span><span class="sq l"></span>
     <span class="btn on">Par jour ▾</span>
     <div class="seg"><span class="on">Grille</span><span>En grand</span><span>Carte</span><span>Retouche</span></div>
   </div>
@@ -246,7 +262,7 @@
 <h2>À valider</h2>
 <div class="lead">
   <ul>
-    <li>Le choix dans le menu du regroupement, son état sur le libellé, plutôt qu'un bouton de plus.</li>
+    <li>Le bouton mosaïque à côté du curseur de taille, avec sa bulle ; le même choix en mots dans le menu du regroupement ; l'état écrit dans le titre de chaque bande, le libellé du regroupement court.</li>
     <li>Le mot : « Les meilleures » (proposé), « Résumé », « Une par mois » ?</li>
     <li>Des cases carrées (une mosaïque régulière, comme un calendrier) plutôt que la photo entière.</li>
     <li>Ce qui est dit sous la case : le lieu ou l'événement le plus présent du mois ou du jour.</li>
