@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Photothèque — « Les meilleures » : retrouver une période d'un coup d'œil (maquette, à valider)</title>
+<style>
+  body { margin: 0; padding: 32px; background: #DAD8D2; font-family: Inter, system-ui, sans-serif; color: #1C1C1A; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  .lead { max-width: 1440px; font-size: 15px; color: #3C3C38; margin: 0 0 28px; line-height: 1.5; }
+  .lead li { margin: 4px 0; }
+  h2 { font-size: 18px; margin: 44px 0 6px; }
+  .note { max-width: 1440px; font-size: 14px; color: #3C3C38; margin: 0 0 12px; line-height: 1.5; }
+  .screen { width: 1440px; height: 820px; box-sizing: border-box; display: flex; flex-direction: column;
+            background: #F6F5F2; font-size: 14px; border-radius: 10px; overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,.18); position: relative; }
+  /* The page's band, as it is today: nothing added to it. */
+  .band { height: 96px; flex-shrink: 0; display: flex; align-items: center; gap: 12px; padding: 0 20px;
+          background: #FFF; border-bottom: 1px solid #E2E0DA; }
+  .tabs { display: flex; gap: 28px; font-size: 17px; margin-right: 18px; }
+  .tabs b { border-bottom: 3px solid #2457C5; padding-bottom: 6px; }
+  .tabs span { color: #5F5F5A; }
+  .search { width: 330px; height: 70px; border: 1px solid #C9C6BE; border-radius: 10px; padding: 8px 12px; box-sizing: border-box;
+            display: flex; flex-direction: column; justify-content: space-between; color: #5F5F5A; }
+  .chips { display: flex; gap: 6px; }
+  .chip { height: 24px; padding: 0 8px; border-radius: 6px; border: 1px solid #C9C6BE; font-size: 12.5px; display: inline-flex;
+          align-items: center; gap: 6px; color: #1C1C1A; background: #FFF; white-space: nowrap; }
+  .chip.on { background: #E6EDFB; border-color: #2457C5; color: #1A3F8F; font-weight: 600; }
+  .chip .x { color: #5F5F5A; font-weight: 400; }
+  .btn { height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid #C9C6BE; background: #FFF;
+         font: inherit; font-size: 14px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; color: #1C1C1A; }
+  .btn.dim { color: #A5A39C; }
+  .btn.on { background: #E6EDFB; border-color: #2457C5; color: #1A3F8F; font-weight: 600; }
+  .slider { width: 110px; height: 4px; background: #C9C6BE; border-radius: 2px; position: relative; }
+  .slider::after { content: ""; position: absolute; left: 30px; top: -6px; width: 16px; height: 16px; border-radius: 50%;
+                   background: #FFF; border: 2px solid #2457C5; box-sizing: border-box; }
+  .seg { display: inline-flex; border: 1px solid #C9C6BE; border-radius: 8px; overflow: hidden; margin-left: auto; }
+  .seg span { padding: 0 12px; height: 34px; display: flex; align-items: center; border-right: 1px solid #E2E0DA; background: #FFF; }
+  .seg span:last-child { border-right: 0; }
+  .seg span.on { background: #E6EDFB; color: #1A3F8F; font-weight: 600; }
+  .body { flex: 1; display: flex; min-height: 0; }
+  .column { width: 262px; flex-shrink: 0; background: #FBFAF8; border-right: 1px solid #E2E0DA; padding: 12px; box-sizing: border-box; }
+  .line { height: 32px; display: flex; align-items: center; justify-content: space-between; padding: 0 8px; border-radius: 6px; font-size: 15px; }
+  .line.on { background: #E6EDFB; color: #1A3F8F; font-weight: 600; }
+  .line small { color: #5F5F5A; font-size: 13px; font-weight: 400; }
+  .sect { font-size: 12px; color: #5F5F5A; letter-spacing: .08em; margin: 14px 8px 4px; font-weight: 600; }
+  .grid { flex: 1; overflow: hidden; padding: 12px 16px; box-sizing: border-box; position: relative; }
+  /* The way back: only when one has gone down. */
+  .path { height: 40px; display: flex; align-items: center; gap: 8px; font-size: 15px; margin-bottom: 10px; }
+  .path a { color: #2457C5; text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+  .path a.back { border: 1px solid #C9C6BE; border-radius: 8px; height: 34px; padding: 0 12px; background: #FFF; }
+  .path .sep { color: #A5A39C; }
+  .path .here { font-weight: 700; }
+  .header { height: 50px; background: #FFF; border: 1px solid #E2E0DA; border-radius: 8px; display: flex; align-items: center;
+            padding: 0 16px; gap: 10px; margin-bottom: 12px; }
+  .header b { font-size: 17px; }
+  .header small { color: #5F5F5A; font-size: 14px; }
+  .tiles { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
+  .tile { width: 150px; }
+  .tile .pic { width: 150px; height: 150px; border-radius: 8px; position: relative; }
+  .tile .pic .stars { position: absolute; left: 8px; top: 8px; background: rgba(0,0,0,.45); color: #F5C451; font-size: 12px;
+                      border-radius: 10px; padding: 1px 7px; }
+  .tile .cap { margin-top: 6px; font-size: 14px; font-weight: 600; }
+  .tile .cap small { font-weight: 400; color: #5F5F5A; }
+  .tile .what { font-size: 13px; color: #5F5F5A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile.hover .pic { outline: 3px solid #2457C5; outline-offset: 2px; }
+  .menu { position: absolute; background: #FFF; border: 1px solid #C9C6BE; border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.18);
+          padding: 6px 0; width: 300px; font-size: 15px; z-index: 5; }
+  .menu .t { font-size: 12px; color: #5F5F5A; letter-spacing: .08em; font-weight: 600; padding: 8px 16px 4px; }
+  .menu .i { padding: 8px 16px 8px 40px; position: relative; }
+  .menu .i.on::before { content: "●"; color: #2457C5; position: absolute; left: 18px; font-size: 11px; top: 11px; }
+  .menu .i small { display: block; color: #5F5F5A; font-size: 13px; }
+  .menu hr { border: 0; border-top: 1px solid #E2E0DA; margin: 6px 0; }
+  .bottom { height: 104px; flex-shrink: 0; border-top: 1px solid #E2E0DA; background: #FFF; display: flex; align-items: center;
+            padding: 0 20px; color: #5F5F5A; font-size: 14px; }
+  .callout { position: absolute; background: #FFF8DC; border: 1px solid #E5C866; border-radius: 8px; padding: 8px 12px;
+             font-size: 13px; color: #5A4A10; max-width: 260px; line-height: 1.4; z-index: 6; }
+  .photos { display: flex; gap: 12px; flex-wrap: wrap; }
+  .photos div { height: 170px; border-radius: 6px; }
+</style></head><body>
+
+<h1>« Les meilleures » : retrouver une période d'un coup d'œil</h1>
+<div class="lead">
+  <p>Une façon de montrer la grille, pas une vue de plus : on choisit de voir <b>toutes les photos</b> ou <b>les meilleures</b>,
+  une par mois quand on regroupe par année, une par jour quand on regroupe par mois. Un clic sur une case descend d'un niveau ;
+  le chemin en tête de la grille fait remonter. Tout le reste de la page ne change pas.</p>
+  <ul>
+    <li><b>Aucun bouton de plus</b> dans la bande du haut, déjà pleine : le choix est dans le menu du regroupement, et son libellé dit l'état (« Par année · les meilleures »).</li>
+    <li><b>La meilleure</b> d'une période : la plus étoilée ; à égalité, la plus étiquetée (personnes, lieu, événement, objets, albums) ; sans aucun indice, une photo du milieu de la plus grande sortie. Toujours la même tant que rien ne change. Une notation à nous viendra plus tard.</li>
+    <li><b>Ça se combine avec tout</b> : la recherche, un dossier, un album, « Personne : Mamie » donne la meilleure photo de Mamie de chaque mois.</li>
+    <li><b>Une case n'est pas une photo</b> : pas de pastille, pas de barre ; tout la case est une porte. La barre du bas agit sur la vue, comme d'habitude.</li>
+  </ul>
+</div>
+
+<!-- ============================================================== 1 -->
+<h2>1. Le choix, dans le menu du regroupement</h2>
+<p class="note">Le menu garde ce qu'il a (jour, mois, année) et gagne une seconde partie. Avec « Par jour », « Les meilleures » est grisé : il n'y a rien de plus fin à résumer (une par sortie viendra peut-être plus tard).</p>
+<div class="screen">
+  <div class="band">
+    <div class="tabs"><b>Photos</b><span>Étiquettes</span></div>
+    <div class="search">Chercher : nom, 2024, juillet 2024…<div class="chips"><span class="chip">Type ▾</span><span class="chip" style="color:#A5A39C">Tout effacer</span></div></div>
+    <span class="btn dim">Annuler</span><span class="btn">A−</span><span class="btn">A+</span>
+    <span class="slider"></span>
+    <span class="btn on">Par année ▾</span>
+    <div class="seg"><span class="on">Grille</span><span>En grand</span><span>Carte</span><span>Retouche</span></div>
+  </div>
+  <div class="menu" style="left:915px; top:78px">
+    <div class="t">REGROUPER</div>
+    <div class="i">Par jour</div>
+    <div class="i">Par mois</div>
+    <div class="i on">Par année</div>
+    <hr>
+    <div class="t">MONTRER</div>
+    <div class="i on">Toutes les photos</div>
+    <div class="i">Les meilleures<small>une par mois, pour retrouver une période</small></div>
+  </div>
+  <div class="body">
+    <div class="column">
+      <div class="line on">Toutes les photos <small>12 480</small></div>
+      <div class="line">Photos cochées <small>0</small></div>
+      <div class="line">Derniers ajouts <small>0</small></div>
+      <div class="sect">DOSSIERS</div>
+      <div class="line">Images <small>12 480</small></div>
+    </div>
+    <div class="grid" style="opacity:.55">
+      <div class="header"><b>2019</b><small>1 942 photos</small></div>
+      <div class="photos">
+        <div style="width:220px;background:#8DA3B8"></div><div style="width:130px;background:#B79A7A"></div><div style="width:220px;background:#7FA07A"></div>
+        <div style="width:220px;background:#C9B27C"></div><div style="width:130px;background:#9B8FB5"></div><div style="width:220px;background:#6F93A8"></div>
+      </div>
+    </div>
+  </div>
+  <div class="bottom">0 photo cochée · Tout cocher · Inverser · …</div>
+</div>
+
+<!-- ============================================================== 2 -->
+<h2>2. Par année · les meilleures : une case par mois</h2>
+<p class="note">Une bande par année, une case carrée par mois qui a des photos (un mois sans photo n'a pas de case). Sous chaque case : le mois et son nombre de photos, puis ce qui s'y est passé, le lieu ou l'événement le plus présent, quand on le sait. C'est ce qui fait retrouver « l'été en Bretagne ».</p>
+<div class="screen">
+  <div class="band">
+    <div class="tabs"><b>Photos</b><span>Étiquettes</span></div>
+    <div class="search">Chercher : nom, 2024, juillet 2024…<div class="chips"><span class="chip">Type ▾</span><span class="chip" style="color:#A5A39C">Tout effacer</span></div></div>
+    <span class="btn dim">Annuler</span><span class="btn">A−</span><span class="btn">A+</span>
+    <span class="slider"></span>
+    <span class="btn on">Par année · les meilleures ▾</span>
+    <div class="seg"><span class="on">Grille</span><span>En grand</span><span>Carte</span><span>Retouche</span></div>
+  </div>
+  <div class="body">
+    <div class="column">
+      <div class="line on">Toutes les photos <small>12 480</small></div>
+      <div class="line">Photos cochées <small>0</small></div>
+      <div class="line">Derniers ajouts <small>0</small></div>
+      <div class="sect">DOSSIERS</div>
+      <div class="line">Images <small>12 480</small></div>
+    </div>
+    <div class="grid">
+      <div class="header"><b>2019</b><small>1 942 photos · 11 mois</small></div>
+      <div class="tiles">
+        <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#B9C7D6,#6F8BA6)"><span class="stars">★★★</span></div><div class="cap">Janvier <small>· 42</small></div><div class="what">Anniversaire de Léa</div></div>
+        <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#E4E7EA,#9AA6B0)"></div><div class="cap">Février <small>· 18</small></div><div class="what">&nbsp;</div></div>
+        <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#C7D8A8,#7FA07A)"><span class="stars">★★</span></div><div class="cap">Avril <small>· 96</small></div><div class="what">Pâques · Morlaix</div></div>
+        <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#F1D9A6,#C9A25E)"></div><div class="cap">Mai <small>· 31</small></div><div class="what">Jardin</div></div>
+        <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#F6C9A0,#D4835A)"><span class="stars">★★★</span></div><div class="cap">Juin <small>· 120</small></div><div class="what">Mariage de Paul et Anne</div></div>
+        <div class="tile hover"><div class="pic" style="background:linear-gradient(160deg,#A9D3E8,#3C7FA8)"><span class="stars">★★★</span></div><div class="cap">Juillet <small>· 214</small></div><div class="what">Cancale (Bretagne)</div></div>
+        <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#BFE0D0,#5E9C83)"><span class="stars">★</span></div><div class="cap">Août <small>· 380</small></div><div class="what">Vacances à Annecy</div></div>
+        <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#E3CBB2,#9E7A5A)"></div><div class="cap">Septembre <small>· 27</small></div><div class="what">Rentrée</div></div>
+      </div>
+      <div class="header"><b>2018</b><small>2 310 photos · 12 mois</small></div>
+      <div class="tiles">
+        <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#D9D2E8,#8D80B0)"></div><div class="cap">Janvier <small>· 64</small></div><div class="what">Noël · Rennes</div></div>
+        <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#C8DCEB,#7FA3C2)"><span class="stars">★★</span></div><div class="cap">Février <small>· 22</small></div><div class="what">Neige</div></div>
+        <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#E9DDB0,#B8A35A)"></div><div class="cap">Mars <small>· 9</small></div><div class="what">&nbsp;</div></div>
+        <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#CFE3B7,#86A85E)"></div><div class="cap">Avril <small>· 140</small></div><div class="what">Rome</div></div>
+      </div>
+      <div class="callout" style="left:500px; top:360px">Un clic sur la case : ce mois, une case par jour (écran 3).</div>
+    </div>
+  </div>
+  <div class="bottom">0 photo cochée · Tout cocher · Inverser · … (les actions agissent sur la vue : les 12 480 photos)</div>
+</div>
+
+<!-- ============================================================== 3 -->
+<h2>3. Un clic sur Juillet 2019 : une case par jour</h2>
+<p class="note">Le clic pose le filtre « Date : juillet 2019 » dans la barre de recherche et regroupe par mois (comme un clic sur un titre de groupe aujourd'hui). Le chemin en tête de la grille dit où l'on est ; « ‹ Toutes les années » ou la croix du filtre ou Échap ramènent à l'écran 2, sur la case d'où l'on venait.</p>
+<div class="screen">
+  <div class="band">
+    <div class="tabs"><b>Photos</b><span>Étiquettes</span></div>
+    <div class="search">&nbsp;<div class="chips"><span class="chip on">Date : juillet 2019 <span class="x">✕</span></span><span class="chip">Type ▾</span><span class="chip">Tout effacer</span></div></div>
+    <span class="btn">Annuler</span><span class="btn">A−</span><span class="btn">A+</span>
+    <span class="slider"></span>
+    <span class="btn on">Par mois · les meilleures ▾</span>
+    <div class="seg"><span class="on">Grille</span><span>En grand</span><span>Carte</span><span>Retouche</span></div>
+  </div>
+  <div class="body">
+    <div class="column">
+      <div class="line on">Toutes les photos <small>12 480</small></div>
+      <div class="line">Photos cochées <small>0</small></div>
+      <div class="line">Derniers ajouts <small>0</small></div>
+      <div class="sect">DOSSIERS</div>
+      <div class="line">Images <small>12 480</small></div>
+    </div>
+    <div class="grid">
+      <div class="path"><a class="back" href="#">‹ Toutes les années</a><span class="sep">›</span><span class="here">Juillet 2019</span></div>
+      <div class="header"><b>Juillet 2019</b><small>214 photos · 9 jours</small></div>
+      <div class="tiles">
+        <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#D7E4EC,#93B1C6)"></div><div class="cap">Mer. 3 <small>· 6</small></div><div class="what">&nbsp;</div></div>
+        <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#F3DDB5,#C99A55)"><span class="stars">★</span></div><div class="cap">Sam. 13 <small>· 22</small></div><div class="what">Fête au village</div></div>
+        <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#F6CFA8,#E08A4F)"><span class="stars">★★</span></div><div class="cap">Dim. 14 <small>· 31</small></div><div class="what">14 juillet</div></div>
+        <div class="tile hover"><div class="pic" style="background:linear-gradient(160deg,#A9D3E8,#3C7FA8)"><span class="stars">★★★</span></div><div class="cap">Lun. 22 <small>· 48</small></div><div class="what">Cancale</div></div>
+        <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#B6D9E6,#4F8FB0)"></div><div class="cap">Mar. 23 <small>· 39</small></div><div class="what">Pointe du Grouin</div></div>
+        <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#C2DFD3,#5FA084)"><span class="stars">★★</span></div><div class="cap">Mer. 24 <small>· 27</small></div><div class="what">Saint-Malo</div></div>
+        <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#E2D7C4,#A68E6A)"></div><div class="cap">Jeu. 25 <small>· 19</small></div><div class="what">Cancale</div></div>
+        <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#CFC6E0,#8576AE)"></div><div class="cap">Sam. 27 <small>· 14</small></div><div class="what">&nbsp;</div></div>
+        <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#E8E2D0,#B3A47F)"></div><div class="cap">Mer. 31 <small>· 8</small></div><div class="what">&nbsp;</div></div>
+      </div>
+      <div class="callout" style="left:560px; top:330px">Un clic sur un jour : toutes les photos du jour, la grille ordinaire, la photo choisie comme photo courante (écran 4).</div>
+    </div>
+  </div>
+  <div class="bottom">0 photo cochée · … (les actions agissent sur les 214 photos de juillet)</div>
+</div>
+
+<!-- ============================================================== 4 -->
+<h2>4. Un clic sur le lundi 22 : toutes les photos du jour</h2>
+<p class="note">On est dans la grille ordinaire, regroupée par jour, sur ce seul jour : pastilles, notes, barre de la photo courante, tout revient. Le chemin s'allonge d'un niveau ; chaque étape y est cliquable.</p>
+<div class="screen" style="height:620px">
+  <div class="band">
+    <div class="tabs"><b>Photos</b><span>Étiquettes</span></div>
+    <div class="search">&nbsp;<div class="chips"><span class="chip on">Date : 22 juillet 2019 <span class="x">✕</span></span><span class="chip">Type ▾</span><span class="chip">Tout effacer</span></div></div>
+    <span class="btn">Annuler</span><span class="btn">A−</span><span class="btn">A+</span>
+    <span class="slider"></span>
+    <span class="btn on">Par jour ▾</span>
+    <div class="seg"><span class="on">Grille</span><span>En grand</span><span>Carte</span><span>Retouche</span></div>
+  </div>
+  <div class="body">
+    <div class="column">
+      <div class="line on">Toutes les photos <small>12 480</small></div>
+      <div class="line">Photos cochées <small>0</small></div>
+    </div>
+    <div class="grid">
+      <div class="path"><a class="back" href="#">‹ Toutes les années</a><span class="sep">›</span><a href="#">Juillet 2019</a><span class="sep">›</span><span class="here">Lundi 22 juillet</span></div>
+      <div class="header"><b>Lundi 22 juillet 2019</b><small>48 photos</small><span style="margin-left:auto" class="btn">Tout cocher</span></div>
+      <div class="photos">
+        <div style="width:230px;background:#6F9FBF"></div><div style="width:230px;background:#3C7FA8;outline:3px solid #2457C5;outline-offset:2px"></div><div style="width:130px;background:#9CC1D6"></div>
+        <div style="width:230px;background:#7BA9A0"></div><div style="width:230px;background:#C9B48F"></div><div style="width:130px;background:#5F8FAE"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<h2>À valider</h2>
+<div class="lead">
+  <ul>
+    <li>Le choix dans le menu du regroupement, son état sur le libellé, plutôt qu'un bouton de plus.</li>
+    <li>Le mot : « Les meilleures » (proposé), « Résumé », « Une par mois » ?</li>
+    <li>Des cases carrées (une mosaïque régulière, comme un calendrier) plutôt que la photo entière.</li>
+    <li>Ce qui est dit sous la case : le lieu ou l'événement le plus présent du mois ou du jour.</li>
+    <li>La meilleure : étoiles, puis étiquettes, puis le milieu de la plus grande sortie.</li>
+    <li>Plus tard : « Montrer pour ce mois » sur une photo, pour corriger le choix ; « Par jour · les meilleures » : une case par sortie.</li>
+  </ul>
+</div>
+</body></html>
