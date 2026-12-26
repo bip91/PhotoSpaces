@@ -1,8 +1,8 @@
 """The grid of the QML page: justified rows grouped by day, and its gestures.
 
 QML draws and passes on clicks and keys; everything that decides lives here,
-testable without QML. The gestures are those of `ui/grid.py` (CLAUDE.md,
-« Comportements d'interface »):
+testable without QML. The gestures (CLAUDE.md, « Comportements
+d'interface »):
 
 - the round mark checks or unchecks, with one click;
 - a click or an arrow moves the current photo and sets the anchor;
@@ -31,7 +31,7 @@ from photospaces.core.edits import edited_proportions
 from photospaces.core.displays import MAX_PROPORTIONS, MIN_PROPORTIONS, justify_rows, tile_proportions
 from photospaces.core.elements import Element
 from photospaces.core.attributes import Group, by_day
-from photospaces.ui.text import plural
+from photospaces.quick.text import plural
 
 ROW_HEIGHT = 180  # Height of a row of photos, by default (the « Affichage » slider).
 MIN_ROW_HEIGHT, MAX_ROW_HEIGHT = 100, 400

@@ -12,12 +12,12 @@ os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp(prefix="photospaces-test-config
 QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 
 from photospaces.core import Library  # noqa: E402
-from photospaces.ui.controller import Controller  # noqa: E402
+from photospaces.quick.controller import Controller  # noqa: E402
 
 
 @pytest.fixture(scope="module")
 def app():
-    from photospaces.ui.gcguard import MainThreadGarbageCollector
+    from photospaces.quick.gcguard import MainThreadGarbageCollector
 
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     collector = MainThreadGarbageCollector(app)

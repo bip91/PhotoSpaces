@@ -15,7 +15,7 @@ from PySide6.QtCore import Property, QObject, Signal, Slot
 from photospaces.core import AllSource, View
 from photospaces.core.maps import MapPoints, map_points
 from photospaces.core.search import Query, TagCriterion
-from photospaces.ui.text import number, plural
+from photospaces.quick.text import number, plural
 
 
 MIN_ZOOM, MAX_ZOOM = 2.0, 18.0  # The world, a street.

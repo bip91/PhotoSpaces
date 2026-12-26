@@ -26,7 +26,7 @@ CTRL = Qt.KeyboardModifier.ControlModifier.value
 
 @pytest.fixture(scope="module")
 def app():
-    from photospaces.ui.gcguard import MainThreadGarbageCollector
+    from photospaces.quick.gcguard import MainThreadGarbageCollector
 
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     app.setOrganizationName("PhotoSpacesTests")
@@ -442,7 +442,7 @@ def test_retouching_is_the_big_views_panel_one_step_each(page):
     gesture changes the recipe, one undo step; the frame shows the photo
     uncropped with its crop frame; the history of the session goes back."""
     page.actions.item("large").triggerOn(2)
-    assert page.viewer.shown and page.big_view is None  # In this window, no other.
+    assert page.viewer.shown
     page.viewer.editCurrent()
     r, path = page.retouch, page.grid.elements[2].path
     assert r.shown and page.viewer.template == "one" and page.display_kind == "retouch"

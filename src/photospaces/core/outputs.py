@@ -25,7 +25,7 @@ from pathlib import Path
 from .elements import Element, is_decodable
 from .viewers import Book, Composition, Page, PreviewFrame, TextFrame
 
-FONTS = Path(__file__).parent.parent / "ui" / "fonts"  # Inter (OFL): the same letters as on screen.
+FONTS = Path(__file__).parent / "data" / "fonts"  # Inter (OFL): the same letters as on screen.
 
 # A page of paper: A4 standing, in millimetres; drawn at this many dots an inch.
 PAPER_MM = (210, 297)

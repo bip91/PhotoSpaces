@@ -8,8 +8,8 @@ from collections.abc import Callable
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from photospaces.core.suggest import Suggestion
-from photospaces.ui import style
-from photospaces.ui.text import number
+from photospaces.quick import style
+from photospaces.quick.text import number
 
 
 class Suggestions(QObject):

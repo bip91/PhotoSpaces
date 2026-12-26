@@ -14,8 +14,8 @@ from photospaces.core.attributes import parse_term
 from photospaces.core.search import PersonCriterion, TagCriterion, ThingCriterion
 from photospaces.core.suggest import Suggester
 from photospaces.core.views import LibraryResolver
-from photospaces.ui import style
-from photospaces.ui.text import number
+from photospaces.quick import style
+from photospaces.quick.text import number
 
 SEARCH_HINT = "Chercher : nom, 2024, juillet 2024, vidéos… ; -nom pour exclure"
 

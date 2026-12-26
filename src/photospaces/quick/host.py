@@ -10,7 +10,7 @@ from PySide6.QtGui import QDesktopServices
 
 from photospaces.core.library import STARS
 
-from photospaces.ui.text import number, plural, short_date
+from photospaces.quick.text import number, plural, short_date
 
 
 class PageHost:

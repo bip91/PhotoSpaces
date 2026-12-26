@@ -6,7 +6,7 @@ Measures the search as the window runs it: ``View.elements`` (source, then
 the query's criteria in memory, then the sort by date) and the suggestions.
 The files are not on disk: the library is fed fake paths and stats, its
 universe lives in memory, nothing is written anywhere. Python's automatic
-collector is off, as in the application (ui/gcguard.py collects between
+collector is off, as in the application (quick/gcguard.py collects between
 events, never in the middle of a search).
 """
 

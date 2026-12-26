@@ -9,6 +9,7 @@ from photospaces.core.attributes import grouping_of, groupings
 from photospaces.core.displays import DISPLAYS
 
 from .grid import GRID_STEP, HEADER_HEIGHT, MAX_ROW_HEIGHT, MIN_ROW_HEIGHT, ROW_HEIGHT, GridModel
+from .style import apply_font_size
 
 FONT_SIZES = (14, 15, 16, 18, 20, 22)
 DEFAULT_FONT_SIZE = 16
@@ -65,11 +66,7 @@ class Display(QObject):
         self.settings.setValue("font_size", size)
         self.fontSizeChanged.emit()
         self._apply()
-        try:  # The Widgets viewer follows.
-            from photospaces.ui.window import apply_font_size
-            apply_font_size(size)
-        except Exception:  # noqa: BLE001  Not in a QApplication: nothing to follow.
-            pass
+        apply_font_size(size)
 
     @Property(int, notify=changed)
     def photoSize(self) -> int:

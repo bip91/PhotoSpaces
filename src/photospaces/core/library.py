@@ -785,7 +785,7 @@ class Library:
                 self.engine.update(element, {"rating": stars or None}, expected_rev=obj.rev)
         return op
 
-    # The ★ of the Widgets interface: three stars, or none (until ui/ goes).
+    # The ★ of the first POC: three stars, or none.
 
     def is_favorite(self, path: Path) -> bool:
         return self.stars(path) > 0

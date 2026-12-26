@@ -12,7 +12,7 @@ from PySide6.QtCore import Property, QObject, QSettings, QTimer, Signal, Slot
 from photospaces.core.attributes import grouping_of
 from photospaces.core.elements import is_decodable
 from photospaces.core.viewers import Slideshow, TextFrame
-from photospaces.ui.text import number, plural
+from photospaces.quick.text import number, plural
 
 CARD_SECONDS = 3  # A chapter's title card: long enough to read it.
 

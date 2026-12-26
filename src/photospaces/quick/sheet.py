@@ -22,8 +22,8 @@ from photospaces.core.attributes import day_title
 from photospaces.core.elements import Kind
 from photospaces.core.metadata import read_info
 from photospaces.core.things import proposals_of as things_proposals_of
-from photospaces.ui.text import number
-from photospaces.ui.viewerpanels import describe_file
+from photospaces.quick.text import number
+from photospaces.quick.fileinfo import describe_file
 
 # Shown at first: in the big view yes, in the grid no (decided 2026-12-20).
 SHOWN_AT_FIRST = {"grid": False, "large": True}

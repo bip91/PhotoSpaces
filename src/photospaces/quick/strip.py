@@ -9,7 +9,7 @@ from __future__ import annotations
 from PySide6.QtCore import QAbstractListModel, QByteArray, QModelIndex, Qt
 
 from photospaces.core.elements import Element, is_decodable
-from photospaces.ui.text import MONTHS
+from photospaces.quick.text import MONTHS
 
 IMAGE, CHECKED, DAY, PATH = range(Qt.ItemDataRole.UserRole + 1, Qt.ItemDataRole.UserRole + 5)
 

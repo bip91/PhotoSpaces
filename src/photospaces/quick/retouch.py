@@ -19,7 +19,7 @@ from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from photospaces.core.edits import (ADJUSTMENTS, EFFECTS, RESIZE_PRESETS, Adjust, Crop, Effect, Orient,
                                     Recipe, Resize, Straighten)
-from photospaces.ui.text import number
+from photospaces.quick.text import number
 
 SIZE_NAMES = {0: "Originale", 2048: "Grande", 1600: "Moyenne", 1024: "Pour courriel", 640: "Petite"}
 # The crop's proportions: width / height, turned to the photo's way (« 4 × 3 » on

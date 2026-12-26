@@ -13,7 +13,7 @@ from PySide6.QtCore import Property, QObject, QSettings, Signal, Slot
 from photospaces.core.attributes import grouping_of
 from photospaces.core.elements import is_decodable
 from photospaces.core.viewers import BOOK_LAYOUTS, PATTERNS, Book, PageLayout, Template, TextFrame
-from photospaces.ui.text import number, plural
+from photospaces.quick.text import number, plural
 
 
 class BookView(QObject):

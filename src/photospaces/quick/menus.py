@@ -19,7 +19,7 @@ class Menus(QObject):
 
     def item(self, text: str, do: Callable[[], None] | None, enabled: bool = True,
              indent: bool = False, icon: str = "", tint: str = "") -> dict:
-        """``icon``: drawn before the text (ui/icons), in ``tint`` (a colour of
+        """``icon``: drawn before the text (quick/icons.py), in ``tint`` (a colour of
         the charter) if given."""
         key = len(self._deeds) + 1
         if do is not None:

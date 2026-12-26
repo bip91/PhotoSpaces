@@ -15,7 +15,7 @@ from PySide6.QtCore import Property, QObject, QRunnable, QThreadPool, QUrl, Sign
 from PySide6.QtGui import QDesktopServices
 
 from photospaces.core.outputs import OUTPUTS, SHARING, Output, Stopped
-from photospaces.ui.text import plural
+from photospaces.quick.text import plural
 
 WHAT = {"pdf": "le PDF", "print": "l'impression", "web": "la page Web"}
 

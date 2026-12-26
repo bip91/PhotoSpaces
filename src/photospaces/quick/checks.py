@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
-from photospaces.ui.text import number, plural
+from photospaces.quick.text import number, plural
 
 
 class Checks(QObject):

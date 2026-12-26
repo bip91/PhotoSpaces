@@ -1,7 +1,7 @@
 """The application, QML interface.
 
-    python -m photospaces.quick [folders…]      the photo library (same universe,
-                                                 settings and index as ui/)
+    python -m photospaces.quick [folders…]      the photo library (the universe,
+                                                 settings and index of the person)
     python -m photospaces.quick --apart FOLDER  a folder read on its own: universe in
                                                  memory, index and settings apart
     python -m photospaces.quick --synthetic N   N photos that do not exist
@@ -23,15 +23,14 @@ from pathlib import Path
 START = time.perf_counter()
 
 from PySide6.QtCore import QLocale, QObject, QRect, QSettings, QTimer, QUrl  # noqa: E402
-from PySide6.QtGui import QIcon  # noqa: E402
+from PySide6.QtGui import QGuiApplication, QIcon  # noqa: E402
 from PySide6.QtQml import QQmlApplicationEngine  # noqa: E402
-from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from photospaces.core import Library, ThumbnailCache  # noqa: E402
 from photospaces.core.online import the_services  # noqa: E402
 from photospaces.core.index import Index  # noqa: E402
-from photospaces.ui import style  # noqa: E402
-from photospaces.ui.gcguard import MainThreadGarbageCollector  # noqa: E402
+from photospaces.quick import style  # noqa: E402
+from photospaces.quick.gcguard import MainThreadGarbageCollector  # noqa: E402
 
 from .display import DEFAULT_FONT_SIZE  # noqa: E402
 from .page import MainPage  # noqa: E402
@@ -116,7 +115,47 @@ class Bench(QObject):
         t["mémoire max (Mo)"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
         for key, value in t.items():
             print(f"   {key} : {value:,.1f}".replace(",", " "))
-        QApplication.quit()
+        QGuiApplication.quit()
+
+
+def backup(engine, policy) -> str | None:
+    """A failed backup must not stop the application, nor go unnoticed: what
+    went wrong, to be said, or None."""
+    from photospaces.engine import BackupError, backup_now, maybe_backup, mounts, prune
+
+    try:
+        if any(fs is None and path.is_dir() for path, _, fs in mounts(engine)):
+            # Volumes of the POC, about to go onto their disk's (core/library): a copy first.
+            backup_now(engine, policy.folder)
+            prune(policy.folder, policy.keep)
+        else:
+            maybe_backup(engine, policy)
+    except (BackupError, OSError) as error:
+        return str(error)
+    return None
+
+
+def alone(text: str) -> int:
+    """Say something before the page can be shown, in a window of its own."""
+    engine = QQmlApplicationEngine()
+    engine.setInitialProperties({"text": text})
+    engine.loadData(rb"""
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+ApplicationWindow {
+    id: win
+    required property string text
+    visible: true; width: 480; height: 200; title: "Phototh\u00e8que"
+    ColumnLayout {
+        anchors.fill: parent; anchors.margins: 24; spacing: 16
+        Label { text: win.text; wrapMode: Text.Wrap; Layout.fillWidth: true; font.pixelSize: 16 }
+        Button { text: "Fermer"; Layout.alignment: Qt.AlignRight; onClicked: Qt.quit() }
+    }
+}
+""")
+    QGuiApplication.instance().exec()
+    return 1
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -140,8 +179,7 @@ def main(argv: list[str] | None = None) -> int:
     apart = args.apart or bool(args.synthetic)
 
     os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "Basic")  # Our look, not the system's.
-    # A QApplication, not a QGuiApplication: the viewer is still made of widgets.
-    app = QApplication(sys.argv[:1])
+    app = QGuiApplication(sys.argv[:1])  # No widgets: everything is drawn by QML.
     app.setOrganizationName("PhotoSpaces")
     app.setApplicationName("PhotoSpaces")
     app.setApplicationDisplayName("Photothèque")
@@ -149,19 +187,18 @@ def main(argv: list[str] | None = None) -> int:
     # tools/install_desktop.py).
     app.setWindowIcon(QIcon(str(HERE / "icons" / "photospaces.svg")))
     app.setDesktopFileName("photospaces")
-    collector = MainThreadGarbageCollector(app)  # noqa: F841  See ui/gcguard.
+    collector = MainThreadGarbageCollector(app)  # noqa: F841  See quick/gcguard.
     QLocale.setDefault(QLocale(QLocale.Language.French, QLocale.Country.France))
-    style.setup_application(app)  # Inter, and the viewer's look.
+    style.setup_application(app)  # Inter, and our colours whatever the system's theme.
 
     cache = ThumbnailCache()
-    engine_ = index = backup_policy = None
+    engine_ = index = backup_policy = backup_failed = None
     if apart:
         settings = QSettings(str(Path(tempfile.mkdtemp(prefix="quick-settings-")) / "s.ini"),
                              QSettings.Format.IniFormat)
     else:
         settings = QSettings()
-    from photospaces.ui.window import apply_font_size
-    apply_font_size(int(settings.value("font_size", DEFAULT_FONT_SIZE)))
+    style.apply_font_size(int(settings.value("font_size", DEFAULT_FONT_SIZE)))
 
     timings: dict[str, float] = {}
     t = time.perf_counter()
@@ -170,23 +207,18 @@ def main(argv: list[str] | None = None) -> int:
     elif apart:
         library = Library(index=Index(cache.folder.parent / "quick-index.sqlite"))
     else:
-        from PySide6.QtWidgets import QMessageBox
-
         from photospaces.core.collections import default_data_dir
         from photospaces.core.thumbnails import default_cache_dir
         from photospaces.engine import NewerUniverseError, default_backup_policy, open_universe
-        from photospaces.ui.app import _backup
 
         data_dir = default_data_dir()
         try:
             engine_ = open_universe(data_dir, default_cache_dir())
         except NewerUniverseError:
-            QMessageBox.critical(None, "Photothèque",
-                                 "Cette photothèque a été enregistrée par une version plus récente "
-                                 "du logiciel. Installez cette version pour l'ouvrir.")
-            return 1
+            return alone("Cette photothèque a été enregistrée par une version plus récente "
+                         "du logiciel. Installez cette version pour l'ouvrir.")
         backup_policy = default_backup_policy(data_dir)
-        _backup(engine_, backup_policy)
+        backup_failed = backup(engine_, backup_policy)
         index = Index()
         library = Library(index=index, engine=engine_, poc_data=data_dir)
 
@@ -243,11 +275,14 @@ def main(argv: list[str] | None = None) -> int:
     if isinstance(geometry, QRect) and geometry.isValid():
         window.setGeometry(geometry)
     bench = Bench(window, page, timings)
+    if backup_failed:
+        QTimer.singleShot(0, lambda: page.questions.tell(
+            "Sauvegarde", "La sauvegarde de la photothèque n'a pas pu être faite.", backup_failed))
 
     if args.shot:
         def shoot():
             window.grabWindow().save(str(args.shot))
-            QApplication.quit()
+            QGuiApplication.quit()
         QTimer.singleShot(int(os.environ.get("PHOTOSPACES_SHOT_MS", "2500")), shoot)
     if args.bench:
         print(f"   rendu : {window.rendererInterface().graphicsApi().name}")
@@ -262,8 +297,9 @@ def main(argv: list[str] | None = None) -> int:
         if index is not None:
             index.close()
         if engine_ is not None:
-            from photospaces.ui.app import _backup
-            _backup(engine_, backup_policy)
+            failed = backup(engine_, backup_policy)
+            if failed:  # The window is closed: nowhere else to say it.
+                print(f"La sauvegarde de la photothèque n'a pas pu être faite : {failed}", file=sys.stderr)
             engine_.close()
 
 

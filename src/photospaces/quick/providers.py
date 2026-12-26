@@ -13,7 +13,7 @@ from PySide6.QtGui import QColor, QImage, QPainter, QPixmap
 from PySide6.QtQuick import QQuickImageProvider
 
 from photospaces.core import ThumbnailCache
-from photospaces.ui import icons, style
+from photospaces.quick import icons, style
 
 
 class ThumbKeys:
@@ -162,7 +162,7 @@ class LargeImages(QQuickImageProvider):
 
 
 class Icons(QQuickImageProvider):
-    """Icons drawn by ui/icons: « image://icon/trash/#8E3A17 »."""
+    """Icons drawn by quick/icons.py: « image://icon/trash/#8E3A17 »."""
 
     def __init__(self) -> None:
         super().__init__(QQuickImageProvider.ImageType.Pixmap)

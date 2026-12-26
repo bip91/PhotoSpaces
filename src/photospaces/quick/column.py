@@ -15,7 +15,7 @@ from photospaces.core.actions import Invocation
 from photospaces.core.containers import column
 from photospaces.core.sidecar import POLICIES
 from photospaces.core.viewers import VIEWERS
-from photospaces.ui.text import number
+from photospaces.quick.text import number
 
 
 def _line(kind: str, label: str = "", **values) -> dict:

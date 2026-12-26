@@ -16,7 +16,7 @@ from PySide6.QtCore import Property, QObject, QSettings, Signal, Slot
 
 from photospaces.core.elements import is_decodable
 from photospaces.core.viewers import TEMPLATES, BigView
-from photospaces.ui.text import number, short_date
+from photospaces.quick.text import number, short_date
 
 from .strip import StripModel
 

@@ -8,7 +8,7 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 
-from photospaces.ui.gcguard import MainThreadGarbageCollector  # noqa: E402
+from photospaces.quick.gcguard import MainThreadGarbageCollector  # noqa: E402
 
 
 def test_collects_on_the_main_thread_only():

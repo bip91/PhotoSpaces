@@ -8,14 +8,14 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 
 from photospaces.core import Library  # noqa: E402
-from photospaces.ui.controller import Controller  # noqa: E402
+from photospaces.quick.controller import Controller  # noqa: E402
 
 from conftest import make_photo, snapshot_tree  # noqa: E402
 
 
 @pytest.fixture(scope="module")
 def app():
-    from photospaces.ui.gcguard import MainThreadGarbageCollector
+    from photospaces.quick.gcguard import MainThreadGarbageCollector
 
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     collector = MainThreadGarbageCollector(app)
@@ -60,8 +60,8 @@ def test_undo_star_through_the_engine_journal(app, tmp_path):
     repaints = []
     controller.marks_changed.connect(lambda: repaints.append(1))
 
-    controller.set_favorite([a], True)
-    controller.set_favorite([a], True)  # Nothing changes: nothing to undo.
+    controller.set_stars([a], 3)
+    controller.set_stars([a], 3)  # Nothing changes: nothing to undo.
     assert controller.undo_stack.count() == 1
     controller.undo_stack.undo()
     assert not library.is_favorite(a)

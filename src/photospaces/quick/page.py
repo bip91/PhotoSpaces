@@ -6,8 +6,8 @@ of the page: ``display`` (text and photos' size), ``column`` (the views),
 ``search`` (the bar), ``checks`` (the bottom bar's count), ``actions``
 (buttons, action line, menus of actions); and the services they use:
 ``questions`` to the person, ``menus``, ``suggestions``, ``progress``.
-Every change goes through the same ``Controller`` and its undo stack as
-``ui/``.
+Every change goes through the ``Controller`` (quick/controller.py) and its
+undo stack.
 """
 
 from __future__ import annotations
@@ -27,8 +27,8 @@ from photospaces.core.naming import FaceIndex, FacesSource
 from photospaces.core.perspectives import Perspective, key_of
 from photospaces.quick.online import Online
 from photospaces.core.selection import Selection
-from photospaces.ui.controller import Controller
-from photospaces.ui.text import plural
+from photospaces.quick.controller import Controller
+from photospaces.quick.text import plural
 
 from .actions import Actions
 from .checks import Checks
@@ -118,7 +118,6 @@ class MainPage(QObject):
         self.controller.sidecars_differ.connect(self._sidecars_differ)
         self._differ_said: set[Path] = set()
         self.total = 0  # Elements of the view, before the query.
-        self.big_view = None
         # Services the zones use.
         self._questions = Questions(self)
         self.online = Online(self, online)  # « Chercher le lieu en ligne… » (quick/online.py).
@@ -435,7 +434,7 @@ class MainPage(QObject):
     def save_folders(self) -> None:
         self.settings.setValue("folders", [str(r) for r in self.library.roots])
 
-    # -- seeing large: in this window (quick/viewer.py); the Widgets view only to edit --
+    # -- seeing large: in this window (quick/viewer.py) ---------------------------------
 
     def open_large(self, path: Path) -> None:
         if self.trash_mode:
@@ -516,25 +515,6 @@ class MainPage(QObject):
                 self._map.show(paths, self.view.label)
             else:
                 self._map.close()
-
-    def _show_big(self, paths: list[Path], start: Path | None, title: str,
-                  per_page: int | None = None) -> None:
-        from PySide6.QtCore import Qt
-
-        from photospaces.ui.viewer import BigView
-
-        big = BigView(self.controller, paths, start, title, None, per_page=per_page)
-        big.setWindowModality(Qt.WindowModality.ApplicationModal)
-        big.finished.connect(lambda _: self._big_closed(big))
-        self.big_view = big
-        big.showMaximized()
-
-    def _big_closed(self, big) -> None:
-        if big.first is not None:  # Come back on the last photo seen.
-            self.grid.set_current(self.grid.index_of(big.first))
-            self._viewer.go_to(big.first)
-        self.big_view = None
-        big.deleteLater()
 
     # -- undo -------------------------------------------------------------------------------
 
