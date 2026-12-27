@@ -34,9 +34,10 @@ class Step:
 class Drill(QObject):
     changed = Signal()
 
-    def __init__(self, page, parent=None) -> None:
+    def __init__(self, page, display, parent=None) -> None:
         super().__init__(parent)
-        self.page = page
+        self.page = page  # Its search, its grid.
+        self.display = display  # quick/display.Display: the grid grouped as it was, and back.
         self.steps: list[Step] = []
         self.here = ""  # The name of where one is, at the end of the path.
         self._moving = False  # Going down or back: the search changes by our hand.
@@ -89,9 +90,7 @@ class Drill(QObject):
         step = self.steps[gone]
         self.here = step.title
         del self.steps[gone:]
-        grid = self.page.grid
-        if grid.set_grouping(step.grouping, step.summary):
-            self.page.display.changed.emit()
+        self.display.follow(step.grouping, step.summary)
         self.changed.emit()
 
     def forget(self) -> None:
@@ -100,20 +99,19 @@ class Drill(QObject):
             return
         top = self.steps[0]
         self.steps, self.here = [], ""
-        if self.page.grid.set_grouping(top.grouping, top.summary):
-            self.page.display.changed.emit()
+        self.display.follow(top.grouping, top.summary)
         self.changed.emit()
 
     def _show(self, query: Query, grouping: Grouping, summary: bool, keep: Element) -> None:
         page, grid = self.page, self.page.grid
         self._moving = True
         try:
-            grid.grouping, grid.summary = grouping, summary  # Laid out by the refresh.
+            self.display.prepare(grouping, summary)  # Laid out by the refresh.
             page.set_query(query)
         finally:
             self._moving = False
         found = grid.mode.holding(keep)
         if found >= 0:
             grid.set_current(found)
-        page.display.changed.emit()
+        self.display.follow(grouping, summary)
         self.changed.emit()

@@ -511,7 +511,7 @@ class EventStore(TagKind):
             if parent is None and category is not None and category in self.vocabulary:
                 parent = self._made(category)
             event_id = self.engine.create("Subject", {"name": name}, parent=parent) if parent \
-                else self._new(name)
+                else self.new_subject(name)
             for element in dict.fromkeys(elements):
                 self.engine.link(TAGGED, element, event_id)
         return Change(event_id, op)
@@ -530,7 +530,7 @@ class EventStore(TagKind):
         def made(name: str) -> str:
             category = self.vocabulary.guess(name)
             return self.engine.create("Subject", {"name": name}, parent=self._made(category)) \
-                if category is not None else self._new(name)
+                if category is not None else self.new_subject(name)
 
         with self.engine.operation(f"Couper « {before} »", self.author) as op:
             if event_id is None:

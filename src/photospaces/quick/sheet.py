@@ -232,7 +232,7 @@ class Sheet(QObject):
             items.append(menus.item(f"Pas {member.person.name}",
                                     run("not_person", member.person.id, member.person.name)))
         items.append(menus.item("Nommer…", run("name_new", "", "Nommer")))  # Completes the people named.
-        people = [(p, n) for p, n in actions._people()
+        people = [(p, n) for p, n in actions.people()
                   if member.person is None or p != member.person.id]
         if people:
             items.append(menus.heading("C'est…"))

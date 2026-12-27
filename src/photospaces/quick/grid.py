@@ -35,7 +35,7 @@ from PySide6.QtCore import QAbstractListModel, QByteArray, QModelIndex, Qt, Sign
 from photospaces.core import previews
 from photospaces.core.attributes import by_day
 from photospaces.core.elements import Element
-from photospaces.quick.gridmodes import HEADER_HEIGHT, Day, EpisodesMode, GridMode, OwnGroups, Photos, Row
+from photospaces.quick.gridmodes import HEADER_HEIGHT, Day, GridMode, OwnGroups, Photos, Row
 
 ROW_HEIGHT = 180  # Height of a row of photos, by default (the « Affichage » slider).
 MIN_ROW_HEIGHT, MAX_ROW_HEIGHT = 100, 400
@@ -82,10 +82,9 @@ class GridModel(QAbstractListModel):
         self.elements: list[Element] = []
         self.members: list[Element] = []  # The view's (``elements`` too but in the episodes).
         self.summary = False  # The episodes asked.
-        self.best = None  # core/best.Best, given by the page: the photo of a cell.
-        self.episodes = None  # core/episodes.Episodes, given by the page.
-        self._modes: dict[type, GridMode] = {}  # One of each, made when first needed.
-        self.mode: GridMode = self.mode_of(Photos)
+        # Its modes, asked in order (GridMode.wanted): the photos last, always wanted.
+        self._modes: list[GridMode] = [OwnGroups(self), Photos(self)]
+        self.mode: GridMode = self._modes[-1]
         self.days: list[Day] = []
         self.rows: list[Row] = []
         self.width = 0
@@ -103,19 +102,14 @@ class GridModel(QAbstractListModel):
 
     # -- contents ---------------------------------------------------------------
 
-    def mode_of(self, kind: type) -> GridMode:
-        """The grid's mode of this kind (made the first time)."""
-        if kind not in self._modes:
-            self._modes[kind] = kind(self)
-        return self._modes[kind]
+    def offer(self, mode: GridMode) -> None:
+        """Another way to show the view (the episodes, given by the page),
+        asked before the photos."""
+        self._modes.insert(len(self._modes) - 1, mode)
 
-    def _chosen(self) -> type:
+    def _chosen(self) -> GridMode:
         """The mode the view and the person's choice call for."""
-        if self.own_groups is not None:
-            return OwnGroups
-        if self.summary and self.episodes is not None and self.best is not None:
-            return EpisodesMode
-        return Photos
+        return next(m for m in self._modes if m.wanted())
 
     @property
     def summarised(self) -> bool:
@@ -124,7 +118,7 @@ class GridModel(QAbstractListModel):
 
     def set_elements(self, elements: list[Element], keep: Element | None = None) -> None:
         """``keep``: the photo to stay the current one, if still there."""
-        mode = self.mode_of(self._chosen())
+        mode = self._chosen()
         changed, self.mode = mode is not self.mode, mode
         self.members = elements
         self._index = None  # Made when first asked (a path's hash costs; perf review).
@@ -151,13 +145,16 @@ class GridModel(QAbstractListModel):
         except ValueError:
             return self.index_of(element.key)
 
-    def set_grouping(self, grouping, summary: bool | None = None) -> bool:
+    def set_grouping(self, grouping, summary: bool | None = None, lay: bool = True) -> bool:
         """Group the view another way (core/attributes.Grouping); ``summary``:
-        the episodes or not, if said."""
+        the episodes or not, if said; ``lay``: laid out now (else by the
+        next ``set_elements``)."""
         summary = self.summary if summary is None else summary
         if (grouping, summary) == (self.grouping, self.summary):
             return False
         self.grouping, self.summary = grouping, summary
+        if not lay:
+            return True
         current = self.element(self.current)
         self.set_elements(self.members, current)
         return True

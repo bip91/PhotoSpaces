@@ -44,7 +44,7 @@ class ActionItem(QObject):
         self._reason = ""
         self._choices = 0
 
-    def _set(self, shown: bool, reason: str, choices: int) -> None:
+    def set_state(self, shown: bool, reason: str, choices: int) -> None:
         if (shown, reason, choices) != (self._shown, self._reason, self._choices):
             self._shown, self._reason, self._choices = shown, reason, choices
             self.changed.emit()
@@ -155,7 +155,7 @@ class Actions(QObject):
             shown = suggester.relevant(item.spec) or suggester.relevant(item.spec, "photo")
             values = item.spec.values
             choices = len(values(suggester.context)) if values is not None and shown else 0
-            item._set(shown, suggester.blocked(item.spec) if shown else "", choices)
+            item.set_state(shown, suggester.blocked(item.spec) if shown else "", choices)
         self.changed.emit()
 
     def suggester(self) -> ActionSuggester:
@@ -184,7 +184,7 @@ class Actions(QObject):
             trash_count=library.trash_count(),
             sidecars_waiting=len(page.sidecars.waiting()) if page.sidecars is not None else 0,
             faces=page.controller.offered("faces"),
-            people=self._people() if page.view.source.offers_people else (),
+            people=self.people() if page.view.source.offers_people else (),
             current_person=(person.id, person.name) if person is not None and page.shows_faces else None,
             things=self._things(),
             current_thing=self._current_thing(),
@@ -218,7 +218,7 @@ class Actions(QObject):
 
     # -- running ----------------------------------------------------------------------
 
-    def _people(self) -> tuple[tuple[str, str], ...]:
+    def people(self) -> tuple[tuple[str, str], ...]:
         """The people named, the most faces first (« Nommer » offers them)."""
         library = self.page.library
         counted = library.faces.counts(library) if hasattr(library, "faces") else {}
@@ -363,7 +363,7 @@ class Actions(QObject):
         if isinstance(ask, AskName):
             known = None
             if ask.known is not None:  # The people named, wherever the faces are named from (the sheet).
-                known = ask.known(dataclasses.replace(self.suggester().context, people=self._people()))
+                known = ask.known(dataclasses.replace(self.suggester().context, people=self.people()))
             questions.name(ask.title, ask.label(target), "", ask.yes,
                            lambda name: self._run(core.answered(invocation, name), target), known)
         elif isinstance(ask, AskConfirm):

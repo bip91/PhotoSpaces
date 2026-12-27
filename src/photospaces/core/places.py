@@ -111,7 +111,7 @@ class PlaceStore(TagKind):
             return found.id
         attributes = {"name": name.strip(), "level": level or None, **more}
         if parent is None:
-            return self._new(name.strip(), {k: v for k, v in attributes.items() if k != "name"})
+            return self.new_subject(name.strip(), {k: v for k, v in attributes.items() if k != "name"})
         return self.engine.create("Subject", attributes, parent=parent)
 
     def locate(self, elements: Iterable[str], place_id: str | None = None, name: str = "",
@@ -204,7 +204,7 @@ class PlaceStore(TagKind):
                     more = {k: v for k, v in more.items() if v is not None}
                     if last and by_hand is not None:  # Taken up: moved under its chain, told where it is.
                         if by_hand.parent != parent:
-                            self.engine.move(by_hand.id, parent or self._root())
+                            self.engine.move(by_hand.id, parent or self.made_root())
                         self.engine.update(by_hand.id, {"level": level or None, **more}, expected_rev=None)
                         parent = by_hand.id
                     else:

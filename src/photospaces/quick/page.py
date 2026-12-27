@@ -38,6 +38,7 @@ from .drill import Drill
 from .originals import OriginalsShown
 from .episodes import EpisodeMenu
 from .grid import GridModel
+from .gridmodes import EpisodesMode
 from .menus import Menus
 from .progress import Progress
 from .providers import LargeImages, ThumbKeys
@@ -105,10 +106,8 @@ class MainPage(QObject):
         self.grid = GridModel(lambda: self.selection, library.stars, self.keys, self, library.is_unplugged)
         self.grid.picture = self._face_picture
         self.grid.edited = library.edits.recipes  # A tile as its photo is edited.
-        self.grid.best = library.best  # The photo of an episode's cell (core/best).
-        self.grid.episodes = library.episodes  # The episodes (core/episodes).
-        self._drill = Drill(self)  # An episode's cell: its photos, and back (quick/drill.py).
-        self._episodes = EpisodeMenu(self)  # What the person says on a cell (quick/episodes.py).
+        episodes = EpisodesMode(self.grid, library)  # A cell per episode (core/episodes).
+        self.grid.offer(episodes)
         # The recipes beside the photos (core/sidecar.SidecarWriter): written a
         # moment after the last gesture, and when the application closes.
         self.sidecars = sidecars
@@ -135,7 +134,9 @@ class MainPage(QObject):
         self._originals = OriginalsShown(library, self.settings, self.grid, self)  # Under their version.
         self._originals.changed.connect(self.refresh)
         self._display = Display(self.settings, self.grid, self._menus, self._originals, self)
+        self._drill = Drill(self, self._display, self)  # An episode's cell: its photos, and back (quick/drill.py).
         self._display.regrouping.connect(self._drill.forget)
+        self._episodes = EpisodeMenu(self, episodes, self._drill, self)  # What the person says on a cell.
         self._column = Column(self)
         self._search = Search(self)
         self._checks = Checks(self)

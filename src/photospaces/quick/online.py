@@ -49,7 +49,7 @@ class Online(QObject):
     def _quiet(self, service) -> bool:
         return self.page.settings.value(f"online/{service.key}/quiet", False, type=bool)
 
-    def _warned(self, service, text: str, go) -> None:
+    def warned(self, service, text: str, go) -> None:
         """``go()`` after the warning, or at once if « Ne plus me prévenir » was ticked."""
         def then(remember: bool = False) -> None:
             if remember:
@@ -65,7 +65,7 @@ class Online(QObject):
         if service is None:
             self.page.questions.tell("En ligne", "Aucun service en ligne n'est choisi pour cela.")
             return
-        self._warned(service, text, lambda: self.opener(service.address(**values)))
+        self.warned(service, text, lambda: self.opener(service.address(**values)))
 
     def wikipedia(self, place_id: str) -> None:
         """« Voir sur Wikipédia »: the browser, on the article (by its Wikidata identifier if known)."""
@@ -88,7 +88,7 @@ class Online(QObject):
         service = self.services.for_data("place-name")
         if place is None or service is None:
             return
-        self._warned(service, place.name, lambda: self._search(service, place.name, [], place_id))
+        self.warned(service, place.name, lambda: self._search(service, place.name, [], place_id))
 
     def locate(self, paths: Sequence[Path], text: str) -> None:
         """« Chercher le lieu en ligne… »: ``text`` sent to the service for places."""

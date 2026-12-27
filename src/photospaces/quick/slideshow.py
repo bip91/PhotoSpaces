@@ -119,8 +119,7 @@ class SlideshowView(QObject):
         if self.show is None:
             return
         if self._ended:
-            self.show.go(0)
-            self.show.card = self.show._opens_chapter(0)
+            self.show.restart()
             self._ended = False
         self._playing = not self._playing
         self._restart()

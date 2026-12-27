@@ -51,7 +51,7 @@ class MapView(QObject):
         paths = list(paths)
         if not paths:
             return
-        self.page.online._warned(service, "", lambda: self.show(paths, title))
+        self.page.online.warned(service, "", lambda: self.show(paths, title))
 
     def show(self, paths: list[Path], title: str) -> None:
         """Shown at once (warned already): another view while the map is shown."""

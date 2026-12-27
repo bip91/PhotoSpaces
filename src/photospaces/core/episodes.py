@@ -231,7 +231,7 @@ class Episodes:
     def home(self) -> str | None:
         """The place said on the most days (at least ``HOME_DAYS``)."""
         library = self.library
-        state = (library.engine.link_changes, library._elements.generation)
+        state = (library.engine.link_changes, library.generation)
         if self._home[0] != state:
             located = library.places.located()
             days: dict[str, set] = {}

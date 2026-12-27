@@ -68,11 +68,11 @@ class TagKind:
         self._found_root = (self.engine.changes, found)
         return found
 
-    def _root(self) -> str:
+    def made_root(self) -> str:
         """The node, made at the first subject (in the operation), under « Étiquettes »."""
         root = self.root()
         if root is None:
-            above = self.tree._root() if self.tree is not None else None
+            above = self.tree.made_root() if self.tree is not None else None
             root = self.engine.create("Subject", {"name": self.root_name, "roles": [self.role]}, parent=above)
             if above is None:  # Alone, not composed (a test): held by the space itself.
                 self.engine.link(HOLDS, self.engine.space, root)
@@ -101,7 +101,7 @@ class TagKind:
         name = name or (lineage[-1].name if lineage else key)
         refs = {"refs": {self.vocabulary.name: key}}
         if len(lineage) < 2:
-            return self._new(name, refs)
+            return self.new_subject(name, refs)
         parent = self._made(lineage[-2].key)
         return self.engine.create("Subject", {"name": name, **refs}, parent=parent)
 
@@ -145,9 +145,9 @@ class TagKind:
         folded = name.strip().casefold()
         return next((p for p in self if p.name.casefold() == folded), None)
 
-    def _new(self, name: str, attributes: dict | None = None) -> str:
+    def new_subject(self, name: str, attributes: dict | None = None) -> str:
         """A subject under the node (in an operation)."""
-        return self.engine.create("Subject", {"name": name, **(attributes or {})}, parent=self._root())
+        return self.engine.create("Subject", {"name": name, **(attributes or {})}, parent=self.made_root())
 
     def tagged(self, subject_id: str) -> list[str]:
         """The elements linked to the subject."""
@@ -211,7 +211,7 @@ class Tags:
                 return link.target
         return None
 
-    def _root(self) -> str:
+    def made_root(self) -> str:
         """The root, made the first time (in the operation)."""
         root = self.root()
         if root is None:
@@ -247,7 +247,7 @@ class Tags:
             return None
         with self.engine.operation("Ranger les étiquettes", self.author, "system") as op:
             if loose:
-                root = self._root()
+                root = self.made_root()
                 for node in loose:
                     self.engine.move(node, root)
                     for link in self.engine.links(HOLDS, source=self.engine.space, target=node):

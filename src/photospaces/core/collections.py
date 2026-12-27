@@ -162,7 +162,7 @@ class CollectionStore:
         with self.engine.operation(f"Nouvel album « {name} »", author or self.author, author_kind) as op:
             album = self.engine.create("Album", attributes, object_id=collection_id)
             self.engine.link(HOLDS, self.engine.space, album)
-            self._append(album, members)
+            self.append(album, members)
         return Change(album, op)
 
     def create_rule(self, name: str, query: Query, base: str = "all", *,
@@ -213,10 +213,10 @@ class CollectionStore:
             return Change(collection_id, None)
         name = self.engine.get(collection_id).attributes.get("name", "")
         with self.engine.operation(f"Ajouter à « {name} »", self.author) as op:
-            self._append(collection_id, new)
+            self.append(collection_id, new)
         return Change(collection_id, op)
 
-    def _append(self, album: str, members: Iterable[str]) -> None:
+    def append(self, album: str, members: Iterable[str]) -> None:
         position = self._last_position(album)
         present = set(self._members(album))
         for member in dict.fromkeys(members):

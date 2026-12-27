@@ -40,7 +40,7 @@ def test_a_place_found_is_put_in_its_place_in_the_base(photos):
     elements = library.elements()
     places = library.places
     with library.engine.operation("Bretagne", "test"):  # Already there: found again, not made twice.
-        places._new("France", {"level": "country"})
+        places.new_subject("France", {"level": "country"})
     found = nominatim([CANCALE], []).search("Cancale")[0]
     change = places.locate_found([elements[0].id], found, "nominatim")
     cancale = places.get(change.id)

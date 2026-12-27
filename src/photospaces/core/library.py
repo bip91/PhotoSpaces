@@ -678,6 +678,12 @@ class Library:
         found = self._elements.get(place)
         return found if found is not None and found is not element and found.path != element.path else None
 
+    @property
+    def generation(self) -> int:
+        """One more at each change of the elements: what is worked out from
+        them is kept until then."""
+        return self._elements.generation
+
     def outings(self) -> list:
         """The outings of all the photos and videos (core/outings), kept until
         the elements or a camera's clock change: places and events propose from them."""
@@ -752,10 +758,10 @@ class Library:
     def rated(self, at_least: int) -> frozenset[Path]:
         """The elements here with at least ``at_least`` stars: one search of
         the universe (an indexed field), for the filter « Note »."""
-        ratings, by_id = self._ratings(), self._elements.by_id()
+        ratings, by_id = self.ratings(), self._elements.by_id()
         return frozenset(by_id[i].path for i, r in ratings.items() if r >= at_least and i in by_id)
 
-    def _ratings(self) -> dict[str, int]:
+    def ratings(self) -> dict[str, int]:
         """Every element rated, with its rating: one search, kept until the
         next operation of the universe (« Note » asks three times; perf
         review, 2026-12-19)."""
@@ -825,7 +831,7 @@ class Library:
                 continue
             members = self.ids_of(paths)
             with self.engine.operation(f"Reprise de l'album du POC : {poc.name}", SYSTEM, "system"):
-                self.collections._append(poc.id, members)
+                self.collections.append(poc.id, members)
         self.engine.set_meta(key, "done")
 
     def _take_up_poc_edits(self, root: Path) -> None:

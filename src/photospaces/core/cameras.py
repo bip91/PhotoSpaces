@@ -82,8 +82,8 @@ class Cameras:
             return Change("", None)
         with self.engine.operation("Propriétaire de " + ", ".join(f"« {m} »" for m in models), self.author) as op:
             if new_name.strip():
-                target = people._new(new_name.strip())
-            target = target or people._root()
+                target = people.new_subject(new_name.strip())
+            target = target or people.made_root()
             for model in models:
                 camera_id = self._made(model)
                 for link in self.engine.links(OWNED_BY, source=camera_id):

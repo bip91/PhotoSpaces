@@ -45,7 +45,7 @@ class Best:
 
     def _signed(self) -> dict[str, tuple[int, int]]:
         """The elements with stars or tags, by id: (stars, tags)."""
-        stars, tags = self.library._ratings(), self._tags()
+        stars, tags = self.library.ratings(), self._tags()
         if self._signs[0] != self.library.engine.changes:
             self._signs = (self.library.engine.changes, {i: (min(stars.get(i, 0), 3), tags.get(i, 0))
                                    for i in stars.keys() | tags.keys()})

@@ -61,7 +61,7 @@ def test_a_camera_is_someone_s_maybe_not_identified():
     cameras.set_owner("NIKON D3200", None, people)  # Someone's, not identified.
     assert cameras.owner("NIKON D3200", people) == (True, None)
     with library.engine.operation("Lucie", "test"):
-        lucie = people._new("Lucie")
+        lucie = people.new_subject("Lucie")
     change = cameras.set_owner("NIKON D3200", lucie, people)
     said, person = cameras.owner("NIKON D3200", people)
     assert said and person.name == "Lucie"

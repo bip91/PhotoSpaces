@@ -21,8 +21,9 @@ class Display(QObject):
     rowsChanged = Signal()  # The grid was laid out again.
     regrouping = Signal()  # The person regroups or asks the episodes: the way back from an episode goes.
 
-    def __init__(self, settings: QSettings, grid: GridModel, menus, originals, parent=None) -> None:
-        super().__init__(parent)
+    def __init__(self, settings: QSettings, grid: GridModel, menus, originals, page) -> None:
+        super().__init__(page)
+        self.page = page  # quick/page.MainPage: the display shown, and why another cannot be.
         self.settings = settings
         self.grid = grid
         self.menus = menus
@@ -75,6 +76,16 @@ class Display(QObject):
         self.regrouping.emit()
         if self.grid.set_grouping(self.grid.grouping, summary=on):
             self.rowsChanged.emit()
+        self.changed.emit()
+
+    def prepare(self, grouping, summary: bool) -> None:
+        """Grouped otherwise by another hand (an episode opened, and back),
+        laid out by the refresh to come; not kept in the settings."""
+        self.grid.set_grouping(grouping, summary, lay=False)
+
+    def follow(self, grouping, summary: bool) -> None:
+        """Grouped otherwise by another hand, now; not kept in the settings."""
+        self.grid.set_grouping(grouping, summary)
         self.changed.emit()
 
     def set_grouping(self, grouping) -> None:
@@ -137,21 +148,17 @@ class Display(QObject):
         """The kinds of display there are (core/displays.DISPLAYS): the choice
         shows only when there is more than one; one that cannot show now is
         greyed, with its reason."""
-        page = self.parent()
-        why = page.display_refused if page is not None and hasattr(page, "display_refused") else (lambda k: "")
         kinds = []
         for d in DISPLAYS.values():
-            reason = why(d.key)
+            reason = self.page.display_refused(d.key)
             kinds.append({"key": d.key, "label": d.label, "enabled": not reason, "tip": reason})
         return kinds
 
     @Property(str, notify=changed)
     def kind(self) -> str:
-        page = self.parent()
-        return page.display_kind if page is not None and hasattr(page, "display_kind") else "grid"
+        return self.page.display_kind
 
     @Slot(str)
     def setKind(self, key: str) -> None:
-        page = self.parent()
-        if key in DISPLAYS and page is not None:
-            page.show_as(key)
+        if key in DISPLAYS:
+            self.page.show_as(key)

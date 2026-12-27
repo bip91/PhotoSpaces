@@ -16,10 +16,11 @@ def _hours(moment) -> str:
 
 
 class EpisodeMenu(QObject):
-    def __init__(self, page, parent=None) -> None:
+    def __init__(self, page, episodes: EpisodesMode, drill, parent=None) -> None:
         super().__init__(parent)
-        self.page = page
-        self.episodes: EpisodesMode = page.grid.mode_of(EpisodesMode)  # Its cells, their names.
+        self.page = page  # Its menus, questions and controller.
+        self.episodes = episodes  # The grid's mode: its cells, their names.
+        self.drill = drill  # quick/drill.Drill: « Voir les photos ».
 
     def _neighbour(self, i: int, step: int) -> int | None:
         """The episode before or after cell ``i`` (the everyday and « Sans date » are none)."""
@@ -56,7 +57,7 @@ class EpisodeMenu(QObject):
                            else "Rattacher au suivant", lambda: self.join(i, after), after is not None),
             ]
         if cell.condition() is not None:
-            items.append(menus.item("Voir les photos", lambda: page._drill.down(i)))
+            items.append(menus.item("Voir les photos", lambda: self.drill.down(i)))
         return items
 
     # -- the gestures ---------------------------------------------------------------------

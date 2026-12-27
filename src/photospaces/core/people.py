@@ -100,7 +100,7 @@ class PeopleStore(TagKind):
         name = name.strip()
         person = self.find(name)
         with self.engine.operation(f"Nommer « {name} »", self.author) as op:
-            person_id = person.id if person else self._new(name)
+            person_id = person.id if person else self.new_subject(name)
             known = {link.source for link in self.engine.links(TAGGED, target=person_id)}
             for tag in tags:
                 if tag.region is not None:  # What covered this face goes: it is her now.
@@ -144,7 +144,7 @@ class PeopleStore(TagKind):
         if not tags:
             return Change(None, None)
         with self.engine.operation(f"Non identifiés ({len(tags)})", self.author) as op:
-            root = self._root()
+            root = self.made_root()
             for tag in tags:
                 self.engine.link(UNIDENTIFIED, tag.element, root, {"region": list(tag.region)})
         return Change(root, op)

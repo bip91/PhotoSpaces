@@ -509,6 +509,11 @@ class Scroll(Presentation):
         super().go(i)
         self.card = False
 
+    def restart(self) -> None:
+        """From the start again, its first chapter's card first."""
+        super().go(0)
+        self.card = self._opens_chapter(0)
+
     def can_go_on(self) -> bool:
         return bool(self.elements) and (self.card or super().can_go_on())
 

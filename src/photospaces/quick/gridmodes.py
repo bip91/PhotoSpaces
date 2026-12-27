@@ -92,6 +92,11 @@ class GridMode:
     def __init__(self, grid) -> None:
         self.grid = grid
 
+    def wanted(self) -> bool:
+        """Whether the view and the person's choice call for it (the grid
+        asks its modes in order: the first that is wanted shows)."""
+        return True
+
     def fill(self, members: list[Element]) -> tuple[list[Element], list[Day]]:
         """What the grid shows of these members, and its bands."""
         raise NotImplementedError
@@ -227,6 +232,9 @@ class Photos(GridMode):
 class OwnGroups(Photos):
     """Grouped by the source itself (faces, by likeness: GridModel.own_groups)."""
 
+    def wanted(self):
+        return self.grid.own_groups is not None
+
     def grouping(self):
         return self.grid.own_groups
 
@@ -240,15 +248,19 @@ class EpisodesMode(GridMode):
     elsewhere = "Les épisodes se montrent en grille : ouvrez-en un pour voir ses photos"
     checks = False
 
-    def __init__(self, grid) -> None:
+    def __init__(self, grid, library) -> None:
         super().__init__(grid)
+        self.library = library  # Its episodes (core/episodes), their photos (core/best), their names.
         self.cells: list = []  # The episode of each element shown.
+
+    def wanted(self):
+        return self.grid.summary
 
     def fill(self, members):
         grid = self.grid
-        pick = grid.best.picker()
+        pick = self.library.best.picker()
         days, cells, start = [], [], 0
-        for band in Episodes.bands(grid.episodes.of(members)):
+        for band in Episodes.bands(self.library.episodes.of(members)):
             n = len(band.episodes)
             cells += band.episodes
             days.append(Day(None, start, start + n, (1.0,) * n, band.title, band.count))
@@ -284,7 +296,7 @@ class EpisodesMode(GridMode):
 
     def name(self, i: int) -> str:
         """What a cell is, in words (empty: nothing said)."""
-        return self.cells[i].title(self.grid.episodes.library)
+        return self.cells[i].title(self.library)
 
     def tile(self, i, w, h):
         grid = self.grid
