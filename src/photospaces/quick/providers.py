@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import threading
 import time
 from collections import OrderedDict
 from pathlib import Path
 
-from PySide6.QtCore import QRectF, Qt
+from PySide6.QtCore import QObject, QRectF, QRunnable, Qt, QThreadPool, QTimer, Signal
 from PySide6.QtGui import QColor, QImage, QPainter, QPixmap
 from PySide6.QtQuick import QQuickImageProvider
 
@@ -29,10 +30,17 @@ class ThumbKeys:
         # page; by number, read on the main thread, for its thumbnail kept in the cache.
         self.stamp_of = None
         self.stamps: dict[int, object] = {}
+        self.made: set[str] = set()  # Addresses whose thumbnail ThumbMaker made (main thread).
 
-    def address(self, path: Path) -> str:
+    def address(self, path: Path, later: bool = False) -> str:
         """« image://thumb/<n> », or « …/<n>/<digest> » for a photo edited:
-        its thumbnail as edited, a new address when the recipe changes."""
+        its thumbnail as edited, a new address when the recipe changes.
+        ``later`` (the grid's): « …~ » while the thumbnail has not been seen
+        made, which the provider does not wait for (ThumbMaker)."""
+        address = self._address(path)
+        return address + "~" if later and address not in self.made else address
+
+    def _address(self, path: Path) -> str:
         n = self(path)
         stamp = self.stamp_of(path) if self.stamp_of is not None else None
         if stamp is not None:
@@ -57,18 +65,154 @@ class ThumbKeys:
         return key
 
 
+# What reading a thumbnail costs, pretended for photos that do not exist (--synthetic):
+# a cached one by default; PHOTOSPACES_THUMB_MS=60 for thumbnails still to make.
+SYNTHETIC_COST = float(os.environ.get("PHOTOSPACES_THUMB_MS", "2")) / 1000
+
+
+class _Turn(QRunnable):
+    """A worker's turn: it makes whichever thumbnail is most wanted now."""
+
+    def __init__(self, maker: ThumbMaker) -> None:
+        super().__init__()
+        self.maker = maker
+
+    def run(self) -> None:
+        taken = self.maker.take()
+        if taken is None:
+            return
+        address, read = taken
+        try:
+            read()
+        finally:
+            self.maker.done(address)
+
+
+class ThumbMaker(QObject):
+    """Makes the thumbnails the grid asked for and the cache did not have,
+    in a pool of its own: those of the rows on screen first (``seen``), then
+    the last asked (the margin Qt prepares around the screen is asked after
+    the screen: the last asked first served it before the tiles one looks
+    at); says every 15 ms those made, and the grid asks for them again
+    (ThumbKeys.made). Qt reads an image provider's images one at a time:
+    one thumbnail to make (from the original, 50 to 300 ms; 13 % of ~/Images
+    had none) held up all the tiles behind it."""
+
+    made = Signal(list)  # Addresses (without « ~ »), on the main thread.
+    _batch = Signal()
+
+    def __init__(self, keys: ThumbKeys, parent=None) -> None:
+        super().__init__(parent)
+        self.keys = keys
+        self.pool = QThreadPool(self)
+        self.pool.setMaxThreadCount(max(2, QThreadPool.globalInstance().maxThreadCount() // 2))
+        self._lock = threading.Lock()
+        self._waiting: dict[str, object] = {}  # Address → read, in the order asked.
+        self._busy: set[str] = set()  # Being made: never twice at once.
+        self._seen: frozenset[str] = frozenset()  # On screen now (the grid says).
+        self._done: list[str] = []
+        self._timer = QTimer(self)
+        self._timer.setSingleShot(True)
+        self._timer.setInterval(15)  # About a frame: made ones come together, without waiting.
+        self._timer.timeout.connect(self._say)
+        self._batch.connect(self._timer.start, Qt.ConnectionType.QueuedConnection)
+
+    def ask(self, address: str, read) -> None:
+        """Make the thumbnail of ``address`` by ``read()`` (any thread)."""
+        with self._lock:
+            if address in self._waiting or address in self._busy:
+                return
+            self._waiting[address] = read
+        self.pool.start(_Turn(self))
+
+    def seen(self, addresses) -> None:
+        """The thumbnails on screen now: made before any other (main thread)."""
+        self._seen = frozenset(addresses)
+
+    def take(self) -> tuple[str, object] | None:
+        """The most wanted: one on screen, else the last asked (a worker's thread)."""
+        with self._lock:
+            if not self._waiting:
+                return None
+            seen = self._seen
+            address = next((a for a in reversed(self._waiting) if a in seen), None) \
+                or next(reversed(self._waiting))
+            read = self._waiting.pop(address)
+            self._busy.add(address)
+        return address, read
+
+    def done(self, address: str) -> None:
+        with self._lock:
+            self._busy.discard(address)
+            self._done.append(address)
+            first = len(self._done) == 1
+        if first:
+            self._batch.emit()  # To the main thread: the timer starts there.
+
+    def _say(self) -> None:
+        with self._lock:
+            done, self._done = self._done, []
+        self.keys.made.update(done)
+        self.made.emit(done)
+
+    def stop(self) -> None:
+        with self._lock:
+            self._waiting.clear()
+        self.pool.clear()
+        self.pool.waitForDone()
+
+
+# What the grid shows for a thumbnail on its way: nothing (the tile's own colour).
+_WAITING = QImage(1, 1, QImage.Format.Format_ARGB32)
+_WAITING.fill(0)
+
+
 class Thumbnails(QQuickImageProvider):
     """Asked by the grid's Image items with asynchronous: true: Qt then calls
-    this from its own loading threads, never from the main one."""
+    this from its own loading thread, never from the main one, one image at a
+    time. « <n>~ » (the grid's): the thumbnail if it is already made, else
+    nothing for now, and ``maker`` makes it."""
 
-    def __init__(self, keys: ThumbKeys, cache: ThumbnailCache, synthetic: bool = False) -> None:
+    def __init__(self, keys: ThumbKeys, cache: ThumbnailCache, synthetic: bool = False,
+                 maker: ThumbMaker | None = None) -> None:
         super().__init__(QQuickImageProvider.ImageType.Image,
                          QQuickImageProvider.Flag.ForceAsynchronousImageLoading)
         self.keys = keys
         self.cache = cache
         self.synthetic = synthetic  # Photos that do not exist: a colour each.
+        self.maker = maker
 
     def requestImage(self, id_, size, requested):
+        later = id_.endswith("~") and self.maker is not None
+        image = self._later(id_[:-1]) if later else self._read(id_.rstrip("~"))
+        if size is not None:
+            size.setWidth(image.width())
+            size.setHeight(image.height())
+        return image
+
+    def _later(self, id_: str) -> QImage:
+        found = self._kept(id_)
+        if found is not None:
+            return found
+        self.maker.ask(f"image://thumb/{id_}", lambda: self._read(id_))
+        return _WAITING
+
+    def _kept(self, id_: str) -> QImage | None:
+        """The thumbnail if made, without making it; None if not."""
+        try:
+            n, _, digest = id_.partition("/")
+            n = int(n)
+            path = self.keys.paths[n]
+        except (ValueError, IndexError):
+            return QImage()
+        if self.synthetic:
+            return None if SYNTHETIC_COST > 0.005 else self._read(id_)  # Pretend: to make, or kept.
+        recipe = self.keys.recipes.get((n, digest)) if digest else None
+        thumb = self.cache.kept(path, recipe, self.keys.stamps.get(n))
+        return QImage(str(thumb)) if thumb else None
+
+    def _read(self, id_: str) -> QImage:
+        """The thumbnail, made if need be."""
         try:
             n, _, digest = id_.partition("/")
             n = int(n)
@@ -80,15 +224,12 @@ class Thumbnails(QQuickImageProvider):
             digest = hashlib.md5(str(path).encode()).digest()
             image.fill(QColor.fromHsv(digest[0] * 360 // 256, 40 + digest[1] % 50,
                                       150 + digest[2] % 70))
-            time.sleep(0.002)  # About what reading a cached thumbnail costs.
-        else:
-            recipe = self.keys.recipes.get((n, digest)) if digest else None
-            thumb = self.cache.get(path, recipe, self.keys.stamps.get(n))
-            image = QImage(str(thumb)) if thumb else QImage()
-        if size is not None:
-            size.setWidth(image.width())
-            size.setHeight(image.height())
-        return image
+            made = f"image://thumb/{id_}" in self.keys.made  # Then kept: read back.
+            time.sleep(0.002 if made else SYNTHETIC_COST)
+            return image
+        recipe = self.keys.recipes.get((n, digest)) if digest else None
+        thumb = self.cache.get(path, recipe, self.keys.stamps.get(n))
+        return QImage(str(thumb)) if thumb else QImage()
 
 
 LARGE_SIDE = 2400  # A photo shown large, at most, when the frame's size is not said.

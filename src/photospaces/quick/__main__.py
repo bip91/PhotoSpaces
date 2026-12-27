@@ -22,7 +22,7 @@ from pathlib import Path
 
 START = time.perf_counter()
 
-from PySide6.QtCore import QLocale, QObject, QRect, QSettings, QTimer, QUrl  # noqa: E402
+from PySide6.QtCore import QLocale, QObject, QRect, QSettings, QTimer, QUrl, Slot  # noqa: E402
 from PySide6.QtGui import QGuiApplication, QIcon  # noqa: E402
 from PySide6.QtQml import QQmlApplicationEngine  # noqa: E402
 
@@ -34,15 +34,41 @@ from photospaces.quick.gcguard import MainThreadGarbageCollector  # noqa: E402
 
 from .display import DEFAULT_FONT_SIZE  # noqa: E402
 from .page import MainPage  # noqa: E402
-from .providers import FaceImages, Icons, Thumbnails, ThumbKeys  # noqa: E402
+from .providers import FaceImages, Icons, ThumbKeys, ThumbMaker, Thumbnails  # noqa: E402
 
 HERE = Path(__file__).parent
 
 
-def load(page: MainPage, keys: ThumbKeys, cache: ThumbnailCache, synthetic: bool):
+class ThumbWatch(QObject):
+    """How long each tile of the grid waits for its photo (--bench): from the
+    moment it asks to the moment the photo is there."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.waits: list[float] = []
+        self.recording = False
+        self._asked: dict[str, float] = {}  # By photo: a tile made again keeps the first time.
+
+    @Slot(str)
+    def asked(self, photo: str) -> None:
+        if self.recording:
+            self._asked.setdefault(photo, time.perf_counter())
+
+    @Slot(str)
+    def shown(self, photo: str) -> None:
+        start = self._asked.pop(photo, None)
+        if self.recording and start is not None:
+            self.waits.append((time.perf_counter() - start) * 1000)
+
+
+def load(page: MainPage, keys: ThumbKeys, cache: ThumbnailCache, synthetic: bool,
+         watch: ThumbWatch | None = None):
     """The QML page, with its images and colours."""
     engine = QQmlApplicationEngine()
-    engine.addImageProvider("thumb", Thumbnails(keys, cache, synthetic))
+    maker = ThumbMaker(keys, engine)  # The grid's thumbnails still to make, not in Qt's one queue.
+    page.grid.seen_by = maker.seen
+    engine.addImageProvider("thumb", Thumbnails(keys, cache, synthetic, maker))
+    engine.thumb_maker = maker
     page.large_images.thumbnails = cache  # A photo whose disk is unplugged, shown large.
     engine.addImageProvider("icon", Icons())
     page.large_images.synthetic = synthetic
@@ -50,6 +76,8 @@ def load(page: MainPage, keys: ThumbKeys, cache: ThumbnailCache, synthetic: bool
     engine.addImageProvider("face", FaceImages(keys, cache))
     context = engine.rootContext()
     context.setContextProperty("page", page)
+    context.setContextProperty("thumbWatch", watch)
+    context.setContextProperty("thumbMaker", maker)
     context.setContextProperty("colours", {
         k.lower(): v for k, v in vars(style).items() if isinstance(v, str) and v.startswith("#")})
     engine.load(QUrl.fromLocalFile(str(HERE / "Main.qml")))
@@ -82,9 +110,9 @@ def synthetic_library(n: int) -> Library:
 class Bench(QObject):
     """Frame times while the grid scrolls from top to bottom."""
 
-    def __init__(self, window, page: MainPage, timings: dict) -> None:
+    def __init__(self, window, page: MainPage, timings: dict, watch: ThumbWatch) -> None:
         super().__init__()
-        self.window, self.page, self.timings = window, page, timings
+        self.window, self.page, self.timings, self.watch = window, page, timings, watch
         self.frames: list[float] = []
         self.first = None
         self.recording = False
@@ -99,12 +127,19 @@ class Bench(QObject):
         if self.recording:
             self.frames.append(now)
 
-    def start(self, speed: int) -> None:
-        self.recording = True
-        self.window.findChild(QObject, "grid").setProperty("benchSpeed", speed)
+    def start(self, speed: int, jump: int = 0) -> None:
+        self.recording = self.watch.recording = True
+        grid = self.window.findChild(QObject, "grid")
+        grid.setProperty("benchJump", jump) if jump else grid.setProperty("benchSpeed", speed)
 
     def stop(self) -> None:
-        self.recording = False
+        self.recording = self.watch.recording = False
+        waits = sorted(self.watch.waits)
+        if waits:
+            self.timings["photos montrées pendant le défilement"] = len(waits)
+            self.timings["attente d'une photo : médiane (ms)"] = waits[len(waits) // 2]
+            self.timings["attente d'une photo : 95e centile (ms)"] = waits[int(len(waits) * 0.95)]
+            self.timings["attente d'une photo : la plus longue (ms)"] = waits[-1]
         gaps = sorted((b - a) * 1000 for a, b in zip(self.frames, self.frames[1:]))
         t = self.timings
         if gaps:
@@ -166,6 +201,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--synthetic", type=int, default=0)
     parser.add_argument("--bench", action="store_true")
     parser.add_argument("--speed", type=int, default=2500, help="px/s while benching")
+    parser.add_argument("--jump", type=int, default=0, metavar="N",
+                        help="while benching, jump N screens every quarter of a second instead")
     parser.add_argument("--shot", type=Path, help="save a picture of the window and quit")
     parser.add_argument("--tab", choices=("photos", "tags"), default="photos", help="the tab shown first")
     parser.add_argument("--xmp", type=Path, metavar="DOSSIER",
@@ -267,14 +304,15 @@ def main(argv: list[str] | None = None) -> int:
     if args.display != "grid":
         QTimer.singleShot(800, lambda: page.show_as(args.display))
     page.setTab(args.tab)
-    engine = load(page, keys, cache, bool(args.synthetic))
+    watch = ThumbWatch() if args.bench else None
+    engine = load(page, keys, cache, bool(args.synthetic), watch)
     if not engine.rootObjects():
         return 1
     window = engine.rootObjects()[0]
     geometry = settings.value("quick/geometry")
     if isinstance(geometry, QRect) and geometry.isValid():
         window.setGeometry(geometry)
-    bench = Bench(window, page, timings)
+    bench = Bench(window, page, timings, watch or ThumbWatch())
     if backup_failed:
         QTimer.singleShot(0, lambda: page.questions.tell(
             "Sauvegarde", "La sauvegarde de la photothèque n'a pas pu être faite.", backup_failed))
@@ -286,13 +324,14 @@ def main(argv: list[str] | None = None) -> int:
         QTimer.singleShot(int(os.environ.get("PHOTOSPACES_SHOT_MS", "2500")), shoot)
     if args.bench:
         print(f"   rendu : {window.rendererInterface().graphicsApi().name}")
-        QTimer.singleShot(3000, lambda: bench.start(args.speed))
+        QTimer.singleShot(3000, lambda: bench.start(args.speed, args.jump))
     try:
         return app.exec()
     finally:
         if not apart:
             settings.setValue("quick/geometry", window.geometry())
         page.stop()
+        engine.thumb_maker.stop()  # Its workers done before the page goes.
         del engine
         if index is not None:
             index.close()

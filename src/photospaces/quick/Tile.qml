@@ -21,12 +21,27 @@ Item {
     Image {
         anchors.fill: parent
         visible: t.image
-        source: t.src
+        // « …~ »: a thumbnail still to make; once made (ThumbMaker), its plain address,
+        // here only (the row made again made every tile of it again).
+        id: picture
+        readonly property string plain: t.src.replace(/~$/, "")
+        property string made: ""
+        source: made === plain && plain !== "" ? plain : t.src
+        Connections {
+            target: thumbMaker
+            enabled: t.src.endsWith("~")
+            function onMade(addresses) { if (addresses.indexOf(picture.plain) >= 0) picture.made = picture.plain }
+        }
         asynchronous: true
         fillMode: Image.PreserveAspectCrop
         mipmap: true
         opacity: status === Image.Ready ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 140 } }
+        // --bench: how long the tile waited for its photo, from the first asking (« …~ »:
+        // nothing while it is made) to the photo itself, once.
+        onSourceChanged: if (thumbWatch) thumbWatch.asked(String(source).replace(/~$/, ""))
+        onStatusChanged: if (status === Image.Ready && implicitWidth > 1 && thumbWatch)
+            thumbWatch.shown(String(source).replace(/~$/, ""))
     }
     Loader {  // A file without a preview: its kind, its name.
         active: !t.image

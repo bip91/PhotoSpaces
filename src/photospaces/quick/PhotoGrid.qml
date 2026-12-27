@@ -134,6 +134,15 @@ ListView {
         }
     }
 
+    // The rows on screen: their thumbnails are made first (quick/providers.ThumbMaker).
+    function tellSeen() {
+        const first = indexAt(20, contentY + 1), last = indexAt(20, contentY + height - 1)
+        page.rows.seen(first < 0 ? 0 : first, last < 0 ? count - 1 : last)
+    }
+    onContentYChanged: tellSeen()
+    onHeightChanged: tellSeen()
+    onCountChanged: tellSeen()
+
     // -- width: the rows are justified again, the top photo stays on top ------
     onWidthChanged: relayout.restart()
     Component.onCompleted: relayout.restart()
@@ -157,4 +166,19 @@ ListView {
             if (grid.atYEnd) { running = false; page.benchDone() }
         }
     }
+    // Or by jumps (--jump N): N screens every quarter of a second, as the scroll bar
+    // dragged or Page Down held; the last photos given 2 s to come.
+    property int benchJump: 0
+    onBenchJumpChanged: if (benchJump > 0) { positionViewAtBeginning(); jumper.running = true }
+    Timer {
+        id: jumper
+        interval: 250; repeat: true
+        onTriggered: {
+            const before = grid.contentY
+            grid.contentY = Math.min(before + grid.height * grid.benchJump,
+                                     grid.originY + grid.contentHeight + grid.bottomMargin - grid.height)
+            if (grid.contentY <= before) { running = false; settle.start() }  // At the end.
+        }
+    }
+    Timer { id: settle; interval: 2000; onTriggered: page.benchDone() }
 }

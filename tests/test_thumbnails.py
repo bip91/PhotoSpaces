@@ -83,3 +83,11 @@ def test_a_face_is_cut_once_and_kept_in_the_cache(tmp_path):
     (tmp_path / "away.jpg").rename(photo)
     assert snapshot_tree(src) == before
     assert cache.face(photo, region, 32, lambda *a: None) is None  # Unreadable: nothing kept.
+
+
+def test_kept_gives_a_thumbnail_only_once_made(tmp_path):
+    photo = make_photo(tmp_path / "photos" / "a.jpg")
+    cache = ThumbnailCache(tmp_path / "cache")
+    assert cache.kept(photo) is None  # Nothing is made by asking.
+    made = cache.get(photo)
+    assert cache.kept(photo) == made

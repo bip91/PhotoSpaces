@@ -110,6 +110,8 @@ class GridModel(QAbstractListModel):
         self.edited = None  # () -> the recipes by identity (given by the page: core/edits.EditStore.recipes).
         self._recipes: dict = {}
         self.picture = None  # member -> image address, for what is not a photo (a face's extract)
+        self.seen_by = None  # addresses -> None: told the thumbnails on screen (quick/providers.ThumbMaker.seen)
+        self._seen_rows = (-1, -1)
         self.checks = True  # The checks reach the photos shown (not in the trash).
         self.grouping = by_day()  # How the view is cut into groups.
         self.own_groups = None  # A source that groups its members itself (faces, by likeness).
@@ -234,6 +236,7 @@ class GridModel(QAbstractListModel):
                     first += len(widths)
         self.beginResetModel()
         self.rows, self._firsts, self._tile_rows = rows, firsts, tile_rows
+        self._seen_rows = (-1, -1)  # Other photos may be on the same rows now.
         self.endResetModel()
 
     @Slot(int, result=bool)
@@ -274,6 +277,21 @@ class GridModel(QAbstractListModel):
             self.dataChanged.emit(self.index(0), self.index(len(self.rows) - 1),
                                   [self.TILES, self.DAY_CHECKED])
 
+    @Slot(int, int)
+    def seen(self, first: int, last: int) -> None:
+        """The rows on screen (QML, while scrolling): their thumbnails are made
+        before any other."""
+        if self.seen_by is None or (first, last) == self._seen_rows:
+            return
+        self._seen_rows = (first, last)
+        found = []
+        for r in range(max(first, 0), min(last + 1, len(self.rows))):
+            for i, _, _ in self.rows[r].tiles:
+                e = self.elements[i]
+                if e.element is e and previews.has_preview(e.element):
+                    found.append(self.thumb_key.address(e.path))
+        self.seen_by(found)
+
     def day_paths(self, row: int) -> list[Path]:
         day = self.days[self.rows[row].day]
         return [e.key for e in self.elements[day.first:day.last]]
@@ -312,7 +330,7 @@ class GridModel(QAbstractListModel):
         e = self.elements[i]
         photo = e.element is e  # A photo, or a face (core/naming): its extract.
         image = previews.has_preview(e.element)
-        src = (self.thumb_key.address(e.path) if photo else self.picture(e)) if image else ""
+        src = (self.thumb_key.address(e.path, later=True) if photo else self.picture(e)) if image else ""
         return {"i": i, "w": w, "h": h, "name": e.name, "image": image, "src": src,
                 "ext": e.extension.lstrip(".").upper() or "?",
                 "checked": e.key in self.selection(), "checkable": self.checks,

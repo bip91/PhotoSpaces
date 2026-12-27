@@ -93,6 +93,20 @@ class ThumbnailCache:
         os.replace(temporary, target)
         return target
 
+    def kept(self, path: Path, recipe=None, stamp: Stamp | None = None) -> Path | None:
+        """The thumbnail if it is already made (as ``get`` would give it),
+        else None: nothing is read but the file's size and time (~0.1 ms)."""
+        path = Path(path)
+        try:
+            target = self.cached_path(path, stamp)
+        except OSError:
+            return None
+        if recipe is not None:
+            recipe = recipe.without("resize")
+            if recipe.digest:
+                target = target.with_name(f"{target.stem}-{recipe.digest}.jpg")
+        return target if target.exists() else None
+
     def get(self, path: Path, recipe=None, stamp: Stamp | None = None) -> Path | None:
         """Path of the thumbnail, made if needed; None if the file can't be
         decoded. With a recipe (core/edits): the photo as edited, made once

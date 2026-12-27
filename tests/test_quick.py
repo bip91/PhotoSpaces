@@ -1799,7 +1799,7 @@ def test_the_grid_and_the_strip_show_a_photo_as_edited(page):
     assert edited.startswith(plain + "/")
     tiles = [t for row in range(page.grid.rowCount()) for t in
              (page.grid.data(page.grid.index(row), page.grid.TILES) or [])]
-    assert edited in [t["src"] for t in tiles]
+    assert edited in [t["src"].rstrip("~") for t in tiles]  # « ~ »: not waited for while made.
     from photospaces.quick.strip import IMAGE
     strip = page.viewer.strip
     assert edited in [strip.data(strip.index(i), IMAGE) for i in range(strip.rowCount())]
