@@ -516,6 +516,43 @@ class EventStore(TagKind):
                 self.engine.link(TAGGED, element, event_id)
         return Change(event_id, op)
 
+    def split(self, first: Iterable[str], second: Iterable[str], before: str, after: str,
+              event_id: str | None = None) -> Change:
+        """An episode cut in two (core/episodes): the event it was (``event_id``,
+        renamed ``before``; else a new one) holds the ``first`` photos, the
+        ``second`` leave it for a new event ``after``; categories guessed from
+        the names. One operation."""
+        before, after = before.strip(), after.strip()
+        if not before or not after:
+            raise ValueError("both parts of a cut are named")
+        first, second = list(dict.fromkeys(first)), set(second)
+
+        def made(name: str) -> str:
+            category = self.vocabulary.guess(name)
+            return self.engine.create("Subject", {"name": name}, parent=self._made(category)) \
+                if category is not None else self._new(name)
+
+        with self.engine.operation(f"Couper « {before} »", self.author) as op:
+            if event_id is None:
+                event_id = made(before)
+                there: set[str] = set()
+            else:
+                obj = self.engine.get(event_id)
+                if obj.attributes.get("name") != before:
+                    self.engine.update(event_id, {"name": before}, expected_rev=obj.rev)
+                for node in self.below(event_id):
+                    for link in self.engine.links(TAGGED, target=node):
+                        if link.source in second:
+                            self.engine.unlink(link.id)
+                there = set(self.tagged(event_id))
+            for element in first:
+                if element not in there:
+                    self.engine.link(TAGGED, element, event_id)
+            new = made(after)
+            for element in second:
+                self.engine.link(TAGGED, element, new)
+        return Change(new, op)
+
     def remove(self, elements: Iterable[str], event_id: str) -> Change:
         """These photos are no longer in the event, nor in any event in it."""
         nodes, wanted = self.below(event_id), set(elements)

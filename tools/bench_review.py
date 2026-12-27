@@ -137,6 +137,19 @@ def main() -> None:
     timed(f"par mois : un mois ({len(a_month.elements)} photos), ses jours, photo et légende", fresh(one_month))
     timed("par mois : la même chose après une étoile donnée", starred(one_month))
 
+    print("\n   Les épisodes (core/episodes)\n")
+
+    def episodes():  # What the grid shows: every cell, its band, its photo.
+        cells = library.episodes.of(shown)
+        library.episodes.bands(cells)
+        pick = library.best.picker()
+        for cell in cells:
+            pick(cell.elements)
+        return cells
+    cells = timed("toutes les cases, leurs bandes, leur photo", fresh(episodes))
+    print(f"      ({len(cells)} cases)")
+    timed("la même chose après une étoile donnée", starred(episodes))
+
     print("\n   fiche et grille\n")
     original = next(e for e in elements if e.name == "IMG_00048.jpg")
     timed("versions d'une photo (fiche)", lambda: library.versions_of(original))
