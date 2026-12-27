@@ -186,6 +186,7 @@ class MainPage(QObject):
                                                                               self.selection))
         g.open_large.connect(self.open_large)
         g.drilled.connect(self._drill.down)
+        g.modeChanged.connect(self._grid_mode_changed)
         g.trash_one.connect(lambda p: self._actions.run(Invocation("trash"), Target((p,), one=True)))
         self._display.rowsChanged.connect(lambda: self.gridReset.emit(True))
 
@@ -496,8 +497,16 @@ class MainPage(QObject):
         if self.sidecars is not None:
             self._sidecar_timer.start()
 
+    def _grid_mode_changed(self) -> None:
+        """The grid shows another way (quick/gridmodes): if it cannot be in the
+        display showing (the episodes, from « En grand »), the grid shows."""
+        if self.display_kind not in self.grid.mode.displays:
+            self.show_as("grid")
+
     def display_refused(self, kind: str) -> str:
         """Why a display cannot show now (greyed, its reason said); "" if it can."""
+        if kind not in self.grid.mode.displays:
+            return self.grid.mode.elsewhere
         if kind == "retouch":
             if self.display_kind == "map":
                 return "La carte n'a pas de photo courante : passez par « Grille » ou « En grand »"

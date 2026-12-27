@@ -8,6 +8,7 @@ from __future__ import annotations
 from PySide6.QtCore import QObject, Slot
 
 from photospaces.core.episodes import EPISODE
+from photospaces.quick.gridmodes import EpisodesMode
 from photospaces.quick.text import plural
 
 
@@ -19,10 +20,11 @@ class EpisodeMenu(QObject):
     def __init__(self, page, parent=None) -> None:
         super().__init__(parent)
         self.page = page
+        self.episodes: EpisodesMode = page.grid.mode_of(EpisodesMode)  # Its cells, their names.
 
     def _neighbour(self, i: int, step: int) -> int | None:
         """The episode before or after cell ``i`` (the everyday and « Sans date » are none)."""
-        cells, k = self.page.grid.cells, i + step
+        cells, k = self.episodes.cells, i + step
         while 0 <= k < len(cells):
             if cells[k].kind == EPISODE:
                 return k
@@ -30,20 +32,19 @@ class EpisodeMenu(QObject):
         return None
 
     def _named(self, k: int) -> str:
-        grid = self.page.grid
-        name = grid.cell_name(k)
-        period = grid.cells[k].condition().text
+        name = self.episodes.name(k)
+        period = self.episodes.cells[k].condition().text
         return f"{name}, {period}" if name else period
 
     @Slot(int, result="QVariantList")
     def menu(self, i: int):
         """« … » on cell ``i``: the gestures, for an episode; to see it, for any."""
-        page, grid = self.page, self.page.grid
+        page = self.page
         menus = page.menus
         menus.start()
-        if not 0 <= i < len(grid.cells):
+        if not 0 <= i < len(self.episodes.cells):
             return []
-        cell = grid.cells[i]
+        cell = self.episodes.cells[i]
         items = []
         if cell.kind == EPISODE:
             before, after = self._neighbour(i, -1), self._neighbour(i, 1)
@@ -62,8 +63,8 @@ class EpisodeMenu(QObject):
     # -- the gestures ---------------------------------------------------------------------
 
     def name(self, i: int) -> None:
-        page, cell = self.page, self.page.grid.cells[i]
-        said = page.grid.cell_name(i) if cell.event else ""
+        page, cell = self.page, self.episodes.cells[i]
+        said = self.episodes.name(i) if cell.event else ""
 
         def named(ok: bool, text: str) -> None:
             if ok and text.strip():
@@ -76,7 +77,7 @@ class EpisodeMenu(QObject):
         page = self.page
         if first is None or second is None:
             return
-        a, b = page.grid.cells[first], page.grid.cells[second]
+        a, b = self.episodes.cells[first], self.episodes.cells[second]
         if a.event or b.event:
             page.controller.join_episodes(a, b)
             return
@@ -85,15 +86,15 @@ class EpisodeMenu(QObject):
             if ok and text.strip():
                 page.controller.join_episodes(a, b, text.strip())
         page.questions.question("name", "Rattacher", "Les deux ne font plus qu'un épisode : son nom ?",
-                                "", "Rattacher", "Ne rien faire", page.grid.cell_name(first), named)
+                                "", "Rattacher", "Ne rien faire", self.episodes.name(first), named)
 
     def cut(self, i: int) -> None:
         """Where (before which run), then the two names."""
-        page, cell = self.page, self.page.grid.cells[i]
+        page, cell = self.page, self.episodes.cells[i]
         runs = cell.runs
         choices = [f"Avant le {_day(r.start)}, {_hours(r.start)} – {_hours(r.end)} "
                    f"({plural(len(r.elements), 'photo')})" for r in runs[1:]]
-        old = page.grid.cell_name(i) if cell.event else ""
+        old = self.episodes.name(i) if cell.event else ""
 
         def where(k: int) -> None:
             at = k + 1

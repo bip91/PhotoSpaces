@@ -50,15 +50,12 @@ class Drill(QObject):
         """The cell ``i`` clicked: all the photos of its episode (« Sans
         date », with no period to ask, is not a door)."""
         page, grid = self.page, self.page.grid
-        if not 0 <= i < len(grid.cells) or self.steps:
+        door = grid.mode.door(i) if 0 <= i < len(grid.elements) and not self.steps else None
+        if door is None:
             return
-        cell, photo = grid.cells[i], grid.elements[i]
-        condition = cell.condition()
-        if condition is None:
-            return
+        condition, self.here = door
+        photo = grid.elements[i]
         self.steps.append(Step("Tous les épisodes", page.query, grid.grouping, grid.summary, condition, photo))
-        name = grid.cell_name(i)
-        self.here = f"{name} · {condition.text}" if name else condition.text
         kept = tuple(c for c in page.query.criteria if c.attribute != condition.attribute)
         self._show(Query(kept).add(condition), by_day(), False, photo)
 
@@ -115,9 +112,7 @@ class Drill(QObject):
             page.set_query(query)
         finally:
             self._moving = False
-        found = grid._find(keep)
-        if found < 0:  # The episodes: the cell holding it.
-            found = next((i for i, c in enumerate(grid.cells) if keep in c.elements), -1)
+        found = grid.mode.holding(keep)
         if found >= 0:
             grid.set_current(found)
         page.display.changed.emit()

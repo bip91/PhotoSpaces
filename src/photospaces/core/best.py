@@ -1,8 +1,7 @@
-"""« Les meilleures » (docs/maquette/Resume.html, decided 2026-12-27): a view
-summed up, one photo per month of each year, or per day of each month, to
-find a period at a glance; a click on a cell goes down a level.
+"""The best photo of some (decided 2026-12-27): the photo of an episode's
+cell (core/episodes, docs/maquette/Resume.html).
 
-The best photo of a period is the one with the most stars; then the one
+The best photo is the one with the most stars; then the one
 with the most tags (people, place, events, objects, albums); then a version
 before its original; then one a camera took (a screenshot, a scan, a
 document has none: ~/Images without stars summed up by them); then one from
@@ -16,54 +15,8 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Callable
-from itertools import chain
 
-from .attributes import Group, Grouping, grouping
 from .elements import Element, Kind
-
-BELOW = {"year": "month", "month": "day"}  # The level of a cell, by the level of its band.
-
-
-class Cell:
-    """A period of a band (a month of a year, a day of a month): ``group``
-    (its value, condition, title, elements), its best photo and what it was
-    (the place or event most present, or ""), both made when asked: a
-    library of 50 000 photos by month has 13 000 days, few of them shown."""
-
-    __slots__ = ("group", "_best", "_caption", "_pick", "_say")
-
-    def __init__(self, group: Group, pick: Callable[[list], Element], say: Callable[[list], str]) -> None:
-        self.group, self._pick, self._say = group, pick, say
-        self._best = self._caption = None
-
-    @property
-    def elements(self) -> list[Element]:
-        return self.group.elements
-
-    @property
-    def best(self) -> Element:
-        if self._best is None:
-            self._best = self._pick(self.group.elements)
-        return self._best
-
-    @property
-    def caption(self) -> str:
-        if self._caption is None:
-            self._caption = self._say(self.group.elements)
-        return self._caption
-
-    def __repr__(self) -> str:
-        return f"Cell({self.group.value!r}, {len(self.group.elements)} elements)"
-
-
-def summed_up(band: Grouping) -> bool:
-    """Whether a band of this grouping can be summed up (by year, by month)."""
-    return band.level.key in BELOW
-
-
-def cell_grouping(band: Grouping) -> Grouping:
-    """The grouping of the cells of a band: months for a year, days for a month."""
-    return grouping(band.attribute.key, BELOW[band.level.key])
 
 
 class Best:
@@ -135,35 +88,3 @@ class Best:
     def of(self, elements: list[Element]) -> Element:
         """The best of these elements (in date order: the earliest when equal)."""
         return self.picker()(elements)
-
-    # -- what a period was ---------------------------------------------------------
-
-    def caption(self, elements: list[Element]) -> str:
-        """The event or the place most present among these photos (an event
-        when as many), or "" when none is known."""
-        library = self.library
-        located, said = library.places.located(), library.events.said()
-        ids = [e.id for e in elements]
-        counts = Counter({("place", p): n for p, n in Counter(filter(None, map(located.get, ids))).items()})
-        counts.update(("event", event) for event in chain.from_iterable(filter(None, map(said.get, ids))))
-        if not counts:
-            return ""
-        (kind, subject), _ = max(counts.items(), key=lambda kv: (kv[1], kv[0][0] == "event", kv[0][1]))
-        if kind == "event":  # Its name: its category too would be long under a cell.
-            return library.events.get(subject).name
-        return library.places.title(subject)  # « Cancale (Bretagne) ».
-
-    # -- the cells ------------------------------------------------------------------
-
-    def cells(self, band: Grouping, elements: list[Element]) -> list[Cell]:
-        """The cells of one band (the elements of a year or a month, in date
-        order): one per month or per day that has photos."""
-        picker = None
-
-        def pick(these: list[Element]) -> Element:
-            nonlocal picker
-            if picker is None:
-                picker = self.picker()  # Once for all the cells of the band.
-            return picker(these)
-
-        return [Cell(group, pick, self.caption) for group in cell_grouping(band).groups(elements)]

@@ -267,7 +267,7 @@ def test_a_photo_trashed_from_the_bar_comes_back_from_the_trash(page, root):
     assert page.trashMode and page.checks.text == "1 élément dans la corbeille"
     # Its bar, by its traits: in the trash, put back and see large; no stars.
     assert [b["key"] for b in page.actions.bar(0, 0, 400)] == ["restore", "large", ""]
-    assert not page.grid._tile(0, 1, 1)["checkable"]
+    assert not page.grid.mode.tile(0, 1, 1)["checkable"]
     page.actions.item("restore").triggerOn(0)
     assert (root / "Noël" / "n0.jpg").exists()
 
@@ -666,7 +666,7 @@ def test_the_episodes_a_cell_each_then_all_its_photos_and_back(page):
     assert page.display.summary and page.display.grouping == "Épisodes"
     assert [d.title for d in page.grid.days] == ["2019"]
     assert len(page.grid.members) == 8 and len(page.grid.elements) == 2
-    assert [c.kind for c in page.grid.cells] == ["episode", "daily"]  # Christmas: two photos, the everyday.
+    assert [c.kind for c in page.grid.mode.cells] == ["episode", "daily"]  # Christmas: two photos, the everyday.
     assert page.grid.elements[0] is vacances[3]  # The starred one.
     row = page.grid.rowOf(0)
     tiles = page.grid.data(page.grid.index(row), GridModel.TILES)
@@ -699,10 +699,18 @@ def test_the_episodes_a_cell_each_then_all_its_photos_and_back(page):
     tiles = page.grid.data(page.grid.index(page.grid.rowOf(0)), GridModel.TILES)
     assert tiles[0]["label"] == "Vacances à Cancale"
     page.controller.undo_stack.undo()
-    assert page.grid.cell_name(0) == ""
+    assert page.grid.mode.name(0) == ""
 
     page.display.toggleSummary()
     assert not page.display.summary and len(page.grid.elements) == 8
+
+
+def test_the_episodes_show_in_the_grid_even_from_large(page):
+    """The mosaic clicked while « En grand » shows: back to the grid, the episodes in it."""
+    page.show_as("large")
+    assert page.display_kind == "large"
+    page.display.toggleSummary()
+    assert page.display_kind == "grid" and page.display.summary
 
 
 def test_the_grouping_chosen_comes_back(app, root, tmp_path):
