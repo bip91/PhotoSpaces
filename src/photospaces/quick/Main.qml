@@ -112,7 +112,7 @@ ApplicationWindow {
                             implicitHeight: 48
                             primary: true
                             text: "Ouvrir un dossier…"
-                            onClicked: page.askFolder()
+                            onClicked: page.folders.ask()
                         }
                     }
                 }
@@ -224,13 +224,13 @@ ApplicationWindow {
         }
     }
     Connections {
-        target: page
-        function onFolderDialog(start) { folders.currentFolder = start; folders.open() }
+        target: page.folders
+        function onDialog(start) { folders.currentFolder = start; folders.open() }
     }
     FolderDialog {
         id: folders
         title: "Ouvrir un dossier de photos"
-        onAccepted: page.openFolderUrl(selectedFolder.toString())
+        onAccepted: page.folders.openUrl(selectedFolder.toString())
     }
 
     Shortcut { sequences: [StandardKey.Undo]; context: Qt.ApplicationShortcut; onActivated: page.undo() }

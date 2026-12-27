@@ -1,0 +1,75 @@
+"""The folders opened (« Dossiers » of the column), for the page: asked by
+the dialog, opened, kept in the settings from one launch to the next, read
+again and what was found said."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from PySide6.QtCore import QObject, QUrl, Signal, Slot
+
+from photospaces.core import View
+from photospaces.core.views import FolderSource
+from photospaces.quick.text import plural
+
+
+class Folders(QObject):
+    dialog = Signal(str)  # The folder to start from (QML opens its dialog).
+
+    def __init__(self, page) -> None:
+        super().__init__(page)
+        self.page = page  # Its library, its controller, its views, its questions.
+        page.controller.reread.connect(self._reread)
+
+    @Slot()
+    def ask(self) -> None:
+        roots = self.page.library.roots
+        start = roots[-1].parent if roots else Path.home()
+        self.dialog.emit(QUrl.fromLocalFile(str(start)).toString())
+
+    @Slot(str)
+    def openUrl(self, url: str) -> None:
+        path = QUrl(url).toLocalFile() if "://" in url else url
+        if path:
+            self.open(Path(path))
+
+    def open(self, folder: Path, show: bool = True) -> None:
+        if not folder.is_dir():
+            return
+        page = self.page
+        root = page.controller.open_folder(folder)
+        self.save()
+        if root is not None and show:
+            page.set_view(View(FolderSource(root)))
+        else:
+            page.refresh()
+            page.column.rebuild()
+
+    def restore(self) -> None:
+        page = self.page
+        folders = page.settings.value("folders", []) or []
+        if isinstance(folders, str):
+            folders = [folders]
+        for folder in folders:
+            if Path(folder).is_dir():
+                page.controller.open_folder(Path(folder))
+        page.set_view(page.view)
+
+    def save(self) -> None:
+        self.page.settings.setValue("folders", [str(r) for r in self.page.library.roots])
+
+    def _reread(self, root: Path, moved: int, differing: list) -> None:
+        """A folder read again (« Relire le dossier »): what was found, said."""
+        said = []
+        if moved:
+            said.append(f"{plural(moved, 'photo')} déplacée{'s' if moved > 1 else ''} ou "
+                        f"renommée{'s' if moved > 1 else ''} : retrouvée{'s' if moved > 1 else ''}, "
+                        "avec leur travail (notes, albums, retouches).")
+        if differing:
+            n = len(differing)
+            said.append(f"{plural(n, 'photo')} ne {'sont' if n > 1 else 'est'} plus "
+                        f"{'celles' if n > 1 else 'celle'} qu'on connaissait : même nom, mais une autre "
+                        "date de prise de vue. Ce que vous y aviez fait les suit encore : regardez-les.")
+        names = ", ".join(p.name for p in differing[:8]) + (" …" if len(differing) > 8 else "")
+        self.page.questions.tell("Dossier relu", f"« {root.name} » a été relu. "
+                                 + (" ".join(said) if said else "Rien n'a changé."), names)

@@ -311,7 +311,7 @@ class Column(QObject):
         if root is None:
             return []
         disk = library.engine.get(library.volume_of(root)).attributes.get("name", "") or root.name
-        writer = page.sidecars
+        writer = page.beside.writer
         allowed = writer is not None and writer.allowed(root / "x")
         items = [menus.item("Relire le dossier", lambda: page.controller.reindex(root),
                             root not in library.unplugged),
@@ -322,7 +322,7 @@ class Column(QObject):
         items += [menus.item(text, (lambda key=key: page.controller.set_writing(root, key)) if allowed else None,
                              icon="check" if key == now else "", indent=key != now)
                   for key, text in POLICIES.items()]
-        waiting = len(writer.waiting()) if writer is not None else 0
+        waiting = page.beside.waiting()
         if waiting:
             items.append(menus.item(f"Écrire maintenant ({waiting})",
                                     lambda: page.actions.run(Invocation("write_sidecars"))))
@@ -334,7 +334,7 @@ class Column(QObject):
 
         def close() -> None:
             page.controller.close_folder(root)
-            page.save_folders()
+            page.folders.save()
             page.set_view(View(AllSource()))
         page.questions.confirm("Retirer le dossier", f"Retirer « {root.name} » de la liste ?",
                                "Le dossier et ses photos restent sur le disque, intacts. "
@@ -345,7 +345,7 @@ class Column(QObject):
     def sectionAdd(self, verb: str) -> None:
         """A section's « + »: « Ajouter un dossier… »."""
         if verb == "open_folder":
-            self.page.askFolder()
+            self.page.folders.ask()
 
     def _chosen_collection(self):
         entry = self.chosen()

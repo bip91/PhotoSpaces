@@ -73,7 +73,7 @@ class PageHost:
 
     def write_sidecars_now(self) -> None:
         """« Écrire les retouches à côté des photos »: what waits, whatever the disk's pace."""
-        written = self.page.write_sidecars(("now", "batch", "manual"))
+        written = self.page.beside.write(("now", "batch", "manual"))
         self.page.questions.tell("Retouches écrites", f"{plural(written, 'fichier XMP', 'fichiers XMP')} écrit"
                                  f"{'s' if written > 1 else ''} à côté des photos.")
 
@@ -337,7 +337,7 @@ class PageHost:
         self.page.open_large(key.path)
 
     def choose_folder(self) -> None:
-        self.page.askFolder()
+        self.page.folders.ask()
 
     def change_font_size(self, step: int) -> None:
         self.page.display.changeFontSize(step)

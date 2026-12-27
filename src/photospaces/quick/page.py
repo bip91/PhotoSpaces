@@ -15,11 +15,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Property, QObject, QSettings, QTimer, QUrl, Signal, Slot
+from PySide6.QtCore import Property, QObject, QSettings, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices
 
 from photospaces.core import (
-    AllSource, CheckedSource, CollectionCriterion, CollectionSource, FolderSource, Library,
+    AllSource, CheckedSource, CollectionCriterion, CollectionSource, Library,
     Query, View,
 )
 from photospaces.core.actions import Invocation, Target
@@ -28,7 +28,6 @@ from photospaces.core.perspectives import Perspective, key_of
 from photospaces.quick.online import Online
 from photospaces.core.selection import Selection
 from photospaces.quick.controller import Controller
-from photospaces.quick.text import plural
 
 from .actions import Actions
 from .checks import Checks
@@ -37,6 +36,8 @@ from .display import Display
 from .drill import Drill
 from .originals import OriginalsShown
 from .episodes import EpisodeMenu
+from .beside import Beside
+from .folders import Folders
 from .grid import GridModel
 from .pagedisplays import PageDisplays
 from .gridmodes import EpisodesMode
@@ -58,14 +59,12 @@ from .suggestions import Suggestions
 
 
 
-BATCH_MS = 10 * 60 * 1000  # « De temps en temps »: the recipes written every ten minutes.
 
 class MainPage(QObject):
     viewChanged = Signal()  # The photos shown.
     searchChanged = Signal()  # The view or the query.
     stateChanged = Signal()  # Checks, marks, what the bar offers.
     undoChanged = Signal()
-    folderDialog = Signal(str)  # Folder to start from.
     gridReset = Signal(bool)  # The rows changed; True: keep the place in the list.
     tabChanged = Signal()  # « Photos » or « Étiquettes ».
     benchFinished = Signal()
@@ -82,7 +81,6 @@ class MainPage(QObject):
         self.library = library
         self.settings = settings if settings is not None else QSettings()
         self.controller = Controller(library, self, recognition)
-        self.controller.reread.connect(self._reread)
         faces = recognition.get("faces") if recognition is not None else None
         if faces is not None:
             library.faces = FaceIndex(faces.cache, faces.provenance)  # The faces found, as members of views (core/naming).
@@ -108,21 +106,9 @@ class MainPage(QObject):
         self.grid.edited = library.edits.recipes  # A tile as its photo is edited.
         episodes = EpisodesMode(self.grid, library)  # A cell per episode (core/episodes).
         self.grid.offer(episodes)
-        # The recipes beside the photos (core/sidecar.SidecarWriter): written a
-        # moment after the last gesture, and when the application closes.
-        self.sidecars = sidecars
-        self._sidecar_timer = QTimer(self)
-        self._sidecar_timer.setSingleShot(True)
-        self._sidecar_timer.setInterval(2000)
-        self._sidecar_timer.timeout.connect(self.write_sidecars)
-        # « De temps en temps »: the disks whose policy says so, every few minutes (and at closing).
-        self._batch_timer = QTimer(self)
-        self._batch_timer.setInterval(BATCH_MS)
-        self._batch_timer.timeout.connect(lambda: self.write_sidecars(("now", "batch")))
-        self._batch_timer.start()
+        self.beside = Beside(self, sidecars)  # The recipes beside the photos (quick/beside.py).
+        self._folders = Folders(self)  # The folders opened (quick/folders.py).
         self.controller.writing_changed.connect(self._writing_changed)
-        self.controller.sidecars_differ.connect(self._sidecars_differ)
-        self._differ_said: set[Path] = set()
         self.total = 0  # Elements of the view, before the query.
         # Services the zones use.
         self._questions = Questions(self)
@@ -209,6 +195,7 @@ class MainPage(QObject):
     sheet = Property(QObject, lambda self: self._sheet, constant=True)
     retouch = Property(QObject, lambda self: self._retouch, constant=True)
     outputs = Property(QObject, lambda self: self._outputs, constant=True)
+    folders = Property(QObject, lambda self: self._folders, constant=True)
 
     # -- the tabs -------------------------------------------------------------------------
 
@@ -412,42 +399,6 @@ class MainPage(QObject):
     def showChecked(self) -> None:
         self.set_view(View(CheckedSource()))
 
-    # -- folders ------------------------------------------------------------------------
-
-    @Slot()
-    def askFolder(self) -> None:
-        start = self.library.roots[-1].parent if self.library.roots else Path.home()
-        self.folderDialog.emit(QUrl.fromLocalFile(str(start)).toString())
-
-    @Slot(str)
-    def openFolderUrl(self, url: str) -> None:
-        path = QUrl(url).toLocalFile() if "://" in url else url
-        if path:
-            self.open_folder(Path(path))
-
-    def open_folder(self, folder: Path, show: bool = True) -> None:
-        if not folder.is_dir():
-            return
-        root = self.controller.open_folder(folder)
-        self.save_folders()
-        if root is not None and show:
-            self.set_view(View(FolderSource(root)))
-        else:
-            self.refresh()
-            self._column.rebuild()
-
-    def restore_folders(self) -> None:
-        folders = self.settings.value("folders", []) or []
-        if isinstance(folders, str):
-            folders = [folders]
-        for folder in folders:
-            if Path(folder).is_dir():
-                self.controller.open_folder(Path(folder))
-        self.set_view(self.view)
-
-    def save_folders(self) -> None:
-        self.settings.setValue("folders", [str(r) for r in self.library.roots])
-
     # -- seeing large: in this window (quick/viewer.py) ---------------------------------
 
     def open_large(self, path: Path) -> None:
@@ -475,8 +426,7 @@ class MainPage(QObject):
         self._viewer.marks_changed()
         self._viewer._strip.images_changed()
         self.grid.edits_changed()
-        if self.sidecars is not None:
-            self._sidecar_timer.start()
+        self.beside.soon()
 
     def _grid_mode_changed(self) -> None:
         """The grid shows another way (quick/gridmodes): if it cannot be in the
@@ -623,74 +573,13 @@ class MainPage(QObject):
     def benchDone(self) -> None:
         self.benchFinished.emit()
 
-    def _reread(self, root: Path, moved: int, differing: list) -> None:
-        """A folder read again (« Relire le dossier »): what was found, said."""
-        said = []
-        if moved:
-            said.append(f"{plural(moved, 'photo')} déplacée{'s' if moved > 1 else ''} ou "
-                        f"renommée{'s' if moved > 1 else ''} : retrouvée{'s' if moved > 1 else ''}, "
-                        "avec leur travail (notes, albums, retouches).")
-        if differing:
-            n = len(differing)
-            said.append(f"{plural(n, 'photo')} ne {'sont' if n > 1 else 'est'} plus "
-                        f"{'celles' if n > 1 else 'celle'} qu'on connaissait : même nom, mais une autre "
-                        "date de prise de vue. Ce que vous y aviez fait les suit encore : regardez-les.")
-        names = ", ".join(p.name for p in differing[:8]) + (" …" if len(differing) > 8 else "")
-        self.questions.tell("Dossier relu", f"« {root.name} » a été relu. "
-                            + (" ".join(said) if said else "Rien n'a changé."), names)
-
-    def _sidecars_differ(self, photos: list) -> None:
-        """Recipes beside photos that are not the universe's: said once each, unless
-        ours waits to be written (it will make them alike)."""
-        waiting = self.sidecars.pending() if self.sidecars is not None else set()
-        new = [p for p in photos if p not in self._differ_said
-               and (self.library.get(p) is None or self.library.get(p).id not in waiting)]
-        if not new:
-            return
-        self._differ_said.update(new)
-        n = len(new)
-        self.questions.tell(
-            "Retouches différentes",
-            (f"La retouche de {n} photos n'est pas la même dans leur fichier XMP" if n > 1 else
-             "La retouche d'une photo n'est pas la même dans son fichier XMP")
-            + " : un autre logiciel ou un autre ordinateur l'a changée. La photothèque garde la sienne.",
-            ", ".join(p.name for p in new[:10]) + (f" … et {n - 10} autres" if n > 10 else ""))
-
     def _writing_changed(self) -> None:
-        """A disk's policy changed (or was undone): a disk that writes now takes
-        all its recipes; « Aussitôt »: written at once."""
-        if self.sidecars is not None:
-            for root in self.library.roots:
-                if self.library.writing_of_root(root) != "off":
-                    self.sidecars.take_volume(self.library.volume_of(root))
-            self.write_sidecars()
+        """A disk's policy changed (or was undone): its line says it (quick/beside writes)."""
         self.column.rebuild()
         self.stateChanged.emit()
 
-    def write_sidecars(self, when: tuple[str, ...] = ("now",)) -> int:
-        """The recipes changed since the last write, in their sidecars, on the
-        disks whose policy is in ``when``; what could not be written is said
-        once (the recipe stays in the universe). Returns how many were written."""
-        if self.sidecars is None:
-            return 0
-        self._sidecar_timer.stop()
-        known = set(self.sidecars.failed)
-        written = self.sidecars.flush(when)
-        new = sorted(set(self.sidecars.failed) - known)
-        if new:
-            n = len(new)
-            self.questions.tell(
-                "Retouche gardée",
-                (f"La retouche de {n} photos est gardée dans la photothèque, mais n'a pas pu être écrite "
-                 "à côté des photos." if n > 1 else
-                 "La retouche est gardée dans la photothèque, mais n'a pas pu être écrite à côté de la photo."),
-                "\n".join(f"{p.name} : {self.sidecars.failed[p]}" for p in new[:10])
-                + (f"\n… et {n - 10} autres" if n > 10 else ""))
-        return written
-
     def stop(self) -> None:
-        self._batch_timer.stop()
-        self.write_sidecars(("now", "batch"))  # Closing: « De temps en temps » too.
+        self.beside.stop()
         self._slideshow.timer.stop()
         self._outputs.stop()
         self._outputs.wait()

@@ -1894,13 +1894,13 @@ def test_the_page_writes_the_recipes_beside_the_photos_when_asked(page):
     """With a SidecarWriter (« --xmp »): a moment after the last gesture, and
     when the application closes; an undo written as well."""
     from photospaces.core import sidecar
-    page.sidecars = sidecar.SidecarWriter(page.library)
+    page.beside.writer = sidecar.SidecarWriter(page.library)
     page.library.set_writing(page.library.roots[0], "now")
     path = page.grid.elements[0].path
     page.open_large(path)
     page.retouch.turn(1)
-    assert page._sidecar_timer.isActive()
-    page.write_sidecars()
+    assert page.beside.timer.isActive()
+    page.beside.write()
     assert sidecar.read(path)["recipe"][0]["op"] == "orient"
     page.undo()
     page.stop()  # Closing: written.
@@ -1909,17 +1909,17 @@ def test_the_page_writes_the_recipes_beside_the_photos_when_asked(page):
 
 def test_a_sidecar_not_written_is_said_once(page):
     from photospaces.core import sidecar
-    page.sidecars = sidecar.SidecarWriter(page.library)
+    page.beside.writer = sidecar.SidecarWriter(page.library)
     page.library.set_writing(page.library.roots[0], "now")
     path = page.grid.elements[0].path
     sidecar.sidecar_path(path).write_bytes(b"not xml")
     page.open_large(path)
     page.retouch.turn(1)
-    page.write_sidecars()
+    page.beside.write()
     assert page.asked[-1][1:3] == ("message", "Retouche gardée") and path.name in page.asked[-1][4]
     asked = len(page.asked)
     page.retouch.turn(1)
-    page.write_sidecars()
+    page.beside.write()
     assert len(page.asked) == asked  # Said once.
     assert sidecar.sidecar_path(path).read_bytes() == b"not xml"
 
@@ -1943,7 +1943,7 @@ def test_a_version_is_saved_in_sorties_unless_beside_is_allowed(page, tmp_path):
         QCoreApplication.instance().processEvents()
     (made,) = page.versions.last
     assert made.parent == page.outputs.folder and made.name.endswith("_ps.jpg")
-    page.sidecars = sidecar.SidecarWriter(page.library, within(path.parent))
+    page.beside.writer = sidecar.SidecarWriter(page.library, within(path.parent))
     page.library.set_writing(page.library.roots[0], "now")
     page.show_as("grid")
     page.actions.item("save_version").triggerOn(0)  # By the action, on this photo.
@@ -2115,11 +2115,11 @@ def test_the_disk_of_a_folder_says_when_retouches_are_written_beside_its_photos(
     assert [i["text"] for i in menu if not i["heading"] and i["enabled"]] == [
         "Relire le dossier", "Retirer de la liste…"]
 
-    page.sidecars = sidecar.SidecarWriter(page.library, within(folder), scope="trial")
+    page.beside.writer = sidecar.SidecarWriter(page.library, within(folder), scope="trial")
     path = page.grid.elements[0].path
     page.open_large(path)
     page.retouch.turn(1)
-    page.write_sidecars()
+    page.beside.write()
     assert not sidecar.sidecar_path(path).exists()  # « Jamais »: nothing.
     page.show_as("grid")
     menu = page.column.lineMenu(f"folder:{folder}")
@@ -2142,7 +2142,7 @@ def test_the_folders_title_adds_a_folder(page):
     (title,) = [l for l in page.column.lines if l["kind"] == "section" and l["label"] == "Dossiers"]
     assert title["add"] == "open_folder" and title["tooltip"].startswith("Ajouter un dossier")
     asked = []
-    page.folderDialog.connect(asked.append)
+    page.folders.dialog.connect(asked.append)
     page.column.sectionAdd("open_folder")
     assert asked
 

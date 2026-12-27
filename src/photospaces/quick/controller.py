@@ -199,120 +199,109 @@ class Controller(QObject):
     def clear_selection(self, selection: Selection | None = None) -> None:
         self.change_selection("Tout décocher", lambda s: s.clear(), selection=selection)
 
+    # -- the one way a change of the universe goes on the undo stack ---------
+
+    def _applied(self, operation, text: str, signal, before=None) -> bool:
+        """An operation of the engine done: one undo step (Annuler, Refaire
+        replay the journal), ``signal`` said now and at each replay; ``before``:
+        the checks to give back. False if nothing changed."""
+        if operation is None:
+            return False
+        self.undo_stack.push(EngineCommand(self, operation, text, signal, before))
+        signal.emit()
+        return True
+
+    def _change(self, signal, change: Change, text: str) -> None:
+        """What a store returns (core: ``Change(id, operation)``)."""
+        self._applied(change.operation, text, signal)
+
     # -- actions ------------------------------------------------------------
 
     def trash(self, paths: Iterable[Path]) -> TrashResult:
         before = self.library.selection.snapshot()
         result = self.library.trash(list(paths))
-        if result.operation is not None:
-            self.undo_stack.push(EngineCommand(self, result.operation,
-                                               f"Corbeille ({plural(len(result.entries), 'élément')})",
-                                               self.content_changed, before))
-            self.content_changed.emit()
+        if self._applied(result.operation, f"Corbeille ({plural(len(result.entries), 'élément')})",
+                         self.content_changed, before):
             self.selection_changed.emit()
         return result
 
     def restore(self, entries: list[TrashEntry]) -> list[Path]:
         result = self.library.restore_entries(entries)
-        if result.operation is not None:
-            self.undo_stack.push(EngineCommand(self, result.operation,
-                                               f"Restauration ({plural(len(result.paths), 'élément')})",
-                                               self.content_changed))
-            self.content_changed.emit()
+        self._applied(result.operation, f"Restauration ({plural(len(result.paths), 'élément')})",
+                      self.content_changed)
         return result.paths
 
     def set_stars(self, paths: Iterable[Path], stars: int) -> None:
         operation = self.library.set_stars(list(paths), stars)
-        if operation is None:
-            return  # Nothing changed: nothing to undo.
         text = f"Note : {stars} étoile{'s' if stars > 1 else ''}" if stars else "Retrait de la note"
-        self.undo_stack.push(EngineCommand(self, operation, text, self.marks_changed))
-        self.marks_changed.emit()
+        self._applied(operation, text, self.marks_changed)
 
     # -- collections ----------------------------------------------------------
 
     # -- the person's page templates (core/layouts) ------------------------------
 
-    def _layout_change(self, change: Change, text: str) -> None:
-        if change.operation is None:
-            return
-        self.undo_stack.push(EngineCommand(self, change.operation, text, self.layouts_changed))
-        self.layouts_changed.emit()
-
     def create_layout(self, name: str, layout) -> str:
         change = self.library.layouts.create(name, layout)
-        self._layout_change(change, f"Nouveau gabarit « {name.strip()} »")
+        self._change(self.layouts_changed, change, f"Nouveau gabarit « {name.strip()} »")
         return change.id
 
     def rename_layout(self, template_id: str, name: str) -> None:
-        self._layout_change(self.library.layouts.rename(template_id, name), f"Renommer « {name.strip()} »")
+        self._change(self.layouts_changed, self.library.layouts.rename(template_id, name), f"Renommer « {name.strip()} »")
 
     def delete_layout(self, template_id: str) -> None:
         name = self.library.layouts.get(template_id).name
-        self._layout_change(self.library.layouts.delete(template_id), f"Supprimer le gabarit « {name} »")
-
-    def _people_change(self, change: Change, text: str) -> None:
-        if change.operation is None:
-            return
-        self.undo_stack.push(EngineCommand(self, change.operation, text, self.people_changed))
-        self.people_changed.emit()
+        self._change(self.layouts_changed, self.library.layouts.delete(template_id), f"Supprimer le gabarit « {name} »")
 
     def name_faces(self, name: str, tags) -> str:
         """These faces are ``name`` (core/people.Tag); the person's identity."""
         change = self.library.people.name(name, tags)
-        self._people_change(change, f"Nommer « {name.strip()} »")
+        self._change(self.people_changed, change, f"Nommer « {name.strip()} »")
         return change.id
 
     def leave_unidentified(self, tags) -> None:
         """« Non identifié »: faces not asked about again (core/people)."""
         change = self.library.people.leave_unidentified(tags)
-        self._people_change(change, f"Non identifiés ({plural(len(tags), 'visage')})")
+        self._change(self.people_changed, change, f"Non identifiés ({plural(len(tags), 'visage')})")
 
     def not_person(self, person_id: str, tags) -> None:
         """« Pas Lucie »: these faces are not her, never proposed again (core/people)."""
         person = self.library.people.get(person_id)
         change = self.library.people.not_person(person_id, tags)
-        self._people_change(change, f"Pas « {person.name if person else ''} »")
+        self._change(self.people_changed, change, f"Pas « {person.name if person else ''} »")
 
     def confirm_thing(self, key: str, name: str, paths: Iterable[Path], by: str | None = None) -> None:
         """« C'est : Bateau »: these photos show it (core/things); ``by``: what proposed it."""
         change = self.library.things.confirm(key, name, self.library.ids_of(paths), by)
-        self._things_change(change, f"C'est : {name}")
+        self._change(self.things_changed, change, f"C'est : {name}")
 
     def refuse_thing(self, key: str, name: str, paths: Iterable[Path]) -> None:
         """« Pas : Bateau »: never proposed on these photos again."""
         change = self.library.things.refuse(key, name, self.library.ids_of(paths))
-        self._things_change(change, f"Pas : {name}")
-
-    def _records_change(self, change: Change, text: str) -> None:
-        if change.operation is None:
-            return
-        self.undo_stack.push(EngineCommand(self, change.operation, text, self.records_changed))
-        self.records_changed.emit()
+        self._change(self.things_changed, change, f"Pas : {name}")
 
     def locate(self, paths, place_id: str | None, name: str = "", parent: str | None = None) -> None:
         """These photos were taken at a place known, or at a new one ``name`` (in ``parent``)."""
         change = self.library.places.locate(self.library.ids_of(paths), place_id, name, parent)
         place = self.library.places.get(change.id)
-        self._records_change(change, f"Localiser : {place.name if place else name}")
+        self._change(self.records_changed, change, f"Localiser : {place.name if place else name}")
 
     def locate_found(self, paths, found, by: str | None = None, place_id: str | None = None) -> None:
         """A place found online (core/online.Candidate), put in the base, these photos there;
         ``place_id``: that place is the one found (ranked)."""
         change = self.library.places.locate_found(self.library.ids_of(paths), found, by, place_id)
-        self._records_change(change, f"Localiser : {found.name}")
+        self._change(self.records_changed, change, f"Localiser : {found.name}")
 
     def rename_tag(self, kind: str, subject_id: str, name: str) -> None:
         """A place's, an event's name (the line's « … » menu)."""
-        self._records_change(self.library.tags.get(kind).rename(subject_id, name), f"Renommer « {name.strip()} »")
+        self._change(self.records_changed, self.library.tags.get(kind).rename(subject_id, name), f"Renommer « {name.strip()} »")
 
     def add_to_event(self, paths, event_id: str) -> None:
         change = self.library.events.add(self.library.ids_of(paths), event_id)
-        self._records_change(change, f"Événement : {self.library.events.get(event_id).name}")
+        self._change(self.records_changed, change, f"Événement : {self.library.events.get(event_id).name}")
 
     def new_event(self, paths, name: str, category: str | None = None, parent: str | None = None) -> None:
         change = self.library.events.create(self.library.ids_of(paths), name, category, parent)
-        self._records_change(change, f"Nouvel événement : {name.strip()}")
+        self._change(self.records_changed, change, f"Nouvel événement : {name.strip()}")
 
     def _proposed_events(self, paths) -> list:
         events = self.library.events
@@ -321,46 +310,46 @@ class Controller(QObject):
 
     def confirm_events(self, paths) -> None:
         """« C'est bien cela »: each photo in the event proposed to it."""
-        self._records_change(self.library.events.confirm(self._proposed_events(paths)), "C'est bien cela")
+        self._change(self.records_changed, self.library.events.confirm(self._proposed_events(paths)), "C'est bien cela")
 
     def refuse_events(self, paths) -> None:
         """« Pas cet événement »: never proposed again."""
-        self._records_change(self.library.events.refuse(self._proposed_events(paths)), "Pas cet événement")
+        self._change(self.records_changed, self.library.events.refuse(self._proposed_events(paths)), "Pas cet événement")
 
     # -- the episodes (core/episodes): each gesture makes or extends an event -------------------
 
     def name_episode(self, episode, name: str) -> None:
-        self._records_change(self.library.episodes.name(episode, name), f"Nommer l'épisode « {name} »")
+        self._change(self.records_changed, self.library.episodes.name(episode, name), f"Nommer l'épisode « {name} »")
 
     def join_episodes(self, first, second, name: str | None = None) -> None:
-        self._records_change(self.library.episodes.join(first, second, name), "Rattacher deux épisodes")
+        self._change(self.records_changed, self.library.episodes.join(first, second, name), "Rattacher deux épisodes")
 
     def cut_episode(self, episode, at: int, before: str, after: str) -> None:
-        self._records_change(self.library.episodes.cut(episode, at, before, after),
+        self._change(self.records_changed, self.library.episodes.cut(episode, at, before, after),
                              f"Couper : « {before} », « {after} »")
 
     def set_event_dates(self, event_id: str, start, end) -> None:
-        self._records_change(self.library.events.set_dates(event_id, start, end),
+        self._change(self.records_changed, self.library.events.set_dates(event_id, start, end),
                              f"Dates : {self.library.events.get(event_id).name}")
 
     def involve(self, event_id: str, person_id: str, role: str) -> None:
-        self._records_change(self.library.events.involve(event_id, person_id, role),
+        self._change(self.records_changed, self.library.events.involve(event_id, person_id, role),
                              f"{self.library.events.get(event_id).name} : {self.library.people.get(person_id).name}")
 
     def set_born(self, person_id: str, day) -> None:
         """Her birth event's date (core/events): the people's column and the birthdays proposed change."""
         name = self.library.people.get(person_id).name
-        self._records_change(self.library.events.set_born(person_id, day, name), f"Naissance de {name}")
+        self._change(self.records_changed, self.library.events.set_born(person_id, day, name), f"Naissance de {name}")
 
     def remove_from_event(self, paths, event_id: str) -> None:
         change = self.library.events.remove(self.library.ids_of(paths), event_id)
-        self._records_change(change, f"Retirer de « {self.library.events.get(event_id).name} »")
+        self._change(self.records_changed, change, f"Retirer de « {self.library.events.get(event_id).name} »")
 
     def unlocate(self, paths) -> None:
         """« Pas ici »: a place said is withdrawn, a place proposed refused."""
         places = self.library.places
         change = places.not_here(self.library.ids_of(paths), proposed=places.proposals(self.library))
-        self._records_change(change, "Pas ici")
+        self._change(self.records_changed, change, "Pas ici")
 
     def locate_proposed(self, paths) -> None:
         """« C'est bien ici »: each photo at the place proposed to it, the outing kept as provenance."""
@@ -369,67 +358,55 @@ class Controller(QObject):
         for element_id in self.library.ids_of(paths):
             if element_id in proposed:
                 by_place.setdefault(proposed[element_id].subject, []).append(element_id)
-        self._records_change(places.locate_each(by_place), "C'est bien ici")
+        self._change(self.records_changed, places.locate_each(by_place), "C'est bien ici")
 
     def set_camera_owner(self, models, person_id: str | None, new_name: str = "") -> None:
         """Whose these cameras are (None, no new name: not identified)."""
         change = self.library.cameras.set_owner(models, person_id, self.library.people, new_name)
-        self._records_change(change, "Propriétaire de l'appareil")
+        self._change(self.records_changed, change, "Propriétaire de l'appareil")
         if new_name.strip() and change.operation is not None:
             self.people_changed.emit()
 
     def set_camera_clock(self, models, seconds: int) -> None:
-        self._records_change(self.library.cameras.set_offset(models, seconds), "Corriger l'horloge")
+        self._change(self.records_changed, self.library.cameras.set_offset(models, seconds), "Corriger l'horloge")
 
     def rename_camera(self, model: str, name: str) -> None:
-        self._records_change(self.library.cameras.rename(model, name), f"Renommer « {model} »")
-
-    def _things_change(self, change: Change, text: str) -> None:
-        if change.operation is None:
-            return
-        self.undo_stack.push(EngineCommand(self, change.operation, text, self.things_changed))
-        self.things_changed.emit()
+        self._change(self.records_changed, self.library.cameras.rename(model, name), f"Renommer « {model} »")
 
     def untag_person(self, person_id: str, paths: Iterable[Path]) -> None:
         person = self.library.people.get(person_id)
         change = self.library.people.untag(person_id, self.library.ids_of(paths))
-        self._people_change(change, f"Retirer « {person.name if person else ''} »")
+        self._change(self.people_changed, change, f"Retirer « {person.name if person else ''} »")
 
     def rename_person(self, person_id: str, name: str) -> None:
         change = self.library.people.rename(person_id, name)
-        self._people_change(change, f"Renommer « {name.strip()} »")
-
-    def _collection_change(self, change: Change, text: str) -> None:
-        if change.operation is None:
-            return  # Nothing changed: nothing to undo.
-        self.undo_stack.push(EngineCommand(self, change.operation, text, self.collections_changed))
-        self.collections_changed.emit()
+        self._change(self.people_changed, change, f"Renommer « {name.strip()} »")
 
     def create_album(self, name: str, paths: Iterable[Path] = (), shown: dict | None = None) -> Collection:
         """``shown``: how it is played, when a slideshow is kept as an album."""
         change = self.library.collections.create_album(name, self.library.ids_of(paths), shown=shown)
         album = self.library.collections.get(change.id)
-        self._collection_change(change, f"Nouvel album « {album.name} »")
+        self._change(self.collections_changed, change, f"Nouvel album « {album.name} »")
         return album
 
     def create_rule(self, name: str, query: Query, base: str = "all") -> Collection:
         change = self.library.collections.create_rule(name, query, base)
         rule = self.library.collections.get(change.id)
-        self._collection_change(change, f"Nouvelle règle « {rule.name} »")
+        self._change(self.collections_changed, change, f"Nouvelle règle « {rule.name} »")
         return rule
 
     def reorder_album(self, album_id: str, members: list[str]) -> None:
         """The album's photos in this order (its book: « Avant », « Après »)."""
         change = self.library.collections.reorder(album_id, members)
         name = self.library.collections.get(album_id).name
-        self._collection_change(change, f"Changer l'ordre de « {name} »")
+        self._change(self.collections_changed, change, f"Changer l'ordre de « {name} »")
 
     def present_collection(self, collection_id: str, presentation: str, **settings) -> None:
         """Keep one view of a collection (its slideshow, its book)."""
         change = self.library.collections.present(collection_id, presentation, **settings)
         name = self.library.collections.get(collection_id).name
         what = {"slideshow": "le diaporama", "book": "le livre"}.get(presentation, "la vue")
-        self._collection_change(change, f"Garder {what} de « {name} »")
+        self._change(self.collections_changed, change, f"Garder {what} de « {name} »")
 
     def set_caption(self, collection_id: str, path: Path, caption: str) -> None:
         """A photo's words in an album (on the link: another album may say otherwise)."""
@@ -438,16 +415,16 @@ class Controller(QObject):
         if not ids:
             return
         change = store.set_caption(collection_id, ids[0], caption)
-        self._collection_change(change, f"Légende dans « {store.get(collection_id).name} »")
+        self._change(self.collections_changed, change, f"Légende dans « {store.get(collection_id).name} »")
 
     def rename_collection(self, collection_id: str, name: str) -> None:
         change = self.library.collections.rename(collection_id, name)
-        self._collection_change(change, f"Renommer « {name.strip()} »")
+        self._change(self.collections_changed, change, f"Renommer « {name.strip()} »")
 
     def delete_collection(self, collection_id: str) -> None:
         name = self.library.collections.get(collection_id).name
         change = self.library.collections.delete(collection_id)
-        self._collection_change(change, f"Supprimer « {name} »")
+        self._change(self.collections_changed, change, f"Supprimer « {name} »")
 
     def add_to_album(self, collection_id: str, paths: Iterable[Path]) -> int:
         store = self.library.collections
@@ -455,7 +432,7 @@ class Controller(QObject):
         change = store.add(collection_id, self.library.ids_of(paths))
         after = store.get(collection_id)
         added = len(after.members) - before
-        self._collection_change(change, f"Ajouter {plural(added, 'photo')} à « {after.name} »")
+        self._change(self.collections_changed, change, f"Ajouter {plural(added, 'photo')} à « {after.name} »")
         return added
 
     def remove_from_album(self, collection_id: str, paths: Iterable[Path]) -> int:
@@ -464,7 +441,7 @@ class Controller(QObject):
         change = store.remove(collection_id, self.library.ids_of(paths))
         after = store.get(collection_id)
         removed = before - len(after.members)
-        self._collection_change(change, f"Retirer {plural(removed, 'photo')} de « {after.name} »")
+        self._change(self.collections_changed, change, f"Retirer {plural(removed, 'photo')} de « {after.name} »")
         return removed
 
     # -- edits ----------------------------------------------------------------
@@ -475,12 +452,7 @@ class Controller(QObject):
         edits = self.library.edits
         after = {p: change(edits.get(p)) for p in paths}
         after = {p: r for p, r in after.items() if r != edits.get(p)}
-        operation = edits.put(after, text)
-        if operation is None:
-            return 0
-        self.undo_stack.push(EngineCommand(self, operation, text, self.edits_changed))
-        self.edits_changed.emit()
-        return len(after)
+        return len(after) if self._applied(edits.put(after, text), text, self.edits_changed) else 0
 
     def empty_trash(self) -> int:
         """Destructive: the caller has asked for confirmation. Older steps
@@ -615,11 +587,7 @@ class Controller(QObject):
 
     def set_writing(self, root: Path, policy: str) -> None:
         """When the universe is written beside the photos of the folder's disk."""
-        op = self.library.set_writing(root, policy)
-        if op is None:
-            return
-        self.undo_stack.push(EngineCommand(self, op, "Écriture à côté des photos", self.writing_changed))
-        self.writing_changed.emit()
+        self._applied(self.library.set_writing(root, policy), "Écriture à côté des photos", self.writing_changed)
 
     def reindex(self, root: Path) -> None:
         """Read an opened folder again, its photos' headers too: ``reread`` says

@@ -46,7 +46,7 @@ class Versions(QObject):
         self.last: list[Path] = []  # What the last save made (tests).
 
     def beside(self, path: Path) -> bool:
-        writer = self.page.sidecars
+        writer = self.page.beside.writer
         return writer is not None and writer.writes_beside(path)
 
     def save(self, paths) -> None:

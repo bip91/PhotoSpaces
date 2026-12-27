@@ -281,7 +281,7 @@ def main(argv: list[str] | None = None) -> int:
         folder = args.xmp.expanduser().resolve()
         if not folder.is_dir():
             parser.error(f"--xmp : {folder} n'est pas un dossier")
-        page.sidecars = SidecarWriter(library, within(folder), scope=f"folder:{folder}")
+        page.beside.writer = SidecarWriter(library, within(folder), scope=f"folder:{folder}")
     if apart and not args.synthetic:
         for folder in args.folders:  # Read at once: the measurements start from a full grid.
             root = library.add_folder(folder.expanduser())
@@ -292,9 +292,9 @@ def main(argv: list[str] | None = None) -> int:
         page.refresh(keep_position=False)
         page.column.rebuild()
     elif not apart:
-        page.restore_folders()
+        page.folders.restore()
         for folder in args.folders:  # « photospaces ~/Images »
-            page.open_folder(folder.expanduser())
+            page.folders.open(folder.expanduser())
     else:
         page.refresh(keep_position=False)
         page.column.rebuild()
