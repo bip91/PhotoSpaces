@@ -471,6 +471,35 @@ def test_retouching_is_the_big_views_panel_one_step_each(page):
     assert not r.shown and page.viewer.frames[0]["crop"] is None
 
 
+def test_correct_automatically_takes_a_lamp_s_cast_away_one_step(page):
+    """« Corriger automatiquement » (Picasa's « J'ai de la chance »): measured on
+    the photo at the click, kept as values in its recipe; « Retirer » takes it
+    away; a photo already right is said so, nothing changed. « Sépia » is no
+    longer offered."""
+    from PIL import Image, ImageDraw
+    page.actions.item("large").triggerOn(2)
+    page.viewer.editCurrent()
+    r, path = page.retouch, page.grid.elements[2].path
+    image = Image.new("RGB", (400, 300), (136, 128, 115))  # A gray card under a lamp (the test's own photo).
+    ImageDraw.Draw(image).rectangle((0, 0, 130, 300), fill=(249, 235, 212))
+    image.save(path, quality=95)
+    assert not r.values["balanced"]
+    r.auto()
+    balance = page.library.edits.get(path).get("balance")
+    assert balance is not None and balance.blue > balance.red and r.values["balanced"]
+    assert r.history[-1]["label"] == "Correction automatique"
+    r.adjust("warmth", 10)  # The sliders go on from there.
+    r.unbalance()
+    assert page.library.edits.get(path).get("balance") is None and page.library.edits.get(path).get("adjust")
+    page.undo()
+    assert page.library.edits.get(path).get("balance") == balance
+    Image.linear_gradient("L").resize((400, 300)).convert("RGB").save(path)  # Neutral, black to white: right.
+    r.unbalance()
+    r.auto()
+    assert page.library.edits.get(path).get("balance") is None and page.asked[-1][2] == "Corriger automatiquement"
+    assert "sepia" not in [e["key"] for e in r.effects]
+
+
 def test_retouche_is_a_display_greyed_on_the_map(page):
     """« Grille | En grand | Carte | Retouche » (decided 2026-12-20): from the grid,
     the current photo alone, its tools on the right (not the sheet); Échap goes

@@ -17,8 +17,8 @@ from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
-from photospaces.core.edits import (ADJUSTMENTS, EFFECTS, RESIZE_PRESETS, Adjust, Crop, Effect, Orient,
-                                    Recipe, Resize, Straighten)
+from photospaces.core.edits import (ADJUSTMENTS, EFFECTS, RESIZE_PRESETS, RETIRED, Adjust, Crop, Effect,
+                                    Orient, Recipe, Resize, Straighten, measure_balance)
 from photospaces.quick.text import number
 
 SIZE_NAMES = {0: "Originale", 2048: "Grande", 1600: "Moyenne", 1024: "Pour courriel", 640: "Petite"}
@@ -157,6 +157,7 @@ class Retouch(QObject):
                 "effect": effect.name if effect else "", "amount": effect.amount if effect else 0,
                 "effectLabel": effect.label if effect else "",
                 "size": resize.long_side if resize else 0,
+                "balanced": r.get("balance") is not None,
                 "ratio": self._ratio, "edited": bool(r)}
 
     @Property("QVariantList", constant=True)
@@ -180,8 +181,10 @@ class Retouch(QObject):
         base = self.recipe().without("effect").without("resize")
         large = self.page.large_images
         found = [{"key": "", "label": "Aucun", "image": large.address(path, base)}]
+        chosen = self.recipe().get("effect")
         found += [{"key": key, "label": label, "image": large.address(path, base.with_operation(Effect(key)))}
-                  for key, (label, _) in EFFECTS.items()]
+                  for key, (label, _) in EFFECTS.items()
+                  if key not in RETIRED or (chosen is not None and chosen.name == key)]
         return found
 
     @Property(float, notify=changed)
@@ -343,6 +346,28 @@ class Retouch(QObject):
             values[key] = value
             return r.with_operation(Adjust(**values))
         self._put(change, f"{label} {signed(int(value))}")
+
+    @Slot()
+    def auto(self) -> None:
+        """« Corriger automatiquement » (Picasa's « J'ai de la chance »): the
+        cast taken away, the tones stretched, measured on this photo now and
+        kept as values in its recipe (one step; the sliders go on from there)."""
+        path = self.path()
+        if path is None:
+            return
+        found = measure_balance(path, self.recipe())
+        if found is None:
+            self.page.questions.tell("Corriger automatiquement", "Cette photo ne peut pas être lue maintenant.")
+        elif not found:
+            self.page.questions.tell("Corriger automatiquement",
+                                     "Rien à corriger : les couleurs et les tons de cette photo sont déjà justes.")
+        else:
+            self._put(lambda r: r.with_operation(found), "Correction automatique")
+
+    @Slot()
+    def unbalance(self) -> None:
+        """The automatic correction taken away, the rest kept."""
+        self._put(lambda r: r.without("balance"), "Sans correction automatique")
 
     @Slot(str)
     def effect(self, key: str) -> None:

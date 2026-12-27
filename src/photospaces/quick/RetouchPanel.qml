@@ -59,6 +59,15 @@ ScrollView {
         }
 
         Heading { text: "Lumière et couleurs" }
+        // « Corriger automatiquement » (Picasa's « J'ai de la chance »): one click, then the sliders.
+        Flow {
+            width: parent.width
+            spacing: 6
+            Btn { small: true; primary: !v.balanced; text: v.balanced ? "✓ Corrigée automatiquement"
+                                                                   : "Corriger automatiquement"
+                  onClicked: r.auto() }
+            Btn { small: true; visible: v.balanced; text: "Retirer"; onClicked: r.unbalance() }
+        }
         Repeater {
             model: r.adjustments
             Setting {

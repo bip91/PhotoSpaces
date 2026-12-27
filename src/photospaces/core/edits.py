@@ -200,6 +200,140 @@ class Crop:
         return cls(data["x"], data["y"], data["w"], data["h"])
 
 
+# The light of sRGB values (0..255), and back (4096 steps of linear light):
+# colours are balanced in linear light, as a lamp or the shade tinted them.
+_LINEAR = tuple(v / 255 / 12.92 if v <= 10 else ((v / 255 + 0.055) / 1.055) ** 2.4 for v in range(256))
+_SRGB = tuple(x * 12.92 if x <= 0.0031308 else 1.055 * x ** (1 / 2.4) - 0.055
+              for x in (i / 4095 for i in range(4096)))
+_LUMA = (0.2126, 0.7152, 0.0722)
+
+
+def _srgb(x: float) -> float:
+    return _SRGB[4095 if x >= 1 else 0 if x <= 0 else int(x * 4095)]
+
+
+@dataclass(frozen=True)
+class Balance:
+    """« Corriger automatiquement » (as Picasa's « J'ai de la chance »): a gain
+    per colour, in linear light (a cast taken away), then the tones stretched
+    from ``black`` to ``white``. Measured once, at the click (``measured``),
+    kept as these values: the photo does not change if the measure does."""
+
+    red: float = 1.0
+    green: float = 1.0
+    blue: float = 1.0
+    black: float = 0.0
+    white: float = 1.0
+    kind: ClassVar[str] = "balance"
+    trait: ClassVar[str] = "Editable"
+
+    # The measure (tried on a real library, 2026-12-28): the near-gray
+    # midtones and the near whites (a paper, a wall: weighed more) made gray,
+    # never the skin; at most ±20 % a colour, less when little is neutral
+    # (nothing below 1 % of the photo); the tones stretched, gently.
+    MOST: ClassVar[float] = 0.2
+    SIDE: ClassVar[int] = 128  # The measure's image: enough for proportions.
+
+    def __post_init__(self) -> None:
+        for name in ("red", "green", "blue"):
+            object.__setattr__(self, name, round(max(0.5, min(2.0, float(getattr(self, name)))), 3))
+        black = round(max(0.0, min(0.3, float(self.black))), 3)
+        white = round(max(0.7, min(1.0, float(self.white))), 3)
+        object.__setattr__(self, "black", black)
+        object.__setattr__(self, "white", white)
+
+    def __bool__(self) -> bool:
+        return (self.red, self.green, self.blue, self.black, self.white) != (1.0, 1.0, 1.0, 0.0, 1.0)
+
+    def output_size(self, size: Size) -> Size:
+        return size
+
+    def apply(self, image, size: Size):
+        span = self.white - self.black
+        lut = []
+        for gain in (self.red, self.green, self.blue):
+            lut += [max(0, min(255, round(255 * (_srgb(_LINEAR[v] * gain) - self.black) / span)))
+                    for v in range(256)]
+        return image.convert("RGB").point(lut), size
+
+    def to_dict(self) -> dict:
+        return {"op": self.kind, "red": self.red, "green": self.green, "blue": self.blue,
+                "black": self.black, "white": self.white}
+
+    @classmethod
+    def from_dict(cls, data: dict) -> Balance:
+        return cls(*(float(data.get(k, d)) for k, d in
+                     (("red", 1), ("green", 1), ("blue", 1), ("black", 0), ("white", 1))))
+
+    @classmethod
+    def measured(cls, image) -> Balance:
+        """What « Corriger automatiquement » finds for this image (the photo
+        as it is before the balance: turned, straightened, cropped)."""
+        small = image.convert("RGB")
+        small.thumbnail((cls.SIDE, cls.SIDE))
+        lin = _LINEAR
+        pixels = [(lin[r], lin[g], lin[b]) for r, g, b in small.getdata()]
+        if not pixels:
+            return cls()
+        gains = [1.0, 1.0, 1.0]
+        share = 0.0
+        for _ in range(5):
+            gr, gg, gb = gains
+            sums, weight, found = [0.0, 0.0, 0.0], 0.0, 0
+            for lr, lg, lb in pixels:
+                r, g, b = _srgb(lr * gr), _srgb(lg * gg), _srgb(lb * gb)
+                high, low = max(r, g, b), min(r, g, b)
+                lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
+                sat = (high - low) / high if high > 0 else 0.0
+                if lum >= 0.9:
+                    if high >= 0.985 or sat >= 0.25:
+                        continue  # Blown, or a colour.
+                    w = 3.0  # A near white: the surest cue.
+                elif lum > 0.15 and sat < 0.18:
+                    if sat > 0.12 and lum > 0.25 and 8 < _hue(r, g, b, high, low) < 45:
+                        continue  # Skin is not gray.
+                    w = 1.0
+                else:
+                    continue
+                found += 1
+                weight += w
+                sums[0] += lr * gr * w
+                sums[1] += lg * gg * w
+                sums[2] += lb * gb * w
+            share = found / len(pixels)
+            if share < 0.01:
+                break
+            means = [x / weight for x in sums]
+            middle = sum(means) / 3
+            gains = [max(1 - cls.MOST, min(1 + cls.MOST, gain * middle / max(m, 1e-6)))
+                     for gain, m in zip(gains, means)]
+        strength = max(0.0, min(1.0, (share - 0.01) / 0.09))
+        gains = [1 + (gain - 1) * strength for gain in gains]
+        mean = [sum(p[i] for p in pixels) / len(pixels) for i in range(3)]
+        light = sum(_LUMA[i] * mean[i] for i in range(3))
+        if light > 0:  # The same light as before: only the colours move.
+            k = sum(_LUMA[i] * mean[i] * gains[i] for i in range(3)) / light
+            gains = [gain / k for gain in gains]
+        lums = sorted(sum(_LUMA[i] * _srgb(p[i] * gains[i]) for i in range(3)) for p in pixels)
+        n = len(lums)
+        black = min(lums[int(n * 0.003)], 0.10)
+        white = max(lums[min(n - 1, int(n * 0.997))], 0.80)
+        # Under 1 %, nothing the eye sees: nothing changed (« Rien à corriger »).
+        gains = [1.0 if abs(gain - 1) < 0.01 else gain for gain in gains]
+        return cls(*gains, black=black if black >= 0.01 else 0.0, white=white if white <= 0.99 else 1.0)
+
+
+def _hue(r: float, g: float, b: float, high: float, low: float) -> float:
+    d = high - low
+    if d <= 0:
+        return 0.0
+    if high == r:
+        return ((g - b) / d) % 6 * 60
+    if high == g:
+        return ((b - r) / d + 2) * 60
+    return ((r - g) / d + 4) * 60
+
+
 ADJUSTMENTS = (("light", "Lumière"), ("contrast", "Contraste"), ("colours", "Couleurs"), ("warmth", "Chaleur"))
 
 
@@ -293,6 +427,7 @@ def _sharp(image):
 EFFECTS = {"bw": ("Noir et blanc", _bw), "sepia": ("Sépia", _sepia), "vivid": ("Éclatant", _vivid),
            "soft": ("Doux", _soft), "vintage": ("Ancien", _vintage), "vignette": ("Vignette", _vignette),
            "sharp": ("Net", _sharp)}
+RETIRED = frozenset({"sepia"})  # Still read in a recipe, no longer offered (« Ancien » does its part).
 
 
 @dataclass(frozen=True)
@@ -335,7 +470,7 @@ class Effect:
 
 # Every kind of operation, each declared by a trait (``trait``); a new one is
 # added here. They apply in this order, whatever the order they were set in.
-OPERATIONS = {op.kind: op for op in (Orient, Straighten, Crop, Adjust, Effect, Resize)}
+OPERATIONS = {op.kind: op for op in (Orient, Straighten, Crop, Balance, Adjust, Effect, Resize)}
 ORDER = tuple(OPERATIONS)
 
 
@@ -370,6 +505,11 @@ class Recipe:
 
     def without(self, kind: str) -> Recipe:
         return Recipe(tuple(op for op in self.operations if op.kind != kind))
+
+    def before(self, kind: str) -> Recipe:
+        """The operations that apply before one of this kind (``ORDER``)."""
+        at = ORDER.index(kind)
+        return Recipe(tuple(op for op in self.operations if ORDER.index(op.kind) < at))
 
     def output_size(self, size: Size) -> Size:
         for op in self.operations:
@@ -426,6 +566,13 @@ def render(path: Path, max_side: int, recipe: Recipe):
     except Exception:
         return None
     return recipe.apply(upright, size)
+
+
+def measure_balance(path: Path, recipe: Recipe) -> Balance | None:
+    """« Corriger automatiquement »: the balance found for the photo as it is
+    before it (turned, straightened, cropped); None if it can't be read."""
+    shown = render(path, 4 * Balance.SIDE, recipe.before("balance"))
+    return Balance.measured(shown[0]) if shown is not None else None
 
 
 class EditStore:
