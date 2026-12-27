@@ -500,6 +500,22 @@ def test_correct_automatically_takes_a_lamp_s_cast_away_one_step(page):
     assert "sepia" not in [e["key"] for e in r.effects]
 
 
+def test_delete_while_retouching_takes_the_retouch_away_never_the_photo(page):
+    """Suppr in « Retouche »: the retouch goes (one undo step); the photo stays.
+    Seen large, not retouching: the photo to the trash, as before."""
+    page.actions.item("large").triggerOn(2)
+    page.viewer.editCurrent()
+    r, path = page.retouch, page.grid.elements[2].path
+    r.turn(1)
+    page.viewer.deletePressed()
+    assert path.exists() and not page.library.trashed() and not page.library.edits.get(path)
+    page.undo()
+    assert page.library.edits.get(path)
+    page.display.setKind("large")
+    page.viewer.deletePressed()
+    assert page.library.trashed()
+
+
 def test_retouche_is_a_display_greyed_on_the_map(page):
     """« Grille | En grand | Carte | Retouche » (decided 2026-12-20): from the grid,
     the current photo alone, its tools on the right (not the sheet); Échap goes

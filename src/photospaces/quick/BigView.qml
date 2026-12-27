@@ -20,7 +20,7 @@ Rectangle {
         if (event.key === Qt.Key_Left) v.previous()
         else if (event.key === Qt.Key_Right) v.next()
         else if (event.key === Qt.Key_Space) v.toggleCurrent()
-        else if (event.key === Qt.Key_Delete) v.trashCurrent()
+        else if (event.key === Qt.Key_Delete) v.deletePressed()
         else if (event.key === Qt.Key_I) page.sheet.toggle()
         else if (event.key === Qt.Key_R) v.editCurrent()
         else if (event.key === Qt.Key_Escape) { if (page.retouch.shown) page.retouch.leave(); else page.display.setKind("grid") }

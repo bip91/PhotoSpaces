@@ -265,6 +265,15 @@ class Viewer(QObject):
             self.toggleCheck(str(path))
 
     @Slot()
+    def deletePressed(self) -> None:
+        """Suppr: retouching, the retouch goes (« Revenir à l'original », one undo
+        step), never the photo; else the current photo to the trash."""
+        if self.page.retouch.shown:
+            self.page.retouch.original()
+        else:
+            self.trashCurrent()
+
+    @Slot()
     def trashCurrent(self) -> None:
         """Delete: the current photo to the trash; the next one takes its place."""
         path = self._current_path()
