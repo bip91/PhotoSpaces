@@ -57,6 +57,14 @@ ScrollView {
             Btn { small: true; text: "↻ À droite"; onClicked: r.turn(1) }
             Btn { small: true; text: "⇋ Miroir"; primary: v.mirror; onClicked: r.mirror() }
         }
+        // What was framed, taken away alone: the rest of the retouch kept.
+        Flow {
+            width: parent.width
+            spacing: 6
+            visible: v.cropped || v.degrees !== 0
+            Btn { small: true; visible: v.cropped; text: "Retirer le recadrage"; onClicked: r.uncrop() }
+            Btn { small: true; visible: v.degrees !== 0; text: "Retirer le redressement"; onClicked: r.unstraighten() }
+        }
 
         Heading { text: "Lumière et couleurs" }
         // « Corriger automatiquement » (Picasa's « J'ai de la chance »): one click, then the sliders.

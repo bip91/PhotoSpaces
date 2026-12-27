@@ -158,6 +158,7 @@ class Retouch(QObject):
                 "effectLabel": effect.label if effect else "",
                 "size": resize.long_side if resize else 0,
                 "balanced": r.get("balance") is not None,
+                "cropped": r.get("crop") is not None,
                 "ratio": self._ratio, "edited": bool(r)}
 
     @Property("QVariantList", constant=True)
@@ -304,6 +305,16 @@ class Retouch(QObject):
     def crop(self, x: float, y: float, w: float, h: float) -> None:
         op = Crop(x, y, w, h)
         self._put(lambda r: r.with_operation(op), "Recadrer")
+
+    @Slot()
+    def uncrop(self) -> None:
+        """« Retirer le recadrage »: the photo whole again, the rest kept (one step)."""
+        self._put(lambda r: r.without("crop"), "Sans recadrage")
+
+    @Slot()
+    def unstraighten(self) -> None:
+        """« Retirer le redressement »: the photo level as taken, the rest kept (one step)."""
+        self._put(lambda r: r.without("straighten"), "Sans redressement")
 
     @Slot(str)
     def setRatio(self, key: str) -> None:

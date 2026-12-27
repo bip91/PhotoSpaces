@@ -516,6 +516,24 @@ def test_delete_while_retouching_takes_the_retouch_away_never_the_photo(page):
     assert page.library.trashed()
 
 
+def test_the_crop_and_the_straightening_taken_away_alone(page):
+    """« Retirer le recadrage », « Retirer le redressement »: each its own step, the rest kept."""
+    page.actions.item("large").triggerOn(2)
+    page.viewer.editCurrent()
+    r, path = page.retouch, page.grid.elements[2].path
+    r.adjust("light", 12)
+    r.straighten(3)
+    r.crop(0.1, 0.1, 0.5, 0.5)
+    assert r.values["cropped"] and r.values["degrees"] == 3
+    r.uncrop()
+    assert [op.kind for op in page.library.edits.get(path).operations] == ["straighten", "adjust"]
+    r.unstraighten()
+    assert [op.kind for op in page.library.edits.get(path).operations] == ["adjust"]
+    assert [h["label"] for h in r.history][-2:] == ["Sans recadrage", "Sans redressement"]
+    page.undo()
+    assert page.library.edits.get(path).get("straighten") is not None
+
+
 def test_retouche_is_a_display_greyed_on_the_map(page):
     """« Grille | En grand | Carte | Retouche » (decided 2026-12-20): from the grid,
     the current photo alone, its tools on the right (not the sheet); Échap goes
