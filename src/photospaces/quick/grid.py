@@ -15,11 +15,12 @@ d'interface »):
 - the arrows go from one day to the next; up and down go to the nearest
   photo of the row above or below.
 
-« Les meilleures » (core/best, docs/maquette/Resume.html): by year or by
-month, ``summary`` shows a square cell per month or per day, its best photo
-and what it was; a click on it goes down a level (``drill``, the page's).
-``members`` are then the view's elements still (what the actions act on),
-``elements`` the cells' photos (what the grid shows).
+The episodes (core/episodes, docs/maquette/Resume.html): ``summary`` shows
+a square cell per episode (a trip, a party, a day at the sea; the everyday
+of a quarter; « Sans date »), its best photo and what it was, a band per
+year (or part of a crowded one); a click on it shows all its photos
+(``drill``, the page's). ``members`` are then the view's elements still
+(what the actions act on), ``elements`` the cells' photos (what the grid shows).
 """
 
 from __future__ import annotations
@@ -28,7 +29,6 @@ from bisect import bisect_right
 from itertools import repeat
 from operator import is_
 from dataclasses import dataclass, field
-from datetime import date
 from pathlib import Path
 
 from PySide6.QtCore import QAbstractListModel, QByteArray, QModelIndex, Qt, Signal, Slot
@@ -38,10 +38,29 @@ from photospaces.core.edits import edited_proportions
 from photospaces.core.displays import MAX_PROPORTIONS, MIN_PROPORTIONS, justify_rows, tile_proportions
 from photospaces.core.elements import Element
 from photospaces.core.attributes import Group, by_day
-from photospaces.core.best import summed_up
-from photospaces.quick.text import MONTHS, plural
+from photospaces.core.episodes import DAILY, UNDATED, Episodes
+from photospaces.quick.text import plural
 
 WEEKDAYS = ("Lun.", "Mar.", "Mer.", "Jeu.", "Ven.", "Sam.", "Dim.")
+MONTHS_SHORT = ("janv.", "févr.", "mars", "avril", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc.")
+QUARTERS_SHORT = ("Janv. – mars", "Avril – juin", "Juil. – sept.", "Oct. – déc.")
+
+
+def short_period(cell) -> str:
+    """Under a cell, in its year's band: « 11 – 15 févr. », « Sam. 17 févr. », « Janv. – mars »."""
+    if cell.kind == DAILY:
+        return QUARTERS_SHORT[cell.quarter[1] - 1]
+    if cell.kind == UNDATED:
+        return "Sans date de prise de vue"
+    first, last = cell.days
+
+    def day(d) -> str:
+        return "1er" if d.day == 1 else str(d.day)
+    if first == last:
+        return f"{WEEKDAYS[first.weekday()]} {day(first)} {MONTHS_SHORT[first.month - 1]}"
+    if first.month == last.month and first.year == last.year:
+        return f"{day(first)} – {day(last)} {MONTHS_SHORT[last.month - 1]}"
+    return f"{day(first)} {MONTHS_SHORT[first.month - 1]} – {day(last)} {MONTHS_SHORT[last.month - 1]}"
 
 ROW_HEIGHT = 180  # Height of a row of photos, by default (the « Affichage » slider).
 MIN_ROW_HEIGHT, MAX_ROW_HEIGHT = 100, 400
@@ -57,7 +76,7 @@ K = Qt.Key
 
 @dataclass(slots=True)
 class Row:
-    kind: str  # « day », « tiles », or « cells » (« Les meilleures »)
+    kind: str  # « day », « tiles », or « cells » (the episodes)
     day: int  # Index in GridModel.days
     first: int = 0  # Its first element.
     # Its tiles' widths, from ``first`` on; shared with the rows kept for its
@@ -87,14 +106,16 @@ class Row:
 class Day:
     """A group of the view (core/attributes.Group): by default, a day."""
 
-    group: Group
+    group: Group | None  # None: a band of episodes.
     first: int  # Elements first..last-1
     last: int
     proportions: tuple[float, ...]
+    name: str = ""  # A band of episodes: « 2024 », « Janvier – mars 2019 », « Sans date ».
+    count: int = 0  # Its photos (in episodes).
 
     @property
     def title(self) -> str:
-        return self.group.title
+        return self.name or self.group.title
 
 
 class GridModel(QAbstractListModel):
@@ -103,7 +124,7 @@ class GridModel(QAbstractListModel):
 
     KIND, TITLE, COUNT, TILES, HEIGHT, DAY_CHECKED = range(Qt.ItemDataRole.UserRole + 1,
                                                           Qt.ItemDataRole.UserRole + 7)
-    drilled = Signal(int)  # A cell of « Les meilleures » clicked: its index.
+    drilled = Signal(int)  # An episode's cell clicked: its index.
 
     toggle_one = Signal(object)  # Path
     # The whole selection to apply, its undo text, and a gesture: steps with
@@ -128,10 +149,11 @@ class GridModel(QAbstractListModel):
         self.grouping = by_day()  # How the view is cut into groups.
         self.own_groups = None  # A source that groups its members itself (faces, by likeness).
         self.elements: list[Element] = []
-        self.members: list[Element] = []  # The view's (``elements`` too but in « Les meilleures »).
-        self.summary = False  # « Les meilleures » asked (it shows by year or by month).
-        self.best = None  # core/best.Best, given by the page.
-        self.cells: list = []  # In « Les meilleures »: the cell of each element shown.
+        self.members: list[Element] = []  # The view's (``elements`` too but in the episodes).
+        self.summary = False  # The episodes asked.
+        self.best = None  # core/best.Best, given by the page: the photo of a cell.
+        self.episodes = None  # core/episodes.Episodes, given by the page.
+        self.cells: list = []  # In the episodes: the episode of each element shown.
         self.days: list[Day] = []
         self.rows: list[Row] = []
         self.width = 0
@@ -153,10 +175,9 @@ class GridModel(QAbstractListModel):
 
     @property
     def summarised(self) -> bool:
-        """Whether « Les meilleures » shows now (asked, by year or month, and
-        a view grouped by date)."""
-        return (self.summary and self.best is not None and self.own_groups is None
-                and summed_up(self.grouping))
+        """Whether the episodes show now (asked, and a view of photos, not
+        one grouping its members itself)."""
+        return self.summary and self.episodes is not None and self.best is not None and self.own_groups is None
 
     def set_elements(self, elements: list[Element], keep: Element | None = None) -> None:
         """``keep``: the photo to stay the current one, if still there."""
@@ -165,14 +186,13 @@ class GridModel(QAbstractListModel):
         self.days, start, self.cells = [], 0, []
         self._recipes = self.edited() if self.edited is not None else {}  # Read once for the view.
         if self.summarised:
-            shown = []
-            for group in self.grouping.groups(elements):
-                cells = self.best.cells(self.grouping, group.elements)
-                self.cells += cells
-                shown += [c.best for c in cells]
-                self.days.append(Day(group, start, start + len(cells), (1.0,) * len(cells)))
-                start += len(cells)
-            self.elements = shown
+            pick = self.best.picker()
+            for band in Episodes.bands(self.episodes.of(elements)):
+                n = len(band.episodes)
+                self.cells += band.episodes
+                self.days.append(Day(None, start, start + n, (1.0,) * n, band.title, band.count))
+                start += n
+            self.elements = [pick(c.elements) for c in self.cells]
         else:
             self.elements = elements
             for group in (self.own_groups or self.grouping).groups(elements):
@@ -210,7 +230,7 @@ class GridModel(QAbstractListModel):
 
     def set_grouping(self, grouping, summary: bool | None = None) -> bool:
         """Group the view another way (core/attributes.Grouping); ``summary``:
-        « Les meilleures » or not, if said."""
+        the episodes or not, if said."""
         summary = self.summary if summary is None else summary
         if (grouping, summary) == (self.grouping, self.summary):
             return False
@@ -258,7 +278,7 @@ class GridModel(QAbstractListModel):
             if self._laid_for != (self.width, self.row_height) or len(self._laid) > 4 * len(self.days) + 10000:
                 self._laid, self._laid_for = {}, (self.width, self.row_height)
             laid = self._laid
-            # « Les meilleures »: squares of the photos' size, as many as fit, not stretched.
+            # The episodes: squares of the photos' size, as many as fit, not stretched.
             side, cells = self.row_height, self.summarised
             per = max(1, (self.width + GAP) // (side + GAP))
             caption = self.header_height * 3 // 4 if cells else 0  # Two lines, by the text's size.
@@ -366,10 +386,8 @@ class GridModel(QAbstractListModel):
         if role == self.TITLE:
             return day.title
         if role == self.COUNT:
-            if self.cells:  # « 1 942 photos · la meilleure de chaque mois ».
-                level = "mois" if self.grouping.level.key == "year" else "jour"
-                n = len(day.group.elements)
-                return f"{plural(n, day.group.elements[0].kind_word[0])} · la meilleure de chaque {level}"
+            if self.cells:  # « 1 162 photos · 14 épisodes ».
+                return f"{plural(day.count, 'photo')} · {plural(day.last - day.first, 'épisode')}"
             return plural(day.last - day.first, self.elements[day.first].kind_word[0])
         if role == self.DAY_CHECKED:
             selection = self.selection()
@@ -380,22 +398,32 @@ class GridModel(QAbstractListModel):
             return [self._tile(i, w, h) for i, w, h in row.tiles]
         return None
 
-    def _cell(self, i: int, w: int, h: int) -> dict:
-        """A cell of « Les meilleures »: its best photo, its period and count,
-        what it was (made now, for the cells shown only)."""
+    def cell_name(self, i: int) -> str:
+        """What an episode is: its event, else its place, else nothing said
+        (the everyday, « Sans date »: their own words)."""
         cell = self.cells[i]
-        e = cell.best
+        if cell.kind == DAILY:
+            return "Au fil des jours"
+        if cell.kind == UNDATED:
+            return "Sans date"
+        library = self.episodes.library
+        if cell.event is not None and (event := library.events.get(cell.event)) is not None:
+            return event.name
+        if cell.place is not None:
+            return library.places.title(cell.place)
+        return ""
+
+    def _cell(self, i: int, w: int, h: int) -> dict:
+        """An episode's cell: its best photo, what it was, its period and
+        count (made now, for the cells shown only)."""
+        cell, e = self.cells[i], self.elements[i]
         image = previews.has_preview(e)
-        value = cell.group.value  # A month's first day (date), or a day's ordinal.
-        if self.grouping.level.key == "year":
-            label = MONTHS[value.month - 1].capitalize()
-        else:
-            day = date.fromordinal(value)
-            label = f"{WEEKDAYS[day.weekday()]} {day.day}"
         return {"i": i, "w": w, "h": h, "image": image, "name": e.name,
                 "src": self.thumb_key.address(e.path, later=True) if image else "",
                 "ext": e.extension.lstrip(".").upper() or "?",
-                "label": label, "count": len(cell.elements), "caption": cell.caption,
+                "label": self.cell_name(i),
+                "caption": f"{short_period(cell)} · {plural(len(cell.elements), 'photo')}",
+                "door": cell.condition() is not None, "episode": cell.kind == "episode",
                 "stars": self.stars(e.path), "current": i == self.current}
 
     def _tile(self, i: int, w: int, h: int) -> dict:
@@ -496,7 +524,8 @@ class GridModel(QAbstractListModel):
         if not 0 <= i < len(self.elements):
             return
         self.set_current(i)
-        if self.cells:  # A cell is a door: down a level.
+        if self.cells:  # A cell is a door to its photos (« Sans date »: only the current one).
+            self.set_current(i)
             self.drilled.emit(i)
             return
         if not self.checks:
@@ -536,7 +565,7 @@ class GridModel(QAbstractListModel):
         element = self.element(self.current)
         if element is None:
             return False
-        if self.cells:  # « Les meilleures »: Enter goes down a level, nothing else.
+        if self.cells:  # The episodes: Enter opens one, nothing else.
             if key in (K.Key_Return, K.Key_Enter):
                 self.drilled.emit(self.current)
                 return True

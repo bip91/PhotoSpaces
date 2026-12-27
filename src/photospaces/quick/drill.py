@@ -1,13 +1,12 @@
-"""« Les meilleures » (docs/maquette/Resume.html): going down a level by a
-cell, and back by the path above the grid.
+"""The episodes (docs/maquette/Resume.html): opening one by its cell, and
+back by the path above the grid.
 
-A click on a month's cell shows that month, a cell per day; on a day's
-cell, all its photos, the grid as usual, that photo the current one. Each
-step puts the period's condition in the search bar (« Date : juillet
-2019 ») and remembers how the grid was: the path (« ‹ Toutes les années ›
-Juillet 2019 »), Escape or the condition's cross go back, onto the cell
-one came from. Nothing of it is kept in the settings: the person's own
-grouping stays as chosen."""
+A click on an episode's cell shows all its photos, the grid as usual, by
+day, its photo the current one. It puts the episode's period in the search
+bar (« Date : 11 – 15 février 2024 ») and remembers how the grid was: the
+path (« ‹ Tous les épisodes › Voyage en Espagne »), Escape or the
+condition's cross go back, onto the cell one came from. Nothing of it is
+kept in the settings: the person's own grouping stays as chosen."""
 
 from __future__ import annotations
 
@@ -15,8 +14,7 @@ from dataclasses import dataclass
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
-from photospaces.core.attributes import Grouping
-from photospaces.core.best import cell_grouping, summed_up
+from photospaces.core.attributes import Grouping, by_day
 from photospaces.core.elements import Element
 from photospaces.core import Query
 
@@ -25,7 +23,7 @@ from photospaces.core import Query
 class Step:
     """How the grid was before going down: the way back to it."""
 
-    title: str  # Its name in the path (« Toutes les années », « Juillet 2019 »).
+    title: str  # Its name in the path (« Tous les épisodes »).
     query: Query
     grouping: Grouping
     summary: bool
@@ -49,20 +47,20 @@ class Drill(QObject):
         return [s.title for s in self.steps] + [self.here] if self.steps else []
 
     def down(self, i: int) -> None:
-        """The cell ``i`` of « Les meilleures » clicked: its period, a level down."""
+        """The cell ``i`` clicked: all the photos of its episode (« Sans
+        date », with no period to ask, is not a door)."""
         page, grid = self.page, self.page.grid
-        cell = grid.cells[i]
-        grouping = grid.grouping
-        if not self.steps:
-            title = "Toutes les années" if grouping.level.key == "year" else "Tous les mois"
-        else:
-            title = self.here
-        condition = cell.group.condition
-        self.steps.append(Step(title, page.query, grouping, grid.summary, condition, cell.best))
-        self.here = cell.group.title
-        below = cell_grouping(grouping)
+        if not 0 <= i < len(grid.cells) or self.steps:
+            return
+        cell, photo = grid.cells[i], grid.elements[i]
+        condition = cell.condition()
+        if condition is None:
+            return
+        self.steps.append(Step("Tous les épisodes", page.query, grid.grouping, grid.summary, condition, photo))
+        name = grid.cell_name(i)
+        self.here = f"{name} · {condition.text}" if name else condition.text
         kept = tuple(c for c in page.query.criteria if c.attribute != condition.attribute)
-        self._show(Query(kept).add(condition), below, summed_up(below), cell.best)
+        self._show(Query(kept).add(condition), by_day(), False, photo)
 
     @Slot(int)
     def back(self, k: int) -> None:
@@ -118,7 +116,7 @@ class Drill(QObject):
         finally:
             self._moving = False
         found = grid._find(keep)
-        if found < 0:  # « Les meilleures »: the cell holding it.
+        if found < 0:  # The episodes: the cell holding it.
             found = next((i for i, c in enumerate(grid.cells) if keep in c.elements), -1)
         if found >= 0:
             grid.set_current(found)

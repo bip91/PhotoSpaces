@@ -35,6 +35,7 @@ from .checks import Checks
 from .column import Column
 from .display import Display
 from .drill import Drill
+from .episodes import EpisodeMenu
 from .grid import GridModel
 from .menus import Menus
 from .progress import Progress
@@ -103,8 +104,10 @@ class MainPage(QObject):
         self.grid = GridModel(lambda: self.selection, library.stars, self.keys, self, library.is_unplugged)
         self.grid.picture = self._face_picture
         self.grid.edited = library.edits.recipes  # A tile as its photo is edited.
-        self.grid.best = library.best  # « Les meilleures » (core/best).
-        self._drill = Drill(self)  # Its cells: down a level, and back (quick/drill.py).
+        self.grid.best = library.best  # The photo of an episode's cell (core/best).
+        self.grid.episodes = library.episodes  # The episodes (core/episodes).
+        self._drill = Drill(self)  # An episode's cell: its photos, and back (quick/drill.py).
+        self._episodes = EpisodeMenu(self)  # What the person says on a cell (quick/episodes.py).
         # The recipes beside the photos (core/sidecar.SidecarWriter): written a
         # moment after the last gesture, and when the application closes.
         self.sidecars = sidecars
@@ -190,6 +193,7 @@ class MainPage(QObject):
 
     display = Property(QObject, lambda self: self._display, constant=True)
     drill = Property(QObject, lambda self: self._drill, constant=True)
+    episodes = Property(QObject, lambda self: self._episodes, constant=True)
     column = Property(QObject, lambda self: self._column, constant=True)
     viewer = Property(QObject, lambda self: self._viewer, constant=True)
     slideshow = Property(QObject, lambda self: self._slideshow, constant=True)
@@ -359,8 +363,9 @@ class MainPage(QObject):
     def showGroup(self, row: int) -> None:
         """A group's title clicked: only its photos (« Mois : juillet 2024 »),
         in place of what was asked of the same attribute."""
-        condition = self.grid.group_of(row).condition
-        if condition is None:  # Faces alike: a group, not a criterion.
+        group = self.grid.group_of(row)
+        condition = group.condition if group is not None else None
+        if condition is None:  # Faces alike: a group, not a criterion; a band of episodes.
             return
         kept = tuple(c for c in self.query.criteria if c.attribute != condition.attribute)
         self.set_query(Query(kept).add(condition))
@@ -613,7 +618,7 @@ class MainPage(QObject):
     def _records_changed(self) -> None:
         """A camera's owner, clock or name changed, or photos located: what shows them."""
         self._search.forget()
-        if self.tab == "tags" or {"Located.places", "Happened.events"} & self._attributes():
+        if self.tab == "tags" or self.grid.summarised or {"Located.places", "Happened.events"} & self._attributes():
             self.refresh()
         self._column.rebuild()
         self._map.update()  # A place said: its point.

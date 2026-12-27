@@ -654,42 +654,52 @@ def test_photos_grouped_by_month_then_a_group_shown_alone(page):
     assert sorted(e.name for e in page.grid.elements) == [f"v{i}.jpg" for i in range(6)]
 
 
-def test_the_best_one_photo_per_month_then_per_day_then_all_and_back(page):
-    """« Les meilleures » (docs/maquette/Resume.html): the mosaic button by
-    day goes to the months, a cell per day of each month, its best photo
-    and what it was; a click on a cell shows that day, all its photos, the
-    path above the grid; back by the path, Escape or the condition's cross."""
+def test_the_episodes_a_cell_each_then_all_its_photos_and_back(page):
+    """The episodes (docs/maquette/Resume.html, core/episodes): the mosaic
+    button shows a cell per episode, a band per year; a click on a cell shows
+    all its photos, the path above the grid; back by the path, Escape or the
+    condition's cross; « … » names it, which makes an event."""
     from photospaces.quick.grid import GridModel
     vacances = sorted((e for e in page.grid.elements if e.name.startswith("v")), key=lambda e: e.name)
     page.library.set_stars([vacances[3].path], 2)
     page.display.toggleSummary()
-    assert page.display.summary and page.display.grouping == "Par mois"
-    assert [d.title for d in page.grid.days] == ["Décembre 2019", "Juillet 2019"]
-    assert len(page.grid.members) == 8 and len(page.grid.elements) == 2  # A cell per day: the 24th, the 1st.
-    july = page.grid.days[1]
-    cell = page.grid.elements[july.first]
-    assert cell is vacances[3]  # The starred one.
-    row = page.grid.rowOf(july.first)
+    assert page.display.summary and page.display.grouping == "Épisodes"
+    assert [d.title for d in page.grid.days] == ["2019"]
+    assert len(page.grid.members) == 8 and len(page.grid.elements) == 2
+    assert [c.kind for c in page.grid.cells] == ["episode", "daily"]  # Christmas: two photos, the everyday.
+    assert page.grid.elements[0] is vacances[3]  # The starred one.
+    row = page.grid.rowOf(0)
     tiles = page.grid.data(page.grid.index(row), GridModel.TILES)
-    assert tiles[0]["label"] == "Lun. 1" and tiles[0]["count"] == 6
-    assert page.grid.data(page.grid.index(row - 1), GridModel.COUNT) == "6 photos · la meilleure de chaque jour"
+    assert (tiles[0]["label"], tiles[0]["caption"]) == ("", "Lun. 1er juil. · 6 photos")
+    assert (tiles[1]["label"], tiles[1]["caption"]) == ("Au fil des jours", "Oct. – déc. · 2 photos")
+    assert page.grid.data(page.grid.index(row - 1), GridModel.COUNT) == "8 photos · 2 épisodes"
     page.rows.selectAll()  # A cell is not a photo: nothing to check.
     assert len(page.selection) == 0
+    menu = page.episodes.menu(0)
+    assert [(m["text"], m["enabled"]) for m in menu] == [
+        ("Nommer cet épisode…", True), ("Couper…", False),  # One outing: nothing to cut.
+        ("Rattacher au précédent", False), ("Rattacher au suivant", False), ("Voir les photos", True)]
 
-    page.grid.press(july.first, 0)  # Down: that day, all its photos.
-    assert page.drill.path == ["Tous les mois", "Lundi 1 juillet 2019"]
-    assert [c.label for c in page.query.criteria] == ["Jour : 1 juillet 2019"]
+    page.grid.press(0, 0)  # All its photos.
+    assert page.drill.path == ["Tous les épisodes", "1er juillet 2019"]
+    assert [c.label for c in page.query.criteria] == ["Date : 1er juillet 2019"]
     assert not page.display.summary and page.display.grouping == "Par jour"
     assert len(page.grid.elements) == 6 and page.grid.element(page.grid.current) is vacances[3]
 
     assert page.drill.up()  # Escape: back onto the cell one came from.
     assert page.drill.path == [] and page.query.criteria == ()
-    assert page.display.summary and page.grid.current == july.first
-    assert page.settings.value("display/grouping") == "Datable.taken_at/month"  # The person's choice, kept.
+    assert page.display.summary and page.grid.current == 0
 
-    page.grid.press(july.first, 0)
+    page.grid.press(0, 0)
     page.set_query(page.query.remove(page.query.criteria[0]))  # The condition's cross: back up too.
     assert page.drill.path == [] and page.display.summary
+
+    page.episodes.name(0)  # « Nommer cet épisode… »: an event, then its name under the cell.
+    page.questions.answer(page.asked[-1][0], True, "Vacances à Cancale")
+    tiles = page.grid.data(page.grid.index(page.grid.rowOf(0)), GridModel.TILES)
+    assert tiles[0]["label"] == "Vacances à Cancale"
+    page.controller.undo_stack.undo()
+    assert page.grid.cell_name(0) == ""
 
     page.display.toggleSummary()
     assert not page.display.summary and len(page.grid.elements) == 8

@@ -6,7 +6,6 @@ from __future__ import annotations
 from PySide6.QtCore import Property, QObject, QSettings, Signal, Slot
 
 from photospaces.core.attributes import grouping_of, groupings
-from photospaces.core.best import summed_up
 from photospaces.core.displays import DISPLAYS
 
 from .grid import GRID_STEP, HEADER_HEIGHT, MAX_ROW_HEIGHT, MIN_ROW_HEIGHT, ROW_HEIGHT, GridModel
@@ -26,7 +25,7 @@ class Display(QObject):
         self.settings = settings
         self.grid = grid
         self.menus = menus
-        self.page_forgets = lambda: None  # The path of « Les meilleures » goes (the page's drill).
+        self.page_forgets = lambda: None  # The way back from an episode goes (the page's drill).
         grid.set_grouping(grouping_of(str(self.settings.value("display/grouping", ""))),
                           summary=self.settings.value("display/summary", False) in (True, "true"))
         self._apply()
@@ -35,31 +34,31 @@ class Display(QObject):
 
     @Property(str, notify=changed)
     def grouping(self) -> str:
-        """« Par jour »: the button that offers the others."""
-        return self.grid.grouping.label
+        """« Par jour »: the button that offers the others (« Épisodes » while they show)."""
+        return "Épisodes" if self.grid.summarised else self.grid.grouping.label
 
     @Slot(result="QVariantList")
     def groupingMenu(self):
         menus = self.menus
         menus.start()
         items, attribute = [], None
+        best = self.grid.summarised
         for g in groupings():
             if g.attribute != attribute:
                 attribute = g.attribute
                 items.append(menus.heading(f"Regrouper par {g.attribute.label.lower()}"))
-            mark = "✓ " if g == self.grid.grouping else ""
+            mark = "✓ " if g == self.grid.grouping and not best else ""
             items.append(menus.item(f"{mark}{g.level.name}", lambda g=g: self.set_grouping(g)))
-        # « Les meilleures » (docs/maquette/Resume.html): the mosaic button, in words.
+        # The episodes (docs/maquette/Resume.html): the mosaic button, in words.
         items.append(menus.heading("Montrer"))
-        best = self.grid.summarised
         items.append(menus.item(f"{'' if best else '✓ '}Toutes les photos", lambda: self.set_summary(False)))
-        items.append(menus.item(f"{'✓ ' if best else ''}Les meilleures, une par mois ou par jour",
+        items.append(menus.item(f"{'✓ ' if best else ''}Les épisodes, une case par voyage, fête, sortie",
                                 lambda: self.set_summary(True)))
         return items
 
     @Property(bool, notify=changed)
     def summary(self) -> bool:
-        """« Les meilleures » showing (the mosaic button lit)."""
+        """The episodes showing (the mosaic button lit)."""
         return self.grid.summarised
 
     @Slot()
@@ -67,22 +66,19 @@ class Display(QObject):
         self.set_summary(not self.grid.summarised)
 
     def set_summary(self, on: bool) -> None:
-        """« Les meilleures » or all the photos; by day, it goes to the months
-        (nothing finer to sum up a day by)."""
-        grouping = self.grid.grouping
-        if on and not summed_up(grouping):
-            grouping = grouping_of(f"{grouping.attribute.key}/month")
+        """The episodes or all the photos (grouped as chosen)."""
         self.settings.setValue("display/summary", on)
-        self.settings.setValue("display/grouping", grouping.key)
         self.page_forgets()
-        if self.grid.set_grouping(grouping, summary=on):
+        if self.grid.set_grouping(self.grid.grouping, summary=on):
             self.rowsChanged.emit()
         self.changed.emit()
 
     def set_grouping(self, grouping) -> None:
+        """All the photos, grouped so (from the episodes too)."""
         self.settings.setValue("display/grouping", grouping.key)
+        self.settings.setValue("display/summary", False)
         self.page_forgets()
-        if self.grid.set_grouping(grouping):
+        if self.grid.set_grouping(grouping, summary=False):
             self.rowsChanged.emit()
         self.changed.emit()
 

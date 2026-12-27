@@ -327,6 +327,18 @@ class Controller(QObject):
         """« Pas cet événement »: never proposed again."""
         self._records_change(self.library.events.refuse(self._proposed_events(paths)), "Pas cet événement")
 
+    # -- the episodes (core/episodes): each gesture makes or extends an event -------------------
+
+    def name_episode(self, episode, name: str) -> None:
+        self._records_change(self.library.episodes.name(episode, name), f"Nommer l'épisode « {name} »")
+
+    def join_episodes(self, first, second, name: str | None = None) -> None:
+        self._records_change(self.library.episodes.join(first, second, name), "Rattacher deux épisodes")
+
+    def cut_episode(self, episode, at: int, before: str, after: str) -> None:
+        self._records_change(self.library.episodes.cut(episode, at, before, after),
+                             f"Couper : « {before} », « {after} »")
+
     def set_event_dates(self, event_id: str, start, end) -> None:
         self._records_change(self.library.events.set_dates(event_id, start, end),
                              f"Dates : {self.library.events.get(event_id).name}")

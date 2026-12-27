@@ -134,7 +134,11 @@ ListView {
             spacing: 12
             Repeater {
                 model: row ? row.tiles : []
-                delegate: Cell { t: modelData; onFocusGrid: grid.forceActiveFocus() }
+                delegate: Cell {
+                    t: modelData
+                    onFocusGrid: grid.forceActiveFocus()
+                    onMenu: (i, anchor) => tileMenu.show(page.episodes.menu(i), anchor, false)
+                }
             }
         }
     }

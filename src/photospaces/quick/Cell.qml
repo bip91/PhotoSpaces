@@ -1,14 +1,16 @@
-// A cell of « Les meilleures » (docs/maquette/Resume.html): the best photo of
-// a month or a day, square, its period and count under it, then what it was.
-// Not a photo: no mark, no bar; the whole cell is a door, a level down.
+// An episode's cell (docs/maquette/Resume.html): its best photo, square, what
+// it was under it (its event, its place), then its dates and count. Not a
+// photo: no mark, no bar; the whole cell is a door to its photos, « … » holds
+// what the person says of it (name, cut, join).
 import QtQuick
 import QtQuick.Controls
 
 Item {
     id: cell
     objectName: "cell-" + t.i
-    property var t  // i, w, h, image, name, src, ext, label, count, caption, stars, current
+    property var t  // i, w, h, image, name, src, ext, label, caption, door, episode, stars, current
     signal focusGrid()
+    signal menu(int i, Item anchor)
     width: t.w
     height: t.h + captions.height
 
@@ -68,8 +70,8 @@ Item {
         Txt {
             width: parent.width
             elide: Text.ElideRight
-            text: "<b>" + t.label + "</b> · " + t.count
-            textFormat: Text.StyledText
+            text: t.label || " "
+            font.weight: Font.DemiBold
             font.pixelSize: page.display.fontSize - 1
         }
         Txt {
@@ -85,10 +87,33 @@ Item {
         id: area
         anchors.fill: parent
         hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
+        cursorShape: t.door ? Qt.PointingHandCursor : Qt.ArrowCursor
         onClicked: { cell.focusGrid(); page.rows.press(t.i, 0) }
-        ToolTip.visible: containsMouse
+        ToolTip.visible: containsMouse && t.door && !more.hovered
         ToolTip.delay: 800
-        ToolTip.text: "Voir cette période, une photo par jour ou toutes ses photos"
+        ToolTip.text: "Voir toutes ses photos"
+    }
+
+    // « … »: what the person says of the episode; on the cell hovered or current.
+    Rectangle {
+        id: more
+        property bool hovered: moreArea.containsMouse
+        visible: t.episode && (area.containsMouse || hovered || t.current)
+        x: t.w - width - 8; y: 8
+        width: 30; height: 30; radius: 6
+        color: hovered ? colours.panel : "#EBFFFFFF"
+        border.color: colours.border_strong
+        border.width: hovered ? 1 : 0
+        Txt { anchors.centerIn: parent; text: "…"; font.weight: Font.Bold }
+        MouseArea {
+            id: moreArea
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: { cell.focusGrid(); cell.menu(t.i, more) }
+            ToolTip.visible: containsMouse
+            ToolTip.delay: 500
+            ToolTip.text: "Nommer cet épisode, le couper, le rattacher…"
+        }
     }
 }
