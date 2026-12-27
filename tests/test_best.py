@@ -70,6 +70,16 @@ def test_without_any_sign_the_middle_of_the_biggest_outing(tmp_path):
     assert library.best.of(in_order(library)) is p["m0"]  # A star said is above any guess.
 
 
+def test_a_photo_a_camera_took_before_a_screenshot(tmp_path):
+    moments = {f"s{i}": datetime(2019, 7, 1, 9, i) for i in range(5)}  # Screenshots, many…
+    moments["photo"] = datetime(2019, 7, 1, 18)  # … and one photo.
+    library, p = library_of(tmp_path, moments)
+    photo = p["photo"]
+    library._elements[photo.path] = replace(photo, camera="NIKON Z 5")  # As its EXIF would say.
+    library._elements._changed()
+    assert library.best.of(in_order(library)).path == photo.path
+
+
 def test_always_the_same_photo_until_something_changes(tmp_path):
     library, p = library_of(tmp_path, {"a": datetime(2019, 7, 22, 10), "b": datetime(2019, 7, 22, 10, 5)})
     first = library.best.of(in_order(library))

@@ -34,6 +34,7 @@ from .actions import Actions
 from .checks import Checks
 from .column import Column
 from .display import Display
+from .drill import Drill
 from .grid import GridModel
 from .menus import Menus
 from .progress import Progress
@@ -102,6 +103,8 @@ class MainPage(QObject):
         self.grid = GridModel(lambda: self.selection, library.stars, self.keys, self, library.is_unplugged)
         self.grid.picture = self._face_picture
         self.grid.edited = library.edits.recipes  # A tile as its photo is edited.
+        self.grid.best = library.best  # « Les meilleures » (core/best).
+        self._drill = Drill(self)  # Its cells: down a level, and back (quick/drill.py).
         # The recipes beside the photos (core/sidecar.SidecarWriter): written a
         # moment after the last gesture, and when the application closes.
         self.sidecars = sidecars
@@ -126,6 +129,7 @@ class MainPage(QObject):
         self._progress = Progress(self, self.controller.recognising)
         # The zones.
         self._display = Display(self.settings, self.grid, self._menus, self)
+        self._display.page_forgets = self._drill.forget
         self._column = Column(self)
         self._search = Search(self)
         self._checks = Checks(self)
@@ -178,12 +182,14 @@ class MainPage(QObject):
         g.apply_selection.connect(lambda keys, text, gesture: c.set_selection(keys, text, gesture,
                                                                               self.selection))
         g.open_large.connect(self.open_large)
+        g.drilled.connect(self._drill.down)
         g.trash_one.connect(lambda p: self._actions.run(Invocation("trash"), Target((p,), one=True)))
         self._display.rowsChanged.connect(lambda: self.gridReset.emit(True))
 
     # -- the zones and services, for QML ----------------------------------------------
 
     display = Property(QObject, lambda self: self._display, constant=True)
+    drill = Property(QObject, lambda self: self._drill, constant=True)
     column = Property(QObject, lambda self: self._column, constant=True)
     viewer = Property(QObject, lambda self: self._viewer, constant=True)
     slideshow = Property(QObject, lambda self: self._slideshow, constant=True)
@@ -210,6 +216,7 @@ class MainPage(QObject):
     @query.setter
     def query(self, query: Query) -> None:
         self.perspective.query = query
+        self._drill.follow()  # A period's condition gone: back up the path.
 
     @property
     def selection(self) -> Selection:
@@ -304,7 +311,7 @@ class MainPage(QObject):
         """The view shown, by a presentation; an album or a rule as its view was kept."""
         collection = self.collection_of(self.view)
         self.presenters[presentation].open(
-            [e.path for e in self.grid.elements], None,
+            [e.path for e in self.grid.members], None,
             collection.name if collection is not None else self.view.label,
             collection.id if collection is not None else None)
 
@@ -340,6 +347,7 @@ class MainPage(QObject):
 
     def set_view(self, view: View) -> None:
         self.view = view
+        self._drill.forget()
         self.grid.checks = not self.trash_mode  # The checks do not reach into the trash.
         self.grid.own_groups = view.source if view.source.keeps_order else None
         self.refresh(keep_position=False)
@@ -381,7 +389,7 @@ class MainPage(QObject):
         """What the middle shows: « empty » (no folder yet), « nothing », « grid »."""
         if not self.library.roots:
             return "empty"
-        return "grid" if self.grid.elements else "nothing"
+        return "grid" if self.grid.members else "nothing"
 
     @Property(str, notify=viewChanged)
     def nothingText(self) -> str:
@@ -488,23 +496,23 @@ class MainPage(QObject):
         if kind == "retouch":
             if self.display_kind == "map":
                 return "La carte n'a pas de photo courante : passez par « Grille » ou « En grand »"
-            if self.trash_mode or not self.grid.elements:
+            if self.trash_mode or not self.grid.members:
                 return "Aucune photo à retoucher ici"
         return ""
 
     def _view_photos(self) -> list[Path]:
-        return list(dict.fromkeys(e.path for e in self.view.source.photos_of(self.grid.elements)))
+        return list(dict.fromkeys(e.path for e in self.view.source.photos_of(self.grid.members)))
 
     def _open_viewer(self, start: Path | None, template: str) -> None:
         collection = self.collection_of(self.view)
-        paths = list(dict.fromkeys(e.path for e in self.grid.elements))  # A photo once, for its faces.
+        paths = list(dict.fromkeys(e.path for e in self.grid.members))  # A photo once, for its faces.
         self._viewer.open(paths, start, self.view.label, template,
                           collection.id if collection is not None else None)
 
     def _follow_view(self) -> None:
         """Another view or search: the display shown shows it in its turn."""
         if self._viewer.shown:
-            if self.trash_mode or not self.grid.elements:
+            if self.trash_mode or not self.grid.members:
                 self._viewer.close()
             else:
                 current = self.grid.element(self.grid.current)

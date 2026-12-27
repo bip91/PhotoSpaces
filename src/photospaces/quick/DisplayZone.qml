@@ -17,6 +17,37 @@ RowLayout {
     // The photos' size: a small photo, the slider, a big photo. On the map,
     // its zoom: a small map, the slider, a big one.
     readonly property bool onMap: page.display.kind === "map"
+
+    // « Les meilleures » (docs/maquette/Resume.html): a mosaic, beside the photos' size
+    // (seeing wider); lit when shown. The grouping's menu offers it in words too.
+    Rectangle {
+        id: mosaic
+        visible: !onMap
+        width: 30; height: 30; radius: 7
+        color: page.display.summary ? colours.accent_light : colours.panel
+        border.width: 1
+        border.color: page.display.summary || mosaicArea.containsMouse ? colours.accent : colours.border_strong
+        Grid {
+            anchors.centerIn: parent
+            columns: 2; spacing: 3
+            Repeater {
+                model: 4
+                Rectangle { width: 6; height: 6; radius: 1.5
+                            color: page.display.summary ? colours.accent_dark : colours.muted }
+            }
+        }
+        MouseArea {
+            id: mosaicArea
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: page.display.toggleSummary()
+            ToolTip.visible: containsMouse
+            ToolTip.delay: 400
+            ToolTip.text: page.display.summary ? "Toutes les photos"
+                                               : "Les meilleures : une photo par mois, ou par jour, pour retrouver une période"
+        }
+    }
     Item {
         width: 22; height: 22
         Rectangle {

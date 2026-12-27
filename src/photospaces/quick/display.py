@@ -6,6 +6,7 @@ from __future__ import annotations
 from PySide6.QtCore import Property, QObject, QSettings, Signal, Slot
 
 from photospaces.core.attributes import grouping_of, groupings
+from photospaces.core.best import summed_up
 from photospaces.core.displays import DISPLAYS
 
 from .grid import GRID_STEP, HEADER_HEIGHT, MAX_ROW_HEIGHT, MIN_ROW_HEIGHT, ROW_HEIGHT, GridModel
@@ -25,7 +26,9 @@ class Display(QObject):
         self.settings = settings
         self.grid = grid
         self.menus = menus
-        grid.set_grouping(grouping_of(str(self.settings.value("display/grouping", ""))))
+        self.page_forgets = lambda: None  # The path of « Les meilleures » goes (the page's drill).
+        grid.set_grouping(grouping_of(str(self.settings.value("display/grouping", ""))),
+                          summary=self.settings.value("display/summary", False) in (True, "true"))
         self._apply()
 
     # -- how the photos are grouped (core/attributes.Grouping) -----------------
@@ -46,10 +49,39 @@ class Display(QObject):
                 items.append(menus.heading(f"Regrouper par {g.attribute.label.lower()}"))
             mark = "✓ " if g == self.grid.grouping else ""
             items.append(menus.item(f"{mark}{g.level.name}", lambda g=g: self.set_grouping(g)))
+        # « Les meilleures » (docs/maquette/Resume.html): the mosaic button, in words.
+        items.append(menus.heading("Montrer"))
+        best = self.grid.summarised
+        items.append(menus.item(f"{'' if best else '✓ '}Toutes les photos", lambda: self.set_summary(False)))
+        items.append(menus.item(f"{'✓ ' if best else ''}Les meilleures, une par mois ou par jour",
+                                lambda: self.set_summary(True)))
         return items
+
+    @Property(bool, notify=changed)
+    def summary(self) -> bool:
+        """« Les meilleures » showing (the mosaic button lit)."""
+        return self.grid.summarised
+
+    @Slot()
+    def toggleSummary(self) -> None:
+        self.set_summary(not self.grid.summarised)
+
+    def set_summary(self, on: bool) -> None:
+        """« Les meilleures » or all the photos; by day, it goes to the months
+        (nothing finer to sum up a day by)."""
+        grouping = self.grid.grouping
+        if on and not summed_up(grouping):
+            grouping = grouping_of(f"{grouping.attribute.key}/month")
+        self.settings.setValue("display/summary", on)
+        self.settings.setValue("display/grouping", grouping.key)
+        self.page_forgets()
+        if self.grid.set_grouping(grouping, summary=on):
+            self.rowsChanged.emit()
+        self.changed.emit()
 
     def set_grouping(self, grouping) -> None:
         self.settings.setValue("display/grouping", grouping.key)
+        self.page_forgets()
         if self.grid.set_grouping(grouping):
             self.rowsChanged.emit()
         self.changed.emit()

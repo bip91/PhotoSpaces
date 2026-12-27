@@ -14,6 +14,12 @@ d'interface »):
 - Ctrl + arrows move without touching the anchor; Ctrl-A checks the whole view;
 - the arrows go from one day to the next; up and down go to the nearest
   photo of the row above or below.
+
+« Les meilleures » (core/best, docs/maquette/Resume.html): by year or by
+month, ``summary`` shows a square cell per month or per day, its best photo
+and what it was; a click on it goes down a level (``drill``, the page's).
+``members`` are then the view's elements still (what the actions act on),
+``elements`` the cells' photos (what the grid shows).
 """
 
 from __future__ import annotations
@@ -22,6 +28,7 @@ from bisect import bisect_right
 from itertools import repeat
 from operator import is_
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 
 from PySide6.QtCore import QAbstractListModel, QByteArray, QModelIndex, Qt, Signal, Slot
@@ -31,7 +38,10 @@ from photospaces.core.edits import edited_proportions
 from photospaces.core.displays import MAX_PROPORTIONS, MIN_PROPORTIONS, justify_rows, tile_proportions
 from photospaces.core.elements import Element
 from photospaces.core.attributes import Group, by_day
-from photospaces.quick.text import plural
+from photospaces.core.best import summed_up
+from photospaces.quick.text import MONTHS, plural
+
+WEEKDAYS = ("Lun.", "Mar.", "Mer.", "Jeu.", "Ven.", "Sam.", "Dim.")
 
 ROW_HEIGHT = 180  # Height of a row of photos, by default (the « Affichage » slider).
 MIN_ROW_HEIGHT, MAX_ROW_HEIGHT = 100, 400
@@ -47,7 +57,7 @@ K = Qt.Key
 
 @dataclass(slots=True)
 class Row:
-    kind: str  # « day » or « tiles »
+    kind: str  # « day », « tiles », or « cells » (« Les meilleures »)
     day: int  # Index in GridModel.days
     first: int = 0  # Its first element.
     # Its tiles' widths, from ``first`` on; shared with the rows kept for its
@@ -55,6 +65,7 @@ class Row:
     widths: list[int] = field(default_factory=list)
     tile_height: int = 0
     header: int = HEADER_HEIGHT  # A day's card follows the text's size.
+    caption: int = 0  # Under its tiles (cells: their captions).
 
     @property
     def tiles(self) -> list[tuple[int, int, int]]:
@@ -64,7 +75,7 @@ class Row:
 
     @property
     def height(self) -> int:
-        return self.header if self.kind == "day" else self.tile_height + GAP
+        return self.header if self.kind == "day" else self.tile_height + self.caption + GAP
 
     def x(self, i: int) -> float:
         """The centre of element ``i``'s tile in the row."""
@@ -92,6 +103,7 @@ class GridModel(QAbstractListModel):
 
     KIND, TITLE, COUNT, TILES, HEIGHT, DAY_CHECKED = range(Qt.ItemDataRole.UserRole + 1,
                                                           Qt.ItemDataRole.UserRole + 7)
+    drilled = Signal(int)  # A cell of « Les meilleures » clicked: its index.
 
     toggle_one = Signal(object)  # Path
     # The whole selection to apply, its undo text, and a gesture: steps with
@@ -116,6 +128,10 @@ class GridModel(QAbstractListModel):
         self.grouping = by_day()  # How the view is cut into groups.
         self.own_groups = None  # A source that groups its members itself (faces, by likeness).
         self.elements: list[Element] = []
+        self.members: list[Element] = []  # The view's (``elements`` too but in « Les meilleures »).
+        self.summary = False  # « Les meilleures » asked (it shows by year or by month).
+        self.best = None  # core/best.Best, given by the page.
+        self.cells: list = []  # In « Les meilleures »: the cell of each element shown.
         self.days: list[Day] = []
         self.rows: list[Row] = []
         self.width = 0
@@ -135,16 +151,34 @@ class GridModel(QAbstractListModel):
 
     # -- contents ---------------------------------------------------------------
 
+    @property
+    def summarised(self) -> bool:
+        """Whether « Les meilleures » shows now (asked, by year or month, and
+        a view grouped by date)."""
+        return (self.summary and self.best is not None and self.own_groups is None
+                and summed_up(self.grouping))
+
     def set_elements(self, elements: list[Element], keep: Element | None = None) -> None:
         """``keep``: the photo to stay the current one, if still there."""
-        self.elements = elements
+        self.members = elements
         self._index = None  # Made when first asked (a path's hash costs; perf review).
-        self.days, start = [], 0
+        self.days, start, self.cells = [], 0, []
         self._recipes = self.edited() if self.edited is not None else {}  # Read once for the view.
-        for group in (self.own_groups or self.grouping).groups(elements):
-            n = len(group.elements)
-            self.days.append(Day(group, start, start + n, tuple(map(self._proportions, group.elements))))
-            start += n
+        if self.summarised:
+            shown = []
+            for group in self.grouping.groups(elements):
+                cells = self.best.cells(self.grouping, group.elements)
+                self.cells += cells
+                shown += [c.best for c in cells]
+                self.days.append(Day(group, start, start + len(cells), (1.0,) * len(cells)))
+                start += len(cells)
+            self.elements = shown
+        else:
+            self.elements = elements
+            for group in (self.own_groups or self.grouping).groups(elements):
+                n = len(group.elements)
+                self.days.append(Day(group, start, start + n, tuple(map(self._proportions, group.elements))))
+                start += n
         self.current = self._find(keep) if keep is not None else -1
         if self.current < 0:
             self.current = 0 if elements else -1
@@ -163,7 +197,7 @@ class GridModel(QAbstractListModel):
     def edits_changed(self) -> None:
         """A recipe changed: the tiles' proportions and images again (only the
         days whose proportions changed are laid out again: ``_laid``)."""
-        self.set_elements(self.elements, self.element(self.current))
+        self.set_elements(self.members, self.element(self.current))
 
     def _find(self, element: Element) -> int:
         """Where ``element`` is now: the same object, found by identity in C
@@ -174,13 +208,15 @@ class GridModel(QAbstractListModel):
         except ValueError:
             return self.index_of(element.key)
 
-    def set_grouping(self, grouping) -> bool:
-        """Group the view another way (core/attributes.Grouping)."""
-        if grouping == self.grouping:
+    def set_grouping(self, grouping, summary: bool | None = None) -> bool:
+        """Group the view another way (core/attributes.Grouping); ``summary``:
+        « Les meilleures » or not, if said."""
+        summary = self.summary if summary is None else summary
+        if (grouping, summary) == (self.grouping, self.summary):
             return False
-        self.grouping = grouping
+        self.grouping, self.summary = grouping, summary
         current = self.element(self.current)
-        self.set_elements(self.elements, current)
+        self.set_elements(self.members, current)
         return True
 
     def tile_width(self, i: int) -> int:
@@ -222,7 +258,19 @@ class GridModel(QAbstractListModel):
             if self._laid_for != (self.width, self.row_height) or len(self._laid) > 4 * len(self.days) + 10000:
                 self._laid, self._laid_for = {}, (self.width, self.row_height)
             laid = self._laid
+            # « Les meilleures »: squares of the photos' size, as many as fit, not stretched.
+            side, cells = self.row_height, self.summarised
+            per = max(1, (self.width + GAP) // (side + GAP))
+            caption = self.header_height * 3 // 4 if cells else 0  # Two lines, by the text's size.
             for d, day in enumerate(self.days):
+                if cells:
+                    rows.append(Row("day", d, header=self.header_height))
+                    for first in range(day.first, day.last, per):
+                        firsts.append(first)
+                        tile_rows.append(len(rows))
+                        rows.append(Row("cells", d, first, [side] * min(per, day.last - first), side,
+                                        caption=caption))
+                    continue
                 rows.append(Row("day", d, header=self.header_height))
                 first = day.first
                 day_rows = laid.get(day.proportions)
@@ -318,13 +366,37 @@ class GridModel(QAbstractListModel):
         if role == self.TITLE:
             return day.title
         if role == self.COUNT:
+            if self.cells:  # « 1 942 photos · la meilleure de chaque mois ».
+                level = "mois" if self.grouping.level.key == "year" else "jour"
+                n = len(day.group.elements)
+                return f"{plural(n, day.group.elements[0].kind_word[0])} · la meilleure de chaque {level}"
             return plural(day.last - day.first, self.elements[day.first].kind_word[0])
         if role == self.DAY_CHECKED:
             selection = self.selection()
             return all(e.key in selection for e in self.elements[day.first:day.last])
         if role == self.TILES:
+            if row.kind == "cells":
+                return [self._cell(i, w, h) for i, w, h in row.tiles]
             return [self._tile(i, w, h) for i, w, h in row.tiles]
         return None
+
+    def _cell(self, i: int, w: int, h: int) -> dict:
+        """A cell of « Les meilleures »: its best photo, its period and count,
+        what it was (made now, for the cells shown only)."""
+        cell = self.cells[i]
+        e = cell.best
+        image = previews.has_preview(e)
+        value = cell.group.value  # A month's first day (date), or a day's ordinal.
+        if self.grouping.level.key == "year":
+            label = MONTHS[value.month - 1].capitalize()
+        else:
+            day = date.fromordinal(value)
+            label = f"{WEEKDAYS[day.weekday()]} {day.day}"
+        return {"i": i, "w": w, "h": h, "image": image, "name": e.name,
+                "src": self.thumb_key.address(e.path, later=True) if image else "",
+                "ext": e.extension.lstrip(".").upper() or "?",
+                "label": label, "count": len(cell.elements), "caption": cell.caption,
+                "stars": self.stars(e.path), "current": i == self.current}
 
     def _tile(self, i: int, w: int, h: int) -> dict:
         e = self.elements[i]
@@ -424,6 +496,9 @@ class GridModel(QAbstractListModel):
         if not 0 <= i < len(self.elements):
             return
         self.set_current(i)
+        if self.cells:  # A cell is a door: down a level.
+            self.drilled.emit(i)
+            return
         if not self.checks:
             return
         if modifiers & SHIFT:
@@ -435,6 +510,8 @@ class GridModel(QAbstractListModel):
 
     @Slot(int)
     def doubleClick(self, i: int) -> None:
+        if self.cells:
+            return  # The first click went down already.
         if 0 <= i < len(self.elements):
             self.open_large.emit(self.elements[i].element.path)
 
@@ -453,11 +530,16 @@ class GridModel(QAbstractListModel):
                     self._sweeping = True
                     self._gesture += 1
                 self._apply_range(new, ("sweep", self._gesture))
-            elif not ctrl:
+            elif not ctrl and not self.cells:
                 self.set_anchor(self.elements[new].key)
             return True
         element = self.element(self.current)
         if element is None:
+            return False
+        if self.cells:  # « Les meilleures »: Enter goes down a level, nothing else.
+            if key in (K.Key_Return, K.Key_Enter):
+                self.drilled.emit(self.current)
+                return True
             return False
         if key in (K.Key_Return, K.Key_Enter):
             self.open_large.emit(element.element.path)
@@ -480,6 +562,6 @@ class GridModel(QAbstractListModel):
     @Slot()
     def selectAll(self) -> None:
         """Ctrl-A: the whole view is checked, the other checks stay."""
-        if self.checks:
+        if self.checks and not self.cells:
             paths = frozenset(e.key for e in self.elements)
             self.apply_selection.emit(self.selection().snapshot() | paths, "Tout cocher", None)

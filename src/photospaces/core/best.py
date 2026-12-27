@@ -4,8 +4,9 @@ find a period at a glance; a click on a cell goes down a level.
 
 The best photo of a period is the one with the most stars; then the one
 with the most tags (people, place, events, objects, albums); then a version
-before its original; without any of these, one from the middle of the
-biggest outing (the moment one photographed most, often the event). The
+before its original; then one a camera took (a screenshot, a scan, a
+document has none: ~/Images without stars summed up by them); then one from
+the middle of the biggest outing (the moment one photographed most, often the event). The
 earliest when all is equal: always the same until something changes. Our
 own rating of photos will come later.
 
@@ -118,11 +119,11 @@ class Best:
         signed, moments, nowhere, nothing, photo = self._signed(), self._moments(), (0, 0.0), (0, 0), Kind.PHOTO
 
         def weighed(e: Element) -> tuple:
-            return (e.kind is photo, *signed.get(e.id, nothing), bool(e.derived_from),
+            return (e.kind is photo, *signed.get(e.id, nothing), bool(e.derived_from), bool(e.camera),
                     *moments.get(id(e), nowhere))
 
         def guessed(e: Element) -> tuple:
-            return (e.kind is photo, *moments.get(id(e), nowhere))
+            return (e.kind is photo, bool(e.camera), *moments.get(id(e), nowhere))
 
         def pick(these: list[Element]) -> Element:
             some = [e for e in these if e.id in signed or e.derived_from]

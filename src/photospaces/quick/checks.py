@@ -44,7 +44,7 @@ class Checks(QObject):
     def outsideText(self) -> str:
         if self.page.trash_mode:
             return "Rien n'est détruit avant « Vider »."
-        shown = [e.key for e in self.page.grid.elements]
+        shown = [e.key for e in self.page.grid.members]
         outside = self.page.selection.count_outside(shown)
         return f"dont {number(outside)} hors de cette vue" if outside else ""
 

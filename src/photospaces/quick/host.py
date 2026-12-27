@@ -38,10 +38,10 @@ class PageHost:
         self.controller.remove_from_album(album_id, list(paths))
 
     def check_all(self) -> None:
-        self.controller.check_all((e.key for e in self.page.grid.elements), self.page.selection)
+        self.controller.check_all((e.key for e in self.page.grid.members), self.page.selection)
 
     def invert(self) -> None:
-        self.controller.invert((e.key for e in self.page.grid.elements), self.page.selection)
+        self.controller.invert((e.key for e in self.page.grid.members), self.page.selection)
 
     def clear_checks(self) -> None:
         self.controller.clear_selection(self.page.selection)
@@ -86,7 +86,7 @@ class PageHost:
             page.outputs.start(output, list(paths), "Photos cochées")
         else:  # The view; an album as its book was kept.
             collection = page.collection_of(page.view)
-            page.outputs.start(output, [e.path for e in page.grid.elements],
+            page.outputs.start(output, [e.path for e in page.grid.members],
                                collection.name if collection is not None else page.view.label,
                                collection.id if collection is not None else None)
 
@@ -113,7 +113,7 @@ class PageHost:
 
     def check_days(self, paths: Sequence[Path]) -> None:
         days = {e.day for e in map(self.page.library.get, paths) if e is not None}
-        self.controller.check_all((e.path for e in self.page.grid.elements if e.day in days),
+        self.controller.check_all((e.path for e in self.page.grid.members if e.day in days),
                                   self.page.selection)
 
     def show_info(self, path: Path) -> None:
@@ -292,7 +292,7 @@ class PageHost:
 
     def _gone(self, paths: Sequence) -> None:
         """Photos that left the view (« À localiser », « Peut-être »): no check left behind."""
-        shown = {e.path for e in self.page.grid.elements}
+        shown = {e.path for e in self.page.grid.members}
         gone = [p for p in paths if p not in shown]
         if gone:
             self.page.selection.uncheck(gone)

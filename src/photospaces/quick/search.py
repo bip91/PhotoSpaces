@@ -65,7 +65,7 @@ class Search(QObject):
         page = self.page
         if not page.query:
             return ""
-        return f"{number(len(page.grid.elements))} sur {number(page.total)}"
+        return f"{number(len(page.grid.members))} sur {number(page.total)}"
 
     @Property(bool, notify=changed)
     def canSave(self) -> bool:
@@ -101,7 +101,7 @@ class Search(QObject):
         if self._suggester is None:
             library = self.page.library
             collections = [CollectionCriterion(c.id, c.name, c.is_album) for c in library.collections]
-            elements = self.page.grid.elements
+            elements = self.page.grid.members
             elements = self.page.view.source.photos_of(elements)  # A face, a camera: by its photos.
             people = [PersonCriterion(p.id, p.name) for p in library.people]
             things = [ThingCriterion(t.id, t.name) for t in library.things]

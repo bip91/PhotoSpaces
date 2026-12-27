@@ -640,7 +640,7 @@ def test_photos_grouped_by_month_then_a_group_shown_alone(page):
     from photospaces.core import DateCriterion
     assert page.display.grouping == "Par jour"
     menu = page.display.groupingMenu()
-    assert [m["text"] for m in menu] == ["Regrouper par date", "✓ Jour", "Mois", "Année"]
+    assert [m["text"] for m in menu][:4] == ["Regrouper par date", "✓ Jour", "Mois", "Année"]
     page.menus.run(menu[2]["id"])
     assert page.display.grouping == "Par mois"
     assert [d.title for d in page.grid.days] == ["Décembre 2019", "Juillet 2019"]
@@ -652,6 +652,47 @@ def test_photos_grouped_by_month_then_a_group_shown_alone(page):
     page.showGroup(header)
     assert [c.label for c in page.query.criteria] == ["Mois : juillet 2019"]  # The year gave way.
     assert sorted(e.name for e in page.grid.elements) == [f"v{i}.jpg" for i in range(6)]
+
+
+def test_the_best_one_photo_per_month_then_per_day_then_all_and_back(page):
+    """« Les meilleures » (docs/maquette/Resume.html): the mosaic button by
+    day goes to the months, a cell per day of each month, its best photo
+    and what it was; a click on a cell shows that day, all its photos, the
+    path above the grid; back by the path, Escape or the condition's cross."""
+    from photospaces.quick.grid import GridModel
+    vacances = sorted((e for e in page.grid.elements if e.name.startswith("v")), key=lambda e: e.name)
+    page.library.set_stars([vacances[3].path], 2)
+    page.display.toggleSummary()
+    assert page.display.summary and page.display.grouping == "Par mois"
+    assert [d.title for d in page.grid.days] == ["Décembre 2019", "Juillet 2019"]
+    assert len(page.grid.members) == 8 and len(page.grid.elements) == 2  # A cell per day: the 24th, the 1st.
+    july = page.grid.days[1]
+    cell = page.grid.elements[july.first]
+    assert cell is vacances[3]  # The starred one.
+    row = page.grid.rowOf(july.first)
+    tiles = page.grid.data(page.grid.index(row), GridModel.TILES)
+    assert tiles[0]["label"] == "Lun. 1" and tiles[0]["count"] == 6
+    assert page.grid.data(page.grid.index(row - 1), GridModel.COUNT) == "6 photos · la meilleure de chaque jour"
+    page.rows.selectAll()  # A cell is not a photo: nothing to check.
+    assert len(page.selection) == 0
+
+    page.grid.press(july.first, 0)  # Down: that day, all its photos.
+    assert page.drill.path == ["Tous les mois", "Lundi 1 juillet 2019"]
+    assert [c.label for c in page.query.criteria] == ["Jour : 1 juillet 2019"]
+    assert not page.display.summary and page.display.grouping == "Par jour"
+    assert len(page.grid.elements) == 6 and page.grid.element(page.grid.current) is vacances[3]
+
+    assert page.drill.up()  # Escape: back onto the cell one came from.
+    assert page.drill.path == [] and page.query.criteria == ()
+    assert page.display.summary and page.grid.current == july.first
+    assert page.settings.value("display/grouping") == "Datable.taken_at/month"  # The person's choice, kept.
+
+    page.grid.press(july.first, 0)
+    page.set_query(page.query.remove(page.query.criteria[0]))  # The condition's cross: back up too.
+    assert page.drill.path == [] and page.display.summary
+
+    page.display.toggleSummary()
+    assert not page.display.summary and len(page.grid.elements) == 8
 
 
 def test_the_grouping_chosen_comes_back(app, root, tmp_path):

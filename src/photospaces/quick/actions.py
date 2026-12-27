@@ -163,7 +163,7 @@ class Actions(QObject):
         checked = page.view.source.checked(library, page.selection)  # Photos, faces, cameras.
         if page.trash_mode:  # The checks do not reach into the trash.
             checked = []
-        return self._suggester(checked or page.grid.elements, len(checked), not page.trash_mode)
+        return self._suggester(checked or page.grid.members, len(checked), not page.trash_mode)
 
     def photo_suggester(self, element) -> ActionSuggester:
         """For one photo's bar and « … » menu: that photo's traits alone."""
@@ -295,7 +295,7 @@ class Actions(QObject):
         else:
             keys = []
             proposed_of = getattr(source, "proposed_of", None)
-            for element in page.grid.elements if proposed_of else ():
+            for element in page.grid.members if proposed_of else ():
                 if element.path in page.selection:
                     key = proposed_of(element)
                     if key in categories:
@@ -348,7 +348,7 @@ class Actions(QObject):
         if page.view.source.members:  # Faces, cameras: their keys.
             return [m.key for m in page.view.source.checked(library, page.selection)]
         if page.tab == "tags":  # The tab's own checks, in the order shown.
-            return [e.path for e in page.grid.elements if e.path in page.selection]
+            return [e.path for e in page.grid.members if e.path in page.selection]
         return [e.path for e in View(CheckedSource()).elements(library)]
 
     def run(self, invocation: Invocation, target: Target | None = None) -> None:

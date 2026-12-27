@@ -26,8 +26,44 @@ ListView {
         height: model.rowHeight || 0
         property var row: model
         property int rowIndex: index
-        sourceComponent: model.kind === "day" ? dayCard : tileRow
+        sourceComponent: model.kind === "day" ? dayCard : model.kind === "cells" ? cellRow : tileRow
     }
+
+    // « Les meilleures »: the way back, above the grid, only when one went down.
+    header: Item {
+        width: grid.rowsWidth
+        height: page.drill.path.length ? 52 : 0
+        visible: height > 0
+        z: 2
+        Rectangle { anchors.fill: parent; anchors.bottomMargin: 6; color: colours.background }
+        Row {
+            spacing: 8
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenterOffset: -3
+            Repeater {
+                model: page.drill.path
+                Row {
+                    spacing: 8
+                    readonly property bool last: index === page.drill.path.length - 1
+                    Txt { visible: index > 0; text: "›"; color: colours.muted; anchors.verticalCenter: parent.verticalCenter }
+                    Btn {
+                        visible: !last
+                        small: true
+                        text: index === 0 ? "‹ " + modelData : modelData
+                        quiet: index > 0
+                        onClicked: page.drill.back(index)
+                    }
+                    Txt {
+                        visible: last
+                        text: modelData
+                        font.weight: Font.Bold
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+                }
+            }
+        }
+    }
+    headerPositioning: ListView.OverlayHeader
 
     Component {
         id: dayCard
@@ -65,7 +101,8 @@ ListView {
                         Layout.fillWidth: true
                     }
                     Btn {
-                        visible: page.actions.item("check_all").shown  // Its photos are checkable.
+                        // Its photos are checkable (« Les meilleures »: cells, not photos).
+                        visible: page.actions.item("check_all").shown && !page.display.summary
                         small: true
                         text: row && row.dayChecked ? "Tout décocher" : "Tout cocher"
                         glyph: row && row.dayChecked ? "uncheck_all" : "check_all"
@@ -91,6 +128,17 @@ ListView {
         }
     }
 
+    Component {
+        id: cellRow
+        Row {
+            spacing: 12
+            Repeater {
+                model: row ? row.tiles : []
+                delegate: Cell { t: modelData; onFocusGrid: grid.forceActiveFocus() }
+            }
+        }
+    }
+
     MenuPopup { id: tileMenu; menuWidth: 320 }  // « … » of the current photo: one for all.
 
     // Ctrl + wheel: bigger or smaller photos.
@@ -101,6 +149,10 @@ ListView {
 
     // -- keys: Python decides --------------------------------------------------
     Keys.onPressed: (event) => {
+        if (event.key === Qt.Key_Escape && !event.modifiers && page.drill.up()) {  // Back up the path.
+            event.accepted = true
+            return
+        }
         if (event.matches(StandardKey.SelectAll)) {
             page.rows.selectAll()
             event.accepted = true
