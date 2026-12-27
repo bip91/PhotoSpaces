@@ -666,7 +666,7 @@ def test_the_episodes_a_cell_each_then_all_its_photos_and_back(page):
     assert page.display.summary and page.display.grouping == "Épisodes"
     assert [d.title for d in page.grid.days] == ["2019"]
     assert len(page.grid.members) == 8 and len(page.grid.elements) == 2
-    assert [c.kind for c in page.grid.mode.cells] == ["episode", "daily"]  # Christmas: two photos, the everyday.
+    assert [type(c).__name__ for c in page.grid.mode.cells] == ["Episode", "Everyday"]  # Christmas: two photos, the everyday.
     assert page.grid.elements[0] is vacances[3]  # The starred one.
     row = page.grid.rowOf(0)
     tiles = page.grid.data(page.grid.index(row), GridModel.TILES)

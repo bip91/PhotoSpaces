@@ -37,7 +37,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
 from .elements import Element
@@ -50,9 +50,6 @@ SAME_PLACE = timedelta(days=7)  # The same place said joins runs as far apart.
 CROWDED = 30  # More episodes in a year: its band cut by quarter, then by month.
 HOME_DAYS = 3  # Home is said on at least as many days.
 
-EPISODE, DAILY, UNDATED = "episode", "daily", "undated"
-
-
 @dataclass(eq=False)
 class Run:
     """Photos taken in one go, every camera together (overlapping outings)."""
@@ -64,18 +61,21 @@ class Run:
     place: str | None = None  # The place said of most of its photos.
 
 
-@dataclass(eq=False)
-class Episode:
-    """One cell: ``kind`` EPISODE (its runs), DAILY (the everyday of a
-    quarter) or UNDATED; ``event``, the event it is (said of its photos),
-    ``place``, the place said of most of them; ``elements`` in date order."""
+WEEKDAYS = ("Lun.", "Mar.", "Mer.", "Jeu.", "Ven.", "Sam.", "Dim.")
+MONTHS_SHORT = ("janv.", "févr.", "mars", "avril", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc.")
+QUARTERS_SHORT = ("Janv. – mars", "Avril – juin", "Juil. – sept.", "Oct. – déc.")
 
-    kind: str
-    runs: list[Run] = field(default_factory=list)
-    elements: list[Element] = field(default_factory=list)
-    event: str | None = None
-    place: str | None = None
-    quarter: tuple[int, int] | None = None  # (year, 1..4) for DAILY.
+
+class Cell:
+    """One cell of the episodes: its photos in date order, the runs they
+    came in. Each kind says its days, its title, its period, its place among
+    the bands, and whether the person's gestures (name, cut, join) apply."""
+
+    gestures = False  # Name, cut, join: only an episode.
+
+    def __init__(self, runs: list[Run] | None = None, elements: list[Element] | None = None) -> None:
+        self.runs: list[Run] = runs if runs is not None else []
+        self.elements: list[Element] = elements if elements is not None else []
 
     @property
     def start(self) -> datetime | None:
@@ -87,11 +87,7 @@ class Episode:
 
     @property
     def days(self) -> tuple[date, date] | None:
-        if self.kind == DAILY:
-            year, q = self.quarter
-            first = date(year, 3 * q - 2, 1)
-            last = date(year + (q == 4), 1 if q == 4 else 3 * q + 1, 1) - timedelta(days=1)
-            return first, last
+        """Its first and last days (None: no date)."""
         return (self.start.date(), self.end.date()) if self.runs else None
 
     def condition(self) -> DateCriterion | None:
@@ -99,13 +95,106 @@ class Episode:
         days = self.days
         return DateCriterion(days[0], days[1], period_text(*days), "Date") if days else None
 
+    @property
+    def year(self) -> int | None:
+        """The year of its band (None: « Sans date », last)."""
+        return self.start.year
+
+    @property
+    def quarter(self) -> int:
+        return (self.start.month - 1) // 3 + 1
+
+    @property
+    def month(self) -> int:
+        return self.start.month
+
+    def period(self) -> str:
+        """Under it, in its year's band: « 11 – 15 févr. », « Sam. 17 févr. »."""
+        first, last = self.days
+
+        def day(d: date) -> str:
+            return "1er" if d.day == 1 else str(d.day)
+        if first == last:
+            return f"{WEEKDAYS[first.weekday()]} {day(first)} {MONTHS_SHORT[first.month - 1]}"
+        if (first.year, first.month) == (last.year, last.month):
+            return f"{day(first)} – {day(last)} {MONTHS_SHORT[last.month - 1]}"
+        return f"{day(first)} {MONTHS_SHORT[first.month - 1]} – {day(last)} {MONTHS_SHORT[last.month - 1]}"
+
+    def title(self, library) -> str:
+        """What it is, in words (empty: nothing said)."""
+        return ""
+
+
+class Episode(Cell):
+    """A trip, a party, an outing: its runs; ``event``, the event it is
+    (said of its photos), ``place``, the place said of most of them."""
+
+    gestures = True
+
+    def __init__(self, runs: list[Run], event: str | None = None, place: str | None = None) -> None:
+        super().__init__(runs)
+        self.event, self.place = event, place
+
+    def title(self, library) -> str:
+        """Its event, else its place, else nothing said."""
+        if self.event is not None and (event := library.events.get(self.event)) is not None:
+            return event.name
+        return library.places.title(self.place) if self.place is not None else ""
+
+
+class Everyday(Cell):
+    """« Au fil des jours »: the small outings of a quarter."""
+
+    def __init__(self, quarter: tuple[int, int]) -> None:
+        super().__init__()
+        self._year, self._quarter = quarter  # (year, 1..4)
+
+    @property
+    def days(self) -> tuple[date, date]:
+        year, q = self._year, self._quarter
+        first = date(year, 3 * q - 2, 1)
+        last = date(year + (q == 4), 1 if q == 4 else 3 * q + 1, 1) - timedelta(days=1)
+        return first, last
+
+    @property
+    def year(self) -> int:
+        return self._year
+
+    @property
+    def quarter(self) -> int:
+        return self._quarter
+
+    def period(self) -> str:
+        return QUARTERS_SHORT[self._quarter - 1]
+
+    def title(self, library) -> str:
+        return "Au fil des jours"
+
+
+class Undated(Cell):
+    """« Sans date »: the photos with no capture date, last; no period to open."""
+
+    @property
+    def days(self) -> None:
+        return None
+
+    @property
+    def year(self) -> None:
+        return None
+
+    def period(self) -> str:
+        return "Sans date de prise de vue"
+
+    def title(self, library) -> str:
+        return "Sans date"
+
 
 @dataclass(eq=False)
 class Band:
     """A band of the grid: a year, or a part of a crowded one."""
 
     title: str
-    episodes: list[Episode]
+    episodes: list[Cell]
 
     @property
     def count(self) -> int:
@@ -190,7 +279,7 @@ class Episodes:
             run.place = places.most_common(1)[0][0] if places else None
         return runs
 
-    def of(self, elements: Sequence[Element]) -> list[Episode]:
+    def of(self, elements: Sequence[Element]) -> list[Cell]:
         """The cells of these elements, in time order: the episodes, the
         everyday of each quarter among them (at its first photo), then
         « Sans date »."""
@@ -200,7 +289,7 @@ class Episodes:
             self._kept = (state, self._made(elements))
         return self._kept[1]
 
-    def _made(self, elements: Sequence[Element]) -> list[Episode]:
+    def _made(self, elements: Sequence[Element]) -> list[Cell]:
         home, same = self.home(), self._within()
         found: list[Episode] = []
         for run in self.runs(elements):
@@ -210,9 +299,9 @@ class Episodes:
                 last.event = last.event or _one(run.events)
                 last.place = last.place or run.place
             else:
-                found.append(Episode(EPISODE, [run], event=_one(run.events), place=run.place))
-        cells: list[Episode] = []
-        daily: dict[tuple[int, int], Episode] = {}
+                found.append(Episode([run], event=_one(run.events), place=run.place))
+        cells: list[Cell] = []
+        daily: dict[tuple[int, int], Everyday] = {}
         for episode in found:
             episode.elements = [e for run in episode.runs for e in run.elements]
             size, start = len(episode.elements), episode.start
@@ -223,43 +312,40 @@ class Episodes:
                 continue
             quarter = (start.year, (start.month - 1) // 3 + 1)
             if quarter not in daily:
-                daily[quarter] = Episode(DAILY, quarter=quarter)
+                daily[quarter] = Everyday(quarter)
                 cells.append(daily[quarter])
             daily[quarter].runs.extend(episode.runs)
             daily[quarter].elements.extend(episode.elements)
         undated = [e for e in elements if e.taken_at is None]
         if undated:
-            cells.append(Episode(UNDATED, elements=list(undated)))
+            cells.append(Undated(elements=list(undated)))
         return cells
 
     # -- the bands ----------------------------------------------------------------------
 
     @staticmethod
-    def bands(cells: list[Episode]) -> list[Band]:
+    def bands(cells: list[Cell]) -> list[Band]:
         """A band per year; a year of more than ``CROWDED`` cells cut by
         quarter, a quarter still crowded by month; « Sans date » last."""
         bands: list[Band] = []
-        years: dict[int, list[Episode]] = {}
-        undated = []
+        years: dict[int | None, list[Cell]] = {}
         for cell in cells:
-            if cell.kind == UNDATED:
-                undated.append(cell)
-            else:
-                years.setdefault(_year(cell), []).append(cell)
+            years.setdefault(cell.year, []).append(cell)
+        undated = years.pop(None, [])
         for year, these in years.items():
             if len(these) <= CROWDED:
                 bands.append(Band(str(year), these))
                 continue
-            quarters: dict[int, list[Episode]] = {}
+            quarters: dict[int, list[Cell]] = {}
             for cell in these:
-                quarters.setdefault(_quarter(cell), []).append(cell)
+                quarters.setdefault(cell.quarter, []).append(cell)
             for q, part in quarters.items():
                 if len(part) <= CROWDED:
                     bands.append(Band(f"{QUARTERS[q - 1]} {year}", part))
                     continue
-                months: dict[int, list[Episode]] = {}
+                months: dict[int, list[Cell]] = {}
                 for cell in part:
-                    months.setdefault(cell.start.month, []).append(cell)
+                    months.setdefault(cell.month, []).append(cell)
                 bands += [Band(f"{MONTHS_FR[m - 1].capitalize()} {year}", c) for m, c in months.items()]
         if undated:
             bands.append(Band("Sans date", undated))
@@ -301,14 +387,6 @@ class Episodes:
 
 def _one(events: frozenset) -> str | None:
     return min(events) if events else None
-
-
-def _year(cell: Episode) -> int:
-    return cell.quarter[0] if cell.kind == DAILY else cell.start.year
-
-
-def _quarter(cell: Episode) -> int:
-    return cell.quarter[1] if cell.kind == DAILY else (cell.start.month - 1) // 3 + 1
 
 
 def _joins(episode: Episode, run: Run, home: str | None, same) -> bool:

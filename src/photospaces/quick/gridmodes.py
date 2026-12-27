@@ -25,7 +25,7 @@ from photospaces.core.attributes import Group
 from photospaces.core.displays import MAX_PROPORTIONS, MIN_PROPORTIONS, justify_rows, tile_proportions
 from photospaces.core.edits import edited_proportions
 from photospaces.core.elements import Element
-from photospaces.core.episodes import DAILY, EPISODE, UNDATED, Episodes
+from photospaces.core.episodes import Episodes
 from photospaces.core.originals import UNDER
 from photospaces.quick.text import plural
 
@@ -33,9 +33,6 @@ GAP = 12  # Between tiles and between rows, as in the mockup.
 HEADER_HEIGHT = 64  # A day's card, and the gap under it, for 16 px text.
 DISPLAYS = frozenset({"grid", "large", "map", "retouch"})
 
-WEEKDAYS = ("Lun.", "Mar.", "Mer.", "Jeu.", "Ven.", "Sam.", "Dim.")
-MONTHS_SHORT = ("janv.", "févr.", "mars", "avril", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc.")
-QUARTERS_SHORT = ("Janv. – mars", "Avril – juin", "Juil. – sept.", "Oct. – déc.")
 
 
 @dataclass(slots=True)
@@ -286,19 +283,8 @@ class EpisodesMode(GridMode):
         return next((i for i, c in enumerate(self.cells) if element in c.elements), -1)
 
     def name(self, i: int) -> str:
-        """What an episode is: its event, else its place, else nothing said
-        (the everyday, « Sans date »: their own words)."""
-        cell = self.cells[i]
-        if cell.kind == DAILY:
-            return "Au fil des jours"
-        if cell.kind == UNDATED:
-            return "Sans date"
-        library = self.grid.episodes.library
-        if cell.event is not None and (event := library.events.get(cell.event)) is not None:
-            return event.name
-        if cell.place is not None:
-            return library.places.title(cell.place)
-        return ""
+        """What a cell is, in words (empty: nothing said)."""
+        return self.cells[i].title(self.grid.episodes.library)
 
     def tile(self, i, w, h):
         grid = self.grid
@@ -308,8 +294,8 @@ class EpisodesMode(GridMode):
                 "src": grid.thumb_key.address(e.path, later=True) if image else "",
                 "ext": e.extension.lstrip(".").upper() or "?",
                 "label": self.name(i),
-                "caption": f"{short_period(cell)} · {plural(len(cell.elements), 'photo')}",
-                "door": cell.condition() is not None, "episode": cell.kind == EPISODE,
+                "caption": f"{cell.period()} · {plural(len(cell.elements), 'photo')}",
+                "door": cell.condition() is not None, "episode": cell.gestures,
                 "stars": grid.stars(e.path), "current": i == grid.current}
 
     def press(self, i, modifiers):
@@ -324,19 +310,3 @@ class EpisodesMode(GridMode):
     def key(self, key, i):
         return False  # Nothing to check, nothing to trash: a cell is not a photo.
 
-
-def short_period(cell) -> str:
-    """Under a cell, in its year's band: « 11 – 15 févr. », « Sam. 17 févr. », « Janv. – mars »."""
-    if cell.kind == DAILY:
-        return QUARTERS_SHORT[cell.quarter[1] - 1]
-    if cell.kind == UNDATED:
-        return "Sans date de prise de vue"
-    first, last = cell.days
-
-    def day(d) -> str:
-        return "1er" if d.day == 1 else str(d.day)
-    if first == last:
-        return f"{WEEKDAYS[first.weekday()]} {day(first)} {MONTHS_SHORT[first.month - 1]}"
-    if first.month == last.month and first.year == last.year:
-        return f"{day(first)} – {day(last)} {MONTHS_SHORT[last.month - 1]}"
-    return f"{day(first)} {MONTHS_SHORT[first.month - 1]} – {day(last)} {MONTHS_SHORT[last.month - 1]}"

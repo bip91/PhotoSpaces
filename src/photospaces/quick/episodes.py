@@ -7,7 +7,6 @@ from __future__ import annotations
 
 from PySide6.QtCore import QObject, Slot
 
-from photospaces.core.episodes import EPISODE
 from photospaces.quick.gridmodes import EpisodesMode
 from photospaces.quick.text import plural
 
@@ -26,7 +25,7 @@ class EpisodeMenu(QObject):
         """The episode before or after cell ``i`` (the everyday and « Sans date » are none)."""
         cells, k = self.episodes.cells, i + step
         while 0 <= k < len(cells):
-            if cells[k].kind == EPISODE:
+            if cells[k].gestures:
                 return k
             k += step
         return None
@@ -46,7 +45,7 @@ class EpisodeMenu(QObject):
             return []
         cell = self.episodes.cells[i]
         items = []
-        if cell.kind == EPISODE:
+        if cell.gestures:
             before, after = self._neighbour(i, -1), self._neighbour(i, 1)
             items += [
                 menus.item("Renommer cet épisode…" if cell.event else "Nommer cet épisode…", lambda: self.name(i)),

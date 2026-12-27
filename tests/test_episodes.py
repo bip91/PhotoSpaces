@@ -8,7 +8,7 @@ import pytest
 
 from photospaces.core import Library
 from photospaces.core import episodes as episodes_module
-from photospaces.core.episodes import DAILY, EPISODE, UNDATED, Episodes, period_text
+from photospaces.core.episodes import Episode, Episodes, Everyday, Undated, period_text
 
 from conftest import make_photo
 
@@ -50,7 +50,7 @@ def test_the_days_of_a_trip_are_one_episode_a_week_later_another(tmp_path):
     shoot(tmp_path, "d", datetime(2024, 2, 20, 11), 2)  # A week later.
     library, p = open_library(tmp_path)
     found = cells(library)
-    assert [c.kind for c in found] == [EPISODE, EPISODE]
+    assert [type(c) for c in found] == [Episode, Episode]
     assert names(found[0], p) == ["a", "b", "c"] and names(found[1], p) == ["d"]
     assert found[0].days == (date(2024, 2, 11), date(2024, 2, 12))
 
@@ -102,7 +102,7 @@ def test_home_is_the_everyday_day_by_day_a_busy_day_there_is_an_episode(tmp_path
     library.places.locate([e.id for e in library.elements()], name="Noyal")
     assert library.places.title(library.episodes.home()) == "Noyal"
     found = cells(library)
-    assert [c.kind for c in found] == [DAILY, EPISODE]  # Three days at home: the everyday; the busy one apart.
+    assert [type(c) for c in found] == [Everyday, Episode]  # Three days at home: the everyday; the busy one apart.
     assert names(found[0], p) == ["ha", "hb", "hc"] and names(found[1], p) == ["big"]
     assert found[0].days == (date(2026, 1, 1), date(2026, 3, 31))
 
@@ -115,7 +115,7 @@ def test_small_runs_are_the_everyday_of_their_quarter_undated_last(tmp_path):
     (tmp_path / "notes.txt").write_text("x")
     library, p = open_library(tmp_path)
     found = cells(library)
-    assert [c.kind for c in found] == [DAILY, EPISODE, DAILY, UNDATED]
+    assert [type(c) for c in found] == [Everyday, Episode, Everyday, Undated]
     assert [names(c, p) for c in found[:3]] == [["a", "b"], ["c"], ["d"]]
     assert found[-1].condition() is None
     criterion = found[1].condition()
