@@ -130,6 +130,11 @@ class ConflictError(RuntimeError):
     """The object changed since it was read: read it again, redo the change."""
 
 
+# The events after which what was read from the links is stale (Engine.link_changes):
+# an object is deleted only once unlinked.
+LINKING = frozenset(("link", "relink", "unlink", "move"))
+
+
 class EngineError(RuntimeError):
     pass
 
@@ -234,6 +239,9 @@ class Engine:
         self.schema = schema
         # Events written in this session: what reads facts can tell they changed.
         self.changes = 0
+        # Moves on only when links change (or a subject moves, changing what a subtree holds):
+        # what is read from the links is kept across other changes (a star, a recipe).
+        self.link_changes = 0
         self.universe_path = Path(universe)
         self.db = sqlite3.connect(universe, isolation_level=None)
         self.db.execute("PRAGMA journal_mode=WAL")
@@ -412,6 +420,8 @@ class Engine:
         self.db.execute("INSERT INTO event (op, kind, target, before, after) VALUES (?, ?, ?, ?, ?)",
                         (self._op, kind, target, _dump(before), _dump(after)))
         self.changes += 1
+        if kind in LINKING:
+            self.link_changes += 1
 
     # -- local bookkeeping ----------------------------------------------------------
     # Not the user's work, not objects: what this database has already done
@@ -505,6 +515,15 @@ class Engine:
                 f"WHERE l.nature = ? AND l.target IN ({','.join('?' * len(chunk))})", [nature, *chunk])
             found += [(source, keys[target]) for source, target in rows]
         return found
+
+    def counted(self, nature: str, side: str = "source") -> dict[str, int]:
+        """How many links of ``nature`` each object has, from it (``side`` =
+        "source") or toward it ("target"): one read, those with none absent."""
+        column = {"source": "source", "target": "target"}[side]
+        rows = self.db.execute(
+            f"SELECT lower(hex(o.id)), count(*) FROM link l JOIN object o ON o.n = l.{column} "
+            f"WHERE l.nature = ? GROUP BY l.{column}", (nature,))
+        return dict(rows.fetchall())
 
     # -- the subject tree (prototypes) ----------------------------------------------
     # The tree is small (hundreds, a few thousand nodes) and every role and

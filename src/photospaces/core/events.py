@@ -209,15 +209,15 @@ class EventStore(TagKind):
         return f"{event.name} ({category.name})"
 
     def said(self) -> dict[str, set[str]]:
-        """Every photo put in an event: element → its events (kept until the universe changes)."""
-        if self._said[0] == self.engine.changes:
+        """Every photo put in an event: element → its events (kept until links change)."""
+        if self._said[0] == self.engine.link_changes:
             return self._said[1]
         root = self.root()
         found: dict[str, set[str]] = {}
         if root is not None:
             for source, target in self.engine.pairs(TAGGED, self.engine.descendants(root)):
                 found.setdefault(source, set()).add(target)
-        self._said = (self.engine.changes, found)
+        self._said = (self.engine.link_changes, found)
         return found
 
     def period(self, event_id: str, library: Library) -> tuple[date, date] | None:

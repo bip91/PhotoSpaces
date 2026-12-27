@@ -20,6 +20,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from photospaces.core import Library
+from photospaces.core.attributes import grouping
 from photospaces.core.events import EventsSource, events_column
 from photospaces.core.tags import TAGGED
 from photospaces.core.places import PlacesSource, places_column
@@ -88,9 +89,16 @@ def main() -> None:
 
     print(f"\n   onglet « Étiquettes », budget {BUDGET * 1000:.0f} ms ; « !! » : au-delà\n")
 
-    def fresh(fn):  # What a gesture costs: the universe changed, nothing kept.
+    def fresh(fn):  # What a gesture costs: the universe changed, links too, nothing kept.
         def run():
             library.engine.changes += 1  # As one more event in the journal: every kept answer stale.
+            library.engine.link_changes += 1
+            return fn()
+        return run
+
+    def starred(fn):  # After a star given, a recipe: what was read from the links is kept.
+        def run():
+            library.engine.changes += 1
             return fn()
         return run
     timed("Lieux : propositions", fresh(lambda: library.places.proposals(library)))
@@ -106,6 +114,28 @@ def main() -> None:
     timed("Événements : un événement, éléments",
           fresh(lambda: EventsSource(an_event, "Événement 0").elements(library)))
     timed("Événements : colonne", fresh(lambda: events_column(library)))
+
+    print("\n   « Les meilleures » (core/best)\n")
+    library.set_stars([e.path for e in elements[::30]], 2)  # One photo in thirty starred.
+    library.set_stars([e.path for e in elements[::300]], 3)
+    shown = library.in_date_order(elements)
+    by_year, by_month = grouping("Datable.taken_at", "year"), grouping("Datable.taken_at", "month")
+
+    def every_year():  # What the grid shows by year: every cell, its photo and its caption.
+        for year in by_year.groups(shown):
+            for cell in library.best.cells(by_year, year.elements):
+                cell.best, cell.caption
+    timed("par année : toutes les cases, leur photo, leur légende", fresh(every_year))
+    timed("par année : la même chose après une étoile donnée", starred(every_year))
+    timed("par mois : les cases de toute la bibliothèque (sans leur photo)",
+          fresh(lambda: [library.best.cells(by_month, m.elements) for m in by_month.groups(shown)]))
+    a_month = max(by_month.groups(shown), key=lambda m: len(m.elements))
+
+    def one_month():
+        for cell in library.best.cells(by_month, a_month.elements):
+            cell.best, cell.caption
+    timed(f"par mois : un mois ({len(a_month.elements)} photos), ses jours, photo et légende", fresh(one_month))
+    timed("par mois : la même chose après une étoile donnée", starred(one_month))
 
     print("\n   fiche et grille\n")
     original = next(e for e in elements if e.name == "IMG_00048.jpg")

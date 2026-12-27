@@ -111,6 +111,18 @@ def _consecutive(elements, key: Callable) -> list[tuple[object, list]]:
     return [(k, list(run)) for k, run in groupby(elements, key)]
 
 
+def _coarser(runs: list[tuple[object, list]], key: Callable) -> list[tuple[object, list]]:
+    """Consecutive runs whose values have the same ``key`` made one."""
+    found: list[tuple[object, list]] = []
+    for value, items in runs:
+        k = key(value)
+        if found and found[-1][0] == k:
+            found[-1][1].extend(items)
+        else:
+            found.append((k, items))
+    return found
+
+
 def day_title(day: date) -> str:
     """« Samedi 19 décembre 2026 »."""
     text = f"{DAYS_FR[day.weekday()]} {day.day} {MONTHS_FR[day.month - 1]} {day.year}"
@@ -171,19 +183,21 @@ class DateType(DataType):
         """By day, month or year: runs of the same value (the view is in date order)."""
         from .origins import origin_of
         read, key = origin_of(attribute.key).read, attribute.key
+        days = _consecutive(elements, read)  # By day first (in C), then days into months or years:
+        # one date made per day, not per photo (2026-12-27: 50 000 photos by month, 38 → 8 ms).
         if level.key == "year":
-            runs = _consecutive(elements, lambda e: date.fromordinal(read(e)).year)
+            runs = _coarser(days, lambda n: date.fromordinal(n).year)
 
             def say(y):
                 return replace(DateCriterion.year(y), attribute=key), str(y)
         elif level.key == "month":
-            runs = _consecutive(elements, lambda e: date.fromordinal(read(e)).replace(day=1))
+            runs = _coarser(days, lambda n: date.fromordinal(n).replace(day=1))
 
             def say(d):
                 return (replace(DateCriterion.month(d.year, d.month), attribute=key),
                         f"{MONTHS_FR[d.month - 1].capitalize()} {d.year}")
         else:
-            runs = _consecutive(elements, read)
+            runs = days
 
             def say(n):
                 day = date.fromordinal(n)

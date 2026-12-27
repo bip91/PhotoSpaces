@@ -59,7 +59,7 @@ class PlaceStore(TagKind):
     def __init__(self, engine, author: str | None = None) -> None:
         super().__init__(engine, author)
         self._proposed: tuple = (None, {})
-        self._located: tuple = (None, {})  # Kept until the universe changes (read many times a gesture).
+        self._located: tuple = (None, {})  # Kept until links change (read many times a gesture).
         self._rejected: tuple = (None, {})
 
     def _subject(self, node_id: str, attributes: dict) -> Place:
@@ -94,13 +94,13 @@ class PlaceStore(TagKind):
         return f"{place.name} ({above.name})" if above is not None else place.name
 
     def located(self) -> dict[str, str]:
-        """Every photo located: element → its place (kept until the universe changes)."""
-        if self._located[0] == self.engine.changes:
+        """Every photo located: element → its place (kept until links change)."""
+        if self._located[0] == self.engine.link_changes:
             return self._located[1]
         root = self.root()
         nodes = self.engine.descendants(root) if root is not None else set()
         found = dict(self.engine.pairs(TAGGED, nodes))
-        self._located = (self.engine.changes, found)
+        self._located = (self.engine.link_changes, found)
         return found
 
     def _place(self, name: str, parent: str | None, level: str = "", **more) -> str:

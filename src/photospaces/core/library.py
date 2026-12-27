@@ -20,6 +20,7 @@ from .elements import SHOT, Element, Kind, kind_for, make_element
 from .traits import kind_traits
 from .layouts import LayoutStore
 from .tags import Tags
+from .best import Best
 from .cameras import Cameras
 from .events import EventStore
 from .places import PlaceStore
@@ -175,6 +176,7 @@ class Library:
         self.events = EventStore(self.engine, self.author)  # What they were taken during (core/events).
         self.tags = Tags(self.engine, [self.people, self.things, self.places, self.events], self.author)
         self.cameras = Cameras(self.engine, self.author)  # Their clocks, as corrected (core/cameras).
+        self.best = Best(self)  # The best photo of a period, « Les meilleures » (core/best).
         self.records = Records()  # « Autres données »: the small objects (core/records).
         self.tags.tidy()
         # Edit recipes, in the universe (step 4); the originals are never modified.

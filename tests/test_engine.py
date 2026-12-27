@@ -214,6 +214,24 @@ def test_a_link_is_of_a_kind_the_schema_declares(engine, family):
     assert engine.schema.links["also_in"].classifies and not engine.schema.links["tagged"].classifies
 
 
+def test_link_changes_move_on_only_when_links_or_the_tree_change(engine, family):
+    """What is read from the links is kept across other changes (a star, a recipe)."""
+    def moved_on(do):
+        before = engine.link_changes
+        with engine.operation("Essai", "test") as op:
+            do()
+        return engine.link_changes > before, op
+
+    assert moved_on(lambda: engine.update(family["p2"], {"rating": 2}, None))[0] is False
+    assert moved_on(lambda: engine.create("Tag", {"name": "Chats"}))[0] is False
+    linked, op = moved_on(lambda: engine.link("tagged", family["p2"], family["mamie"]))
+    assert linked
+    before = engine.link_changes
+    engine.undo(op, "test")  # Undoing unlinks.
+    assert engine.link_changes > before
+    assert moved_on(lambda: engine.move(family["beach"], family["people"]))[0]  # What a subtree holds.
+
+
 def test_touched_since_one_attribute(engine):
     """What follows one attribute (the recipes written beside the photos) is
     told only of what names it: set, changed, undone, created with it, deleted."""
