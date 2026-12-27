@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8">
-<title>Photothèque — « Les meilleures » : retrouver une période d'un coup d'œil (maquette, à valider)</title>
+<title>Photothèque — Les épisodes : retrouver un souvenir d'un coup d'œil (maquette, à valider)</title>
 <style>
   body { margin: 0; padding: 32px; background: #DAD8D2; font-family: Inter, system-ui, sans-serif; color: #1C1C1A; }
   h1 { font-size: 22px; margin: 0 0 6px; }
@@ -88,53 +88,59 @@
              font-size: 13px; color: #5A4A10; max-width: 260px; line-height: 1.4; z-index: 6; }
   .photos { display: flex; gap: 12px; flex-wrap: wrap; }
   .photos div { height: 170px; border-radius: 6px; }
+
+  /* Episodes: special cells, the gestures' menu, the cut, versions. */
+  .tile .pic.daily { background: #EDEBE6 !important; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 4px; padding: 4px; box-sizing: border-box; }
+  .tile .pic.daily span { border-radius: 4px; }
+  .tile .pic.nodate { background: #EDEBE6 !important; display: flex; align-items: center; justify-content: center; color: #5F5F5A; font-size: 34px; }
+  .tile .more { position: absolute; right: 6px; top: 6px; width: 28px; height: 28px; border-radius: 6px; background: rgba(255,255,255,.92);
+                display: flex; align-items: center; justify-content: center; font-weight: 700; color: #1C1C1A; }
+  .tile .span { font-size: 13px; color: #5F5F5A; }
+  .sub { font-size: 13px; color: #5F5F5A; letter-spacing: .08em; font-weight: 600; margin: 0 0 8px 2px; }
+  .vtag { position: absolute; right: 6px; bottom: 6px; height: 24px; padding: 0 8px; border-radius: 12px; background: #FFF;
+          border: 1px solid #2457C5; color: #1A3F8F; font-size: 12.5px; font-weight: 600; display: flex; align-items: center; gap: 4px; }
+  .vtag.orig { border-color: #8A877F; color: #3C3C38; }
+  .dot { position: absolute; left: 6px; top: 6px; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #FFF; background: rgba(0,0,0,.25); box-sizing: border-box; }
+  .cutrow { display: flex; align-items: stretch; gap: 0; margin: 10px 0 0; }
+  .outing { width: 150px; padding: 0 8px; }
+  .outing .pic { height: 90px; border-radius: 6px; }
+  .outing b { display: block; font-size: 14px; margin-top: 6px; }
+  .outing small { color: #5F5F5A; font-size: 13px; }
+  .scissor { width: 44px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 30px; color: #A5A39C; }
+  .scissor .line2 { width: 2px; flex: 1; border-left: 2px dashed #C9C6BE; margin-top: 4px; }
+  .scissor.on { color: #2457C5; } .scissor.on .line2 { border-left-color: #2457C5; }
+  .dialog { position: absolute; left: 150px; top: 110px; width: 1140px; background: #FFF; border-radius: 12px; box-shadow: 0 16px 48px rgba(0,0,0,.28);
+            padding: 22px 26px; z-index: 7; font-size: 15px; }
+  .dialog h3 { margin: 0 0 4px; font-size: 19px; }
+  .dialog .foot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+  .btn.primary { background: #2457C5; border-color: #2457C5; color: #FFF; font-weight: 600; }
+  .veil { position: absolute; inset: 0; background: rgba(28,28,26,.35); z-index: 6; }
 </style></head><body>
 
-<h1>« Les meilleures » : retrouver une période d'un coup d'œil</h1>
+<h1>Les épisodes : retrouver un souvenir d'un coup d'œil</h1>
 <div class="lead">
-  <p>Une façon de montrer la grille, pas une vue de plus : on choisit de voir <b>toutes les photos</b> ou <b>les meilleures</b>,
-  une par mois quand on regroupe par année, une par jour quand on regroupe par mois. Un clic sur une case descend d'un niveau ;
-  le chemin en tête de la grille fait remonter. Tout le reste de la page ne change pas.</p>
+  <p>Une façon de montrer la grille, pas une vue de plus : <b>une case par épisode</b>, un voyage, une fête, une journée à la mer,
+  et sa meilleure photo. Un clic montre toutes les photos de l'épisode ; le chemin en tête de la grille ramène aux épisodes. Remplace
+  « la meilleure de chaque mois » (première version de cette maquette) : on retrouve un souvenir par ce qu'il a été, pas par le calendrier.</p>
   <ul>
-    <li><b>Un seul petit bouton</b>, une mosaïque, à côté du curseur de taille des photos : voir les meilleures, c'est reculer pour voir plus large, et c'est là que la main va déjà. Le menu du regroupement offre le même choix, en mots, et le titre de chaque bande dit l'état (« 2019 · 1 942 photos · la meilleure de chaque mois ») : ce qu'on voit est toujours écrit, pas seulement dans une icône. Le libellé du regroupement reste court : la bande du haut doit tenir sur 1 366 px.</li>
-    <li><b>La meilleure</b> d'une période : la plus étoilée ; à égalité, la plus étiquetée (personnes, lieu, événement, objets, albums) ; sans aucun indice, une photo du milieu de la plus grande sortie. Toujours la même tant que rien ne change. Une notation à nous viendra plus tard.</li>
-    <li><b>Ça se combine avec tout</b> : la recherche, un dossier, un album, « Personne : Mamie » donne la meilleure photo de Mamie de chaque mois.</li>
-    <li><b>Une case n'est pas une photo</b> : pas de pastille, pas de barre ; tout la case est une porte. La barre du bas agit sur la vue, comme d'habitude.</li>
+    <li><b>Un épisode</b>, d'abord par ce que la personne a dit, puis par le temps (mesuré sur une vraie photothèque, 2 108 photos, le 2026-12-27) :
+      un événement nommé décide, et prend les sorties du jour et du lendemain sans étiquette ; deux lieux différents coupent (un lieu dans un autre
+      est le même : « Batería (Carthagène) » est à Carthagène) ; un même lieu réunit sur une semaine ; à la maison (le lieu dit sur le plus de jours),
+      c'est le quotidien, jour par jour ; sinon le même jour ou le lendemain, un jour vide permis entre deux journées chargées. La ressemblance des photos
+      (essayée) ne sépare pas : elle reconnaît le genre, la mer, un oiseau, pas l'endroit. Les personnes ne coupent pas (la famille est partout).</li>
+    <li><b>Ce que la machine ne peut savoir, la personne le dit d'un geste</b> sur la case : « Nommer cet épisode… », « Couper… », « Rattacher au précédent ».
+      Chaque geste fait ou étend un événement, qui décide ensuite : retrouver et ranger sont le même geste.</li>
+    <li><b>Une bande par année</b> ; une année de plus de 30 épisodes se découpe par trimestre (par mois au-delà). Les petites journées ordinaires
+      (moins de 5 photos, ou à la maison) vont dans « Au fil des jours », une case par trimestre ; les photos sans date de prise de vue dans « Sans date », en fin.</li>
+    <li><b>La légende dit l'épisode</b> : l'événement, sinon le lieu, sinon rien ; dessous ses dates et son nombre de photos. La photo de la case : la meilleure
+      (étoiles, étiquettes, une version avant son original, un appareil avant une capture d'écran).</li>
+    <li><b>Ça se combine avec tout</b> : un dossier, un album, « Personne : Mamie » donne les épisodes où est Mamie, chacun par sa meilleure photo d'elle.</li>
   </ul>
 </div>
 
 <!-- ============================================================== 1 -->
-<h2>1. Le bouton, à côté du curseur de taille</h2>
-<p class="note">Une bascule de 34 px, comme les autres : allumée en bleu pâle quand on voit les meilleures. Au survol, une bulle dit ce qu'elle fait. Jamais grisée : depuis « Par jour », elle passe à « Par mois » et aux meilleures ; depuis « Par mois » ou « Par année », elle garde le niveau ; un second clic revient à toutes les photos. En résumé, le curseur règle la taille des cases.</p>
-<div class="screen">
-  <div class="band">
-    <div class="tabs"><b>Photos</b><span>Étiquettes</span></div>
-    <div class="search">Chercher : nom, 2024, juillet 2024…<div class="chips"><span class="chip">Type ▾</span><span class="chip" style="color:#A5A39C">Tout effacer</span></div></div>
-    <span class="btn dim">Annuler</span><span class="btn">A−</span><span class="btn">A+</span>
-    <span class="mosaic hover" title="Les meilleures"><i></i><i></i><i></i><i></i></span><span class="sq s"></span><span class="slider"></span><span class="sq l"></span>
-    <span class="btn on">Par année ▾</span>
-    <div class="seg"><span class="on">Grille</span><span>En grand</span><span>Carte</span><span>Retouche</span></div>
-  </div>
-  <div class="tip" style="left:700px; top:70px">Les meilleures<br><small>une photo par mois, ou par jour, pour retrouver une période</small></div>
-  <div class="body">
-    <div class="column">
-      <div class="line on">Toutes les photos <small>12 480</small></div>
-      <div class="line">Photos cochées <small>0</small></div>
-      <div class="line">Derniers ajouts <small>0</small></div>
-      <div class="sect">DOSSIERS</div>
-      <div class="line">Images <small>12 480</small></div>
-    </div>
-    <div class="grid" style="opacity:.55">
-      <div class="header"><b>2019</b><small>1 942 photos</small></div>
-      <div class="photos">
-        <div style="width:220px;background:#8DA3B8"></div><div style="width:130px;background:#B79A7A"></div><div style="width:220px;background:#7FA07A"></div>
-        <div style="width:220px;background:#C9B27C"></div><div style="width:130px;background:#9B8FB5"></div><div style="width:220px;background:#6F93A8"></div>
-      </div>
-    </div>
-  </div>
-  <div class="bottom">0 photo cochée · Tout cocher · Inverser · …</div>
-</div>
-<p class="note" style="margin-top:20px">Le menu « Par année ▾ » garde ce qu'il a (jour, mois, année) et gagne une seconde partie, le même choix que le bouton, en mots :</p>
+<h2>1. Le bouton mosaïque et le menu</h2>
+<p class="note">Le même bouton qu'avant, à côté du curseur de taille ; la bulle dit « Les épisodes ». Le menu du regroupement garde « Regrouper » et sa partie « Montrer » change : toutes les photos, ou les épisodes ; et, à part, les originaux des versions (masqués par défaut, voir l'écran 5).</p>
 <div class="menu alone">
   <div class="t">REGROUPER</div>
   <div class="i">Par jour</div>
@@ -142,19 +148,21 @@
   <div class="i on">Par année</div>
   <hr>
   <div class="t">MONTRER</div>
-  <div class="i on">Toutes les photos</div>
-  <div class="i">Les meilleures<small>une par mois, pour retrouver une période (comme le bouton mosaïque)</small></div>
-  </div>
+  <div class="i">Toutes les photos</div>
+  <div class="i on">Les épisodes<small>une case par voyage, fête, sortie (comme le bouton mosaïque)</small></div>
+  <hr>
+  <div class="i">☐ Les originaux des versions<small>masqués sous leur version ; la pastille « Version » les montre un à un</small></div>
+</div>
 
 <!-- ============================================================== 2 -->
-<h2>2. Par année · les meilleures : une case par mois</h2>
-<p class="note">Une bande par année, une case carrée par mois qui a des photos (un mois sans photo n'a pas de case). Sous chaque case : le mois et son nombre de photos, puis ce qui s'y est passé, le lieu ou l'événement le plus présent, quand on le sait. C'est ce qui fait retrouver « l'été en Bretagne ».</p>
+<h2>2. Les épisodes, une bande par année</h2>
+<p class="note">Une case carrée par épisode, dans l'ordre du temps, comme la grille. « … » au survol ou sur la case courante ouvre les gestes (écran 3). Les cases « Au fil des jours » rassemblent le quotidien du trimestre ; elles s'ouvrent comme un épisode.</p>
 <div class="screen">
   <div class="band">
     <div class="tabs"><b>Photos</b><span>Étiquettes</span></div>
     <div class="search">Chercher : nom, 2024, juillet 2024…<div class="chips"><span class="chip">Type ▾</span><span class="chip" style="color:#A5A39C">Tout effacer</span></div></div>
     <span class="btn dim">Annuler</span><span class="btn">A−</span><span class="btn">A+</span>
-    <span class="mosaic on" title="Les meilleures"><i></i><i></i><i></i><i></i></span><span class="sq s"></span><span class="slider"></span><span class="sq l"></span>
+    <span class="mosaic on" title="Les épisodes"><i></i><i></i><i></i><i></i></span><span class="sq s"></span><span class="slider"></span><span class="sq l"></span>
     <span class="btn on">Par année ▾</span>
     <div class="seg"><span class="on">Grille</span><span>En grand</span><span>Carte</span><span>Retouche</span></div>
   </div>
@@ -167,40 +175,90 @@
       <div class="line">Images <small>12 480</small></div>
     </div>
     <div class="grid">
-      <div class="header"><b>2019</b><small>1 942 photos · la meilleure de chaque mois</small></div>
+      <div class="header"><b>2024</b><small>1 162 photos · 14 épisodes</small></div>
       <div class="tiles">
-        <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#B9C7D6,#6F8BA6)"><span class="stars">★★★</span></div><div class="cap">Janvier <small>· 42</small></div><div class="what">Anniversaire de Léa</div></div>
-        <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#E4E7EA,#9AA6B0)"></div><div class="cap">Février <small>· 18</small></div><div class="what">&nbsp;</div></div>
-        <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#C7D8A8,#7FA07A)"><span class="stars">★★</span></div><div class="cap">Avril <small>· 96</small></div><div class="what">Pâques · Morlaix</div></div>
-        <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#F1D9A6,#C9A25E)"></div><div class="cap">Mai <small>· 31</small></div><div class="what">Jardin</div></div>
-        <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#F6C9A0,#D4835A)"><span class="stars">★★★</span></div><div class="cap">Juin <small>· 120</small></div><div class="what">Mariage de Paul et Anne</div></div>
-        <div class="tile hover"><div class="pic" style="background:linear-gradient(160deg,#A9D3E8,#3C7FA8)"><span class="stars">★★★</span></div><div class="cap">Juillet <small>· 214</small></div><div class="what">Cancale (Bretagne)</div></div>
-        <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#BFE0D0,#5E9C83)"><span class="stars">★</span></div><div class="cap">Août <small>· 380</small></div><div class="what">Vacances à Annecy</div></div>
-        <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#E3CBB2,#9E7A5A)"></div><div class="cap">Septembre <small>· 27</small></div><div class="what">Rentrée</div></div>
+        <div class="tile"><div class="pic daily"><span style="background:#9CB9CC"></span><span style="background:#C9B27C"></span><span style="background:#8FAF8A"></span><span style="background:#B9A3C9"></span></div><div class="cap">Au fil des jours</div><div class="span">Janv. – mars · 23 photos</div></div>
+        <div class="tile "><div class="pic" style="background:linear-gradient(160deg,#F6D7A6,#D9905A)"><span class="stars">★★</span></div><div class="cap">Voyage en Espagne</div><div class="span">11 – 15 févr. · 189 photos</div></div>
+        <div class="tile "><div class="pic" style="background:linear-gradient(160deg,#D8E4EC,#8BA8BF)"></div><div class="cap">&nbsp;</div><div class="span">Sam. 17 févr. · 12 photos</div></div>
+        <div class="tile "><div class="pic" style="background:linear-gradient(160deg,#BFD9E6,#5B92B4)"></div><div class="cap">&nbsp;</div><div class="span">Sam. 16 mars · 34 photos</div></div>
+        <div class="tile "><div class="pic" style="background:linear-gradient(160deg,#C8DDB8,#7FA06A)"></div><div class="cap">Saint-Suliac</div><div class="span">Sam. 13 avril · 20 photos</div></div>
+        <div class="tile hover"><div class="pic" style="background:linear-gradient(160deg,#A9D3E8,#3C7FA8)"><span class="stars">★</span><span class="more">…</span></div><div class="cap">Roscoff</div><div class="span">Dim. 19 mai · 134 photos</div></div>
+        <div class="tile "><div class="pic" style="background:linear-gradient(160deg,#CFE3C3,#6E9C6A)"></div><div class="cap">Les Enclos</div><div class="span">19 – 20 juin · 142 photos</div></div>
+        <div class="tile "><div class="pic" style="background:linear-gradient(160deg,#B6DDE3,#4A93A3)"><span class="stars">★★★</span></div><div class="cap">Îles Chausey</div><div class="span">Mer. 26 juin · 78 photos</div></div>
       </div>
-      <div class="header"><b>2018</b><small>2 310 photos · la meilleure de chaque mois</small></div>
       <div class="tiles">
-        <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#D9D2E8,#8D80B0)"></div><div class="cap">Janvier <small>· 64</small></div><div class="what">Noël · Rennes</div></div>
-        <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#C8DCEB,#7FA3C2)"><span class="stars">★★</span></div><div class="cap">Février <small>· 22</small></div><div class="what">Neige</div></div>
-        <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#E9DDB0,#B8A35A)"></div><div class="cap">Mars <small>· 9</small></div><div class="what">&nbsp;</div></div>
-        <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#CFE3B7,#86A85E)"></div><div class="cap">Avril <small>· 140</small></div><div class="what">Rome</div></div>
+        <div class="tile "><div class="pic" style="background:linear-gradient(160deg,#F1E0C0,#C59B5C)"></div><div class="cap">Château du Guildo</div><div class="span">7 – 12 août · 134 photos</div></div>
+        <div class="tile "><div class="pic" style="background:linear-gradient(160deg,#E3D3E6,#9C7FA8)"></div><div class="cap">&nbsp;</div><div class="span">Dim. 17 nov. · 30 photos</div></div>
+        <div class="tile"><div class="pic daily"><span style="background:#9CB9CC"></span><span style="background:#C9B27C"></span><span style="background:#8FAF8A"></span><span style="background:#B9A3C9"></span></div><div class="cap">Au fil des jours</div><div class="span">Oct. – déc. · 20 photos</div></div>
       </div>
-      <div class="callout" style="left:500px; top:360px">Un clic sur la case : ce mois, une case par jour (écran 3).</div>
+      <div class="header"><b>2025</b><small>914 photos · 11 épisodes</small></div>
+      <div class="tiles">
+        <div class="tile "><div class="pic" style="background:linear-gradient(160deg,#E3DCC6,#A69467)"></div><div class="cap">La Roche-aux-Fées</div><div class="span">1er – 2 mars · 31 photos</div></div>
+        <div class="tile "><div class="pic" style="background:linear-gradient(160deg,#B8D6E6,#5F95BA)"><span class="more" style="opacity:0"></span></div><div class="cap">&nbsp;</div><div class="span">29 – 30 mars · 90 photos</div></div>
+        <div class="tile "><div class="pic" style="background:linear-gradient(160deg,#F4CDA6,#DB8550)"><span class="stars">★★★</span></div><div class="cap">Anniversaire de Léa</div><div class="span">Sam. 10 mai · 228 photos</div></div>
+        <div class="tile "><div class="pic" style="background:linear-gradient(160deg,#B6DDE3,#4A93A3)"><span class="stars">★</span></div><div class="cap">Îles Chausey</div><div class="span">Dim. 25 mai · 59 photos</div></div>
+      </div>
+      <div class="callout" style="left:560px; top:430px">Un clic sur la case : toutes les photos de l'épisode (écran 4).</div>
     </div>
   </div>
   <div class="bottom">0 photo cochée · Tout cocher · Inverser · … (les actions agissent sur la vue : les 12 480 photos)</div>
 </div>
+<p class="note" style="margin-top:20px">Une année chargée (plus de 30 épisodes) se découpe dans sa bande, sans rien à régler :</p>
+<div class="screen" style="height:330px">
+  <div class="body"><div class="grid" style="padding:16px 22px">
+    <div class="header"><b>2019</b><small>4 310 photos · 46 épisodes</small></div>
+    <div class="sub">JANVIER – MARS · 9 ÉPISODES</div>
+    <div class="tiles">
+      <div class="tile "><div class="pic" style="background:linear-gradient(160deg,#D9D2E8,#8D80B0)"></div><div class="cap">Noël à Rennes</div><div class="span">1er – 2 janv. · 64 photos</div></div>
+      <div class="tile "><div class="pic" style="background:linear-gradient(160deg,#C8DCEB,#7FA3C2)"><span class="stars">★★</span></div><div class="cap">&nbsp;</div><div class="span">Dim. 10 févr. · 22 photos</div></div>
+      <div class="tile "><div class="pic" style="background:linear-gradient(160deg,#E9DDB0,#B8A35A)"></div><div class="cap">Carnaval</div><div class="span">Sam. 2 mars · 41 photos</div></div>
+      <div class="tile" style="width:auto;padding-top:60px;color:#5F5F5A">… 6 autres</div>
+    </div>
+  </div></div>
+</div>
 
 <!-- ============================================================== 3 -->
-<h2>3. Un clic sur Juillet 2019 : une case par jour</h2>
-<p class="note">Le clic pose le filtre « Date : juillet 2019 » dans la barre de recherche et regroupe par mois, le bouton mosaïque toujours allumé (comme un clic sur un titre de groupe aujourd'hui). Le chemin en tête de la grille dit où l'on est ; « ‹ Toutes les années » ou la croix du filtre ou Échap ramènent à l'écran 2, sur la case d'où l'on venait.</p>
-<div class="screen">
+<h2>3. Ce que la personne dit : « … » sur une case</h2>
+<p class="note">Le 29 et le 30 mars sont deux sorties différentes (Quiberon, puis la mer avec Marion), que rien dans les photos ne distingue : la machine les a réunies. « … » sur la case :</p>
+<div class="menu alone">
+  <div class="i">Nommer cet épisode…<small>en fait un événement ; il décide ensuite</small></div>
+  <div class="i">Couper…<small>choisir entre quelles sorties</small></div>
+  <div class="i">Rattacher au précédent<small>La Roche-aux-Fées, 1er – 2 mars</small></div>
+  <div class="i">Rattacher au suivant<small>Anniversaire de Léa, 10 mai</small></div>
+  <hr>
+  <div class="i">Voir les photos</div>
+</div>
+<p class="note" style="margin-top:20px">« Couper… » montre les sorties de l'épisode côte à côte ; un clic entre deux place la coupure, chaque part reçoit un nom (le premier proposé d'après son lieu, s'il est connu). Les deux parts deviennent deux événements ; un pas d'annulation.</p>
+<div class="screen" style="height:470px">
+  <div class="veil"></div>
+  <div class="dialog">
+    <h3>Couper l'épisode du 29 – 30 mars 2025</h3>
+    <div class="note">Cliquez entre deux sorties pour couper là.</div>
+    <div class="cutrow">
+      <div class="outing"><div class="pic" style="background:linear-gradient(160deg,#B8D6E6,#5F95BA)"></div><b>Sam. 29 mars</b><small>16 h – 18 h · 67 photos</small></div>
+      <div class="scissor">✂<span class="line2"></span></div>
+      <div class="outing"><div class="pic" style="background:linear-gradient(160deg,#C3DCE8,#6FA0BF)"></div><b>Dim. 30 mars</b><small>15 h – 15 h 30 · 12 photos</small></div>
+      <div class="scissor on">✂<span class="line2"></span></div>
+      <div class="outing"><div class="pic" style="background:linear-gradient(160deg,#D9E6C6,#86A86A)"></div><b>Dim. 30 mars</b><small>17 h – 18 h · 11 photos</small></div>
+      <div style="flex:1;padding:6px 0 0 30px;color:#3C3C38;font-size:14px;line-height:1.6">
+        <b>Avant la coupure</b> : 79 photos<br>Nom : <span class="chip" style="height:30px;font-size:14px">Quiberon</span><br>
+        <b>Après</b> : 11 photos<br>Nom : <span class="chip" style="height:30px;font-size:14px;color:#A5A39C">Nom de l'épisode</span>
+      </div>
+    </div>
+    <div class="foot"><span class="btn">Fermer</span><span class="btn primary">Couper</span></div>
+  </div>
+</div>
+
+<!-- ============================================================== 4 -->
+<h2>4. Un clic sur un épisode : toutes ses photos</h2>
+<p class="note">La grille ordinaire, par jour, sur les photos de l'épisode : pastilles, notes, barre de la photo courante, tout revient. La barre de recherche dit ce qui est montré (l'événement, sinon la période) ; le chemin, Échap ou la croix ramènent aux épisodes, sur la case d'où l'on venait.</p>
+<div class="screen" style="height:620px">
   <div class="band">
     <div class="tabs"><b>Photos</b><span>Étiquettes</span></div>
-    <div class="search">&nbsp;<div class="chips"><span class="chip on">Date : juillet 2019 <span class="x">✕</span></span><span class="chip">Type ▾</span><span class="chip">Tout effacer</span></div></div>
-    <span class="btn">Annuler</span><span class="btn">A−</span><span class="btn">A+</span>
-    <span class="mosaic on" title="Les meilleures"><i></i><i></i><i></i><i></i></span><span class="sq s"></span><span class="slider"></span><span class="sq l"></span>
-    <span class="btn on">Par mois ▾</span>
+    <div class="search">&nbsp;<div class="chips"><span class="chip on">Date : 11 – 15 févr. 2024 <span class="x">✕</span></span><span class="chip">Type ▾</span><span class="chip">Tout effacer</span></div></div>
+    <span class="btn ">Annuler</span><span class="btn">A−</span><span class="btn">A+</span>
+    <span class="mosaic " title="Les épisodes"><i></i><i></i><i></i><i></i></span><span class="sq s"></span><span class="slider"></span><span class="sq l"></span>
+    <span class="btn on">Par jour ▾</span>
     <div class="seg"><span class="on">Grille</span><span>En grand</span><span>Carte</span><span>Retouche</span></div>
   </div>
   <div class="body">
@@ -212,62 +270,41 @@
       <div class="line">Images <small>12 480</small></div>
     </div>
     <div class="grid">
-      <div class="path"><a class="back" href="#">‹ Toutes les années</a><span class="sep">›</span><span class="here">Juillet 2019</span></div>
-      <div class="header"><b>Juillet 2019</b><small>214 photos · la meilleure de chaque jour</small></div>
-      <div class="tiles">
-        <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#D7E4EC,#93B1C6)"></div><div class="cap">Mer. 3 <small>· 6</small></div><div class="what">&nbsp;</div></div>
-        <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#F3DDB5,#C99A55)"><span class="stars">★</span></div><div class="cap">Sam. 13 <small>· 22</small></div><div class="what">Fête au village</div></div>
-        <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#F6CFA8,#E08A4F)"><span class="stars">★★</span></div><div class="cap">Dim. 14 <small>· 31</small></div><div class="what">14 juillet</div></div>
-        <div class="tile hover"><div class="pic" style="background:linear-gradient(160deg,#A9D3E8,#3C7FA8)"><span class="stars">★★★</span></div><div class="cap">Lun. 22 <small>· 48</small></div><div class="what">Cancale</div></div>
-        <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#B6D9E6,#4F8FB0)"></div><div class="cap">Mar. 23 <small>· 39</small></div><div class="what">Pointe du Grouin</div></div>
-        <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#C2DFD3,#5FA084)"><span class="stars">★★</span></div><div class="cap">Mer. 24 <small>· 27</small></div><div class="what">Saint-Malo</div></div>
-        <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#E2D7C4,#A68E6A)"></div><div class="cap">Jeu. 25 <small>· 19</small></div><div class="what">Cancale</div></div>
-        <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#CFC6E0,#8576AE)"></div><div class="cap">Sam. 27 <small>· 14</small></div><div class="what">&nbsp;</div></div>
-        <div class="tile"><div class="pic" style="background:linear-gradient(160deg,#E8E2D0,#B3A47F)"></div><div class="cap">Mer. 31 <small>· 8</small></div><div class="what">&nbsp;</div></div>
+      <div class="path"><a class="back" href="#">‹ Tous les épisodes</a><span class="sep">›</span><span class="here">Voyage en Espagne · 11 – 15 févr. 2024</span></div>
+      <div class="header"><b>Dimanche 11 février 2024</b><small>13 photos</small><span style="margin-left:auto" class="btn">Tout cocher</span></div>
+      <div class="photos">
+        <div style="width:230px;background:#D9A46F"></div><div style="width:230px;background:#E5B887;outline:3px solid #2457C5;outline-offset:2px"></div><div style="width:130px;background:#C98C5A"></div>
+        <div style="width:230px;background:#8FB1C7"></div><div style="width:230px;background:#B79A7A"></div>
       </div>
-      <div class="callout" style="left:560px; top:330px">Un clic sur un jour : toutes les photos du jour, la grille ordinaire, la photo choisie comme photo courante (écran 4).</div>
     </div>
   </div>
-  <div class="bottom">0 photo cochée · … (les actions agissent sur les 214 photos de juillet)</div>
 </div>
 
-<!-- ============================================================== 4 -->
-<h2>4. Un clic sur le lundi 22 : toutes les photos du jour</h2>
-<p class="note">On est dans la grille ordinaire, regroupée par jour, sur ce seul jour : pastilles, notes, barre de la photo courante, tout revient. Le chemin s'allonge d'un niveau ; chaque étape y est cliquable.</p>
-<div class="screen" style="height:620px">
-  <div class="band">
-    <div class="tabs"><b>Photos</b><span>Étiquettes</span></div>
-    <div class="search">&nbsp;<div class="chips"><span class="chip on">Date : 22 juillet 2019 <span class="x">✕</span></span><span class="chip">Type ▾</span><span class="chip">Tout effacer</span></div></div>
-    <span class="btn">Annuler</span><span class="btn">A−</span><span class="btn">A+</span>
-    <span class="mosaic" title="Les meilleures"><i></i><i></i><i></i><i></i></span><span class="sq s"></span><span class="slider"></span><span class="sq l"></span>
-    <span class="btn on">Par jour ▾</span>
-    <div class="seg"><span class="on">Grille</span><span>En grand</span><span>Carte</span><span>Retouche</span></div>
-  </div>
-  <div class="body">
-    <div class="column">
-      <div class="line on">Toutes les photos <small>12 480</small></div>
-      <div class="line">Photos cochées <small>0</small></div>
+<!-- ============================================================== 5 -->
+<h2>5. Les versions : l'original masqué, la pastille le montre</h2>
+<p class="note">Par défaut, une photo retouchée et enregistrée comme version ne montre que la version ; sa pastille dit « Version ▸ ». Un clic sur la pastille montre l'original juste à côté (pastille « Original »), un second le masque. Le titre de la bande dit ce qui est masqué. Le menu « Montrer » les montre tous ; ce qu'on montre à la pastille n'est pas gardé.</p>
+<div class="screen" style="height:420px">
+  <div class="body"><div class="grid" style="padding:16px 22px">
+    <div class="header"><b>Mercredi 26 juin 2024</b><small>78 photos · 3 originaux sous leur version</small></div>
+    <div class="tiles">
+      <div class="tile" style="width:230px"><div class="pic" style="width:230px;height:160px;background:linear-gradient(160deg,#B6DDE3,#4A93A3)"><span class="dot"></span></div></div>
+      <div class="tile" style="width:230px"><div class="pic" style="width:230px;height:160px;background:linear-gradient(160deg,#A9D3E8,#2F78A6)"><span class="dot"></span><span class="vtag">Version ▸</span></div></div>
+      <div class="tile" style="width:230px"><div class="pic" style="width:230px;height:160px;background:linear-gradient(160deg,#C7E0D8,#5C9C8A);outline:3px solid #2457C5;outline-offset:2px"><span class="dot"></span><span class="vtag">Version ◂</span></div></div>
+      <div class="tile" style="width:230px"><div class="pic" style="width:230px;height:160px;background:linear-gradient(160deg,#D5DDD9,#8FA39B)"><span class="dot"></span><span class="vtag orig">Original</span></div></div>
     </div>
-    <div class="grid">
-      <div class="path"><a class="back" href="#">‹ Toutes les années</a><span class="sep">›</span><a href="#">Juillet 2019</a><span class="sep">›</span><span class="here">Lundi 22 juillet</span></div>
-      <div class="header"><b>Lundi 22 juillet 2019</b><small>48 photos</small><span style="margin-left:auto" class="btn">Tout cocher</span></div>
-      <div class="photos">
-        <div style="width:230px;background:#6F9FBF"></div><div style="width:230px;background:#3C7FA8;outline:3px solid #2457C5;outline-offset:2px"></div><div style="width:130px;background:#9CC1D6"></div>
-        <div style="width:230px;background:#7BA9A0"></div><div style="width:230px;background:#C9B48F"></div><div style="width:130px;background:#5F8FAE"></div>
-      </div>
-    </div>
-  </div>
+    <div class="callout" style="left:500px; top:250px">Après un clic sur « Version ▸ » : l'original apparaît à droite de sa version, ses actions sont les siennes (une action sur la version ne touche pas l'original).</div>
+  </div></div>
 </div>
 
 <h2>À valider</h2>
 <div class="lead">
   <ul>
-    <li>Le bouton mosaïque à côté du curseur de taille, avec sa bulle ; le même choix en mots dans le menu du regroupement ; l'état écrit dans le titre de chaque bande, le libellé du regroupement court.</li>
-    <li>Le mot : « Les meilleures » (proposé), « Résumé », « Une par mois » ?</li>
-    <li>Des cases carrées (une mosaïque régulière, comme un calendrier) plutôt que la photo entière.</li>
-    <li>Ce qui est dit sous la case : le lieu ou l'événement le plus présent du mois ou du jour.</li>
-    <li>La meilleure : étoiles, puis étiquettes, puis le milieu de la plus grande sortie.</li>
-    <li>Plus tard : « Montrer pour ce mois » sur une photo, pour corriger le choix ; « Par jour · les meilleures » : une case par sortie.</li>
+    <li>Les épisodes à la place de « la meilleure de chaque mois » ; le même bouton mosaïque, « Les épisodes » dans « Montrer ».</li>
+    <li>Les règles : l'événement nommé, puis les lieux, la maison, puis le temps ; « Au fil des jours » par trimestre, « Sans date » en fin.</li>
+    <li>Les gestes : « Nommer cet épisode… », « Couper… », « Rattacher au précédent / au suivant » ; chacun fait ou étend un événement.</li>
+    <li>Ce qui s'écrit dans la barre en ouvrant un épisode : l'événement s'il est nommé, sinon la période (qui peut prendre une photo de ces jours-là hors de l'épisode).</li>
+    <li>Les versions : l'original masqué par défaut, la pastille « Version ▸ / ◂ » qui le montre, « Les originaux des versions » dans « Montrer ».</li>
+    <li>Plus tard : la maison dite par la personne plutôt que devinée ; les doublons (même photo dans deux dossiers) ; une notation à nous pour la photo de la case.</li>
   </ul>
 </div>
 </body></html>
