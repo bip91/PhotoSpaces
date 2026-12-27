@@ -35,6 +35,7 @@ from .checks import Checks
 from .column import Column
 from .display import Display
 from .drill import Drill
+from .originals import OriginalsShown
 from .episodes import EpisodeMenu
 from .grid import GridModel
 from .menus import Menus
@@ -131,8 +132,10 @@ class MainPage(QObject):
         self._suggestions = Suggestions(self)
         self._progress = Progress(self, self.controller.recognising)
         # The zones.
-        self._display = Display(self.settings, self.grid, self._menus, self)
-        self._display.page_forgets = self._drill.forget
+        self._originals = OriginalsShown(library, self.settings, self.grid, self)  # Under their version.
+        self._originals.changed.connect(self.refresh)
+        self._display = Display(self.settings, self.grid, self._menus, self._originals, self)
+        self._display.regrouping.connect(self._drill.forget)
         self._column = Column(self)
         self._search = Search(self)
         self._checks = Checks(self)
@@ -195,6 +198,7 @@ class MainPage(QObject):
     display = Property(QObject, lambda self: self._display, constant=True)
     drill = Property(QObject, lambda self: self._drill, constant=True)
     episodes = Property(QObject, lambda self: self._episodes, constant=True)
+    originals = Property(QObject, lambda self: self._originals, constant=True)
     column = Property(QObject, lambda self: self._column, constant=True)
     viewer = Property(QObject, lambda self: self._viewer, constant=True)
     slideshow = Property(QObject, lambda self: self._slideshow, constant=True)
@@ -382,6 +386,7 @@ class MainPage(QObject):
         current = self.grid.element(self.grid.current)
         source_elements = list(self.view.source.elements(self.library))  # Read once.
         elements = self.view.with_query(self.query).elements(self.library, source_elements)
+        elements, self.grid.versions = self._originals.apply(elements)  # Originals under their version.
         self.grid.set_elements(elements, current if keep_position else None)
         self.total = len(source_elements)
         self._analyse(source_elements)

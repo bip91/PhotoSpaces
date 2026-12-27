@@ -26,6 +26,7 @@ from photospaces.core.displays import MAX_PROPORTIONS, MIN_PROPORTIONS, justify_
 from photospaces.core.edits import edited_proportions
 from photospaces.core.elements import Element
 from photospaces.core.episodes import DAILY, EPISODE, UNDATED, Episodes
+from photospaces.core.originals import UNDER
 from photospaces.quick.text import plural
 
 GAP = 12  # Between tiles and between rows, as in the mockup.
@@ -192,7 +193,14 @@ class Photos(GridMode):
             first += len(widths)
 
     def count(self, day):
-        return plural(day.last - day.first, self.grid.elements[day.first].kind_word[0])
+        """« 78 photos », « · 3 originaux sous leur version » when some are hidden."""
+        grid = self.grid
+        said = plural(day.last - day.first, grid.elements[day.first].kind_word[0])
+        if grid.versions:
+            under = sum(grid.versions.get(e.id) == UNDER for e in grid.elements[day.first:day.last])
+            if under:
+                said += f" · {plural(under, 'original', 'originaux')} sous leur version"
+        return said
 
     def tile(self, i, w, h):
         grid = self.grid
@@ -205,7 +213,7 @@ class Photos(GridMode):
                 "checked": e.key in grid.selection(), "checkable": grid.checks,
                 "stars": grid.stars(e.path) if photo else 0,
                 "caption": getattr(e, "caption", ""),  # A card's (a camera): what it says under its name.
-                "version": bool(photo and e.derived_from),  # Made from another photo (core/versions).
+                "version": grid.versions.get(e.id, "") if photo else "",  # Its badge (core/originals).
                 "away": bool(photo and grid.away is not None and grid.away(e)),  # Its disk unplugged.
                 "current": i == grid.current}
 

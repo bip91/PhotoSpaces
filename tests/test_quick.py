@@ -1966,7 +1966,8 @@ def test_a_version_is_marked_on_its_tile_and_tied_to_its_original_on_the_sheet(p
     page.refresh(keep_position=False)
     tiles = {t["name"]: t for row in range(page.grid.rowCount())
              for t in (page.grid.data(page.grid.index(row), page.grid.TILES) or [])}
-    assert tiles[made.name]["version"] and not tiles["n0.jpg"]["version"]
+    assert tiles[made.name]["version"] == "under" and "n0.jpg" not in tiles  # Beside it: under its version.
+    page.originals.toggle(page.grid.index_of(made))  # Its badge: the original shown.
     sheet = page.sheet
     sheet.toggle()
     page.grid.set_current(page.grid.index_of(original))
@@ -1978,6 +1979,40 @@ def test_a_version_is_marked_on_its_tile_and_tied_to_its_original_on_the_sheet(p
     assert of["title"] == "Version de" and of["chips"][0]["text"] == "n0.jpg"
     page.grid.set_current(page.grid.index_of(root.resolve() / "Noël" / "n1.jpg"))
     assert not [s for s in sheet.sections if s["key"] == "versions"]
+
+
+def test_an_original_under_its_version_its_badge_shows_it(page, root):
+    """Originals under their version (core/originals): hidden from the view by
+    default, counted in the band's title; the version's badge shows it beside
+    it and hides it again; « Montrer » shows them all, kept."""
+    from dataclasses import replace
+    from photospaces.quick.grid import GridModel
+    make_photo(root / "Noël" / "n0_ps.jpg", datetime(2019, 12, 24, 10))
+    library = page.library
+    library.refresh(root, read_dates=True)
+    version = library.get(root / "Noël" / "n0_ps.jpg")
+    library._elements[version.path] = replace(version, derived_from="n0.jpg")  # As its XMP would say.
+    library._elements._changed()
+    page.refresh(keep_position=False)
+
+    def shown():
+        return {t["name"]: t["version"] for row in range(page.grid.rowCount())
+                for t in (page.grid.data(page.grid.index(row), GridModel.TILES) or [])}
+    assert "n0.jpg" not in shown() and shown()["n0_ps.jpg"] == "under"
+    assert len(page.grid.members) == 8  # Hidden from the view: a slideshow does not show it twice.
+    christmas = next(r for r, row in enumerate(page.grid.rows) if row.kind == "day"
+                     and page.grid.days[row.day].title.startswith("Mardi 24"))
+    assert page.grid.data(page.grid.index(christmas), GridModel.COUNT) == "2 photos · 1 original sous leur version"
+
+    page.originals.toggle(index(page, "n0_ps.jpg"))  # Its badge: the original beside it.
+    assert (shown()["n0.jpg"], shown()["n0_ps.jpg"]) == ("original", "beside")
+    assert page.grid.element(page.grid.current).name == "n0_ps.jpg"
+    page.originals.toggle(index(page, "n0_ps.jpg"))
+    assert "n0.jpg" not in shown()
+
+    page.originals.set_all(True)  # « Montrer · Les originaux des versions ».
+    assert (shown()["n0.jpg"], shown()["n0_ps.jpg"]) == ("original", "version")
+    assert page.settings.value("display/originals") in (True, "true")
 
 
 def test_an_unplugged_folder_is_said_and_what_needs_its_files_waits(page, root, tmp_path):

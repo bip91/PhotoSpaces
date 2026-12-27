@@ -19,13 +19,14 @@ class Display(QObject):
     fontSizeChanged = Signal()
     changed = Signal()  # The photos' size or the kind of display.
     rowsChanged = Signal()  # The grid was laid out again.
+    regrouping = Signal()  # The person regroups or asks the episodes: the way back from an episode goes.
 
-    def __init__(self, settings: QSettings, grid: GridModel, menus, parent=None) -> None:
+    def __init__(self, settings: QSettings, grid: GridModel, menus, originals, parent=None) -> None:
         super().__init__(parent)
         self.settings = settings
         self.grid = grid
         self.menus = menus
-        self.page_forgets = lambda: None  # The way back from an episode goes (the page's drill).
+        self.originals = originals  # quick/originals.OriginalsShown: « Les originaux des versions ».
         grid.set_grouping(grouping_of(str(self.settings.value("display/grouping", ""))),
                           summary=self.settings.value("display/summary", False) in (True, "true"))
         self._apply()
@@ -54,6 +55,9 @@ class Display(QObject):
         items.append(menus.item(f"{'' if best else '✓ '}Toutes les photos", lambda: self.set_summary(False)))
         items.append(menus.item(f"{'✓ ' if best else ''}Les épisodes, une case par voyage, fête, sortie",
                                 lambda: self.set_summary(True)))
+        shown = self.originals.all
+        items.append(menus.item(f"{'✓ ' if shown else ''}Les originaux des versions",
+                                lambda: self.originals.set_all(not shown)))
         return items
 
     @Property(bool, notify=changed)
@@ -68,7 +72,7 @@ class Display(QObject):
     def set_summary(self, on: bool) -> None:
         """The episodes or all the photos (grouped as chosen)."""
         self.settings.setValue("display/summary", on)
-        self.page_forgets()
+        self.regrouping.emit()
         if self.grid.set_grouping(self.grid.grouping, summary=on):
             self.rowsChanged.emit()
         self.changed.emit()
@@ -77,7 +81,7 @@ class Display(QObject):
         """All the photos, grouped so (from the episodes too)."""
         self.settings.setValue("display/grouping", grouping.key)
         self.settings.setValue("display/summary", False)
-        self.page_forgets()
+        self.regrouping.emit()
         if self.grid.set_grouping(grouping, summary=False):
             self.rowsChanged.emit()
         self.changed.emit()

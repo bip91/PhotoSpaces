@@ -95,17 +95,51 @@ Item {
         }
     }
 
-    Loader {  // A version (« _lzn », « _ps »), a disk unplugged: said in a corner, out of the bar's way.
-        active: (!!t.version || !!t.away) && !t.current
+    Loader {  // A disk unplugged: said in a corner, out of the bar's way.
+        active: !!t.away && !t.current
         anchors.left: parent.left; anchors.bottom: parent.bottom
         anchors.margins: 8
         sourceComponent: Rectangle {
-            width: versionWord.implicitWidth + 14; height: versionWord.implicitHeight + 6
+            width: awayWord.implicitWidth + 14; height: awayWord.implicitHeight + 6
             radius: height / 2
             color: "#CC141414"
-            Txt { id: versionWord; anchors.centerIn: parent; color: "white"
-                  text: [t.version ? "Version" : "", t.away ? "Débranché" : ""].filter(Boolean).join(" · ")
+            Txt { id: awayWord; anchors.centerIn: parent; color: "white"; text: "Débranché"
                   font.pixelSize: page.display.fontSize - 4; font.weight: Font.Medium }
+        }
+    }
+
+    // A version or its original (core/originals), above the bar if current. « Version ▸ »:
+    // its original hidden, a click shows it beside it; « Version ◂ »: a click hides it again.
+    Loader {
+        active: !!t.version
+        anchors.right: parent.right; anchors.bottom: parent.bottom
+        anchors.rightMargin: 8; anchors.bottomMargin: t.current ? 48 : 8
+        sourceComponent: Rectangle {
+            readonly property bool door: t.version === "under" || t.version === "beside"
+            width: badgeWord.implicitWidth + 16; height: badgeWord.implicitHeight + 8
+            radius: height / 2
+            color: badgeArea.containsMouse && door ? colours.accent_light : "white"
+            border.width: 1
+            border.color: t.version === "original" ? colours.muted : colours.accent
+            Txt {
+                id: badgeWord
+                anchors.centerIn: parent
+                text: ({ under: "Version ▸", beside: "Version ◂", version: "Version", original: "Original" })[t.version]
+                color: t.version === "original" ? colours.text : colours.accent_dark
+                font.pixelSize: page.display.fontSize - 4; font.weight: Font.DemiBold
+            }
+            MouseArea {
+                id: badgeArea
+                anchors.fill: parent
+                anchors.margins: -4
+                enabled: parent.door
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: { tile.focusGrid(); page.originals.toggle(t.i) }
+                ToolTip.visible: containsMouse
+                ToolTip.delay: 500
+                ToolTip.text: t.version === "under" ? "Montrer l'original à côté" : "Masquer l'original"
+            }
         }
     }
 
