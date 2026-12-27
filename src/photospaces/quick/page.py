@@ -38,6 +38,7 @@ from .drill import Drill
 from .originals import OriginalsShown
 from .episodes import EpisodeMenu
 from .grid import GridModel
+from .pagedisplays import PageDisplays
 from .gridmodes import EpisodesMode
 from .menus import Menus
 from .progress import Progress
@@ -146,6 +147,7 @@ class MainPage(QObject):
         self._map = MapView(self, map_cache)  # « Carte »: the photos by their places.
         self._sheet = Sheet(self)  # « Fiche »: the current photo's facts, said and written.
         self._retouch = Retouch(self)  # « Retouche »: a display, the current photo and its tools.
+        self.displays = PageDisplays(self)  # « Grille | En grand | Carte | Retouche » (quick/pagedisplays.py).
         # « Grille | En grand | Carte »: one display at a time, the other closed when it opens.
         self._viewer.shownChanged.connect(lambda: self._viewer.shown and self._map.close())
         self._map.shownChanged.connect(lambda: self._map.shown and self._viewer.close())
@@ -355,7 +357,7 @@ class MainPage(QObject):
         self.refresh(keep_position=False)
         self._column.chosen_changed()
         self.searchChanged.emit()
-        self._follow_view()
+        self.displays.follow()
 
     @Slot(int)
     def showGroup(self, row: int) -> None:
@@ -372,7 +374,7 @@ class MainPage(QObject):
         self.query = query
         self.refresh(keep_position=False)
         self.searchChanged.emit()
-        self._follow_view()
+        self.displays.follow()
 
     def refresh(self, keep_position: bool = True) -> None:
         """Show the current view again; keep the current photo if asked."""
@@ -452,40 +454,21 @@ class MainPage(QObject):
         if self.trash_mode:
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
             return
-        self._open_viewer(path, "one")
+        self.open_viewer(path, "one")
 
     # -- the displays of the page: « Grille | En grand | Carte », the same view --------------
 
     @property
     def display_kind(self) -> str:
-        if self._viewer.shown:
-            return "retouch" if self._retouch.on else "large"
-        if self._map.shown:
-            return "map"
-        return "grid"
+        return self.displays.shown.key
 
     def show_as(self, kind: str) -> None:
         """Show the view as a grid, large (from the current photo, the last
-        template chosen) or on the map (warned first); the column, the search
-        and the bars stay."""
-        if kind == self.display_kind or self.display_refused(kind):
-            return
-        if kind == "retouch":
-            self._retouch.open()
-        elif kind == "large" and self.display_kind == "retouch":
-            self._retouch.close()
-        elif kind == "grid":
-            self._viewer.close()
-            self._map.close()
-        elif kind == "large":
-            current = self.grid.element(self.grid.current)
-            if current is None or self.trash_mode:
-                return
-            self._open_viewer(current.path, "")
-        elif kind == "map":
-            paths = self._view_photos()
-            if paths:
-                self._map.open(paths, self.view.label)  # Warned first.
+        template chosen), on the map (warned first) or to retouch; the
+        column, the search and the bars stay (quick/pagedisplays)."""
+        display = self.displays.of(kind)
+        if display is not None:
+            self.displays.show(display)
 
     def _edits_changed(self) -> None:
         """A new recipe, a new image: in the big view, the strip and the grid's tiles."""
@@ -498,43 +481,22 @@ class MainPage(QObject):
     def _grid_mode_changed(self) -> None:
         """The grid shows another way (quick/gridmodes): if it cannot be in the
         display showing (the episodes, from « En grand »), the grid shows."""
-        if self.display_kind not in self.grid.mode.displays:
-            self.show_as("grid")
+        if self.displays.refused(self.displays.shown):
+            self.displays.show(self.displays.grid)
 
     def display_refused(self, kind: str) -> str:
         """Why a display cannot show now (greyed, its reason said); "" if it can."""
-        if kind not in self.grid.mode.displays:
-            return self.grid.mode.elsewhere
-        if kind == "retouch":
-            if self.display_kind == "map":
-                return "La carte n'a pas de photo courante : passez par « Grille » ou « En grand »"
-            if self.trash_mode or not self.grid.members:
-                return "Aucune photo à retoucher ici"
-        return ""
+        display = self.displays.of(kind)
+        return self.displays.refused(display) if display is not None else ""
 
-    def _view_photos(self) -> list[Path]:
+    def view_photos(self) -> list[Path]:
         return list(dict.fromkeys(e.path for e in self.view.source.photos_of(self.grid.members)))
 
-    def _open_viewer(self, start: Path | None, template: str) -> None:
+    def open_viewer(self, start: Path | None, template: str) -> None:
         collection = self.collection_of(self.view)
         paths = list(dict.fromkeys(e.path for e in self.grid.members))  # A photo once, for its faces.
         self._viewer.open(paths, start, self.view.label, template,
                           collection.id if collection is not None else None)
-
-    def _follow_view(self) -> None:
-        """Another view or search: the display shown shows it in its turn."""
-        if self._viewer.shown:
-            if self.trash_mode or not self.grid.members:
-                self._viewer.close()
-            else:
-                current = self.grid.element(self.grid.current)
-                self._open_viewer(current.path if current is not None else None, self._viewer.template)
-        elif self._map.shown:
-            paths = self._view_photos()
-            if paths:
-                self._map.show(paths, self.view.label)
-            else:
-                self._map.close()
 
     # -- undo -------------------------------------------------------------------------------
 

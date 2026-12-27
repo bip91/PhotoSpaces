@@ -82,17 +82,17 @@ class Retouch(QObject):
         """« Retouche » (R): the current photo alone, its tools on the right;
         from the grid, it goes large first. Not from the map: no current photo."""
         page = self.page
-        kind = page.display_kind
-        if kind == "map":
+        shown = page.displays.shown
+        if shown.no_current:
             return
-        if kind != "retouch":
-            self._back = kind
+        if shown is not page.displays.retouch:
+            self._back = shown.key
             self._template = page.viewer.template if page.viewer.shown else ""
         if not page.viewer.shown:
             current = page.grid.element(page.grid.current)
             if current is None or page.trash_mode:
                 return
-            page.open_large(getattr(current, "element", current).path)
+            page.open_large(current.element.path)
         page.viewer.setTemplate("one")
         self._set(True)
 
@@ -105,7 +105,7 @@ class Retouch(QObject):
     @Slot()
     def leave(self) -> None:
         """Échap: back to the display it was opened from."""
-        self.page.show_as(self._back if self._back in ("grid", "large") else "large")
+        self.page.show_as(self._back)
 
     def _set(self, on: bool) -> None:
         if on == self.on:

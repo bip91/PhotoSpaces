@@ -6,7 +6,6 @@ from __future__ import annotations
 from PySide6.QtCore import Property, QObject, QSettings, Signal, Slot
 
 from photospaces.core.attributes import grouping_of, groupings
-from photospaces.core.displays import DISPLAYS
 
 from .grid import GRID_STEP, HEADER_HEIGHT, MAX_ROW_HEIGHT, MIN_ROW_HEIGHT, ROW_HEIGHT, GridModel
 from .style import apply_font_size
@@ -148,9 +147,10 @@ class Display(QObject):
         """The kinds of display there are (core/displays.DISPLAYS): the choice
         shows only when there is more than one; one that cannot show now is
         greyed, with its reason."""
+        displays = self.page.displays
         kinds = []
-        for d in DISPLAYS.values():
-            reason = self.page.display_refused(d.key)
+        for d in displays.all:
+            reason = displays.refused(d)
             kinds.append({"key": d.key, "label": d.label, "enabled": not reason, "tip": reason})
         return kinds
 
@@ -160,5 +160,4 @@ class Display(QObject):
 
     @Slot(str)
     def setKind(self, key: str) -> None:
-        if key in DISPLAYS:
-            self.page.show_as(key)
+        self.page.show_as(key)
