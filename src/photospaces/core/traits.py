@@ -78,7 +78,7 @@ def in_play(library: Library, elements: Iterable[Element] = (),
     if shown is not None:
         found.update(schema.type_traits(shown.shows(library)))
     elements = list(elements)
-    if elements and not hasattr(elements[0], "kind"):  # Faces (core/naming): their own traits.
+    if elements and not elements[0].is_element:  # Faces, cameras: their own traits.
         for member in elements:
             found |= member.traits
         return frozenset(found)

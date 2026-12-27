@@ -40,6 +40,15 @@ class ThumbKeys:
         address = self._address(path)
         return address + "~" if later and address not in self.made else address
 
+    def picture(self, member, later: bool = False) -> str:
+        """A member's picture: its photo's thumbnail, or the part of it it
+        is (a face: « image://face/<n>/<box> », its extract)."""
+        region = member.region
+        if region is None:
+            return self.address(member.element.path, later)
+        x, y, w, h = region
+        return f"image://face/{self(member.element.path)}/{x:.4f},{y:.4f},{w:.4f},{h:.4f}"
+
     def _address(self, path: Path) -> str:
         n = self(path)
         stamp = self.stamp_of(path) if self.stamp_of is not None else None

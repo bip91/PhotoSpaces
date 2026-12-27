@@ -210,7 +210,7 @@ class PageHost:
         if not paths:
             return
         if new and self.page.online.services.for_data("place-name") is not None \
-                and getattr(self.page.view.source, "place", None) is None:
+                and self.page.view.source.place is None:
             # A name typed: a town to put in its place in the base, or a place of one's own?
             name = place.strip()
             service = self.page.online.services.for_data("place-name")
@@ -228,7 +228,7 @@ class PageHost:
                  "Le garder tel quel : un lieu à moi (« chez Mamie »), sans le chercher"], "Continuer", chosen)
             return
         if new:
-            shown = getattr(self.page.view.source, "place", None)
+            shown = self.page.view.source.place
             self.controller.locate(paths, None, place, shown)
         else:
             self.controller.locate(paths, place)
@@ -250,8 +250,8 @@ class PageHost:
             self.controller.add_to_event(paths, event)
             self._gone(paths)
             return
-        name, shown = event.strip(), getattr(self.page.view.source, "event", None)
-        if shown is not None and hasattr(self.page.view.source, "unsaid"):
+        name, shown = event.strip(), self.page.view.source.event
+        if shown is not None:
             self.controller.new_event(paths, name, None, shown)
             self._gone(paths)
             return

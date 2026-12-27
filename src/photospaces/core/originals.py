@@ -36,7 +36,7 @@ class Originals:
         """The versions among these elements whose original is among them
         too: version id → its original."""
         library, found = self.library, {}
-        versions = [e for e in elements if e.element is e and e.derived_from]
+        versions = [e for e in elements if e.derived_from]
         if not versions:
             return found
         here = {id(e) for e in elements}
@@ -63,7 +63,7 @@ class Originals:
                 marks[version_id] = UNDER
                 hidden.add(id(original))
         for e in elements:  # A version whose original is elsewhere: still a version.
-            if e.element is e and e.derived_from and e.id not in marks:
+            if e.derived_from and e.id not in marks:
                 marks[e.id] = VERSION
         kept = [e for e in elements if id(e) not in hidden] if hidden else list(elements)
         return kept, marks

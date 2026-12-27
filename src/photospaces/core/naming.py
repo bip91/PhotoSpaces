@@ -60,6 +60,9 @@ class FaceMember:
     traits = FACE_TRAITS
     kind_word = ("visage", "visages")
     tile_proportions = 1.0  # A square extract.
+    is_element = False  # A part of a photo.
+    derived_from = None  # Never a version: its photo may be.
+    caption = ""
 
     @property
     def key(self) -> FaceKey:

@@ -168,7 +168,7 @@ class Photos(GridMode):
         """Its tile's: the photo as edited (the recipes read once for the
         view, GridModel.recipes), else as its file is."""
         recipes = self.grid.recipes
-        if recipes and element.element is element:
+        if recipes and element.is_element:
             recipe = recipes.get(element.id)
             edited = edited_proportions(element, recipe) if recipe is not None else None
             if edited:
@@ -207,14 +207,14 @@ class Photos(GridMode):
     def tile(self, i, w, h):
         grid = self.grid
         e = grid.elements[i]
-        photo = e.element is e  # A photo, or a face (core/naming): its extract.
+        photo = e.is_element  # A photo, or a face, a camera's card (made from photos).
         image = previews.has_preview(e.element)
-        src = (grid.thumb_key.address(e.path, later=True) if photo else grid.picture(e)) if image else ""
+        src = grid.thumb_key.picture(e, later=True) if image else ""
         return {"i": i, "w": w, "h": h, "name": e.name, "image": image, "src": src,
                 "ext": e.extension.lstrip(".").upper() or "?",
                 "checked": e.key in grid.selection(), "checkable": grid.checks,
                 "stars": grid.stars(e.path) if photo else 0,
-                "caption": getattr(e, "caption", ""),  # A card's (a camera): what it says under its name.
+                "caption": e.caption,  # A card's (a camera): what it says under its name.
                 "version": grid.versions.get(e.id, "") if photo else "",  # Its badge (core/originals).
                 "away": bool(photo and grid.away is not None and grid.away(e)),  # Its disk unplugged.
                 "current": i == grid.current}

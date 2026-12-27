@@ -48,6 +48,9 @@ class CameraMember:
     traits = CAMERA_TRAITS
     kind_word = ("appareil", "appareils")
     tile_proportions = 1.0
+    is_element = False  # A card, its picture its latest photo.
+    derived_from = None
+    region = None  # Its photo whole.
 
     @property
     def key(self) -> CameraKey:

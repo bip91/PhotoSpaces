@@ -73,7 +73,6 @@ class GridModel(QAbstractListModel):
         self.edited = None  # () -> the recipes by identity (given by the page: core/edits.EditStore.recipes).
         self.recipes: dict = {}  # Read once for the view.
         self.versions: dict[str, str] = {}  # The badge of a version or original, by id (core/originals).
-        self.picture = None  # member -> image address, for what is not a photo (a face's extract)
         self.seen_by = None  # addresses -> None: told the thumbnails on screen (quick/providers.ThumbMaker.seen)
         self._seen_rows = (-1, -1)
         self.checks = True  # The checks reach the photos shown (not in the trash).
@@ -248,8 +247,8 @@ class GridModel(QAbstractListModel):
         for r in range(max(first, 0), min(last + 1, len(self.rows))):
             for i, _, _ in self.rows[r].tiles:
                 e = self.elements[i]
-                if e.element is e and previews.has_preview(e.element):
-                    found.append(self.thumb_key.address(e.path))
+                if e.region is None and previews.has_preview(e.element):  # A whole photo's thumbnail.
+                    found.append(self.thumb_key.address(e.element.path))
         self.seen_by(found)
 
     def day_paths(self, row: int) -> list[Path]:

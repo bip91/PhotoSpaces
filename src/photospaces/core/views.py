@@ -60,6 +60,20 @@ class BaseSource:
     kind_words = ("photo", "photos")  # What its members are called.
     feminine = True  # « cochées » or « cochés ».
     container = "Everything"  # The type of the container it shows (engine/photos.py).
+    # What it shows of each kind of tag, if it shows one (its own sources say).
+    event = None  # An event's id (core/events.EventsSource).
+    place = None  # A place's id (core/places.PlacesSource).
+    thing = None  # A category's key (core/things.ThingsSource).
+
+    @property
+    def subject(self) -> str | None:
+        """The subject its line stands for (a person, a place, an event: its « … »
+        menu, TagKind.row_verbs); None: none."""
+        return None
+
+    def proposed_of(self, member) -> str | None:
+        """The category a member is shown under (ThingsSource); None: none."""
+        return None
 
     def shows(self, library: Library) -> str:
         """The type of the container shown: its traits are in play (core/traits)."""

@@ -203,7 +203,7 @@ class Actions(QObject):
         if not library.anything_away:
             return ""
         for member in in_play:
-            if hasattr(member, "root") and library.is_unplugged(member):
+            if member.is_element and library.is_unplugged(member):
                 return library.disk_name(member)
         return ""
 
@@ -227,7 +227,7 @@ class Actions(QObject):
 
     def _place_state(self, checked) -> dict:
         """Whether the photos checked have a place proposed, or one at all."""
-        checked = [e for e in checked if getattr(e, "id", None) and hasattr(e, "kind")]
+        checked = [e for e in checked if e.is_element]
         if not checked:
             return {}
         library = self.page.library
@@ -257,8 +257,8 @@ class Actions(QObject):
         return tuple((e.id, events.title(e.id)) for e in known)
 
     def _current_event(self) -> tuple[str, str] | None:
-        event = getattr(self.page.view.source, "event", None)
-        if event is None or not hasattr(self.page.view.source, "unsaid"):
+        event = self.page.view.source.event
+        if event is None:
             return None
         found = self.page.library.events.get(event)
         return (found.id, found.name) if found is not None else None
@@ -289,22 +289,21 @@ class Actions(QObject):
         page = self.page
         categories = page.library.things.categories
         source = page.view.source
-        shown = getattr(source, "thing", None)
+        shown = source.thing
         if shown in categories:
             keys = [c.key for c in categories.children(shown)] + [shown] + list(categories.get(shown).parents)
         else:
             keys = []
-            proposed_of = getattr(source, "proposed_of", None)
-            for element in page.grid.members if proposed_of else ():
+            for element in page.grid.members:
                 if element.path in page.selection:
-                    key = proposed_of(element)
+                    key = source.proposed_of(element)
                     if key in categories:
                         keys += [key] + list(categories.get(key).parents)
         return list(dict.fromkeys(keys))[:12]
 
     def _current_thing(self) -> tuple[str, str] | None:
         source = self.page.view.source
-        thing = getattr(source, "thing", None)
+        thing = source.thing
         if not self._things() or not thing:
             return None
         return thing, source.label

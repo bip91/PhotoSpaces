@@ -127,7 +127,7 @@ class Column(QObject):
         """What its « … » holds, said on hover: the verbs of what the line stands for."""
         if "close" in entry.verbs:  # An opened folder.
             return "Relire le dossier, écrire les retouches à côté des photos, retirer de la liste…"
-        subject, kind = getattr(entry.source, "subject", None), self.page.kind
+        subject, kind = entry.source.subject, self.page.kind
         if subject is None or kind is None:
             return ""
         texts = [text.rstrip("…") for _key, text, _possible in kind.row_verbs(subject)]
@@ -142,7 +142,7 @@ class Column(QObject):
         entry = self.entries.get(line)
         if entry is not None and "close" in entry.verbs:
             return self._folder_menu(entry.source.folder)
-        subject = getattr(entry.source, "subject", None) if entry is not None else None
+        subject = entry.source.subject if entry is not None else None
         kind = page.kind
         if subject is None or kind is None:
             return []

@@ -157,7 +157,7 @@ class Sheet(QObject):
         taken = element.date
         text = f"{day_title(taken.date())}, {taken.hour} h {taken.minute:02}" if taken else "Date inconnue"
         sub = ""
-        camera = getattr(element, "camera", None)
+        camera = element.camera
         if camera:
             cameras = self.library.cameras
             known = cameras.get(camera)
@@ -200,7 +200,7 @@ class Sheet(QObject):
                 continue  # « Non identifié »: set aside, not shown again.
             named = member.state == "named"
             self._faces.append(member)
-            faces.append({"id": len(self._faces) - 1, "image": page._face_picture(member),
+            faces.append({"id": len(self._faces) - 1, "image": page.keys.picture(member),
                           "name": member.person.name if named else "À nommer", "unnamed": not named})
         if not members:
             for person, tag in self.library.people.on(element.id):

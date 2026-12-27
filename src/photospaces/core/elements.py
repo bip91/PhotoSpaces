@@ -119,6 +119,9 @@ class Element:
         return self
 
     kind_word = ("photo", "photos")
+    is_element = True  # The library's element itself (a face, a camera's card: made from photos).
+    region = None  # The part of its photo it shows (None: all of it; a face: its box).
+    caption = ""  # What its tile says under its name.
 
 
 def make_element(

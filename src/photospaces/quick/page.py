@@ -104,7 +104,6 @@ class MainPage(QObject):
         self.keys.stamp_of = library.stamp  # Kept ones, for a disk unplugged.
         self.large_images = LargeImages(self.keys)
         self.grid = GridModel(lambda: self.selection, library.stars, self.keys, self, library.is_unplugged)
-        self.grid.picture = self._face_picture
         self.grid.edited = library.edits.recipes  # A tile as its photo is edited.
         episodes = EpisodesMode(self.grid, library)  # A cell per episode (core/episodes).
         self.grid.offer(episodes)
@@ -298,13 +297,6 @@ class MainPage(QObject):
         self.setTab("photos")
         self.query = Query().add(PersonCriterion(person.id, person.name))
         self.set_view(View(AllSource()))
-
-    def _face_picture(self, member) -> str:
-        """A member's picture: a face's extract, or (a camera) its photo's thumbnail."""
-        if not hasattr(member, "region"):
-            return self.keys.address(member.element.path)
-        x, y, w, h = member.region
-        return f"image://face/{self.keys(member.element.path)}/{x:.4f},{y:.4f},{w:.4f},{h:.4f}"
 
     def _found(self) -> None:
         if self.tab == "tags":
