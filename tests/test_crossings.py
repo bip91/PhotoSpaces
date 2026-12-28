@@ -119,3 +119,36 @@ def test_large_is_greyed_in_the_trash_and_on_an_empty_view_with_its_reason(page)
     assert not page.display_refused("large")
     page.show_as("large")
     assert page.display_kind == "large"
+
+
+def test_an_output_with_photos_on_a_disk_away_asks_to_plug_it_then_goes_out_whole(app, page, root, tmp_path):
+    import shutil
+
+    from PySide6.QtCore import QCoreApplication
+    page.actions.item("check_all").trigger()
+    count = len(page.library.selection)
+    shutil.move(root, tmp_path / "away")
+    page.controller.look_for_disks()
+    page.actions.item("pdf").trigger()
+    token, kind, _, text, _, _, _, choices = page.asked[-1]
+    assert kind == "choose" and "« photos », qui n'est pas branché" in text
+    assert choices.split("\n") == ["J'ai branché « photos » : tout sortir"]  # Nothing could go out without it.
+    shutil.move(tmp_path / "away", root)
+    page.questions.answer(token, True, "0")
+    page.controller.pool.waitForDone()
+    QCoreApplication.processEvents()  # Read again, then asked again: all of them go out.
+    _, kind, _, text, *_ = page.asked[-1]
+    assert kind == "confirm" and f"{count} photos" in text
+
+
+def test_an_output_leaves_out_the_photos_whose_disk_is_away_each_with_its_disk(tmp_path):
+    from datetime import datetime
+
+    from conftest import make_photo
+    from photospaces.core.elements import make_element
+    from photospaces.core.outputs import PdfOutput
+    here = make_element(make_photo(tmp_path / "a.jpg", datetime(2026, 1, 1)) or tmp_path / "a.jpg", tmp_path)
+    there = make_element(make_photo(tmp_path / "b.jpg", datetime(2026, 1, 2)) or tmp_path / "b.jpg", tmp_path)
+    output = PdfOutput([here, there], away=lambda e: "Disque USB" if e is there else "")
+    assert output.elements == [here] and output.absent == [(there, "Disque USB")]
+    assert output.left_out == [(there, "est sur « Disque USB », qui n'est pas branché")]

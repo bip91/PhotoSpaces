@@ -59,6 +59,8 @@ class OutputsView(QObject):
         self._stop = threading.Event()
         self._state = ""  # « PDF : page 3 sur 12 », while it writes.
         self.last: Path | None = None  # The last output written (tests).
+        self._after_scan = None  # An output asked again once the disks plugged in are read.
+        page.controller.content_changed.connect(self._scanned)
 
     @property
     def folder(self) -> Path:
@@ -75,6 +77,7 @@ class OutputsView(QObject):
         """``key``: « pdf », « print », « web ». From the book shown: its
         template, its chapters, its captions; otherwise the album's book if
         it was kept, else the last ones chosen."""
+        again = (lambda: self.start(key, paths, title, collection_id, template, grouping, pages))
         if self._job is not None:
             self.page.questions.tell(OUTPUTS[key].label, "Une sortie est déjà en cours.",
                                      "Attendez qu'elle finisse, ou arrêtez-la.")
@@ -94,16 +97,60 @@ class OutputsView(QObject):
             from photospaces.core.attributes import grouping_of
             grouping = grouping_of(kept["grouping"]) if kept and kept.get("grouping") else (
                 None if kept else self.page.grid.grouping)
-        output: Output = OUTPUTS[key](elements, template, grouping=grouping, layer=SHARING, title=title)
+        library = self.library
+
+        def away(element) -> str:  # The medium a photo is on, if it is not here.
+            return library.disk_name(element) if library.is_unplugged(element) else ""
+        output: Output = OUTPUTS[key](elements, template, grouping=grouping, layer=SHARING, title=title,
+                                      away=away)
         if pages is None and kept:  # The pages of their own of the album's kept book.
             pages = self.library.layouts.page_templates(kept.get("pages") or {})
         output.page_templates = dict(pages or {})
         if collection is not None and collection.is_album:
             output.captions = self.library.collections.captions(collection.id)
-        self._ask(key, output, title)
+        self._ask(key, output, title, again)
 
-    def _ask(self, key: str, output: Output, title: str) -> None:
-        """The output layer, shown before anything goes out."""
+    def _ask(self, key: str, output: Output, title: str, again=None) -> None:
+        """The output layer, shown before anything goes out; first, the photos
+        whose medium is not here: plug it in for all, or go out without them."""
+        if output.absent:
+            self._absent(key, output, title, again)
+            return
+        self._layer(key, output, title)
+
+    def _absent(self, key: str, output: Output, title: str, again) -> None:
+        page, cls = self.page, OUTPUTS[key]
+        disks = list(dict.fromkeys(disk for _, disk in output.absent))
+        named = " et ".join(f"« {d} »" for d in disks)
+        verb = "n'est pas branché" if len(disks) == 1 else "ne sont pas branchés"
+        choices = [f"J'ai branché {named} : tout sortir"]
+        if output.elements:
+            choices.append(f"Sortir sans elles : {plural(len(output.elements), 'photo')}")
+
+        def then(choice: int) -> None:
+            if choice == 0:
+                self._plugged(again)
+            else:
+                self._layer(key, output, title)
+        page.questions.choose(cls.label, f"{plural(len(output.absent), 'photo')} de « {title} » "
+                              f"{'est' if len(output.absent) == 1 else 'sont'} sur {named}, qui {verb}.",
+                              choices, "Continuer", then)
+
+    def _plugged(self, again) -> None:
+        """The person says the medium is there: looked for, read, then asked again."""
+        controller = self.page.controller
+        controller.look_for_disks()
+        if controller.scanning:
+            self._after_scan = again  # Its photos become readable once it is read.
+        else:
+            again()
+
+    def _scanned(self) -> None:
+        if self._after_scan is not None and not self.page.controller.scanning:
+            again, self._after_scan = self._after_scan, None
+            again()
+
+    def _layer(self, key: str, output: Output, title: str) -> None:
         page, cls = self.page, OUTPUTS[key]
         if not output.elements:
             page.questions.tell(cls.label, "Aucune de ces photos ne peut sortir.",
@@ -113,11 +160,12 @@ class OutputsView(QObject):
         size = plural(len(output.elements), "photo") + (
             f" sur {plural(pages, 'page')}" if key != "web" else "")
         left = ""
-        if output.left_out:
-            shown = ", ".join(e.name for e, _ in output.left_out[:4])
-            more = "…" if len(output.left_out) > 4 else ""
-            left = (f"\n\nRestent de côté : {plural(len(output.left_out), 'fichier')} ({shown}{more}) : "
-                    f"{output.left_out[0][1]}.")
+        by_reason: dict[str, list] = {}
+        for element, why in output.left_out:
+            by_reason.setdefault(why, []).append(element)
+        for why, some in by_reason.items():  # Each reason with its files.
+            shown = ", ".join(e.name for e in some[:4]) + ("…" if len(some) > 4 else "")
+            left += f"\n\nRestent de côté : {plural(len(some), 'fichier')} ({shown}) : {why}."
         where = "" if key == "print" else f"\n\nIl sera écrit dans « {self.folder} »."
         yes = {"pdf": "Écrire le PDF", "print": "Choisir l'imprimante…", "web": "Écrire la page"}[key]
         page.questions.confirm(cls.label, f"« {title} » : {size}.", output.layer.says() + left + where,

@@ -33,10 +33,11 @@ from .containers import ensure_standard
 from .edits import EditStore, read_poc_edits
 from .index import Index
 from .paths import within
-from .scan import TRASH_DIR_NAME, iter_files
+from .scan import TRASH_DIR_NAME
 from .selection import Selection
 from .thumbnails import Stamp
-from .volumes import Mount, Place, deepest, prefix_of, settle, system_mounts, under
+from .access import Access, FolderAccess
+from .volumes import Mount, Place, deepest, prefix_of, system_mounts
 from .trash import Trash, TrashEntry, TrashError
 from .trash_effects import TRASH_DESTROY, TRASH_MOVE, TrashDestroy, TrashMove
 
@@ -141,9 +142,6 @@ class Library:
                  engine: Engine | None = None, poc_data: Path | None = None,
                  mounts: Callable[[], list[Mount]] = system_mounts) -> None:
         self.roots: list[Path] = []
-        # Opened folders that cannot be reached now (``reachable``): unplugged,
-        # not empty; their photos are kept, searchable, from what the universe knows.
-        self.unplugged: set[Path] = set()
         self._away_inside: tuple[str, ...] = ()  # Disks mounted inside opened folders, not here now.
         # What was read of a file before it is read again (changed on disk, or the
         # folder read again: ``reindex``): its capture date and camera. A file that
@@ -160,9 +158,9 @@ class Library:
         # The object engine (docs/05), taking over step by step (migration
         # plan). Without one, a universe in memory: one code path everywhere.
         self.engine = engine if engine is not None else memory_universe()
-        # Opened folder → its places (core/volumes): the volume of its disk, and of
-        # each disk mounted inside it, the deepest first, its own last.
-        self._places: dict[Path, tuple[Place, ...]] = {}
+        # Opened folder → how this device reaches it (core/access): its places (the
+        # volume of its disk, and of each disk mounted inside it), here or not.
+        self.accesses: dict[Path, Access] = {}
         self._mounts = mounts  # The file systems mounted now (core/volumes.system_mounts).
         self.volume_notes: list[str] = []  # Said once: photos opened twice, kept apart.
         self.author = current_author()  # Who the person's operations are by.
@@ -218,11 +216,12 @@ class Library:
             self.close_folder(inner)
         self.roots.append(root)
         self._trashes[root] = Trash(root)
+        self.accesses[root] = FolderAccess(root)
         self._settle(root)
         self._take_up_index(root)
         self._load(root)
         if not self.reachable(root):
-            self.unplugged.add(root)
+            self.accesses[root].away = True
             return root
         self._arrived(root)
         return root
@@ -334,7 +333,7 @@ class Library:
         """The folder's elements as the universe knows them, each place on its
         disk (here or not); the files in the trash are the trash's."""
         trashed = {element for _, element, _ in self._in_trash()}
-        places = self._places[root]
+        places = self.accesses[root].places
         for place in places:
             size = len(place.prefix)
             trash = place.prefix + TRASH_DIR_NAME + "/"
@@ -365,7 +364,7 @@ class Library:
         if self.index is None or self.engine.meta(key):
             return
         said, found = {}, self.index.load(root)
-        for place in self._places[root]:
+        for place in self.accesses[root].places:
             known = known_files(self.engine, place.volume)
             relative = place.relative()
             for element, read in found:
@@ -388,17 +387,18 @@ class Library:
         if said:
             say(self.engine, said, name)
 
+    @property
+    def unplugged(self) -> frozenset[Path]:
+        """Opened folders that cannot be reached now (``reachable``): unplugged,
+        not empty; their photos are kept, searchable, from what the universe knows."""
+        return frozenset(root for root, access in self.accesses.items() if access.away)
+
     def reachable(self, root: Path) -> bool:
         """Whether the opened folder is there to be read. Not there: missing,
         unreadable, or empty while it is known to hold files (a mount point
         without its disk: an empty folder never makes its photos forgotten)."""
-        try:
-            with os.scandir(root) as entries:
-                if next(entries, None) is not None:
-                    return True
-        except OSError:
-            return False
-        return not any(e.root == root for e in self._elements.values()) and not self.files_known(root)
+        return self.accesses[root].reachable(
+            any(e.root == root for e in self._elements.values()) or bool(self.files_known(root)))
 
     # -- volumes: each opened folder on the volume of its disk (core/volumes) ---------
 
@@ -406,11 +406,8 @@ class Library:
         """Where the folder is: its disk, and the disks mounted inside it."""
         now = self._mounts()
         self._recognise_disks(now)
-        self._places[root] = settle(self.engine, root, now)
-        if self._places[root][-1].away:
-            self.unplugged.add(root)
-        self._away_inside = tuple(str(p.path) for places in self._places.values()
-                                  for p in places[:-1] if p.away)
+        self.accesses[root].settle(self.engine, now)
+        self._away_inside = tuple(away for access in self.accesses.values() for away in access.away_inside)
 
     def _recognise_disks(self, now: list[Mount]) -> None:
         """The first volumes of the POC were opened folders: their files go
@@ -436,10 +433,7 @@ class Library:
                     f"{path} : {len(kept)} photos connues deux fois ; leur travail est gardé à part")
 
     def place_of(self, root: Path, path: Path) -> Place:
-        places = self._places[root]
-        if len(places) == 1:
-            return places[0]
-        return next(p for p in places if p.contains(path))
+        return self.accesses[root].place_of(path)
 
     def where(self, path: Path) -> tuple[str, str] | None:
         """(volume, path on it) of a file inside an opened folder."""
@@ -458,7 +452,7 @@ class Library:
         """When the universe is written beside this photo: its disk's policy
         (core/sidecar.POLICIES), « off » if never said or the disk unknown."""
         root = element.root
-        if root not in self._places:
+        if root not in self.accesses:
             return "off"
         volume = self.place_of(root, element.path).volume
         obj = self.engine.get(volume)
@@ -484,7 +478,7 @@ class Library:
     def files_known(self, root: Path) -> dict[str, Known]:
         """The files the universe knows in the folder (on its own disk), by their
         path in the folder."""
-        place = self._places[root][-1]
+        place = self.accesses[root].own
         size = len(place.prefix)
         return {path[size:]: known for path, known in known_files(self.engine, place.volume).items()
                 if path.startswith(place.prefix)}
@@ -492,7 +486,7 @@ class Library:
     def _known_by_place(self, root: Path) -> list[tuple[Place, dict[str, Known]]]:
         """Each place of the folder and the files its volume has there."""
         found = []
-        for place in self._places[root]:
+        for place in self.accesses[root].places:
             known = known_files(self.engine, place.volume)
             if place.prefix:
                 known = {p: k for p, k in known.items() if p.startswith(place.prefix)}
@@ -503,15 +497,14 @@ class Library:
         """The opened folders back (to scan again: also when a disk was mounted
         or unmounted inside one) and those gone since the last look (unplugged
         now: kept as they are). Cheap: a look at each, and at the mounts."""
-        back = [r for r in self.unplugged if self.reachable(r)]
-        gone = [r for r in self.roots if r not in self.unplugged and not os.path.isdir(r)]
-        self.unplugged.update(gone)
+        accesses = self.accesses
+        back = [r for r in self.roots if accesses[r].away and self.reachable(r)]
+        gone = [r for r in self.roots if not accesses[r].away and accesses[r].gone()]
+        for root in gone:
+            accesses[root].away = True
         now = self._mounts()
         for root in self.roots:  # A disk mounted or unmounted inside it: read it again.
-            if root in self.unplugged or root in back:
-                continue
-            inside = {m.path for m in under(root, now)}
-            if inside != {p.path for p in self._places[root][:-1] if not p.away}:
+            if not accesses[root].away and root not in back and accesses[root].changed_inside(now):
                 back.append(root)
         return back, gone
 
@@ -523,22 +516,20 @@ class Library:
     def disk_name(self, element: Element) -> str:
         """What to call the disk an element is on, to say « brancher … »: the
         folder opened, or the disk mounted inside it."""
-        place = self.place_of(element.root, element.path) if element.root in self._places else None
-        if place is None or place is self._places[element.root][-1]:
+        access = self.accesses.get(element.root)
+        if access is None:
             return element.root.name or str(element.root)
-        return place.path.name or str(place.path)
+        return access.disk_name(element.path)
 
     def is_unplugged(self, element: Element) -> bool:
         """The element's disk is not here: its file can't be read."""
-        if not self.unplugged and not self._away_inside:
+        if not self._away_inside and not any(a.away for a in self.accesses.values()):
             return False
-        if element.root in self.unplugged:
-            return True
-        text = str(element.path)
-        return any(text.startswith(away + os.sep) for away in self._away_inside)
+        access = self.accesses.get(element.root)
+        return access is not None and access.is_away(element.path)
 
     def stamp(self, path: Path) -> Stamp | None:
-        """For a file whose disk is unplugged, what the index knows of it: its
+        """For a file whose disk is unplugged, what the universe knows of it: its
         thumbnail is found in the cache by it (core/thumbnails). None otherwise."""
         if not self.unplugged and not self._away_inside:
             return None
@@ -556,18 +547,19 @@ class Library:
     ) -> RefreshResult:
         """Second step: bring the folder in line with the disk.
 
-        ``files`` is the output of ``scan.iter_files(root)``; the UI may compute
+        ``files`` is the output of the access point's ``files`` (core/access); the UI may compute
         it in a worker thread and pass it here, on the main thread.
         """
         root = Path(root).resolve()
-        files = iter_files(root) if files is None else files
+        access = self.accesses[root]
+        files = access.files() if files is None else files
         if not self.reachable(root):  # After a scan made apart: unplugged meanwhile.
-            self.unplugged.add(root)
+            access.away = True
             return RefreshResult(unplugged=True)
-        was_away = root in self.unplugged
-        self.unplugged.discard(root)
+        was_away = access.away
+        access.away = False
         self._settle(root)  # Disks inside it may have come or gone.
-        if root in self.unplugged:
+        if access.away:
             return RefreshResult(unplugged=True)
         if was_away:
             self._arrived(root)
@@ -618,11 +610,9 @@ class Library:
     def close_folder(self, root: Path) -> None:
         root = Path(root).resolve()
         self.roots.remove(root)
-        self.unplugged.discard(root)
         del self._trashes[root]
-        del self._places[root]
-        self._away_inside = tuple(str(p.path) for places in self._places.values()
-                                  for p in places[:-1] if p.away)
+        del self.accesses[root]
+        self._away_inside = tuple(away for access in self.accesses.values() for away in access.away_inside)
         gone = [p for p, e in self._elements.items() if e.root == root]
         for path in gone:
             del self._elements[path]
@@ -635,7 +625,7 @@ class Library:
 
     def volume_of(self, root: Path) -> str:
         """The volume of the folder's own disk."""
-        return self._places[root][-1].volume
+        return self.accesses[root].volume
 
     def _identify(self, root: Path) -> None:
         """Give each element of the folder the identity the universe knows."""
@@ -658,7 +648,7 @@ class Library:
                 continue
             relative = place.relative()
             present = {relative(p) for p in seen if place.contains(p)}
-            inner = [p.prefix for p in self._places[root] if p is not place and p.volume == place.volume
+            inner = [p.prefix for p in self.accesses[root].places if p is not place and p.volume == place.volume
                      and len(str(p.path)) > len(str(place.path))]
             trash_prefix = place.prefix + TRASH_DIR_NAME + "/"
             vanished = [p for p in known if p not in present and not p.startswith(trash_prefix)
@@ -982,7 +972,7 @@ class Library:
 
     def _trash_place(self, root: Path, stored: str) -> tuple[str, str]:
         """(volume, path) of a file in the folder's trash: on the folder's own disk."""
-        place = self._places[root][-1]
+        place = self.accesses[root].own
         return place.volume, f"{place.prefix}{TRASH_DIR_NAME}/{stored}"
 
     def _file_of(self, element: str) -> str:

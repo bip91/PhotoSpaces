@@ -15,7 +15,6 @@ from PySide6.QtGui import QImage, QPixmap
 from photospaces.core import ThumbnailCache
 from photospaces.core.sidecar import ours_beside
 from photospaces.core import exif
-from photospaces.core.scan import iter_files
 
 DATE_BATCH = 200
 
@@ -92,14 +91,17 @@ class _ScanSignals(QObject):
 
 
 class ScanJob(QRunnable):
-    def __init__(self, root: Path) -> None:
+    """Lists an opened folder's files through its access point (core/access)."""
+
+    def __init__(self, access) -> None:
         super().__init__()
-        self.root = root
+        self.access = access
+        self.root = access.root
         self.signals = _ScanSignals()
 
     def run(self) -> None:
         sidecars: list[Path] = []
-        files = list(iter_files(self.root, sidecars))
+        files = list(self.access.files(sidecars))
         self.signals.scanned.emit(self.root, files, ours_beside(sidecars))
 
 

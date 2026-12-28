@@ -299,22 +299,24 @@ ACTIONS: list[ActionSpec] = [
     ActionSpec("show_checked", "Voir les photos cochées", "Voir", ("afficher", "selection"),
                needs_checked=False, trait="Checkable",
                run=lambda h, t, a: h.show_checked()),
-    # Outputs (core/outputs): through the output layer, into « Sorties ».
+    # Outputs (core/outputs): through the output layer, into « Sorties ». They read the
+    # files, but are not ``needs_file``: photos whose disk is away, the output itself
+    # asks for it, or goes out without them (quick/outputs, decided 2026-12-28).
     ActionSpec("save_version", "Enregistrer comme version", "Partager",
                ("version", "enregistrer", "copie", "exporter", "jpeg", "retouchée", "lzn"),
                trait="Editable", needs_file=True,  # In « Que faire ? », « Autres », the retouching's head.
                run=lambda h, t, a: h.save_versions(t.paths),
                tip="La photo telle que retouchée, en une image à part ; l'original n'est pas modifié"),
     ActionSpec("pdf", "Faire un PDF…", "Partager", ("pdf", "fichier", "envoyer", "livre", "exporter"),
-               needs_checked=False, trait="Previewable", needs_file=True,
+               needs_checked=False, trait="Previewable",
                run=lambda h, t, a: h.output("pdf", t.paths),
                tip="Les photos cochées, ou celles de la vue, mises en pages dans un fichier PDF"),
     ActionSpec("print", "Imprimer…", "Partager", ("imprimante", "papier", "tirage"),
-               needs_checked=False, trait="Previewable", needs_file=True,
+               needs_checked=False, trait="Previewable",
                run=lambda h, t, a: h.output("print", t.paths),
                tip="Les photos cochées, ou celles de la vue, mises en pages et imprimées"),
     ActionSpec("web", "Faire une page Web…", "Partager", ("web", "internet", "site", "html", "navigateur"),
-               needs_checked=False, trait="Previewable", needs_file=True,
+               needs_checked=False, trait="Previewable",
                run=lambda h, t, a: h.output("web", t.paths),
                tip="Les photos cochées, ou celles de la vue, avec leurs légendes, en une page "
                    "qui s'ouvre dans tout navigateur"),

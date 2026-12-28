@@ -47,13 +47,18 @@ class OutputLayer:
     def passes(self, attribute: str) -> bool:
         return attribute in self.attributes
 
-    def admit(self, elements: Iterable[Element], needs_pixels: bool = True
+    def admit(self, elements: Iterable[Element], needs_pixels: bool = True,
+              away: Callable[[Element], str] | None = None
               ) -> tuple[list[Element], list[tuple[Element, str]]]:
-        """(Those that go out, in order; those left out with why)."""
+        """(Those that go out, in order; those left out with why). ``away``: the
+        medium a photo is on, if it is not here (« » if it is: core/library)."""
         test = self.expression.test() if self.expression is not None else None
         kept, left = [], []
         for element in elements:
-            if needs_pixels and not is_decodable(element.path):
+            disk = away(element) if away is not None and needs_pixels else ""
+            if disk:
+                left.append((element, f"est sur « {disk} », qui n'est pas branché"))
+            elif needs_pixels and not is_decodable(element.path):
                 left.append((element, "n'a pas d'image à mettre sur une page"))
             elif test is not None and not test(element):
                 left.append((element, f"n'est pas dans « {self.name} »"))
@@ -80,8 +85,13 @@ class Output(Composition):
     extension = ""
 
     def __init__(self, elements: Iterable[Element], template=None, start=None, grouping=None,
-                 layer: OutputLayer = SHARING, title: str = "") -> None:
-        kept, self.left_out = layer.admit(elements)
+                 layer: OutputLayer = SHARING, title: str = "",
+                 away: Callable[[Element], str] | None = None) -> None:
+        """``away``: the medium a photo is on when it is not here; such photos
+        stay out (``absent``: each with its medium), to be plugged in first."""
+        elements = list(elements)
+        self.absent = [(e, away(e)) for e in elements if away is not None and away(e)]
+        kept, self.left_out = layer.admit(elements, away=away)
         self.layer = layer
         self.title = title
         super().__init__(kept, template, start, grouping)

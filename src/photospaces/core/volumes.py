@@ -22,6 +22,7 @@ import sys
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import unquote
 
 # File systems reached through the network: known by their address.
 NETWORK = {"nfs", "nfs4", "cifs", "smb3", "smbfs", "9p", "afs", "ceph", "glusterfs",
@@ -92,13 +93,118 @@ def parse_mountinfo(lines: Iterable[str], uuids: dict[str, str],
     return mounts
 
 
+# GNOME's GVFS shows every device it reaches through one FUSE mount (a phone by
+# MTP, a share opened in Files, an online account): each folder in it is one
+# device, named by what it is (« mtp:host=SAMSUNG_Galaxy_S21_R58N », « smb-share:
+# server=nas,share=photos »). Each is its own volume, known by that name.
+GVFS = "fuse.gvfsd-fuse"
+
+
+def _gvfs_fields(name: str) -> tuple[str, dict[str, str]]:
+    """« smb-share:server=nas,share=photos » → (« smb-share », {server, share})."""
+    scheme, _, rest = name.partition(":")
+    fields = {}
+    for part in rest.split(","):
+        key, _, value = part.partition("=")
+        if key:
+            fields[key] = unquote(value)
+    return scheme, fields
+
+
+# What GVFS reaches through the network: known by the address, as a share
+# mounted by the system is (« smb-share » the same volume as cifs « //nas/photos »).
+GVFS_NETWORK = {"smb-share", "sftp", "ftp", "dav", "davs", "nfs", "afp-volume"}
+
+
+@dataclass(frozen=True)
+class UsbDevice:
+    """What a USB device says of itself (Linux: /sys/bus/usb/devices)."""
+
+    vendor: str
+    product_id: str
+    serial: str
+    product: str
+
+
+USB_DEVICES = Path("/sys/bus/usb/devices")
+
+
+def usb_device(port: str, folder: Path = USB_DEVICES) -> UsbDevice | None:
+    """The device on a gphoto2 port (« [usb:001,007] »: bus 1, device 7), as the
+    system lists it; None if not found (another system, unplugged meanwhile)."""
+    found = re.fullmatch(r"\[usb:(\d+),(\d+)\]", port)
+    if found is None:
+        return None
+    bus, number = int(found[1]), int(found[2])
+
+    def read(entry: Path, name: str) -> str:
+        try:
+            return (entry / name).read_text(encoding="utf-8", errors="replace").strip()
+        except OSError:
+            return ""
+
+    try:
+        entries = list(folder.iterdir())
+    except OSError:
+        return None
+    for entry in entries:
+        if read(entry, "busnum") == str(bus) and read(entry, "devnum") == str(number):
+            return UsbDevice(read(entry, "idVendor"), read(entry, "idProduct"), read(entry, "serial"),
+                             read(entry, "product"))
+    return None
+
+
+def gvfs_device(point: Path, name: str, usb: Path = USB_DEVICES) -> Mount:
+    """One device seen through GVFS (``point``: its folder in the GVFS mount)."""
+    scheme, fields = _gvfs_fields(name)
+    if scheme in GVFS_NETWORK:
+        server = fields.get("server") or fields.get("host", "")
+        share = fields.get("share") or fields.get("volume", "")
+        if scheme == "smb-share":
+            identity = f"net://{server}/{share}"
+        else:
+            user = fields.get("user")
+            identity = f"net:{scheme}://{user + '@' if user else ''}{server}"
+        return Mount(point, identity, share or server)
+    # A phone, a camera, an account: its name says which. A phone by MTP: its maker,
+    # model and serial, the same at each plug. A camera by PTP (gphoto2): only its USB
+    # port, which changes at each plug: the device on that port says its serial.
+    if scheme == "google-drive":
+        return Mount(point, f"gvfs:{name}", f"Google Drive ({fields.get('user', '')})".replace(" ()", ""))
+    if scheme == "gphoto2":
+        device = usb_device(fields.get("host", ""), usb)
+        if device is not None and device.serial:
+            return Mount(point, f"usb:{device.vendor}:{device.product_id}:{device.serial}",
+                         device.product or "Appareil photo")
+        return Mount(point, f"gvfs:{name}", (device.product if device else "") or "Appareil photo")
+    host = fields.get("host") or fields.get("user") or name
+    words = [w for w in host.replace("_", " ").split() if not _serial(w)]
+    label = " ".join(w for i, w in enumerate(words) if i == 0 or w.lower() != words[i - 1].lower())
+    return Mount(point, f"gvfs:{name}", label or host)
+
+
+def _serial(word: str) -> bool:
+    """A phone's serial at the end of its MTP name (« R58N12AB3CD »): not part of its name."""
+    return len(word) >= 8 and any(c.isdigit() for c in word) and word.isalnum() and word.upper() == word
+
+
+def gvfs_devices(mount: Mount, listdir=os.listdir, usb: Path = USB_DEVICES) -> list[Mount]:
+    """The devices inside a GVFS mount, one volume each; none if it can't be listed."""
+    try:
+        names = listdir(mount.path)
+    except OSError:
+        return []
+    return [gvfs_device(mount.path / name, name, usb) for name in sorted(names)]
+
+
 def _linux() -> list[Mount]:
     try:
         with open("/proc/self/mountinfo", encoding="utf-8", errors="replace") as f:
             lines = f.read().splitlines()
     except OSError:
         return [Mount(Path("/"), "root:/", "/")]
-    return parse_mountinfo(lines, _by("/dev/disk/by-uuid"), _by("/dev/disk/by-label"))
+    found = parse_mountinfo(lines, _by("/dev/disk/by-uuid"), _by("/dev/disk/by-label"))
+    return found + [d for m in found if m.identity.startswith(GVFS + ":") for d in gvfs_devices(m)]
 
 
 def _windows() -> list[Mount]:  # pragma: no cover - tried on Windows only.
@@ -153,6 +259,7 @@ class Place:
     volume: str
     prefix: str
     away: bool = False
+    disk: str = ""  # What its disk is called (its label, a phone's model), to ask for it.
 
     def relative(self) -> Callable[[Path], str | None]:
         """A file's path on the volume, as the universe keeps it (made once)."""
@@ -190,14 +297,19 @@ def settle(engine, root: Path, now: list[Mount]) -> tuple[Place, ...]:
         record = max((r for r in recorded if r[0] not in here and _inside(root, r[0])),
                      key=lambda r: len(str(r[0])), default=None)
         if record is not None and (mount is None or len(str(record[0])) > len(str(mount.path))):
-            return Place(root, record[1], prefix_of(root, record[0]), away=True)
+            return Place(root, record[1], prefix_of(root, record[0]), away=True, disk=named(record[1]))
         if mount is None:  # No mount listed: the folder is its own volume, as at first.
-            return Place(root, volume_for(engine, root), "")
+            return Place(root, volume_for(engine, root), "", disk=root.name)
         return Place(root, volume_for(engine, mount.path, mount.identity, mount.name),
-                     prefix_of(root, mount.path))
+                     prefix_of(root, mount.path), disk=mount.name)
 
-    inner = [Place(m.path, volume_for(engine, m.path, m.identity, m.name), "") for m in under(root, now)]
-    inner += [Place(path, volume, "", away=True) for path, volume, _ in recorded
+    def named(volume: str) -> str:
+        obj = engine.get(volume)
+        return obj.attributes.get("name", "") if obj is not None else ""
+
+    inner = [Place(m.path, volume_for(engine, m.path, m.identity, m.name), "", disk=m.name)
+             for m in under(root, now)]
+    inner += [Place(path, volume, "", away=True, disk=named(volume)) for path, volume, _ in recorded
               if path not in here and path != root and _inside(path, root)]
     inner.sort(key=lambda p: len(str(p.path)), reverse=True)
     return (*inner, own())
@@ -208,5 +320,5 @@ def _inside(path: Path, folder: Path) -> bool:
     return text == own or text.startswith(own.rstrip(os.sep) + os.sep)
 
 
-__all__ = ["Mount", "NETWORK", "Place", "deepest", "parse_mountinfo", "prefix_of", "settle",
+__all__ = ["GVFS", "GVFS_NETWORK", "USB_DEVICES", "Mount", "UsbDevice", "usb_device", "NETWORK", "Place", "gvfs_device", "gvfs_devices", "deepest", "parse_mountinfo", "prefix_of", "settle",
            "system_mounts", "under"]

@@ -476,12 +476,12 @@ class Controller(QObject):
             self.content_changed.emit()
 
     def open_folder(self, folder: Path) -> Path | None:
-        """Show what the index knows at once, then scan in the background."""
+        """Show what the universe knows at once, then scan in the background."""
         root = self.library.add_folder(folder)
         if root is None:
             return None
         self.content_changed.emit()
-        job = ScanJob(root)
+        job = ScanJob(self.library.accesses[root])
         job.signals.scanned.connect(self._on_scanned)
         self._jobs.add(job)
         self._scanning += 1
@@ -493,7 +493,7 @@ class Controller(QObject):
         """Look at an opened folder again (a file written there: a version)."""
         if root not in self.library.roots or any(getattr(j, "root", None) == root for j in self._jobs):
             return
-        job = ScanJob(root)
+        job = ScanJob(self.library.accesses[root])
         job.signals.scanned.connect(self._on_scanned)
         self._jobs.add(job)
         self._scanning += 1
@@ -733,6 +733,11 @@ class Controller(QObject):
             if key is None or k == key:
                 for job in jobs:
                     job.cancelled = True
+
+    @property
+    def scanning(self) -> bool:
+        """Some opened folder is being read (a disk back: its photos are not readable yet)."""
+        return self._scanning > 0
 
     def busy(self) -> bool:
         return (self._scanning > 0 or self._dates_job is not None or bool(self._identity_roots)
