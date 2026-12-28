@@ -19,7 +19,7 @@ from PySide6.QtCore import Property, QObject, QSettings, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices
 
 from photospaces.core import (
-    AllSource, CheckedSource, CollectionCriterion, CollectionSource, Library,
+    AllSource, CheckedSource, CollectionSource, Library,
     Query, View,
 )
 from photospaces.core.actions import Invocation, Target
@@ -121,7 +121,7 @@ class MainPage(QObject):
         self._originals.changed.connect(self.refresh)
         self._display = Display(self.settings, self.grid, self._menus, self._originals, self)
         self._drill = Drill(self, self._display, self)  # An episode's cell: its photos, and back (quick/drill.py).
-        self._display.regrouping.connect(self._drill.forget)
+        self._display.regrouping.connect(self._regrouping)
         self._episodes = EpisodeMenu(self, episodes, self._drill, self)  # What the person says on a cell.
         self._column = Column(self)
         self._search = Search(self)
@@ -260,7 +260,7 @@ class MainPage(QObject):
         self._suggestions.hide()
         self._column.entries = {}  # Another column.
         self.tabChanged.emit()
-        self.set_view(self.view)
+        self._show_view()  # As it was left: an episode opened there stays opened.
 
     def tag_view(self, kind: str) -> View:
         """What a kind of tag shows first (its ``first_source``: faces to name, things to confirm)."""
@@ -339,8 +339,19 @@ class MainPage(QObject):
     def set_view(self, view: View) -> None:
         self.view = view
         self._drill.forget()
+        self._show_view()
+
+    def _regrouping(self) -> None:
+        """The person regroups or asks the episodes: out of an episode opened."""
+        if self._drill.forget():
+            self.refresh()
+            self.searchChanged.emit()
+
+    def _show_view(self) -> None:
+        view = self.view
         self.grid.checks = not self.trash_mode  # The checks do not reach into the trash.
         self.grid.own_groups = view.source if view.source.keeps_order else None
+        self.grid.by_episodes = view.source.by_episodes
         self.refresh(keep_position=False)
         self._column.chosen_changed()
         self.searchChanged.emit()

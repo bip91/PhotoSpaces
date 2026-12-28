@@ -40,6 +40,7 @@ class Drill(QObject):
         self.display = display  # quick/display.Display: the grid grouped as it was, and back.
         self.steps: list[Step] = []
         self.here = ""  # The name of where one is, at the end of the path.
+        self.where = None  # The perspective it went down in (« Photos »): another tab's views leave it be.
         self._moving = False  # Going down or back: the search changes by our hand.
 
     @Property("QVariantList", notify=changed)
@@ -55,6 +56,7 @@ class Drill(QObject):
         if door is None:
             return
         condition, self.here = door
+        self.where = page.perspective
         photo = grid.elements[i]
         self.steps.append(Step("Tous les épisodes", page.query, grid.grouping, grid.summary, condition, photo))
         kept = tuple(c for c in page.query.criteria if c.attribute != condition.attribute)
@@ -93,14 +95,23 @@ class Drill(QObject):
         self.display.follow(step.grouping, step.summary)
         self.changed.emit()
 
-    def forget(self) -> None:
-        """Another view: the path goes, the grid as it was at its top."""
-        if not self.steps:
-            return
-        top = self.steps[0]
+    def forget(self) -> bool:
+        """Another view, another grouping: the path goes, and what going down
+        put in the search with it; the grid as it was at its top. Only in the
+        perspective it went down in. True if the search changed (to show again)."""
+        page = self.page
+        if not self.steps or page.perspective is not self.where:
+            return False
+        top, periods = self.steps[0], {s.condition for s in self.steps}
         self.steps, self.here = [], ""
+        self._moving = True
+        try:
+            page.query = Query(tuple(c for c in page.query.criteria if c not in periods))
+        finally:
+            self._moving = False
         self.display.follow(top.grouping, top.summary)
         self.changed.emit()
+        return True
 
     def _show(self, query: Query, grouping: Grouping, summary: bool, keep: Element) -> None:
         page, grid = self.page, self.page.grid

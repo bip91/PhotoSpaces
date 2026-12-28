@@ -60,6 +60,7 @@ class BaseSource:
     kind_words = ("photo", "photos")  # What its members are called.
     feminine = True  # « cochées » or « cochés ».
     container = "Everything"  # The type of the container it shows (engine/photos.py).
+    by_episodes = True  # Its photos can show a cell per episode (the mosaic; not the trash).
     # What it shows of each kind of tag, if it shows one (its own sources say).
     event = None  # An event's id (core/events.EventsSource).
     place = None  # A place's id (core/places.PlacesSource).
@@ -207,6 +208,7 @@ class TrashSource(BaseSource):
     key = "trash"
     in_trash = True
     container = "Trash"
+    by_episodes = False  # Photos to look at one by one, to restore or destroy.
 
     def empty_text(self, library: Library) -> str:
         return "La corbeille est vide."

@@ -31,7 +31,7 @@ from typing import TYPE_CHECKING
 from .elements import Kind
 from .folding import fold
 from .search import (
-    DAYS_FR, MONTHS_FR, CollectionCriterion, Condition, DateCriterion, ExtensionCriterion, Expression,
+    DAYS_FR, MONTHS_FR, Condition, DateCriterion, ExtensionCriterion, Expression,
     FolderCriterion, KindCriterion, LabelCriterion, NameCriterion, RatingCriterion,
 )
 

@@ -67,9 +67,9 @@ class BookView(QObject):
         else:
             self.key, self.layout = Book.templates[0], layouts.layout(Book.templates[0])
         self.own_pages, self.scope_, self.chosen = {}, -1, None
-        for number, page in ((kept or {}).get("pages") or {}).items():
+        for at, page in ((kept or {}).get("pages") or {}).items():
             layout = PageLayout.from_dict(page.get("layout") or {})
-            self.own_pages[int(number)] = (self._named(page.get("template", ""), layout), layout)
+            self.own_pages[int(at)] = (self._named(page.get("template", ""), layout), layout)
         self.book = Book(elements, self._template(self.key, self.layout), start, grouping=grouping)
         self._lay_out()
         self.collection_id = collection.id if collection is not None else None

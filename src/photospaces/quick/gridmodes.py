@@ -254,10 +254,9 @@ class EpisodesMode(GridMode):
         self.cells: list = []  # The episode of each element shown.
 
     def wanted(self):
-        return self.grid.summary
+        return self.grid.summary and self.grid.by_episodes
 
     def fill(self, members):
-        grid = self.grid
         pick = self.library.best.picker()
         days, cells, start = [], [], 0
         for band in Episodes.bands(self.library.episodes.of(members)):

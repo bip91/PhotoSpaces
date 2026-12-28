@@ -122,7 +122,6 @@ class ThingStore(TagKind):
 
 # -- the views of things: sources of the column, tab « Étiquettes », « Objets » -----------
 
-from collections import Counter  # noqa: E402
 from typing import TYPE_CHECKING  # noqa: E402
 
 from .views import BaseSource  # noqa: E402

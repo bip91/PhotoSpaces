@@ -16,11 +16,9 @@ to analyse (the optional dependency « faces »).
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-from .elements import Element
 from .recognition import ZOO, AnalysisCache, Model, Recogniser
 
 VERSION = 1  # Of the analysis: a new one looks at every photo again.

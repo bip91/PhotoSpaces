@@ -17,7 +17,6 @@ from __future__ import annotations
 import dataclasses
 
 import json
-from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 

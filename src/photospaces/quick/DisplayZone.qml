@@ -18,12 +18,14 @@ RowLayout {
     // its zoom: a small map, the slider, a big one.
     readonly property bool onMap: page.display.kind === "map"
 
-    // « Les meilleures » (docs/maquette/Resume.html): a mosaic, beside the photos' size
-    // (seeing wider); lit when shown. The grouping's menu offers it in words too.
+    // The episodes (docs/maquette/Resume.html): a mosaic, beside the photos' size
+    // (seeing wider); lit when shown, greyed where they cannot be. The grouping's
+    // menu offers it in words too.
     Rectangle {
         id: mosaic
         visible: !onMap
         width: 30; height: 30; radius: 7
+        opacity: page.display.summaryRefused ? 0.4 : 1
         color: page.display.summary ? colours.accent_light : colours.panel
         border.width: 1
         border.color: page.display.summary || mosaicArea.containsMouse ? colours.accent : colours.border_strong
@@ -40,12 +42,13 @@ RowLayout {
             id: mosaicArea
             anchors.fill: parent
             hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: page.display.toggleSummary()
+            cursorShape: page.display.summaryRefused ? Qt.ArrowCursor : Qt.PointingHandCursor
+            onClicked: if (!page.display.summaryRefused) page.display.toggleSummary()
             ToolTip.visible: containsMouse
             ToolTip.delay: 400
-            ToolTip.text: page.display.summary ? "Toutes les photos"
-                                               : "Les meilleures : une photo par mois, ou par jour, pour retrouver une période"
+            ToolTip.text: page.display.summaryRefused ? page.display.summaryRefused
+                          : page.display.summary ? "Toutes les photos"
+                          : "Les épisodes : une case par voyage, fête, sortie, pour retrouver un souvenir"
         }
     }
     Item {

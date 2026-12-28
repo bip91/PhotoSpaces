@@ -65,6 +65,11 @@ class Display(QObject):
         """The episodes showing (the mosaic button lit)."""
         return self.grid.summarised
 
+    @Property(str, notify=changed)
+    def summaryRefused(self) -> str:
+        """Why the episodes cannot show in this view ("" if they can): greyed, said."""
+        return "" if self.grid.by_episodes else "La corbeille se montre photo par photo, pour restaurer ou détruire"
+
     @Slot()
     def toggleSummary(self) -> None:
         self.set_summary(not self.grid.summarised)

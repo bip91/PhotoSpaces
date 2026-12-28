@@ -81,6 +81,7 @@ class GridModel(QAbstractListModel):
         self.elements: list[Element] = []
         self.members: list[Element] = []  # The view's (``elements`` too but in the episodes).
         self.summary = False  # The episodes asked.
+        self.by_episodes = True  # The view's photos can show by episode (not the trash's).
         # Its modes, asked in order (GridMode.wanted): the photos last, always wanted.
         self._modes: list[GridMode] = [OwnGroups(self), Photos(self)]
         self.mode: GridMode = self._modes[-1]

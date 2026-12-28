@@ -17,7 +17,6 @@ What it finds is proposed, never a fact until the person confirms it
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
 from pathlib import Path
 
 from .categories import Categories, Category
