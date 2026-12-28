@@ -420,13 +420,14 @@ class GridModel(QAbstractListModel):
         return self.mode.key(key, self.current)
 
     def key_photo(self, key: int, i: int) -> bool:
-        """Space checks, Delete puts in the trash (quick/gridmodes.Photos)."""
+        """Space checks, Delete puts in the trash (quick/gridmodes.Photos): only
+        a photo itself, never the one a face or a card stands for."""
         if not self.checking:
             return False
         if key == K.Key_Space:
             self._toggle(i)
             return True
-        if key == K.Key_Delete:
+        if key == K.Key_Delete and self.elements[i].is_element:
             self.trash_one.emit(self.elements[i].path)
             return True
         return False

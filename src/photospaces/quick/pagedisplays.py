@@ -66,6 +66,14 @@ class LargeDisplay(PageDisplay):
     def showing(self) -> bool:
         return self.page.viewer.shown and not self.page.retouch.on
 
+    def refused(self, shown):
+        page = self.page
+        if page.trash_mode:  # A double click opens its file in the system's viewer.
+            return "Dans la corbeille, une photo s'ouvre par un double clic"
+        if not page.grid.members:
+            return "Aucune photo à voir ici"
+        return ""
+
     def enter(self, shown):
         page = self.page
         if page.viewer.shown:  # From « Retouche »: its tools gone, the big view is there.

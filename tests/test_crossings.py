@@ -5,7 +5,8 @@ what another does without anyone seeing it."""
 from dataclasses import replace
 from datetime import datetime
 
-from test_quick import app, index, page, root  # noqa: F401  The page and its photos.
+from PySide6.QtCore import Qt
+from test_quick import app, face_page, found_faces, index, page, root  # noqa: F401  The pages and their photos.
 
 from photospaces.core import View
 from photospaces.core.views import AllSource, TrashSource
@@ -96,3 +97,25 @@ def test_the_mosaic_is_greyed_in_the_trash_with_its_reason(page):
     assert page.display.summaryRefused and not page.grid.summarised
     page.set_view(View(AllSource()))
     assert not page.display.summaryRefused and page.grid.summarised
+
+
+def test_delete_on_a_face_never_trashes_its_photo(face_page):
+    page = face_page
+    found_faces(page)
+    assert page.grid.elements and not page.grid.elements[0].is_element
+    page.grid.set_current(0)
+    page.grid.key(Qt.Key.Key_Delete, 0)
+    assert not page.library.trashed()  # A face is not its photo: nothing goes to the trash.
+
+
+def test_large_is_greyed_in_the_trash_and_on_an_empty_view_with_its_reason(page):
+    first = next(iter(page.library.elements()))
+    page.library.trash([first.path])
+    page.set_view(View(TrashSource()))
+    assert page.display_refused("large")
+    page.show_as("large")
+    assert page.display_kind == "grid"  # No dead click: greyed, its reason said.
+    page.set_view(View(AllSource()))
+    assert not page.display_refused("large")
+    page.show_as("large")
+    assert page.display_kind == "large"
