@@ -53,8 +53,9 @@ class Folders(QObject):
         if isinstance(folders, str):
             folders = [folders]
         for folder in folders:
-            page.controller.open_folder(Path(folder))
+            page.controller.open_folder(Path(folder), shown=False)
         page.set_view(page.view)
+        page.column.rebuild()  # Shown once, not once a folder.
 
     def save(self) -> None:
         self.page.settings.setValue("folders", [str(r) for r in self.page.library.roots])

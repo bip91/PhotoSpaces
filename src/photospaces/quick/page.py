@@ -28,6 +28,7 @@ from photospaces.core.perspectives import Perspective, key_of
 from photospaces.quick.online import Online
 from photospaces.core.selection import Selection
 from photospaces.quick.controller import Controller
+from photospaces.quick.grouping import FaceGrouping
 
 from .actions import Actions
 from .checks import Checks
@@ -84,6 +85,7 @@ class MainPage(QObject):
         faces = recognition.get("faces") if recognition is not None else None
         if faces is not None:
             library.faces = FaceIndex(faces.cache, faces.provenance)  # The faces found, as members of views (core/naming).
+        self._grouping = FaceGrouping(library.faces, self) if faces is not None else None
         # Two tabs (decided 2026-12-20): « Photos », and « Étiquettes ». What one
         # works in is a perspective (core/perspectives): a view, its query, its
         # checks; one per tab and per kind of tag, kept as left; one undo stack.
@@ -154,6 +156,8 @@ class MainPage(QObject):
         for work in self.recognisers.values():
             work.found.connect(self._found)
             work.found.connect(self._sheet.refresh)  # What it proposes on the photo shown.
+        if self._grouping is not None:
+            self._grouping.ready.connect(self._found)
         self._connect()
         self.set_view(self.view)
 
@@ -595,3 +599,5 @@ class MainPage(QObject):
         self._outputs.stop()
         self._outputs.wait()
         self.controller.stop()
+        if self._grouping is not None:
+            self._grouping.stop()

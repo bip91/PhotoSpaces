@@ -208,3 +208,26 @@ def test_grouping_by_blocks_is_grouping_at_once():
     faces = person(1, 9) + person(2, 7) + person(3, 5)
     matrix = signatures(faces)
     assert _alike(matrix, 0.45, block=4) == _alike(matrix, 0.45, block=100)
+
+
+def test_many_faces_are_shown_at_once_and_grouped_later_and_the_groups_are_kept(tmp_path, photos, monkeypatch):
+    from photospaces.core import naming
+    from photospaces.core.naming import FaceIndex, FacesSource
+    monkeypatch.setattr(naming, "AT_ONCE", 2)
+    cache = FaceCache(tmp_path / "faces.sqlite")
+    library, elements = faces_library(photos, cache)
+    cache.put([(e, [f]) for e, f in zip(elements, person(8, 4, spread=0.1))])
+    asked = []
+    library.faces.later = lambda generation, found: asked.append((generation, found))
+    source = FacesSource("unnamed")
+    waiting = source.elements(library)
+    assert len(waiting) == 4 and [g.title for g in source.groups(waiting)] == ["Regroupement des visages en cours…"]
+    library.faces.take(asked[0][0], naming.grouped(asked[0][1]))
+    assert [g.title for g in source.groups(source.elements(library))] == ["Visages semblables"]
+
+    again = FaceIndex(FaceCache(tmp_path / "faces.sqlite"))  # The next launch: not grouped again.
+    monkeypatch.setattr(naming, "groups", lambda *a, **k: pytest.fail("grouped"))
+    again.later = lambda *a: pytest.fail("asked")
+    assert {m.likeness for m in again.members(library)} == {0}
+    again.cache.put([(elements[4], person(9, 1))])  # One more face: the groups kept are no more true.
+    assert again.cache.likeness() is None

@@ -154,6 +154,7 @@ class Library:
         self._trashes: dict[Path, Trash] = {}
         self._pending_dates: set[Path] = set()
         self._outings: tuple = (None, [])
+        self._versions_known: tuple[int, dict] = (-1, {})  # The original of each version (original_of).
         self.dates_read = 0  # Batches of dates read so far: what is worked out from the dates is kept until the next.
         # The object engine (docs/05), taking over step by step (migration
         # plan). Without one, a universe in memory: one code path everywhere.
@@ -731,9 +732,16 @@ class Library:
         name = element.derived_from
         if not name:
             return None
-        place = Path(os.path.normpath(element.path.parent.joinpath(*Path(name.replace("\\", "/")).parts)))
-        found = self._elements.get(place)
-        return found if found is not None and found is not element and found.path != element.path else None
+        generation, known = self._versions_known
+        if generation != self._elements.generation:  # Every view asks it of each version.
+            known = {}
+            self._versions_known = (self._elements.generation, known)
+        if element.path not in known:
+            place = Path(os.path.normpath(element.path.parent.joinpath(*Path(name.replace("\\", "/")).parts)))
+            found = self._elements.get(place)
+            known[element.path] = (found if found is not None and found is not element
+                                   and found.path != element.path else None)
+        return known[element.path]
 
     @property
     def generation(self) -> int:

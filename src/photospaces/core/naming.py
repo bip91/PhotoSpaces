@@ -18,7 +18,7 @@ all her photos, recomputed (A16). No Qt; numpy only to group.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
@@ -33,6 +33,8 @@ if TYPE_CHECKING:
     from .elements import Element
     from .library import Library
 
+AT_ONCE = 2000  # So many faces are grouped at once (~0.1 s); more, later (``FaceIndex.later``).
+WAITING = -2  # A face not grouped yet.
 COVERS = 0.4  # A link's region covers a face when they are this much one (intersection over union).
 FACE_TRAITS = frozenset({"Face", "Checkable"})  # « Voir la photo » is its own « Voir en grand ».
 
@@ -48,7 +50,7 @@ class FaceKey(NamedTuple):
 class FaceMember:
     """A face, as a view shows it. ``state``: « named » (``person``),
     « unidentified » or « unnamed »; ``likeness``: its group of faces alike
-    (-1: alike to none), ``proposal``: who its group looks like (core/proposals)."""
+    (-1: alike to none; WAITING: not known yet), ``proposal``: who its group looks like (core/proposals)."""
 
     element: Element
     k: int
@@ -91,6 +93,17 @@ class FaceMember:
         return self.element.sort_key
 
 
+def grouped(found: list[tuple[Path, int, Face]]) -> dict[tuple[Path, int], int]:
+    """The group of each face alike to others (may run in a worker thread)."""
+    likeness = {}
+    for g, members in enumerate(groups([f for _, _, f in found], [p for p, _, _ in found])):
+        if len(members) > 1:
+            for i in members:
+                path, k, _ = found[i]
+                likeness[(path, k)] = g
+    return likeness
+
+
 class FaceIndex:
     """Every face found (the cache), grouped by likeness once per analysis,
     and sorted out against the facts at each reading."""
@@ -98,41 +111,56 @@ class FaceIndex:
     def __init__(self, cache: FaceCache, by: str | None = None) -> None:
         self.cache = cache
         self.by = by or f"faces:{cache.version}"  # The provenance of what it proposes.
+        # Who groups them, when not here and now: given what was found, it calls ``take``
+        # later (the page: a worker thread; 18 000 faces take seconds).
+        self.later: Callable[[int, list], None] | None = None
         self._found: list[tuple[Path, int, Face]] = []
-        self._found_for: tuple[int, int] | None = None
+        self._found_for: int | None = None  # The cache's generation it was read at.
         self._likeness: dict[tuple[Path, int], int] = {}
-        self._for: tuple[int, int] | None = None
+        self._for: int | None = None  # The generation grouped.
         self._read: list[FaceMember] = []
         self._read_for = None
         self._counted: Counter = Counter()
         self._counted_for = None
 
-    def _look(self) -> tuple[int, int]:
+    def _look(self) -> int:
         """The faces found, read again if an analysis went on."""
-        counted = self.cache.count()
-        if counted != self._found_for:
-            self._found, self._found_for = self.cache.everything(), counted
-        return counted
+        now = self.cache.generation
+        if now != self._found_for:
+            self._found, self._found_for = self.cache.everything(), now
+        return now
+
+    @property
+    def waiting(self) -> bool:
+        """The faces are being grouped (later): the groups shown are those before."""
+        return self._for != self.cache.generation
 
     def regroup(self) -> None:
-        """The faces found changed (an analysis went on): group them again."""
-        counted = self._look()
-        if counted == self._for:
+        """The faces found changed (an analysis went on): group them again,
+        unless their groups were kept; later if someone does it."""
+        now = self._look()
+        if now == self._for:
             return
-        found = groups([f for _, _, f in self._found], [p for p, _, _ in self._found]) if self._found else []
-        self._likeness = {}
-        for g, members in enumerate(found):
-            if len(members) > 1:
-                for i in members:
-                    path, k, _ = self._found[i]
-                    self._likeness[(path, k)] = g
-        self._for = counted
+        kept = self.cache.likeness()
+        if kept is not None:
+            self._likeness, self._for = kept, now
+        elif self.later is not None and len(self._found) > AT_ONCE:
+            self.later(now, self._found)
+        else:
+            self.take(now, grouped(self._found))
+
+    def take(self, generation: int, likeness: dict[tuple[Path, int], int]) -> None:
+        """The groups worked out from what was found at ``generation``; other
+        faces found since: shown meanwhile, to be grouped again."""
+        self._likeness, self._for = likeness, generation
+        if generation == self.cache.generation:
+            self.cache.keep_likeness(likeness)
 
     def members(self, library: Library) -> list[FaceMember]:
         """Every face of a photo of the library, with what the person said of
         it; read again when the faces found, the facts or the library change."""
         self.regroup()
-        state = (self._for, library.engine.changes, len(library), id(library))
+        state = (self._for, self._found_for, library.engine.changes, len(library), id(library))
         if state == self._read_for:
             return self._read
         found = self._members(library, self._likeness)
@@ -142,6 +170,7 @@ class FaceIndex:
     def _members(self, library: Library, likeness: dict[tuple[Path, int], int]) -> list[FaceMember]:
         people = {p.id: p for p in library.people}
         named, nobody = _facts(library, people)
+        alone = WAITING if self.waiting else -1
         found = []
         for path, k, face in self._found:
             element = library.get(path)
@@ -155,7 +184,7 @@ class FaceIndex:
                 state = "unidentified"
             else:
                 state = "unnamed"
-            found.append(FaceMember(element, k, face, state, person, likeness.get((path, k), -1)))
+            found.append(FaceMember(element, k, face, state, person, likeness.get((path, k), alone)))
         return found
 
     def counts(self, library: Library) -> Counter:
@@ -316,6 +345,8 @@ class FacesSource(BaseSource):
             if m.person is not None:
                 return (0, m.person.name)
             return (1, f"Peut-être {m.proposal.name}")
+        if m.likeness == WAITING:
+            return (WAITING, "Regroupement des visages en cours…")
         if m.likeness < 0:
             return (-1, "Visages vus une seule fois")
         if m.proposal is not None:

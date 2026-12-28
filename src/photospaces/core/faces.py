@@ -103,10 +103,18 @@ class FaceCache(AnalysisCache):
 
     version = VERSION
     _tables = ("CREATE TABLE IF NOT EXISTS face (path TEXT, k INTEGER, x REAL, y REAL, w REAL, h REAL,"
-               " score REAL, signature BLOB, PRIMARY KEY (path, k));")
+               " score REAL, signature BLOB, PRIMARY KEY (path, k));"
+               # The faces grouped (core/naming), kept from one launch to the next;
+               # « grouped »: at which likeness, empty once the faces found change.
+               "CREATE TABLE IF NOT EXISTS likeness (path TEXT, k INTEGER, grp INTEGER, PRIMARY KEY (path, k));"
+               "CREATE TABLE IF NOT EXISTS grouped (same REAL);")
+    generation = 0  # One more each time the faces found change.
 
     def _keep(self, path: str, faces: list[Face] | None) -> None:
-        self.db.execute("DELETE FROM face WHERE path = ?", (path,))
+        gone = self.db.execute("DELETE FROM face WHERE path = ?", (path,)).rowcount
+        if faces or gone:
+            self.generation += 1
+            self.db.execute("DELETE FROM grouped")
         self.db.executemany("INSERT INTO face VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                             [(path, k, *f.region, f.score, f.signature) for k, f in enumerate(faces or ())])
 
@@ -118,6 +126,20 @@ class FaceCache(AnalysisCache):
         """Every face found: (photo, its number on the photo, the face)."""
         return [(Path(p), k, Face((x, y, w, h), s, sig)) for p, k, x, y, w, h, s, sig in self.db.execute(
             "SELECT path, k, x, y, w, h, score, signature FROM face ORDER BY path, k")]
+
+    def likeness(self) -> dict[tuple[Path, int], int] | None:
+        """The group of each face alike to others, if kept and still true."""
+        if self.db.execute("SELECT same FROM grouped").fetchone() != (GROUP,):
+            return None
+        return {(Path(p), k): g for p, k, g in self.db.execute("SELECT path, k, grp FROM likeness")}
+
+    def keep_likeness(self, likeness: dict[tuple[Path, int], int]) -> None:
+        with self.db:
+            self.db.execute("DELETE FROM likeness")
+            self.db.execute("DELETE FROM grouped")
+            self.db.executemany("INSERT INTO likeness VALUES (?, ?, ?)",
+                                [(str(path), k, g) for (path, k), g in likeness.items()])
+            self.db.execute("INSERT INTO grouped VALUES (?)", (GROUP,))
 
     def count(self) -> tuple[int, int]:
         """(photos analysed, faces found)."""

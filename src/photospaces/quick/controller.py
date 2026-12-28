@@ -475,12 +475,14 @@ class Controller(QObject):
         if gone:
             self.content_changed.emit()
 
-    def open_folder(self, folder: Path) -> Path | None:
-        """Show what the universe knows at once, then scan in the background."""
+    def open_folder(self, folder: Path, shown: bool = True) -> Path | None:
+        """Show what the universe knows at once, then scan in the background.
+        ``shown`` False: several opened in a row, whoever opens them shows them."""
         root = self.library.add_folder(folder)
         if root is None:
             return None
-        self.content_changed.emit()
+        if shown:
+            self.content_changed.emit()
         job = ScanJob(self.library.accesses[root])
         job.signals.scanned.connect(self._on_scanned)
         self._jobs.add(job)
