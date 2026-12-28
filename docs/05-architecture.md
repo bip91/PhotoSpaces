@@ -28,6 +28,7 @@ Le modèle reprend les concepts d'openspaces (`~/src/openspaces`, `docs/spec.md`
 | A15 | Vue en grand, diaporama, album mis en page, livre et sorties sont un même mécanisme en trois objets : une **suite** (une vue ou les cochées, son ordre et ses groupes), un **gabarit** (une page à cadres : aperçus, textes par attribut, titres de groupe) et une **présentation**, générique, dont dérivent Parcours (vue en grand), Défilement (diaporama) et Composition (impression, livre, PDF, Web) ; un diaporama ou un livre gardé est un objet de l'univers. Les verbes d'une page viennent des traits de ses éléments ; une sortie passe par le calque de sortie. Voir « Visualiseurs et gabarits » (à valider) | 19/12/2026 |
 | A16 | La reconnaissance **propose des liens d'une photo vers un sujet**, et rien de plus : une personne (« Lucie », par la ressemblance des visages), une étiquette (« bateau », « voiture », par un classement de la photo entière). On ne descend pas dans la compréhension de la photo : pas d'objet « partie », pas de hiérarchie de détections ; un visage n'est que la zone portée par le lien. Les membres de vue restent les photos. Chaque reconnaisseur est un objet (`Recogniser`), construit par l'application et composé, pas l'entrée d'un registre ; il propose vers les sujets sous un nœud ; ses propositions se **recalculent** (cache jetable) et deviennent des faits quand on les confirme. Tout se fait sur la page principale. Voir « Sujets et reconnaissance » (à valider) | 20/12/2026 |
 | A8 | Les tags porteurs de rôles sont des objets : un nœud joue le rôle de classe pour ce qui est en dessous (prototypes), une feuille comme « Mamie » est une instance persistée | 17/12/2026 |
+| A17 | **Univers, espace, collection, frontière** : quatre mots, quatre questions. L'univers (à qui ?) est l'ensemble des objets d'une personne, ou d'un groupe pour l'activité qu'il partage. L'espace (pour faire quoi ?) est une activité, ce qu'on y voit et y fait. La collection (lesquels ?) est un album ou une règle. La frontière (qu'est-ce qui passe, vers qui ?) réunit une collection, un calque, une destination et un sens. Un espace n'est pas une frontière, il en a aucune, une ou plusieurs ; elles sont internes (vers un autre espace du même univers) ou externes (vers un autre univers). Précise A12. Voir « Les frontières d'un espace » | 28/12/2026 |
 
 ## Glossaire
 
@@ -39,7 +40,7 @@ Le vocabulaire est dans [00-glossaire.md](00-glossaire.md), seule référence po
 Univers (la personne)
 ├── identités partagées par tous ses espaces : personnes, lieux
 ├── couche physique : volumes, fichiers, empreintes (jamais visible d'un espace partagé)
-├── règles de perméabilité entre espaces
+├── frontières de ses espaces : internes (entre eux), externes (vers un autre univers)
 └── Espaces (activités), typés
      ├── « Mes photos »  : Photothèque, privée
      ├── « Famille »     : Photothèque, partagée avec les enfants
@@ -61,7 +62,7 @@ Décision A9 : la première version n'a qu'un espace, la Photothèque. On ne con
 | Objets support | un objet `Universe` (la personne : ses volumes connus, ses préférences, ses identités comme les personnes) et un objet `Space` « Photothèque » qu'il contient ; les contenants (albums, recherches enregistrées, sélection, corbeille) sont rattachés à l'espace | plusieurs `Space` dans l'univers ; plus tard, rattachement à des univers globaux |
 | Identité des objets | dans l'univers (la base), jamais rattachée à un espace : aucune colonne « espace » sur les objets | inchangé |
 | Participation | implicite : tout objet de l'univers est dans la Photothèque | des liens `participates`, créés par une migration (une requête) |
-| Lecture | les services du moteur reçoivent l'espace courant en paramètre, même s'il n'y en a qu'un | la perméabilité s'y branche comme filtre, en un seul endroit |
+| Lecture | prévu : les services reçoivent l'espace courant en paramètre ; constaté le 28/12/2026 : sept fichiers lisent `engine.space`, et le moteur refuse un univers à deux espaces. À reprendre avant le deuxième | la perméabilité s'y branche comme filtre, en un seul endroit |
 | Attributs propres à un espace | aucun : tout est attribut de l'objet | traits greffés par la coupe « dans cet espace » |
 
 ## Types
@@ -528,18 +529,33 @@ Photothèque                         Généalogie
 4. Le contexte est dans l'opération (colonne `space`, à ajouter), pas dans le lien : utile à l'historique et au partage, sans cloisonner le fait.
 5. L'espace est l'unité de partage : partager Généalogie, c'est partager ce qu'elle tient et voit, à travers son filtre, pas le reste de Photothèque.
 
-Deux frontières, de nature différente :
+Deux sortes de frontières :
 
-- **entre deux espaces d'un même univers : la perméabilité.** Un filtre souple, c'est la même personne ; il sert à relier les activités (Généalogie voit les photos de Photothèque qui représentent ses individus).
-- **entre deux univers : la frontière.** Rien ne passe d'un univers à un autre directement, ni par perméabilité. La frontière matérialise le lien entre deux univers (moi et la famille, moi et une association) ; elle est portée par des calques, pour chaque espace partagé :
+- **interne, entre deux espaces d'un même univers.** Une perméabilité souple, c'est la même personne ; il sert à relier les activités (Généalogie voit les photos de Photothèque qui représentent ses individus).
+- **externe, entre deux univers.** Rien ne passe d'un univers à un autre directement, ni par une frontière interne. La frontière matérialise le lien entre deux univers (moi et la famille, moi et une association) ; elle est portée par des calques, pour chaque espace partagé :
   - un **calque de sortie** : la lecture de mon espace que je donne à l'univers partagé ; seul ce qu'il montre sort, vérifié à l'export (un filtre d'export, pas seulement d'affichage) ;
   - un **calque d'entrée** : ma lecture de ce qui vient de l'univers partagé, ce que j'en accepte (directement, ou en proposition à valider) et comment je le vois chez moi.
 
   C'est le point de sécurité de l'architecture. Une même frontière peut porter plusieurs paires de calques (Généalogie, Photos de famille).
 
-Le calque dit quoi, la frontière dit comment. Le mode de partage reste à définir, plus tard : copie ou référence, ponctuel ou suivi, retrait, correspondances d'identité de part et d'autre (au sens d'openspaces).
+La collection dit quels objets, le calque ce qu'on en montre, la frontière vers qui et comment. Le mode de partage reste à définir, plus tard : copie ou référence, ponctuel ou suivi, retrait, correspondances d'identité de part et d'autre (au sens d'openspaces).
 
 Point dur : un lien posé dans un espace privé (Marie identifiée sur une photo privée) ne doit pas sortir du seul fait que ses deux bouts sortent. La règle : un lien ne passe une frontière (perméabilité ou calque de sortie) que si le filtre le laisse passer, comme un objet.
+
+### Les frontières d'un espace (A17)
+
+Exemple : Photothèque a deux frontières externes, « les enfants » (l'album « Famille », avec les noms, sans GPS) et « le club de rando » (l'album « Pyrénées 2019 », sans les noms), et une interne vers Généalogie.
+
+- **Une collection n'est pas une frontière**, elle dit quels objets la passent : le même album peut servir à deux frontières qui n'en montrent pas la même chose.
+- **Un album ou une règle, ce n'est pas le même risque.** Un album ne change que par la personne ; une règle accueille seule toute nouvelle photo qui y répond, qui sortirait donc sans qu'on l'ait vue. Proposition : une frontière externe sur une règle demande confirmation pour chaque nouveauté.
+- **Pas de sous-espace pour l'instant** (proposition, à valider) : partager une part d'une activité, c'est une collection et une frontière. Un sous-espace ne se justifierait que si l'on y travaille à part (ses propres albums, ses vues, les contributions d'autres personnes).
+- **Les supports** (volumes, points d'accès) sont à l'univers et ne passent jamais une frontière. Ce qu'un espace tient, c'est une entrée : tel dossier de tel support.
+
+Écarts du code (constatés le 28/12/2026) :
+
+- aucun objet frontière ; `core/outputs.OutputLayer` en est l'ébauche, un calque de sortie fixe dans le code, sans destination, qui n'accepte pas encore une collection ;
+- les volumes et la racine des étiquettes (personnes, lieux) sont tenus par l'espace (`holds`), alors qu'ils sont à l'univers : à rattacher avant qu'un deuxième espace existe (les appareils photo le sont déjà) ;
+- openspaces : pas d'univers dans le code, chaque objet dans un seul espace (`Object.space`), un calque seulement partagé ou non (`shared`).
 
 ## Le moteur
 
@@ -720,7 +736,8 @@ Appris en construisant :
 
 - [x] **Où gérer les objets** (Revue, point 10) : dans l'onglet « Étiquettes », un type « Autres données », avec dessous ses types d'objets ; le filtre et des actions propres à chaque type (décidé le 20/12/2026).
 
-- [ ] *Reporté (A9)* : perméabilité par défaut, espaces imbriqués ou à plat, univers global.
+- [ ] *Reporté (A9)* : perméabilité par défaut, univers global.
+- [ ] **Sous-espace** (A17) : écarté tant qu'aucun cas réel ne le demande ; proposition à valider.
 - [ ] **Mode de partage entre univers** (A12, pour plus tard) : la frontière et ses calques d'entrée et de sortie sont posés ; reste le comment : copie ou référence, ponctuel ou suivi, contribution en retour, retrait d'un objet partagé, correspondances d'identité de part et d'autre, mot de l'interface.
 - [ ] **Sélection** : un vrai contenant (nommable, qu'on peut garder comme album) ou un état de l'interface ? Proposition : un contenant éphémère, un par espace.
 - [ ] **Attributs propres à un espace** (certitude d'identification en « Généalogie », commentaires en « Famille ») : piste retenue, des traits greffés par la coupe « dans cet espace », dont les valeurs vivent dans l'espace qui les greffe. Stockage à préciser (attributs de l'objet rangés par espace, ou lien de participation porteur d'attributs).
@@ -762,7 +779,7 @@ Ce que la photothèque oblige à résoudre, et qui vaut pour openspaces :
 
 1. **Un objet partagé entre plusieurs espaces** : identité dans l'univers, participation par lien.
 2. **Des espaces typés** (Photothèque) qui apportent leurs types, contenants et vues par défaut.
-3. **La perméabilité** comme objet de frontière, filtrant par type et par attribut : rejoint l'orientation sécurité d'openspaces (filtrage par objet ou par attribut au partage). Deux frontières : la perméabilité entre espaces d'un même univers ; entre univers, seulement une frontière, portée par des calques de sortie (filtre d'export) et d'entrée ; les liens filtrés comme les objets (A12). Mode de partage entre univers à définir.
+3. **La perméabilité** comme objet de frontière, filtrant par type et par attribut : rejoint l'orientation sécurité d'openspaces (filtrage par objet ou par attribut au partage). Un espace a plusieurs frontières (A17), internes entre espaces d'un même univers, externes entre univers, celles-ci portées par des calques de sortie (filtre d'export) et d'entrée ; les liens filtrés comme les objets (A12). Mode de partage entre univers à définir.
 4. **Les variantes** : un objet dérivé par recette, choisi par espace.
 5. **La couche physique** (volume, fichier, empreinte) sous l'univers, jamais exposée à un espace partagé.
 6. **Trait et aspect réunis** : un aspect est un trait greffé par une coupe ; l'Aspect d'openspaces en est le cas « une seule réaction ».

@@ -9,14 +9,16 @@ Seule référence du vocabulaire de PhotoSpaces : les autres documents et le cod
 
 ## Univers et frontières
 
+En quatre questions (A17) : l'**univers** dit à qui, l'**espace** pour faire quoi, la **collection** lesquels, la **frontière** ce qui passe et vers qui.
+
 | Terme | Code | openspaces | Interface | Définition |
 | --- | --- | --- | --- | --- |
 | Univers | `Universe` | univers local ⚠ | — | tout ce qui est à la personne : ses espaces, ses objets, leurs liens, son journal ; le même depuis tous ses appareils (A11). Contient l'information sans filtre ; on ne le voit jamais qu'à travers un espace |
-| Univers partagé | — | univers global | — | univers d'un groupe (famille, association) ; on n'y verse rien directement, seulement par une frontière |
-| Espace | `Space` | espace | « Photothèque » | une activité de la personne, typée (première : `PhotoLibrary`) ; tient des objets, en voit d'autres par perméabilité ; apporte ses contenants, ses vues, ses actions |
-| Perméabilité | — | à proposer | — | filtre souple entre deux espaces d'un même univers : ce qui passe (types, attributs, liens) et dans quel sens |
+| Univers partagé | — | univers global | — | tous les objets d'un groupe (famille, association) pour l'activité qu'il partage ; on n'y verse rien directement, seulement par une frontière |
+| Espace | `Space` | espace | « Photothèque » | une activité de la personne, typée (première : `PhotoLibrary`) ; tient des objets, en voit d'autres par ses frontières ; n'est pas une frontière : il en a aucune, une ou plusieurs (A17) ; apporte ses contenants, ses vues, ses actions |
+| Perméabilité | — | à proposer | — | ce qu'une frontière laisse passer (types, attributs, liens) et dans quel sens ; souple à une frontière interne, stricte à une frontière externe |
 | Calque | — | calque (`Layer`) | — | lecture d'un espace par une personne ou un rôle : ce qu'elle en voit (types, attributs, liens, vues). Plusieurs calques par espace |
-| Frontière | — | à proposer | (« partage ») ⚠ | le lien entre deux univers, seule voie de l'un à l'autre ; le point de sécurité. Portée par des calques : pour chaque espace partagé, un calque de sortie et un calque d'entrée. Porte le mode (copie ou référence, ponctuel ou suivi, retrait, correspondances d'identité) : le calque dit quoi, la frontière dit comment |
+| Frontière | — | à proposer | (« Partager avec… ») ⚠ | un passage contrôlé d'un espace, fermé tant qu'on ne l'a pas ouvert : quels objets (une collection), ce qu'on en montre (un calque), vers qui (une destination), dans quel sens. *Interne* entre deux espaces d'un même univers ; *externe* entre deux univers, seule voie de l'un à l'autre et point de sécurité, avec un calque de sortie d'un côté et un calque d'entrée de l'autre. Porte aussi le mode (copie ou référence, ponctuel ou suivi, retrait, correspondances d'identité). À ne pas confondre avec l'objet-frontière d'openspaces, un objet lu par plusieurs calques |
 | Calque de sortie | — | à proposer | — | la lecture d'un de mes espaces que je donne à un univers partagé : seul ce qu'il montre sort, vérifié à l'export (filtre d'export, pas seulement d'affichage), liens compris |
 | Calque d'entrée | — | à proposer | — | ma lecture de ce qui vient d'un univers partagé : ce que j'en accepte (directement ou en proposition à valider) et comment je le vois chez moi |
 | Appareil ⚠ | — | (le poste) | — | ordinateur ou téléphone par lequel la personne voit son univers ; statut à creuser (fenêtre, réplique, support de stockage) |
@@ -51,7 +53,7 @@ Seule référence du vocabulaire de PhotoSpaces : les autres documents et le cod
 | Contenant | `Container` | Dossier | — | ce qui regroupe des éléments, sert de cible, porte ses verbes |
 | Album | `Album` | Dossier | « album » | contenant dont on pose les éléments, dans l'ordre (liens `contains`) |
 | Règle | `SavedSearch` | Dossier dynamique | « règle » | contenant dont les éléments sont calculés par des critères (trait `Searching`) |
-| Collection | `Collection` (lecture) | — | « Collections » | album ou règle, même traitement |
+| Collection | `Collection` (lecture) | — | « Collections » | album ou règle, même traitement ; peut dire quels objets passent une frontière, sans en être une (A17) |
 | Dossier | `FolderSource` | — ⚠ | « dossier » | dossier du disque, tel qu'il est ; à ne pas confondre avec le Dossier d'openspaces, qui est notre contenant |
 | Sélection | `Selection` | — | « photos cochées » | éléments cochés, persistante d'une vue à l'autre ; état de séance (contenant éphémère : à trancher) |
 | Corbeille | `Trash` | — | « Corbeille » | dossier caché par dossier ouvert, restaurable ; seul « Vider la corbeille » détruit |
@@ -121,7 +123,7 @@ Seule référence du vocabulaire de PhotoSpaces : les autres documents et le cod
 
 ## Termes à trancher (⚠)
 
-- **Frontière** : mot de l'interface (« partage » ?) ; et le mode, à définir plus tard.
+- **Frontière** : le terme est retenu (28/12/2026) ; restent le mot de l'interface (« Partager avec… » ?) et le mode, à définir plus tard.
 - **Appareil** : concept ouvert (docs/05, à trancher). **Point d'accès** : décidé le 28/12/2026 (docs/05), à construire.
 - **Variante** : mot de l'interface (« version retouchée », « copie retouchée »).
 - **Sélection** : état de séance ou contenant éphémère.
