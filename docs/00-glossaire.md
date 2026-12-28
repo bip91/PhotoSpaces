@@ -123,6 +123,7 @@ En quatre questions (A17) : l'**univers** dit à qui, l'**espace** pour faire qu
 
 ## Termes à trancher (⚠)
 
+- **Espace, calque, frontière, objet-frontière** : notions pas encore stables, elles se recouvrent (A17, en cours).
 - **Frontière** : le terme est retenu (28/12/2026) ; restent le mot de l'interface (« Partager avec… » ?) et le mode, à définir plus tard.
 - **Appareil** : concept ouvert (docs/05, à trancher). **Point d'accès** : décidé le 28/12/2026 (docs/05), à construire.
 - **Variante** : mot de l'interface (« version retouchée », « copie retouchée »).
