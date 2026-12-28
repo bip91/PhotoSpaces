@@ -31,15 +31,18 @@ POC_FILE = "collections.json"
 
 
 def default_data_dir() -> Path:
+    """The universe's data folder: the person's own, or another universe's
+    beside it (core/universes: « photospaces-tempo »)."""
     if override := os.environ.get("PHOTOSPACES_DATA_DIR"):
         return Path(override)
+    from .universes import suffix
     if sys.platform == "win32":
         base = Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming"))
-        return base / "PhotoSpaces"
+        return base / f"PhotoSpaces{suffix()}"
     if sys.platform == "darwin":
-        return Path.home() / "Library" / "Application Support" / "PhotoSpaces"
+        return Path.home() / "Library" / "Application Support" / f"PhotoSpaces{suffix()}"
     base = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share"))
-    return base / "photospaces"
+    return base / f"photospaces{suffix()}"
 
 
 class CollectionKind(StrEnum):

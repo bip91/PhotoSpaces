@@ -22,15 +22,17 @@ DEFAULT_SIZE = 256
 
 
 def default_cache_dir() -> Path:
+    """The universe's cache (core/universes: « photospaces-tempo » for another one)."""
     if override := os.environ.get("PHOTOSPACES_CACHE_DIR"):
         return Path(override)
+    from .universes import suffix
     if sys.platform == "win32":
         base = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local"))
-        return base / "PhotoSpaces" / "cache"
+        return base / f"PhotoSpaces{suffix()}" / "cache"
     if sys.platform == "darwin":
-        return Path.home() / "Library" / "Caches" / "PhotoSpaces"
+        return Path.home() / "Library" / "Caches" / f"PhotoSpaces{suffix()}"
     base = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache"))
-    return base / "photospaces"
+    return base / f"photospaces{suffix()}"
 
 
 @dataclass(frozen=True)

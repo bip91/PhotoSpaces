@@ -210,16 +210,26 @@ def main(argv: list[str] | None = None) -> int:
                              "(a folder to try it on, for now)")
     parser.add_argument("--display", choices=("grid", "large", "map", "retouch"), default="grid",
                         help="open on this display of the page")
+    parser.add_argument("--universe", metavar="NOM",
+                        help="open another universe than the person's own, beside it, with its own data, "
+                             "cache and settings (core/universes; also PHOTOSPACES_UNIVERSE)")
     parser.add_argument("--kind", choices=("people", "things", "places", "events", "data"), default="people",
                         help="the kind of tag the tab « Étiquettes » shows first")
     args = parser.parse_args(argv)
     apart = args.apart or bool(args.synthetic)
+    from photospaces.core import universes
+    try:
+        if args.universe:
+            universes.choose(args.universe)
+        other = universes.chosen()
+    except universes.UniverseNameError as error:
+        parser.error(str(error))
 
     os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "Basic")  # Our look, not the system's.
     app = QGuiApplication(sys.argv[:1])  # No widgets: everything is drawn by QML.
     app.setOrganizationName("PhotoSpaces")
-    app.setApplicationName("PhotoSpaces")
-    app.setApplicationDisplayName("Photothèque")
+    app.setApplicationName(f"PhotoSpaces{universes.suffix()}")  # Its settings apart: « PhotoSpaces-tempo ».
+    app.setApplicationDisplayName(f"Photothèque — {other}" if other else "Photothèque")
     # Its icon in the desktop's bar (X11: the window's; Wayland, menus: photospaces.desktop,
     # tools/install_desktop.py).
     app.setWindowIcon(QIcon(str(HERE / "icons" / "photospaces.svg")))
