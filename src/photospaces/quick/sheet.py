@@ -193,15 +193,17 @@ class Sheet(QObject):
         on that face alone); without faces found, the people said to be on it."""
         page, faces, self._faces = self.page, [], []
         index = getattr(self.library, "faces", None)
-        members = [m for m in index.members(self.library) if m.element.id == element.id] if index else []
-        shown = {"named", "unnamed"}
+        members = index.on(self.library, element) if index else []
+        shown = {"named", "recognised", "unnamed"}
         for member in members:
             if member.state not in shown:
                 continue  # « Non identifié »: set aside, not shown again.
-            named = member.state == "named"
+            name = (member.person.name if member.state == "named"
+                    else member.proposal.name if member.state == "recognised" else "À nommer")
             self._faces.append(member)
             faces.append({"id": len(self._faces) - 1, "image": page.keys.picture(member),
-                          "name": member.person.name if named else "À nommer", "unnamed": not named})
+                          "name": name, "unnamed": member.state == "unnamed",
+                          "recognised": member.state == "recognised"})
         if not members:
             for person, tag in self.library.people.on(element.id):
                 image = ""
@@ -209,7 +211,7 @@ class Sheet(QObject):
                     x, y, w, h = tag.region
                     image = f"image://face/{page.keys(element.path)}/{x:.4f},{y:.4f},{w:.4f},{h:.4f}"
                 faces.append({"id": -1, "person": person.id, "image": image, "name": person.name,
-                              "unnamed": False})
+                              "unnamed": False, "recognised": False})
         return self._section("people", "Personnes", faces=faces)
 
     @Slot(int, result="QVariantList")
@@ -225,7 +227,9 @@ class Sheet(QObject):
         def run(action, argument="", name=""):
             return lambda: actions.run(Invocation(action, argument, name), target)
         proposal = member.proposal
-        if member.state == "unnamed" and proposal is not None:
+        if member.state == "recognised":
+            items.append(menus.heading("Reconnu automatiquement"))
+        if member.state in ("unnamed", "recognised") and proposal is not None:
             items += [menus.item(f"C'est {proposal.name}", run("confirm_person", proposal.subject, proposal.name)),
                       menus.item(f"Pas {proposal.name}", run("not_person", proposal.subject, proposal.name))]
         if member.state == "named":
@@ -237,7 +241,7 @@ class Sheet(QObject):
         if people:
             items.append(menus.heading("C'est…"))
             items += [menus.item(n, run("name_person", p, f"Nommer : {n}"), indent=True) for p, n in people[:12]]
-        if member.state == "unnamed":
+        if member.state in ("unnamed", "recognised"):
             items.append(menus.item("Non identifié", run("unidentify")))
         return items
 

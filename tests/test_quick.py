@@ -1331,7 +1331,10 @@ def test_a_person_has_her_faces_then_those_like_her_and_her_photos_on_the_main_p
     lucie = lib.people.find("Lucie")
     page.column.choose(f"faces:{lucie.id}")
     assert page.column.personChosen and page.column.collectionChosen  # « Voir ses photos », « Renommer… ».
-    assert [m.state for m in page.grid.elements] == ["named", "named", "unnamed", "unnamed"]
+    assert [m.state for m in page.grid.elements] == ["named", "named", "recognised", "recognised"]
+    (line,) = [l for l in page.column.lines if l["key"] == f"faces:{lucie.id}"]
+    assert line["count"] == "4" and "dont 2 reconnus automatiquement" in line["tooltip"]
+    assert not lib.people.tags(lucie.id)[2:]  # Never written as the person's word.
     assert page.actions.item("confirm_person").shown and page.actions.item("not_person").shown
     page.controller.set_selection(frozenset({page.grid.elements[3].key}), "Coche", selection=page.selection)
     page.actions.run(page.actions.invocation(core_find("not_person")))  # « Pas Lucie »: not proposed again.
@@ -1342,6 +1345,29 @@ def test_a_person_has_her_faces_then_those_like_her_and_her_photos_on_the_main_p
     page.column.showPersonPhotos()
     assert page.currentTab == "photos" and page.search.tags[-1]["label"] == "Personne : Lucie"
     assert len(page.grid.elements) == 3
+    page.undo()  # « C'est Lucie » undone: recognised still, her photos the same.
+    assert len(lib.people.tags(lucie.id)) == 2 and len(page.grid.elements) == 3
+
+
+def test_the_sheet_says_a_face_recognised_and_lets_it_be_put_right(face_page):
+    page, lib = face_page, face_page.library
+    found_faces(page)
+    page.controller.set_selection(frozenset(m.key for m in page.grid.elements[:2]), "Coche", selection=page.selection)
+    page.actions.run(Invocation("name_new", "Lucie", "Nouvelle personne « Lucie »"))
+    lucie = lib.people.find("Lucie")
+    evident = next(m for m in lib.faces.members(lib) if m.state == "recognised")
+    page.setTab("photos")
+    page.grid.set_current(page.grid.index_of(evident.path))
+    page.sheet.toggle()
+
+    def faces():
+        return next(s for s in page.sheet.sections if s["key"] == "people")["faces"]
+    assert [(f["name"], f["recognised"], f["unnamed"]) for f in faces()] == [("Lucie", True, False)]
+    menu = page.sheet.faceMenu(0)
+    assert [i["text"] for i in menu][:3] == ["Reconnu automatiquement", "C'est Lucie", "Pas Lucie"]
+    page.menus.run(menu[2]["id"])
+    assert [(f["name"], f["unnamed"]) for f in faces()] == [("À nommer", True)]
+    assert evident.element.id not in lib.faces.recognised(lib, lucie.id)
 
 
 def test_faces_left_unidentified_go_to_their_line(face_page):

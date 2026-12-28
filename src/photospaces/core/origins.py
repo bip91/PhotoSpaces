@@ -111,8 +111,8 @@ def _in_collection(library: Library, condition: Condition) -> frozenset[Path]:
 
 
 def _depicted(library: Library, condition: Condition) -> frozenset[Path]:
-    return frozenset(e.path for e in library.elements_of(
-        t.element for t in library.people.tags(condition.person_id)))
+    from .naming import depicting
+    return frozenset(e.path for e in library.elements_of(depicting(library, condition.person_id)))
 
 
 def _shown(library: Library, condition: Condition) -> frozenset[Path]:

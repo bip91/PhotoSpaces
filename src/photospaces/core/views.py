@@ -290,7 +290,7 @@ _resolving: set[str] = set()  # Rules being evaluated, against loops.
 
 @dataclass(frozen=True)
 class PersonSource(BaseSource):
-    """A person's photos: those the person named them on (core/people.py)."""
+    """A person's photos: those she is named on, or evidently is (core/naming.depicting)."""
 
     person_id: str
     label: str = "Personne"
@@ -312,7 +312,8 @@ class PersonSource(BaseSource):
         return "all", query.add(PersonCriterion(self.person_id, self.label))  # The person becomes a criterion.
 
     def elements(self, library: Library) -> Iterable[Element]:
-        return library.elements_of(t.element for t in library.people.tags(self.person_id))
+        from .naming import depicting
+        return library.elements_of(depicting(library, self.person_id))
 
 
 def collection_members(library: Library, collection_id: str) -> frozenset[Path]:

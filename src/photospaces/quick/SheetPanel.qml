@@ -222,6 +222,7 @@ Rectangle {
                                         font.pixelSize: page.display.fontSize - 3
                                         color: modelData.unnamed ? colours.warning_text : colours.text
                                         font.weight: modelData.unnamed ? Font.DemiBold : Font.Normal
+                                        font.italic: modelData.recognised  // Recognised, not said by the person.
                                     }
                                 }
                             }

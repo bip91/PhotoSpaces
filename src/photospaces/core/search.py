@@ -421,8 +421,8 @@ class CollectionCriterion(Condition):
 
 @dataclass(frozen=True)
 class PersonCriterion(Condition):
-    """A person is on it: links of the universe (core/people.py), the
-    person's photos when it is bound."""
+    """A person is on it: links of the universe (core/people.py), or evidently
+    (core/evident); the person's photos when it is bound."""
 
     person_id: str
     name: str = field(default="", compare=False)

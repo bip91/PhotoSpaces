@@ -28,6 +28,12 @@ def person(seed, n, spread=0.15):
     return [face(centre + rng.normal(size=128) * spread / np.sqrt(128)) for _ in range(n)]
 
 
+def likely(seed, n, alike=0.5):
+    """``n`` faces alike to one another by exactly ``alike``."""
+    axes = np.linalg.qr(np.random.default_rng(seed).normal(size=(128, n + 1)))[0].T
+    return [face(np.sqrt(alike) * axes[0] + np.sqrt(1 - alike) * axes[i + 1]) for i in range(n)]
+
+
 def test_faces_of_one_person_are_grouped_and_others_stay_apart():
     a, b = person(1, 6), person(2, 4)
     found = groups(a + b + person(3, 1))
@@ -137,7 +143,7 @@ def test_a_person_has_her_faces_then_those_that_look_like_her(photos):
     from photospaces.core.naming import FacesSource, tags
     cache = FaceCache()
     library, elements = faces_library(photos, cache)
-    cache.put([(e, [f]) for e, f in zip(elements, person(9, 5, spread=0.1))])
+    cache.put([(e, [f]) for e, f in zip(elements, likely(9, 5))])
     unnamed = FacesSource("unnamed").elements(library)
     lucie = library.people.name("Lucie", tags(unnamed[:2])).id
     mine = FacesSource(person_id=lucie, label="Lucie")
@@ -177,7 +183,7 @@ def test_a_group_keeps_its_place_when_some_of_its_faces_are_named(photos):
     from photospaces.core.naming import FacesSource, tags
     cache = FaceCache()
     library, elements = faces_library(photos, cache)
-    big, small = person(11, 4, spread=0.1), person(12, 3, spread=0.1)
+    big, small = likely(11, 4), likely(12, 3)
     cache.put([(e, [f]) for e, f in zip(elements[:4], big)]
               + [(e, [f]) for e, f in zip(elements[4:7], small)])
     source = FacesSource("unnamed")
@@ -231,3 +237,74 @@ def test_many_faces_are_shown_at_once_and_grouped_later_and_the_groups_are_kept(
     assert {m.likeness for m in again.members(library)} == {0}
     again.cache.put([(elements[4], person(9, 1))])  # One more face: the groups kept are no more true.
     assert again.cache.likeness() is None
+
+
+# -- evidently someone (core/evident) ------------------------------------------------
+
+def evident_library(photos, faces):
+    """One face a photo; the source of the faces to name."""
+    from photospaces.core.naming import FacesSource
+    cache = FaceCache()
+    library, elements = faces_library(photos, cache)
+    cache.put([(e, [f]) for e, f in zip(elements, faces)])
+    return library, elements, FacesSource
+
+
+def said(library, elements, name, *which):
+    region = (0.1, 0.1, 0.2, 0.2)
+    return library.people.name(name, [Tag(elements[i].id, region) for i in which]).id
+
+
+def test_a_face_evidently_someone_is_recognised_never_a_fact(photos):
+    library, elements, Faces = evident_library(photos, person(20, 4, spread=0.1))
+    lucie = said(library, elements, "Lucie", 0, 1)
+    hers = Faces(person_id=lucie)
+    shown = hers.elements(library)
+    assert [m.state for m in shown] == ["named"] * 2 + ["recognised"] * 2
+    assert hers.groups(shown)[1].title.startswith("Reconnus automatiquement")
+    assert Faces("unnamed").elements(library) == []
+    assert len(library.people.tags(lucie)) == 2  # The universe holds the person's word alone.
+    from photospaces.core import Query, View
+    from photospaces.core.search import PersonCriterion
+    from photospaces.core.views import AllSource
+    assert len(View(AllSource(), Query().add(PersonCriterion(lucie, "Lucie"))).elements(library)) == 4
+    counted = library.faces.counts(library)
+    assert counted[lucie] == 4 and counted[f"recognised:{lucie}"] == 2
+
+    from photospaces.core.naming import tags
+    library.people.not_person(lucie, tags(shown[2:3]))  # « Pas Lucie »: the others stay.
+    assert [m.state for m in hers.elements(library)] == ["named"] * 2 + ["recognised"]
+
+
+def test_a_face_between_two_people_is_nobody_s_evidently(photos):
+    """Alike enough to Anne, but nearly as much to her sister."""
+    axes = np.eye(128)
+    anne, sister = axes[0], 0.6 * axes[0] + 0.8 * axes[1]
+    between = face(anne + sister)
+    library, elements, Faces = evident_library(photos, [face(anne), face(sister), between])
+    said(library, elements, "Anne", 0)
+    assert len([m for m in library.faces.members(library) if m.state == "recognised"]) == 2  # Only Anne known.
+    said(library, elements, "Zoé", 1)
+    assert [m.element.id for m in Faces("unnamed").elements(library)] == [elements[2].id]
+
+
+def test_a_recognised_face_is_no_reference_for_others(photos):
+    """A chain, each alike to the next only: naming the first recognises the
+    second, not the third through it."""
+    axes = np.eye(128)
+    chain = [face(np.cos(a) * axes[0] + np.sin(a) * axes[1]) for a in (0.0, 0.9, 1.8)]
+    library, elements, Faces = evident_library(photos, chain)
+    said(library, elements, "Lucie", 0)
+    assert [m.state for m in sorted(library.faces.members(library), key=lambda m: m.name)] == [
+        "named", "recognised", "unnamed"]
+
+
+def test_one_person_is_not_recognised_twice_on_a_photo(photos):
+    cache = FaceCache()
+    library, elements = faces_library(photos, cache)
+    a, b, c = person(21, 3, spread=0.1)
+    from dataclasses import replace
+    cache.put([(elements[0], [a]), (elements[1], [b, replace(c, region=(0.6, 0.1, 0.2, 0.2))])])
+    said(library, elements, "Lucie", 0)
+    states = [m.state for m in library.faces.members(library) if m.element is elements[1]]
+    assert sorted(states) == ["recognised", "unnamed"]

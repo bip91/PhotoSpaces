@@ -158,6 +158,7 @@ class MainPage(QObject):
             work.found.connect(self._sheet.refresh)  # What it proposes on the photo shown.
         if self._grouping is not None:
             self._grouping.ready.connect(self._found)
+            self._grouping.ready.connect(self._sheet.refresh)
         self._connect()
         self.set_view(self.view)
 
@@ -292,8 +293,9 @@ class MainPage(QObject):
         self.set_view(View(AllSource()))
 
     def _found(self) -> None:
-        if self.tab == "tags":
+        if self.tab == "tags" or "Depicts.people" in self._attributes():  # Recognised on more photos.
             self.refresh()
+        if self.tab == "tags":
             self._column.rebuild()
 
     @Slot()

@@ -10,7 +10,9 @@ are the links its photo carries (« tagged » to a person, « unidentified »),
 with its region.
 
 Every face found is grouped by likeness once per analysis (``FaceIndex``):
-naming does not group again. A group where some faces are named Lucie
+naming does not group again. A face evidently someone's (core/evident) is
+« recognised »: with her faces, her photos, the search, marked as such, never
+a fact. A group where some faces are named Lucie
 proposes « peut-être Lucie » for the others: the link between a person and
 all her photos, recomputed (A16). No Qt; numpy only to group.
 """
@@ -19,10 +21,11 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
+from .evident import Evident
 from .faces import Face, FaceCache, groups
 from .proposals import Proposal
 from .people import Person, Tag, overlap
@@ -49,7 +52,7 @@ class FaceKey(NamedTuple):
 @dataclass(frozen=True, eq=False)
 class FaceMember:
     """A face, as a view shows it. ``state``: « named » (``person``),
-    « unidentified » or « unnamed »; ``likeness``: its group of faces alike
+    « unidentified », « recognised » (evidently ``proposal``'s person) or « unnamed »; ``likeness``: its group of faces alike
     (-1: alike to none; WAITING: not known yet), ``proposal``: who its group looks like (core/proposals)."""
 
     element: Element
@@ -120,6 +123,11 @@ class FaceIndex:
         self._for: int | None = None  # The generation grouped.
         self._read: list[FaceMember] = []
         self._read_for = None
+        self._by_photo: dict[str | None, list[FaceMember]] = {}
+        self._evident = Evident()
+        self._sorted: list[FaceMember] = []  # The faces of the library, sorted out, not grouped.
+        self._sorted_for = None
+        self._photos: dict[str, set[str]] = {}  # The photos each person is recognised on.
         self._counted: Counter = Counter()
         self._counted_for = None
 
@@ -163,14 +171,62 @@ class FaceIndex:
         state = (self._for, self._found_for, library.engine.changes, len(library), id(library))
         if state == self._read_for:
             return self._read
-        found = self._members(library, self._likeness)
-        self._read, self._read_for = _proposed(found, library.people.rejected(), self.by), state
+        self._read, self._read_for = _proposed(self._sort_out(library), library.people.rejected(), self.by), state
+        self._by_photo = {}
+        for m in self._read:
+            self._by_photo.setdefault(m.element.id, []).append(m)
         return self._read
 
-    def _members(self, library: Library, likeness: dict[tuple[Path, int], int]) -> list[FaceMember]:
+    def on(self, library: Library, element: Element) -> list[FaceMember]:
+        """The faces of one photo."""
+        self.members(library)
+        return self._by_photo.get(element.id, [])
+
+    def recognised(self, library: Library, person_id: str) -> set[str]:
+        """The photos (their identities) a person is recognised on, not named there."""
+        self._sort_out(library)
+        return self._photos.get(person_id, set())
+
+    def _sort_out(self, library: Library) -> list[FaceMember]:
+        """Every face of a photo of the library: named, unidentified, evidently
+        someone's, or to name; its group if known, not looked for: it takes seconds."""
+        state = (self._look(), self._for, library.engine.changes, len(library), id(library))
+        if state != self._sorted_for:
+            self._sorted, self._sorted_for = self._recognise(library, self._members(library)), state
+            self._photos = {}
+            for m in self._sorted:
+                if m.state == "recognised" and m.element.id is not None:
+                    self._photos.setdefault(m.proposal.subject, set()).add(m.element.id)
+        return self._sorted
+
+    def _recognise(self, library: Library, found: list[FaceMember]) -> list[FaceMember]:
+        """The faces evidently someone's, unless said not to be her, or she is
+        already on the photo: nobody is there twice."""
+        place, n = {}, 0  # Each face found → its member (in the same order; none if not in the library).
+        for i, (_, _, face) in enumerate(self._found):
+            if n < len(found) and found[n].face is face:
+                place[i] = n
+                n += 1
+        named: dict[str, list[int]] = {}
+        on: set[tuple[Path, str]] = set()
+        for i, n in place.items():
+            if found[n].person is not None:
+                named.setdefault(found[n].person.id, []).append(i)
+                on.add((found[n].path, found[n].person.id))
+        names, rejected = {p.id: p.name for p in library.people}, library.people.rejected()
+        for i, person, score in self._evident.among(self._found_for, [f for _, _, f in self._found], named):
+            m = found[place[i]] if i in place else None
+            if m is None or m.state != "unnamed" or (m.path, person) in on or _refused(m, person, rejected):
+                continue
+            on.add((m.path, person))
+            found[place[i]] = replace(m, state="recognised", proposal=Proposal(
+                m.element, person, names[person], round(score, 3), self.by, m.face.region))
+        return found
+
+    def _members(self, library: Library) -> list[FaceMember]:
         people = {p.id: p for p in library.people}
         named, nobody = _facts(library, people)
-        alone = WAITING if self.waiting else -1
+        likeness, alone = self._likeness, WAITING if self.waiting else -1
         found = []
         for path, k, face in self._found:
             element = library.get(path)
@@ -188,15 +244,19 @@ class FaceIndex:
         return found
 
     def counts(self, library: Library) -> Counter:
-        """Faces by state, and by person named (their identity). Never groups
+        """Faces by state, and by person (her identity: named or recognised;
+        « recognised:<identity> »: recognised alone). Never groups
         them: the action bar asks at every start, and grouping many takes seconds."""
         state = (self._look(), library.engine.changes, len(library), id(library))
         if state != self._counted_for:
             counted = Counter()
-            for m in self._members(library, {}):
+            for m in self._sort_out(library):
                 counted[m.state] += 1
                 if m.person is not None:
                     counted[m.person.id] += 1
+                elif m.state == "recognised":
+                    counted[m.proposal.subject] += 1
+                    counted[f"recognised:{m.proposal.subject}"] += 1
             self._counted, self._counted_for = counted, state
         return self._counted
 
@@ -219,11 +279,24 @@ def _facts(library: Library, people: dict[str, Person]):
     return named, library.people.unidentified()
 
 
+def _refused(m: FaceMember, person_id: str, rejected: dict) -> bool:
+    """Said not to be her (« Pas Lucie »)."""
+    return any(p == person_id and overlap(region, m.face.region) >= COVERS
+               for p, region in rejected.get(m.element.id, ()))
+
+
+def depicting(library: Library, person_id: str) -> set[str]:
+    """The photos (their identities) a person is on: said by the person, or
+    evidently (core/evident), if faces are looked for."""
+    said = {t.element for t in library.people.tags(person_id)}
+    faces = getattr(library, "faces", None)
+    return said | faces.recognised(library, person_id) if faces is not None else said
+
+
 def _proposed(found: list[FaceMember], rejected: dict, by: str = "faces") -> list[FaceMember]:
     """In each group of faces alike, the person most of its named faces are:
     proposed for the faces of the group not named yet, unless said not to be
     her (« Pas Lucie »: ``rejected``, by element)."""
-    from dataclasses import replace
     votes: dict[int, Counter] = {}
     people: dict[str, Person] = {}
     for m in found:
@@ -235,12 +308,9 @@ def _proposed(found: list[FaceMember], rejected: dict, by: str = "faces") -> lis
     best = {g: people[c.most_common(1)[0][0]] for g, c in votes.items()}
     share = {g: c.most_common(1)[0][1] / sum(c.values()) for g, c in votes.items()}
 
-    def refused(m: FaceMember, person: Person) -> bool:
-        return any(p == person.id and overlap(region, m.face.region) >= COVERS
-                   for p, region in rejected.get(m.element.id, ()))
     return [replace(m, proposal=Proposal(m.element, best[m.likeness].id, best[m.likeness].name,
                                          round(share[m.likeness], 3), by, m.face.region))
-            if m.state == "unnamed" and m.likeness in best and not refused(m, best[m.likeness]) else m
+            if m.state == "unnamed" and m.likeness in best and not _refused(m, best[m.likeness].id, rejected) else m
             for m in found]
 
 
@@ -258,7 +328,7 @@ def tags(members: Iterable[FaceMember], person_id: str | None = None) -> list[Ta
 class FacesSource(BaseSource):
     """Faces, as a view of the main page: ``which`` « unnamed » (À nommer),
     « unidentified » (Non identifiés), or a person's (``person_id``): hers,
-    and those proposed for her (« Peut-être … »)."""
+    those recognised (the least sure first, to look over), and those proposed for her (« Peut-être … »)."""
 
     which: str = "unnamed"
     person_id: str | None = None
@@ -319,7 +389,9 @@ class FacesSource(BaseSource):
             mine = [m for m in found if m.person is not None and m.person.id == self.person_id]
             maybe = [m for m in found if m.state == "unnamed" and m.proposal is not None
                      and m.proposal.subject == self.person_id]
-            return _in_groups(mine, sizes) + _in_groups(maybe, sizes)
+            evident = sorted((m for m in found if m.state == "recognised"
+                              and m.proposal.subject == self.person_id), key=lambda m: m.proposal.score)
+            return _in_groups(mine, sizes) + evident + _in_groups(maybe, sizes)
         return _in_groups([m for m in found if m.state == self.which], sizes)
 
     def groups(self, members: list[FaceMember]) -> list[Group]:
@@ -344,7 +416,9 @@ class FacesSource(BaseSource):
         if self.person_id:
             if m.person is not None:
                 return (0, m.person.name)
-            return (1, f"Peut-être {m.proposal.name}")
+            if m.state == "recognised":
+                return (1, "Reconnus automatiquement, les moins sûrs d'abord")
+            return (2, f"Peut-être {m.proposal.name}")
         if m.likeness == WAITING:
             return (WAITING, "Regroupement des visages en cours…")
         if m.likeness < 0:

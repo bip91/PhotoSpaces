@@ -258,9 +258,13 @@ def tags_column(library: Library) -> list[tuple[Section, list[Entry]]]:
                  tooltip="Les visages laissés de côté : on peut encore les nommer")]
     people = sorted((Entry(f"faces:{p.id}", p.name, FacesSource(person_id=p.id, label=p.name),
                            counted[p.id], sort=p.name.casefold(), icon="person", verbs=("rename",),
-                           tooltip=_born(library, p), menu=True)
+                           tooltip=_born(library, p) + _recognised(counted[f"recognised:{p.id}"]), menu=True)
                      for p in library.people), key=lambda e: e.sort)
     return [(TAG_SECTIONS[0], top), (TAG_SECTIONS[1], people)]
+
+
+def _recognised(count: int) -> str:
+    return f" · dont {count} reconnu{'s' if count > 1 else ''} automatiquement" if count else ""
 
 
 def _born(library: Library, person) -> str:
