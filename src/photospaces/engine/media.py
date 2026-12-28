@@ -20,6 +20,7 @@ opened the folder: operations of kind ``system``.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -161,6 +162,46 @@ def known_files(engine: Engine, volume: str) -> dict[str, Known]:
     return {path: Known(element, file) for path, element, file in rows}
 
 
+def files_said(engine: Engine, volume: str) -> dict[str, tuple[Known, dict]]:
+    """Every file the universe knows on a volume, by relative path, with what
+    it says (traits ``Stored`` and ``Read``): one query. What a folder shows
+    when it opens, its disk here or not (decided 2026-12-28)."""
+    n = engine.key(volume)
+    if n is None:
+        raise EngineError(f"no volume {volume}")
+    rows = engine.db.execute(
+        "SELECT f.attributes, lower(hex(e.id)), lower(hex(f.id)) "
+        "FROM link s JOIN object f ON f.n = s.source "
+        "JOIN link r ON r.source = f.n AND r.nature = ? "
+        "JOIN object e ON e.n = r.target "
+        "WHERE s.nature = ? AND s.target = ?", (REPRESENTS, STORED_ON, n))
+    found = {}
+    for attributes, element, file in rows:
+        said = json.loads(attributes) if attributes else {}
+        found[said.get("path")] = (Known(element, file), said)
+    return found
+
+
+def say(engine: Engine, said: dict[str, dict], name: str) -> int | None:
+    """What files say, read from them: ``said`` maps a file to its attributes
+    (None: no longer said). Only what changed is written, in one system
+    operation; returns it, or None if nothing changed."""
+    todo = []
+    for file, attributes in said.items():
+        obj = engine.get(file)
+        if obj is None:
+            continue
+        changes = {k: v for k, v in attributes.items() if obj.attributes.get(k) != v}
+        if changes:
+            todo.append((file, changes, obj.rev))
+    if not todo:
+        return None
+    with engine.operation(name, SYSTEM, "system") as op:
+        for file, changes, rev in todo:
+            engine.update(file, changes, expected_rev=rev)
+    return op
+
+
 def _registered(engine: Engine, volume: str, paths: list[str]) -> list[str]:
     """Those of these paths the universe already knows on the volume (a batch
     checked in one query, without reading every file known: 10 times quicker at 50 000)."""
@@ -177,22 +218,23 @@ def _registered(engine: Engine, volume: str, paths: list[str]) -> list[str]:
     return found
 
 
-def register(engine: Engine, volume: str, items: Iterable[tuple[str, str]]) -> dict[str, str]:
-    """Give an identity to new files: ``items`` are (relative path, kind).
-    One operation; returns the new element of each path."""
-    items = list(items)
+def register(engine: Engine, volume: str, items: Iterable[tuple]) -> dict[str, str]:
+    """Give an identity to new files: ``items`` are (relative path, kind[, what
+    the file says: attributes of ``Read``, its size]). One operation; returns
+    the new element of each path."""
+    items = [(item[0], item[1], item[2] if len(item) > 2 else {}) for item in items]
     if not items:
         return {}
-    already = _registered(engine, volume, [path for path, _ in items])
+    already = _registered(engine, volume, [path for path, _, _ in items])
     if already:
         raise EngineError(f"already registered: {already[:3]}")
     created = {}
     with engine.operation(f"Import : {_volume_name(engine, volume)}", SYSTEM, "system"):
-        for path, kind in items:
+        for path, kind, said in items:
             if kind not in TYPE_FOR_KIND:
                 raise EngineError(f"unknown kind {kind!r}")
             element = engine.create(TYPE_FOR_KIND[kind])
-            file = engine.create("File", {"path": path})
+            file = engine.create("File", {**said, "path": path})
             engine.link(REPRESENTS, file, element)
             engine.link(STORED_ON, file, volume)
             created[path] = element

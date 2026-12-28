@@ -54,7 +54,7 @@ def test_identity_survives_a_restart(photos, universe, tmp_path):
 
     engine = universe()
     again = Library(index=Index(tmp_path / "index.sqlite"), engine=engine)
-    again.add_folder(photos)  # From the index, before reading the disk.
+    again.add_folder(photos)  # From the universe, before reading the disk.
     assert ids(again) == before
     again.refresh(photos.resolve())
     assert ids(again) == before

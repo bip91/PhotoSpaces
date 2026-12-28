@@ -1,12 +1,11 @@
-"""SQLite index: a disposable cache of what a scan found.
+"""SQLite index of the POC: a cache, read once, no longer written.
 
-It makes startup fast: the elements of a folder show at once from the
-index, then a scan only stats the files and re-reads the EXIF of new or
-modified ones. It lives in the user's cache folder, never in the photo
-folders. Deleting it only costs a new first indexing.
-
-The link between this index and XMP sidecars is deliberately not handled
-here yet.
+What a scan found (sizes, dates, dimensions, camera) is kept in the universe
+since 2026-12-28 (core/library, trait ``Read`` of a ``File``): a disk away
+with the cache emptied still shows its photos. The index's tables are left
+as they are: what they hold is taken up once per folder (the ★ of the POC,
+``Library._take_up_poc_favorites``; what was read of the files,
+``_take_up_index``), then never read again.
 """
 
 from __future__ import annotations
@@ -84,10 +83,11 @@ class Index:
     def close(self) -> None:
         self._db.close()
 
-    # -- reading ------------------------------------------------------------
+    # -- reading: taken up once (core/library) ---------------------------------
 
     def load(self, root: Path) -> list[tuple[Element, bool]]:
-        """Cached elements of a root, each with « capture date already read »."""
+        """What the POC's index found in a root, each with « capture date already read »:
+        taken up once into the universe (``Library._take_up_index``)."""
         rows = self._db.execute(
             "SELECT path, size, mtime, added, taken_at, date_read, width, height, camera, derived "
             "FROM elements WHERE root = ?",
@@ -117,56 +117,7 @@ class Index:
         rows = self._db.execute("SELECT path FROM favorites WHERE root = ?", (str(root),))
         return {Path(path) for (path,) in rows}
 
-    # -- writing ------------------------------------------------------------
-
-    @staticmethod
-    def _row(element: Element, date_read: bool) -> tuple:
-        return (
-            str(element.path),
-            str(element.root),
-            element.size,
-            element.mtime,
-            element.added,
-            element.taken_at.isoformat() if element.taken_at else None,
-            int(date_read),
-            element.width,
-            element.height,
-            element.camera,
-            element.derived_from,
-        )
-
-    def replace_root(self, root: Path, elements: Iterable[Element], pending: set[Path]) -> None:
-        """Make the index of a root exactly match a fresh scan, in one transaction."""
-        with self._db:
-            self._db.execute("DELETE FROM elements WHERE root = ?", (str(root),))
-            self._db.executemany(
-                "INSERT INTO elements VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (self._row(e, e.path not in pending) for e in elements),
-            )
-
-    def upsert(self, elements: Iterable[Element], pending: Iterable[Path] = ()) -> None:
-        pending = set(pending)
-        with self._db:
-            self._db.executemany(
-                "INSERT OR REPLACE INTO elements VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (self._row(e, e.path not in pending) for e in elements),
-            )
-
-    def set_dates(self, dates: Iterable[tuple]) -> None:
-        """(path, capture date[, width, height[, camera[, derived from]]]) read from the headers."""
-        with self._db:
-            self._db.executemany(
-                "UPDATE elements SET taken_at = ?, date_read = 1, width = ?, height = ?, camera = ?,"
-                " derived = ? WHERE path = ?",
-                ((d.isoformat() if d else None, *(tuple(rest) + (None, None, None, None))[:4], str(p))
-                 for p, d, *rest in dates),
-            )
-
-    def remove(self, paths: Iterable[Path]) -> None:
-        with self._db:
-            self._db.executemany(
-                "DELETE FROM elements WHERE path = ?", ((str(p),) for p in paths)
-            )
+    # -- writing (tests: the POC's ★ as it kept them) ------------------------
 
     def set_favorites(self, root: Path, paths: Iterable[Path], favorite: bool) -> None:
         with self._db:

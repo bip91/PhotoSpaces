@@ -1,6 +1,6 @@
 # Glossaire
 
-Seule référence du vocabulaire de PhotoSpaces : les autres documents et le code s'y conforment. Révisé le 19/12/2026.
+Seule référence du vocabulaire de PhotoSpaces : les autres documents et le code s'y conforment. Révisé le 28/12/2026.
 
 - **Code** : l'identifiant dans le code (anglais) ; « — » si le concept n'est pas encore construit.
 - **openspaces** : le terme correspondant dans `~/src/openspaces` (docs/spec.md, CLAUDE.md) ; « à proposer » s'il n'y existe pas ; les écarts sont listés en fin de document.
@@ -85,9 +85,10 @@ Seule référence du vocabulaire de PhotoSpaces : les autres documents et le cod
 
 | Terme | Code | openspaces | Interface | Définition |
 | --- | --- | --- | --- | --- |
-| Fichier | `File` | Blob (proche) | — | représente un élément (`represents`), sur un volume (`stored_on`) à un chemin relatif |
+| Fichier | `File` | Blob (proche) | — | représente un élément (`represents`), sur un volume (`stored_on`) à un chemin relatif ; garde ce qu'il dit (trait `Read` : taille, dates, dimensions, appareil), pour qu'un support absent montre ses photos |
 | Volume | `Volume` | — à proposer | — | disque, carte, partage : un système de fichiers, reconnu par son identité (UUID, adresse du partage), jamais par son point de montage ; souvent débranché, ses photos restent connues |
-| Point d'accès ⚠ | — (`local_mount`) | — | — | ce par quoi un appareil atteint un volume, avec sa configuration propre (chemin, identifiants, lecture seule) ; local à l'appareil. Aujourd'hui : la table `local_mount` |
+| Oublier un support | — | — | « Oublier ce support… » | seul geste qui oublie ce qu'on sait d'un volume ; « Retirer de la liste » ne fait que le retirer de la colonne |
+| Point d'accès | `Access` (à faire) | à proposer | — | ce par quoi un appareil atteint un volume, avec sa configuration propre (en partie locale à l'appareil ; aujourd'hui la table `local_mount`) : le système de fichiers (`FolderAccess`), WebDAV, Nextcloud, un téléphone ; dit ce qu'il sait faire (miniatures, métadonnées, changements, écriture) ; un support s'y utilise connecté (indexé, démontable) ou par import sélectif |
 | Empreinte | `fingerprint` | empreinte (Blob) | — | identité du contenu d'un fichier ; pour retrouver un fichier renommé (lot 1) |
 
 ## Le moteur
@@ -121,7 +122,7 @@ Seule référence du vocabulaire de PhotoSpaces : les autres documents et le cod
 ## Termes à trancher (⚠)
 
 - **Frontière** : mot de l'interface (« partage » ?) ; et le mode, à définir plus tard.
-- **Appareil**, **Point d'accès** : concepts ouverts (docs/05, à trancher).
+- **Appareil** : concept ouvert (docs/05, à trancher). **Point d'accès** : décidé le 28/12/2026 (docs/05), à construire.
 - **Variante** : mot de l'interface (« version retouchée », « copie retouchée »).
 - **Sélection** : état de séance ou contenant éphémère.
 - **Version** : garder le mot pour l'état d'un objet à une date, calculé depuis le journal ?

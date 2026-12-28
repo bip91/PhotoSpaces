@@ -10,8 +10,8 @@ from operator import attrgetter
 from pathlib import Path
 
 from photospaces.engine import (
-    EffectError, Engine, Known, current_author, forget, known_files, memory_universe, mount_of, mounts,
-    rebase, register, volume_for,
+    EffectError, Engine, Known, current_author, files_said, forget, known_files, memory_universe, mount_of,
+    mounts, rebase, register, say, volume_for,
 )
 from photospaces.engine.engine import HOLDS, SYSTEM
 from photospaces.engine.media import REPRESENTS, STORED_ON
@@ -142,7 +142,7 @@ class Library:
                  mounts: Callable[[], list[Mount]] = system_mounts) -> None:
         self.roots: list[Path] = []
         # Opened folders that cannot be reached now (``reachable``): unplugged,
-        # not empty; their photos are kept, searchable, from the index.
+        # not empty; their photos are kept, searchable, from what the universe knows.
         self.unplugged: set[Path] = set()
         self._away_inside: tuple[str, ...] = ()  # Disks mounted inside opened folders, not here now.
         # What was read of a file before it is read again (changed on disk, or the
@@ -209,8 +209,8 @@ class Library:
         return sum(1 for e in self._elements.values() if e.root == root)
 
     def add_folder(self, folder: Path) -> Path | None:
-        """First step of opening: register the folder and show what the index
-        knows, without touching the disk. None if the folder is already open."""
+        """First step of opening: register the folder and show what the universe
+        knows of it, without touching the disk. None if the folder is already open."""
         root = Path(folder).resolve()
         if any(root.is_relative_to(r) for r in self.roots):
             return None
@@ -218,13 +218,9 @@ class Library:
             self.close_folder(inner)
         self.roots.append(root)
         self._trashes[root] = Trash(root)
-        if self.index is not None:
-            for element, date_read in self.index.load(root):
-                self._elements[element.path] = element
-                if not date_read:
-                    self._pending_dates.add(element.path)
         self._settle(root)
-        self._identify(root)
+        self._take_up_index(root)
+        self._load(root)
         if not self.reachable(root):
             self.unplugged.add(root)
             return root
@@ -319,6 +315,78 @@ class Library:
         self.engine.recover()  # Effects interrupted on this volume, now that it is here.
         self._take_up_trash(root)
         self._take_up_poc_favorites(root)
+
+    # -- what the files say, kept in the universe (decided 2026-12-28) ----------
+    # Size, dates, dimensions, camera, « version of »: read from the file once,
+    # kept on its ``File`` (trait ``Read``), so that a folder whose disk is away
+    # (a phone, a share, an emptied cache) still shows its photos, searchable,
+    # in their albums and episodes. Only forgetting the medium forgets them.
+
+    @staticmethod
+    def _said(element: Element, read: bool) -> dict:
+        """What the universe keeps of what the element's file says."""
+        return {"size": element.size, "mtime": element.mtime, "added": element.added, "read": read,
+                "taken": element.taken_at.isoformat() if element.taken_at else None,
+                "width": element.width, "height": element.height, "camera": element.camera,
+                "derived": element.derived_from}
+
+    def _load(self, root: Path) -> None:
+        """The folder's elements as the universe knows them, each place on its
+        disk (here or not); the files in the trash are the trash's."""
+        trashed = {element for _, element, _ in self._in_trash()}
+        places = self._places[root]
+        for place in places:
+            size = len(place.prefix)
+            trash = place.prefix + TRASH_DIR_NAME + "/"
+            inner = [p.prefix for p in places if p is not place and p.volume == place.volume
+                     and len(str(p.path)) > len(str(place.path))]
+            for relative, (known, said) in files_said(self.engine, place.volume).items():
+                if (relative is None or not relative.startswith(place.prefix) or relative.startswith(trash)
+                        or known.element in trashed or any(relative.startswith(i) for i in inner)):
+                    continue
+                path = place.path.joinpath(*relative[size:].split("/"))
+                if path in self._elements or self.place_of(root, path) is not place:
+                    continue
+                taken = said.get("taken")
+                self._elements[path] = Element(
+                    path=path, root=root, name=path.name, kind=kind_for(path), size=said.get("size", 0),
+                    mtime=said.get("mtime", 0.0), added=said.get("added", said.get("mtime", 0.0)),
+                    taken_at=datetime.fromisoformat(taken) if taken else None, id=known.element,
+                    width=said.get("width"), height=said.get("height"), camera=said.get("camera"),
+                    derived_from=said.get("derived"))
+                if not said.get("read"):
+                    self._pending_dates.add(path)
+
+    def _take_up_index(self, root: Path) -> None:
+        """Before 2026-12-28, what was read of the files was kept in the index (a
+        cache): taken up once per folder for the files the universe knows, so
+        that a disk away then still shows its photos as they were read."""
+        key = f"index_taken:{root}"
+        if self.index is None or self.engine.meta(key):
+            return
+        said, found = {}, self.index.load(root)
+        for place in self._places[root]:
+            known = known_files(self.engine, place.volume)
+            relative = place.relative()
+            for element, read in found:
+                if self.place_of(root, element.path) is not place:
+                    continue
+                entry = known.get(relative(element.path))
+                if entry is not None and "mtime" not in (self.engine.get(entry.file).attributes):
+                    said[entry.file] = self._said(element, read)
+        if said:
+            say(self.engine, said, f"Reprise de l'index : {root.name}")
+        self.engine.set_meta(key, "done")
+
+    def _say(self, elements: Iterable[Element], name: str) -> None:
+        """Keep in the universe what these files say now (those registered:
+        the others say it when they are). One system operation, if anything changed."""
+        said = {}
+        for element in elements:
+            if element.id is not None:
+                said[self._file_of(element.id)] = self._said(element, element.path not in self._pending_dates)
+        if said:
+            say(self.engine, said, name)
 
     def reachable(self, root: Path) -> bool:
         """Whether the opened folder is there to be read. Not there: missing,
@@ -507,6 +575,7 @@ class Library:
         known = {p: e for p, e in self._elements.items() if e.root == root}
         seen: set[Path] = set()
         new: list[Path] = []
+        touched: list[Path] = []  # Changed, or read again: what the universe keeps of them too.
         for path, st in files:
             seen.add(path)
             old = known.get(path)
@@ -517,6 +586,7 @@ class Library:
                 self._before.setdefault(path, (old.taken_at, old.camera))
             element = make_element(path, root, stat=st, read_date=read_dates)
             self._elements[path] = element
+            touched.append(path)
             if element.kind is Kind.PHOTO and not read_dates:
                 self._pending_dates.add(path)
             else:
@@ -539,14 +609,10 @@ class Library:
         result.removed = len(gone) - len(moved)
         result.added -= len(moved)
         self._sync_identities(root, seen)
+        self._say((self._elements[p] for p in touched if p in self._elements), f"Fichiers relus : {root.name}")
+        self._take_up_poc_favorites(root)
         self._take_up_poc_album_members(root)
         self._take_up_poc_edits(root)
-        if self.index is not None:
-            self.index.replace_root(
-                root,
-                (e for e in self._elements.values() if e.root == root),
-                self._pending_dates,
-            )
         return result
 
     def close_folder(self, root: Path) -> None:
@@ -620,7 +686,8 @@ class Library:
         for place, some in by_place.items():
             relative = place.relative()
             created = register(self.engine, place.volume,
-                               [(relative(p), self._elements[p].kind.value) for p in some])
+                               [(relative(p), self._elements[p].kind.value,
+                                 self._said(self._elements[p], p not in self._pending_dates)) for p in some])
             for path in some:
                 self._elements[path] = replace(self._elements[path], id=created[relative(path)])
 
@@ -719,9 +786,9 @@ class Library:
     def apply_dates(self, dates: Iterable[tuple]) -> list[Element]:
         """Record what the headers say, read in the background (by
         ``exif.read_header``): (path, capture date) or (path, capture date,
-        size as shown[, camera[, derived from]]). Pass them in batches: each call is one index
-        transaction."""
-        updated, recorded = [], []
+        size as shown[, camera[, derived from]]). Pass them in batches: each call is one
+        operation of the universe, which keeps them (``_say``)."""
+        updated = []
         for path, taken_at, *rest in dates:
             self._pending_dates.discard(path)
             element = self._elements.get(path)
@@ -737,10 +804,8 @@ class Library:
                               derived_from=derived)
             self._elements[path] = element
             updated.append(element)
-            recorded.append((path, taken_at, width, height, camera, derived))
         self.dates_read += 1
-        if self.index is not None and recorded:
-            self.index.set_dates(recorded)
+        self._say(updated, "Dates lues")
         return updated
 
     # -- marks (engine) -----------------------------------------------------
@@ -863,8 +928,8 @@ class Library:
         """The POC kept ★ in the index (a cache). Taken up once per folder by
         a system operation; the index is not read for them again, nor erased."""
         key = f"poc_favorites_taken:{root}"
-        if self.index is None or self.engine.meta(key):
-            return
+        if self.index is None or self.engine.meta(key) or not any(e.root == root for e in self._elements.values()):
+            return  # Not yet read (the universe does not know it): taken up after the scan (``refresh``).
         paths = [p for p in self.index.load_favorites(root) if p in self._elements]
         self.ensure_identities(paths)
         todo = [self._elements[p].id for p in paths if self.rating(p) != FAVORITE]
@@ -972,8 +1037,6 @@ class Library:
             self.selection.set_checked(path, False)
         if result.entries:
             result.operation = operation
-            if self.index is not None:
-                self.index.remove(e.original for e in result.entries)
         return result
 
     def restore(self, entries: Iterable[TrashEntry]) -> list[Path]:
@@ -1009,9 +1072,7 @@ class Library:
             self._elements[path] = make_element(path, root)
             paths.append(path)
         for root in {self._root_of_trashed(a) for _, _, a in found}:
-            self._identify(root)  # The universe kept their identity.
-        if self.index is not None:
-            self.index.upsert([self._elements[p] for p in paths])
+            self._identify(root)  # The universe kept their identity, and what they say.
         return RestoreResult(paths, operation)
 
     def trashed(self) -> list[tuple[TrashEntry, Element]]:
@@ -1089,11 +1150,6 @@ class Library:
                         and path.is_file()):
                     self._elements[path] = replace(make_element(path, root), id=known.element)
                     back.append(self._elements[path])
-        if self.index is not None:
-            if gone:
-                self.index.remove(gone)
-            if back:
-                self.index.upsert(back)
 
     def _take_up_trash(self, root: Path) -> None:
         """Files already in the folder's trash (before migration step 5, or

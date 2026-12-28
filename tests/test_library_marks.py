@@ -116,7 +116,7 @@ def test_poc_stars_are_taken_up_once(photos, universe, tmp_path):
     seed_poc_favorites(index_path, photos)
     engine = universe()
     lib = Library(Index(index_path), engine=engine)
-    lib.add_folder(photos)
+    lib.open_folder(photos)  # Taken up once the folder is read: the universe knew nothing of it.
     assert lib.is_favorite(sapin(photos))
     ops = engine.db.execute("SELECT name, author_kind FROM operation WHERE name LIKE 'Reprise%'").fetchall()
     assert ops == [("Reprise des ★ du POC : Photos", "system")]

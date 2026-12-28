@@ -34,6 +34,15 @@ def photo_schema() -> Schema:
                                words=("type", "types", "format", "extension"), stored=False),
                          Field("filename", data="text", label="Nom", words=("nom", "fichier"),
                                stored=False))),
+        # What a file says, read from it (core/scan, core/exif): kept in the universe, so
+        # that a disk away, a phone or a share not here, still shows its photos with their
+        # dates, sizes, cameras (decided 2026-12-28); the cache can be emptied, nothing of it
+        # goes. ``mtime``: the file's modification time (with ``size``, to know it unchanged);
+        # ``added``: when it was first seen; ``read``: its header read (the rest is then said);
+        # ``derived``: the original it is a version of, as its metadata say it.
+        Trait("Read", (Field("mtime", "real"), Field("added", "real"), Field("read", "bool"),
+                       Field("taken", "date"), Field("width", "int"), Field("height", "int"),
+                       Field("camera"), Field("derived"))),
         # ``refs``: the node's references, one per vocabulary (« categories »: « bird.n.01 »;
         # later « wikidata », « geonames »): found again whatever it is renamed (core/vocabulary).
         Trait("Classifying", (Field("roles", "list"), Field("refs", "map")), verbs=("Renommer", "Déplacer")),
@@ -123,7 +132,7 @@ def photo_schema() -> Schema:
         ObjectType("Video", "Media"),
         ObjectType("Document", "Element"),
         # Physical: a file represents an element and is on a volume.
-        ObjectType("File", None, ("Stored",)),
+        ObjectType("File", None, ("Stored", "Read")),
         ObjectType("Volume", None, ("Named", "Mounted")),
         ObjectType("Subject", None, ("Named", "Classifying")),
         ObjectType("Tag", "Subject"),

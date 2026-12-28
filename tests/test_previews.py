@@ -4,7 +4,7 @@ picture; the display asks, and knows nothing of the type."""
 from datetime import datetime
 from pathlib import Path
 
-from photospaces.core import Index, Library, previews
+from photospaces.core import Library, previews
 from photospaces.core.elements import Element, Kind
 from photospaces.core.exif import Header, read_header
 
@@ -46,17 +46,19 @@ def _header(path):
     return header.taken_at, header.size
 
 
-def test_the_index_keeps_the_proportions(tmp_path):
+def test_the_universe_keeps_the_proportions(tmp_path):
+    from photospaces.engine import open_universe
     root = tmp_path / "Photos"
     make_photo(root / "portrait.jpg", size=(400, 300), orientation=6)
-    index = Index(tmp_path / "cache" / "index.sqlite")
-    Library(index=index).open_folder(root)
-    index.close()
-    again = Library(index=Index(tmp_path / "cache" / "index.sqlite"))
-    again.add_folder(root)  # What the index knows, without reading the disk.
+    engine = open_universe(tmp_path / "data", tmp_path / "cache")
+    Library(engine=engine).open_folder(root)
+    engine.close()
+    engine = open_universe(tmp_path / "data", tmp_path / "cache")
+    again = Library(engine=engine)
+    again.add_folder(root)  # What the universe knows, without reading the disk.
     (element,) = again.elements()
     assert (element.width, element.height) == (300, 400)
-    again.index.close()
+    engine.close()
 
 
 def test_preview_is_the_whole_picture_upright(tmp_path):
