@@ -187,3 +187,24 @@ def test_a_group_keeps_its_place_when_some_of_its_faces_are_named(photos):
     after = source.elements(library)
     assert [m.likeness for m in after[:2]] == [first, first]
     assert source.groups(after)[0].title == "Visages semblables · peut-être Lucie"
+
+
+def test_the_action_bar_counts_faces_without_grouping_them(tmp_path, photos, monkeypatch):
+    """18 000 faces found once: grouping them at every start froze the application."""
+    from photospaces.core import naming
+    library = Library()
+    root = library.add_folder(photos)
+    library.refresh(root)
+    cache = FaceCache(tmp_path / "faces.sqlite")
+    element = library.elements()[0]
+    cache.put([(element, person(1, 2))])
+    index = naming.FaceIndex(cache)
+    monkeypatch.setattr(naming, "groups", lambda *a, **k: pytest.fail("grouped"))
+    assert index.counts(library)["unnamed"] == 2
+
+
+def test_grouping_by_blocks_is_grouping_at_once():
+    from photospaces.core.faces import _alike, signatures
+    faces = person(1, 9) + person(2, 7) + person(3, 5)
+    matrix = signatures(faces)
+    assert _alike(matrix, 0.45, block=4) == _alike(matrix, 0.45, block=100)

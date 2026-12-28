@@ -147,6 +147,21 @@ def signatures(faces: list[Face]):
     return np.frombuffer(b"".join(f.signature for f in faces), np.float32).reshape(len(faces), -1)
 
 
+def _alike(matrix, same: float, block: int = 1024) -> tuple[list[int], list[int]]:
+    """The pairs of faces alike (rows, columns), the most alike first; worked
+    out a block of faces at a time, never the whole table in memory."""
+    import numpy as np
+    rows, columns, scores = [], [], []
+    for start in range(0, len(matrix), block):
+        alike = np.triu(matrix[start:start + block] @ matrix[start:].T, 1)
+        r, c = np.nonzero(alike >= same)
+        rows.append((r + start).astype(np.int32))
+        columns.append((c + start).astype(np.int32))
+        scores.append(alike[r, c])
+    order = np.argsort(-np.concatenate(scores), kind="stable")
+    return np.concatenate(rows)[order].tolist(), np.concatenate(columns)[order].tolist()
+
+
 def groups(faces: list[Face], photos: list | None = None, same: float = GROUP) -> list[list[int]]:
     """Faces that look like one person, largest group first (indices in
     ``faces``; a face alike to none is a group of its own). Average
@@ -159,24 +174,30 @@ def groups(faces: list[Face], photos: list | None = None, same: float = GROUP) -
     if n == 0:
         return []
     matrix = signatures(faces)
-    alike = matrix @ matrix.T
     members = {i: [i] for i in range(n)}
+    # The sum of a group's signatures: the mean likeness of two groups is the product of their
+    # sums over their sizes, without the table of every pair (18 000 faces: 1.3 GB).
+    sums = matrix.astype(np.float64)
     seen = {i: {photos[i]} for i in range(n)} if photos is not None else None
     group = list(range(n))
-    rows, columns = np.nonzero(np.triu(alike, 1) >= same)
-    for k in np.argsort(-alike[rows, columns], kind="stable"):
-        a, b = group[rows[k]], group[columns[k]]
+    refused: dict[tuple[int, int], int] = {}  # Two groups not joined, and their size then: asked again once grown.
+    for i, j in zip(*_alike(matrix, same)):
+        a, b = group[i], group[j]
         if a == b:
             continue
-        if seen is not None and seen[a] & seen[b]:
-            continue  # On one photo together: two people.
-        if alike[np.ix_(members[a], members[b])].mean() < same:
+        pair, size = (a, b) if a < b else (b, a), len(members[a]) + len(members[b])
+        if refused.get(pair) == size:
+            continue
+        if (seen is not None and not seen[a].isdisjoint(seen[b])  # On one photo together: two people.
+                or sums[a] @ sums[b] < same * len(members[a]) * len(members[b])):
+            refused[pair] = size
             continue
         if len(members[a]) < len(members[b]):
             a, b = b, a
-        for i in members[b]:
-            group[i] = a
+        for k in members[b]:
+            group[k] = a
         members[a] += members.pop(b)
+        sums[a] += sums[b]
         if seen is not None:
             seen[a] |= seen.pop(b)
     return sorted((sorted(m) for m in members.values()), key=lambda m: (-len(m), m[0]))

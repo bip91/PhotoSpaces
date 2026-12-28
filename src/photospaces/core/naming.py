@@ -99,17 +99,26 @@ class FaceIndex:
         self.cache = cache
         self.by = by or f"faces:{cache.version}"  # The provenance of what it proposes.
         self._found: list[tuple[Path, int, Face]] = []
+        self._found_for: tuple[int, int] | None = None
         self._likeness: dict[tuple[Path, int], int] = {}
         self._for: tuple[int, int] | None = None
         self._read: list[FaceMember] = []
         self._read_for = None
+        self._counted: Counter = Counter()
+        self._counted_for = None
+
+    def _look(self) -> tuple[int, int]:
+        """The faces found, read again if an analysis went on."""
+        counted = self.cache.count()
+        if counted != self._found_for:
+            self._found, self._found_for = self.cache.everything(), counted
+        return counted
 
     def regroup(self) -> None:
         """The faces found changed (an analysis went on): group them again."""
-        counted = self.cache.count()
+        counted = self._look()
         if counted == self._for:
             return
-        self._found = self.cache.everything()
         found = groups([f for _, _, f in self._found], [p for p, _, _ in self._found]) if self._found else []
         self._likeness = {}
         for g, members in enumerate(found):
@@ -126,10 +135,11 @@ class FaceIndex:
         state = (self._for, library.engine.changes, len(library), id(library))
         if state == self._read_for:
             return self._read
-        self._read, self._read_for = self._members(library), state
+        found = self._members(library, self._likeness)
+        self._read, self._read_for = _proposed(found, library.people.rejected(), self.by), state
         return self._read
 
-    def _members(self, library: Library) -> list[FaceMember]:
+    def _members(self, library: Library, likeness: dict[tuple[Path, int], int]) -> list[FaceMember]:
         people = {p.id: p for p in library.people}
         named, nobody = _facts(library, people)
         found = []
@@ -145,17 +155,21 @@ class FaceIndex:
                 state = "unidentified"
             else:
                 state = "unnamed"
-            found.append(FaceMember(element, k, face, state, person, self._likeness.get((path, k), -1)))
-        return _proposed(found, library.people.rejected(), self.by)
+            found.append(FaceMember(element, k, face, state, person, likeness.get((path, k), -1)))
+        return found
 
     def counts(self, library: Library) -> Counter:
-        """Faces by state, and by person named (their identity)."""
-        counted = Counter()
-        for m in self.members(library):
-            counted[m.state] += 1
-            if m.person is not None:
-                counted[m.person.id] += 1
-        return counted
+        """Faces by state, and by person named (their identity). Never groups
+        them: the action bar asks at every start, and grouping many takes seconds."""
+        state = (self._look(), library.engine.changes, len(library), id(library))
+        if state != self._counted_for:
+            counted = Counter()
+            for m in self._members(library, {}):
+                counted[m.state] += 1
+                if m.person is not None:
+                    counted[m.person.id] += 1
+            self._counted, self._counted_for = counted, state
+        return self._counted
 
     def member(self, library: Library, key) -> FaceMember | None:
         return next((m for m in self.members(library) if m.key == key), None)
