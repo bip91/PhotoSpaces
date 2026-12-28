@@ -153,7 +153,8 @@ class PageHost:
         name = person if new else getattr(self.page.library.people.get(person), "name", "")
         if not faces or not name.strip():
             return
-        self.controller.name_faces(name, tags(faces, None if new else person))
+        with self.page.grid.acting_on(keys):
+            self.controller.name_faces(name, tags(faces, None if new else person))
         self.page.selection.uncheck(keys)  # Gone from the view: no check left behind.
         self.controller.selection_changed.emit()
 
@@ -161,7 +162,8 @@ class PageHost:
         from photospaces.core.naming import tags
         faces = self._faces(keys)
         if faces:
-            self.controller.not_person(person_id, tags(faces))
+            with self.page.grid.acting_on(keys):
+                self.controller.not_person(person_id, tags(faces))
             self.page.selection.uncheck(keys)
             self.controller.selection_changed.emit()
 
@@ -169,7 +171,8 @@ class PageHost:
         from photospaces.core.naming import tags
         faces = self._faces(keys)
         if faces:
-            self.controller.leave_unidentified(tags(faces))
+            with self.page.grid.acting_on(keys):
+                self.controller.leave_unidentified(tags(faces))
             self.page.selection.uncheck(keys)
             self.controller.selection_changed.emit()
 
@@ -188,16 +191,18 @@ class PageHost:
 
     def confirm_thing(self, paths: Sequence, key: str) -> None:
         recogniser = self.page.recognising.recogniser
-        for thing, chosen in self._things(paths, key).items():  # « C'est bien cela »: as proposed.
-            self.controller.confirm_thing(thing, recogniser.thing(thing).name, chosen,
-                                          recogniser.provenance if not key else None)
+        with self.page.grid.acting_on(paths):
+            for thing, chosen in self._things(paths, key).items():  # « C'est bien cela »: as proposed.
+                self.controller.confirm_thing(thing, recogniser.thing(thing).name, chosen,
+                                              recogniser.provenance if not key else None)
         self.page.selection.uncheck(paths)
         self.controller.selection_changed.emit()
 
     def refuse_thing(self, paths: Sequence, key: str) -> None:
         recogniser = self.page.recognising.recogniser
-        for thing, chosen in self._things(paths, key).items():
-            self.controller.refuse_thing(thing, recogniser.thing(thing).name, chosen)
+        with self.page.grid.acting_on(paths):
+            for thing, chosen in self._things(paths, key).items():
+                self.controller.refuse_thing(thing, recogniser.thing(thing).name, chosen)
         self.page.selection.uncheck(paths)
         self.controller.selection_changed.emit()
 

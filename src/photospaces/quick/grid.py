@@ -26,7 +26,9 @@ episodes: the cells' photos).
 from __future__ import annotations
 
 from bisect import bisect_right
-from itertools import repeat
+from collections.abc import Iterable
+from contextlib import contextmanager
+from itertools import chain, islice, repeat
 from operator import is_
 from pathlib import Path
 
@@ -91,6 +93,7 @@ class GridModel(QAbstractListModel):
         self.row_height = ROW_HEIGHT
         self.header_height = HEADER_HEIGHT
         self.current = -1
+        self._acted: frozenset = frozenset()  # What an action is taking away (acting_on).
         # Rows of tiles: the first element of each, and its row's index
         # (rowOf by bisection: nothing kept per element; perf review).
         self._firsts: list[int] = []
@@ -117,14 +120,16 @@ class GridModel(QAbstractListModel):
         return self.mode.summarises
 
     def set_elements(self, elements: list[Element], keep: Element | None = None) -> None:
-        """``keep``: the photo to stay the current one, if still there."""
+        """``keep``: the photo to stay the current one, if still there; else
+        the one that took its place (``_resumed``)."""
+        shown = self.elements
         mode = self._chosen()
         changed, self.mode = mode is not self.mode, mode
         self.members = elements
         self._index = None  # Made when first asked (a path's hash costs; perf review).
         self.recipes = self.edited() if self.edited is not None else {}
         self.elements, self.days = mode.fill(elements)
-        self.current = self.find(keep) if keep is not None else -1
+        self.current = self._resumed(shown, keep) if keep is not None else -1
         if self.current < 0:
             self.current = 0 if self.elements else -1
         self._layout()
@@ -135,6 +140,36 @@ class GridModel(QAbstractListModel):
         """A recipe changed: the tiles' proportions and images again (only the
         days whose proportions changed are laid out again: Photos._laid)."""
         self.set_elements(self.members, self.element(self.current))
+
+    @contextmanager
+    def acting_on(self, keys: Iterable):
+        """While an action takes these out of their place (faces named, photos
+        confirmed): the current one is then what follows the first of them,
+        not where they went, nor the top of the view."""
+        self._acted = frozenset(keys)
+        try:
+            yield
+        finally:
+            self._acted = frozenset()
+
+    def _resumed(self, shown: list[Element], keep: Element) -> int:
+        """Where the current photo is among the elements now; gone, or acted
+        on: the next one still there of what was ``shown``, else the one before."""
+        acted = self._acted
+        if not acted or keep.key not in acted:
+            found = self.find(keep)
+            if found >= 0:
+                return found
+        place = next((i for i, e in enumerate(shown) if (e.key in acted if acted else e is keep)), None)
+        if place is None:
+            return self.find(keep)
+        for e in chain(islice(shown, place, None), reversed(shown[:place])):
+            found = -1 if e.key in acted else self.index_of(e.key)
+            if found >= 0:
+                if self._anchor is not None:
+                    self.set_anchor(e.key)  # The next range starts from here.
+                return found
+        return self.find(keep)
 
     def find(self, element: Element) -> int:
         """Where ``element`` is now: the same object, found by identity in C
@@ -361,8 +396,9 @@ class GridModel(QAbstractListModel):
 
     @Slot(int)
     def mark(self, i: int) -> None:
-        """The round mark: checks or unchecks this photo."""
+        """The round mark: checks or unchecks this photo, the current one now."""
         if 0 <= i < len(self.elements) and self.checking:
+            self.set_current(i)
             self._toggle(i)
 
     @property

@@ -1381,6 +1381,44 @@ def test_faces_left_unidentified_go_to_their_line(face_page):
     assert len(page.grid.elements) == 2
 
 
+def test_after_naming_the_cursor_stays_where_the_faces_were(face_page):
+    """It went back to the first face of the page: the round mark did not move
+    it, and the current face gone, it started again at the top."""
+    page, lib = face_page, face_page.library
+    elements = sorted(lib.elements(), key=lambda e: e.name)
+    faces = [f for seed in range(4) for f in page.faces_of(seed + 1, 2)]  # Four people, twice each.
+    page.controller.faces.put([(e, [f]) for e, f in zip(elements, faces)])
+    page.setTab("tags")
+    page.refresh()
+    grid = page.grid
+    order = [m.key for m in grid.elements]
+    grid.mark(2)  # The second group, by the round marks.
+    assert grid.current == 2
+    grid.mark(3)
+    page.actions.run(Invocation("name_new", "Paul", "Nouvelle personne « Paul »"))
+    assert [m.key for m in grid.elements] == order[:2] + order[4:]
+    assert grid.elements[grid.current].key == order[4]  # What follows them, not the first.
+    grid.press(5, 0)  # The last group: nothing after it, the one before.
+    grid.mark(4)
+    grid.mark(5)
+    page.actions.run(Invocation("unidentify", "", "Non identifié"))
+    assert grid.elements[grid.current].key == order[5]
+
+
+def test_a_face_confirmed_goes_up_with_hers_the_cursor_does_not_follow_it(face_page):
+    page, lib = face_page, face_page.library
+    found_faces(page)
+    page.controller.set_selection(frozenset({page.grid.elements[0].key}), "Coche", selection=page.selection)
+    page.actions.run(Invocation("name_new", "Lucie", "Nouvelle personne « Lucie »"))
+    page.column.choose(f"faces:{lib.people.find('Lucie').id}")
+    grid = page.grid
+    assert [m.state for m in grid.elements] == ["named"] + ["recognised"] * 3
+    following = grid.elements[3].key
+    grid.mark(2)
+    page.actions.run(page.actions.invocation(core_find("confirm_person")))
+    assert grid.elements[grid.current].key == following
+
+
 def test_the_face_picture_is_a_square_around_the_face(root):
     from photospaces.quick.providers import face_picture
     picture = face_picture(root / "Vacances" / "v0.jpg", (0.4, 0.4, 0.1, 0.1), 64)
