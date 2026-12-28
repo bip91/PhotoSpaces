@@ -152,3 +152,64 @@ def test_an_output_leaves_out_the_photos_whose_disk_is_away_each_with_its_disk(t
     output = PdfOutput([here, there], away=lambda e: "Disque USB" if e is there else "")
     assert output.elements == [here] and output.absent == [(there, "Disque USB")]
     assert output.left_out == [(there, "est sur « Disque USB », qui n'est pas branché")]
+
+
+def test_the_next_launch_keeps_a_folder_whose_disk_is_away_in_the_list_and_the_settings(app, tmp_path):
+    """A medium leaves the list only when the person takes it off: it was not
+    opened again if its disk was away, then forgotten at the next « Ouvrir »."""
+    import shutil
+    from datetime import datetime
+
+    from conftest import make_photo
+    from PySide6.QtCore import QCoreApplication, QSettings
+
+    from photospaces.core import Library
+    from photospaces.core.volumes import Mount
+    from photospaces.engine import open_universe
+    from photospaces.quick.page import MainPage
+    disk, home, other = tmp_path / "usb", tmp_path / "home", tmp_path / "other"
+    make_photo(disk / "Pyrenees" / "a.jpg", datetime(2019, 7, 1))
+    make_photo(home / "b.jpg", datetime(2020, 7, 1))
+    make_photo(other / "c.jpg", datetime(2021, 7, 1))
+    here = [Mount(tmp_path, "uuid:HOME", "Home")]
+    usb = Mount(disk, "uuid:USB", "Seagate")
+    settings = QSettings(str(tmp_path / "s.ini"), QSettings.Format.IniFormat)
+
+    def launch(mounts):
+        library = Library(engine=open_universe(tmp_path / "data", tmp_path / "cache"), mounts=lambda: mounts)
+        return MainPage(library, settings=settings, outputs=tmp_path / "Sorties")
+
+    def scanned(page):
+        for _ in range(200):
+            page.controller.pool.waitForDone(50)
+            QCoreApplication.processEvents()
+            if not page.controller.busy():
+                break
+
+    first = launch([*here, usb])
+    first.folders.open(home)
+    first.folders.open(disk / "Pyrenees")
+    scanned(first)
+    first.stop()
+    first.library.engine.close()
+
+    shutil.move(disk, tmp_path / "away")
+    again = launch(here)
+    again.folders.restore()
+    scanned(again)
+    root = disk / "Pyrenees"
+    assert root in again.library.roots and root in again.library.unplugged
+    assert again.library.get(root / "a.jpg") is not None
+    (line,) = [l for l in again.column.lines if l["key"] == f"folder:{root}"]
+    assert line["note"] == "débranché"
+    again.folders.open(other)  # Written to the settings again: the disk away is still in them.
+    assert str(root) in settings.value("folders")
+    scanned(again)
+
+    shutil.move(tmp_path / "away", disk)
+    here.append(usb)
+    again.controller.look_for_disks()
+    scanned(again)
+    assert root not in again.library.unplugged and again.library.get(root / "a.jpg") is not None
+    again.stop()
+    again.library.engine.close()

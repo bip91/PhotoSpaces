@@ -46,13 +46,14 @@ class Folders(QObject):
             page.column.rebuild()
 
     def restore(self) -> None:
+        """The folders of the last launch, those whose disk is away too: they show
+        what the universe knows; only the person takes one off the list."""
         page = self.page
         folders = page.settings.value("folders", []) or []
         if isinstance(folders, str):
             folders = [folders]
         for folder in folders:
-            if Path(folder).is_dir():
-                page.controller.open_folder(Path(folder))
+            page.controller.open_folder(Path(folder))
         page.set_view(page.view)
 
     def save(self) -> None:
