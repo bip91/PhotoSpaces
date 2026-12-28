@@ -65,6 +65,18 @@ def test_a_camera_is_known_by_the_serial_its_usb_port_says(tmp_path):
     assert hub.identity.startswith("gvfs:")  # No serial: known by its port only.
 
 
+def test_an_iphone_is_known_by_its_udid_and_named_as_it_names_itself(tmp_path):
+    usb = tmp_path / "usb"
+    (usb / "1-3").mkdir(parents=True)
+    (usb / "1-3" / "serial").write_text("00008030001A2B3C4D5E6F70\n")
+    (usb / "1-3" / "product").write_text("iPhone\n")
+    iphone = gvfs_device(Path("/g/i"), "afc:host=00008030-001A2B3C4D5E6F70", usb)
+    assert iphone.identity == "gvfs:afc:00008030-001A2B3C4D5E6F70" and iphone.name == "iPhone"
+    apps = gvfs_device(Path("/g/i3"), "afc:host=00008030-001A2B3C4D5E6F70,port=3", usb)
+    assert apps.identity == iphone.identity + ":3" and apps.name == "iPhone"  # Its apps' documents.
+    assert gvfs_device(Path("/g/i"), "afc:host=00008030-001A2B3C4D5E6F70", tmp_path / "none").name == "iPhone"
+
+
 def test_the_devices_inside_gvfs_are_listed_one_volume_each():
     gvfs = Mount(Path("/run/user/1000/gvfs"), f"{GVFS}:gvfsd-fuse@/run/user/1000/gvfs", "gvfs")
     found = gvfs_devices(gvfs, lambda _: ["smb-share:server=nas,share=p", "mtp:host=Google_Pixel_7_X1Y2Z3W4"])

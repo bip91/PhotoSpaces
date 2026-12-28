@@ -154,6 +154,23 @@ def usb_device(port: str, folder: Path = USB_DEVICES) -> UsbDevice | None:
     return None
 
 
+def usb_named(serial: str, folder: Path = USB_DEVICES) -> str:
+    """What the USB device with this serial calls itself (an iPhone: « iPhone »);
+    "" if none is plugged in. An iPhone's UDID is its USB serial, without its dash."""
+    wanted = serial.replace("-", "").lower()
+    try:
+        entries = list(folder.iterdir())
+    except OSError:
+        return ""
+    for entry in entries:
+        try:
+            if (entry / "serial").read_text(errors="replace").strip().replace("-", "").lower() == wanted:
+                return (entry / "product").read_text(errors="replace").strip()
+        except OSError:
+            continue
+    return ""
+
+
 def gvfs_device(point: Path, name: str, usb: Path = USB_DEVICES) -> Mount:
     """One device seen through GVFS (``point``: its folder in the GVFS mount)."""
     scheme, fields = _gvfs_fields(name)
@@ -171,6 +188,11 @@ def gvfs_device(point: Path, name: str, usb: Path = USB_DEVICES) -> Mount:
     # port, which changes at each plug: the device on that port says its serial.
     if scheme == "google-drive":
         return Mount(point, f"gvfs:{name}", f"Google Drive ({fields.get('user', '')})".replace(" ()", ""))
+    if scheme == "afc":  # An iPhone or an iPad (Apple's own protocol): known by its UDID.
+        # « port=3 »: its apps' documents, another tree than its photos: another volume.
+        port = f":{fields['port']}" if fields.get("port") else ""
+        return Mount(point, f"gvfs:afc:{fields.get('host', name)}{port}",
+                     usb_named(fields.get("host", ""), usb) or "iPhone")
     if scheme == "gphoto2":
         device = usb_device(fields.get("host", ""), usb)
         if device is not None and device.serial:
@@ -320,5 +342,5 @@ def _inside(path: Path, folder: Path) -> bool:
     return text == own or text.startswith(own.rstrip(os.sep) + os.sep)
 
 
-__all__ = ["GVFS", "GVFS_NETWORK", "USB_DEVICES", "Mount", "UsbDevice", "usb_device", "NETWORK", "Place", "gvfs_device", "gvfs_devices", "deepest", "parse_mountinfo", "prefix_of", "settle",
+__all__ = ["GVFS", "GVFS_NETWORK", "USB_DEVICES", "Mount", "UsbDevice", "usb_device", "usb_named", "NETWORK", "Place", "gvfs_device", "gvfs_devices", "deepest", "parse_mountinfo", "prefix_of", "settle",
            "system_mounts", "under"]
