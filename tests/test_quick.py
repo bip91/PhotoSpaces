@@ -2377,3 +2377,22 @@ def test_the_groups_to_name_are_set_again_when_the_view_is_chosen_again(face_pag
     assert page.view.source is source
     page.column.choose("faces:unnamed")
     assert page.view.source is not source
+
+
+def test_a_band_that_looks_like_someone_is_named_by_its_button(face_page):
+    from photospaces.core.naming import Beside
+    page, lib = face_page, face_page.library
+    found_faces(page)
+    lucie = lib.people.name("Lucie", [])
+    page.column.choose("faces:unnamed")
+    source, band = page.view.source, page.grid.days[0]
+    keys = {m.key for m in page.grid.elements[band.first:band.last]}
+    likeness = page.grid.elements[band.first].likeness
+    source._beside["order"][likeness] = Beside(source._beside["order"][likeness].place, lucie.id)
+    page.refresh()
+    row = next(i for i, r in enumerate(page.grid.rows) if r.kind == "day")
+    assert [v.label for v in page.grid.day_verbs(row)] == ["C'est Lucie", "Non identifiés"]
+    page.checks.sayOfDay(row, 0)
+    assert {m.key for m in lib.faces.members(lib) if m.person is not None and m.person.id == lucie.id} == keys
+    page.undo()
+    assert lib.people.tags(lucie.id) == []

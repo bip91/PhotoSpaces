@@ -494,16 +494,23 @@ class FacesSource(BaseSource):
 
     def band_verbs(self, members: list[FaceMember]) -> list[Invocation]:
         """On faces alike not named yet: « C'est Lucie » if she is proposed for all
-        of them, « Non identifiés » (« Pas Lucie » beside it said it twice: decided 2026-12-29)."""
+        of them, or they look like her (asked 2026-12-29), « Non identifiés » (« Pas Lucie » beside it said it twice: decided 2026-12-29)."""
         from .actions import Invocation
         if any(m.state != "unnamed" or m.likeness < 0 for m in members):
             return []  # Alike to none, or not grouped yet: nothing to say of all at once.
         verbs = [Invocation("unidentify", "", "Non identifiés")]
-        said = {(m.proposal.subject, m.proposal.name) if m.proposal is not None else None for m in members}
+        said = {(m.proposal.subject, m.proposal.name) if m.proposal is not None else self._likely(m.likeness)
+                for m in members}
         if len(said) == 1 and None not in said:
             person, name = said.pop()
             verbs.insert(0, Invocation("confirm_person", person, f"C'est {name}"))
         return verbs
+
+    def _likely(self, likeness: int) -> tuple[str, str] | None:
+        """The person (identity, name) a group of faces to name looks like."""
+        beside = self._beside.get("order", {}).get(likeness)
+        name = self._beside["names"].get(beside.person) if beside is not None else None
+        return (beside.person, name) if name else None
 
     def groups(self, members: list[FaceMember]) -> list[Group]:
         """By group of faces alike (a person's: hers, then « Peut-être … »)."""
@@ -536,9 +543,8 @@ class FacesSource(BaseSource):
             return (-1, "Visages vus une seule fois")
         if m.proposal is not None:
             return (m.likeness, f"Visages semblables · peut-être {m.proposal.name}")
-        beside = self._beside.get("order", {}).get(m.likeness)
-        name = self._beside["names"].get(beside.person) if beside is not None else None
-        return (m.likeness, f"Visages semblables · ressemblent à {name}" if name else "Visages semblables")
+        likely = self._likely(m.likeness)
+        return (m.likeness, f"Visages semblables · ressemblent à {likely[1]}" if likely else "Visages semblables")
 
 
 def _in_groups(members: list[FaceMember], sizes: Counter) -> list[FaceMember]:
