@@ -2329,3 +2329,11 @@ def test_the_folders_title_adds_a_folder(page):
     page.column.sectionAdd("open_folder")
     assert asked
 
+
+
+def test_a_photo_retouched_keeps_the_grid_s_place(page):
+    """Its rows are made again: the grid went back to the top."""
+    told = []
+    page.gridReset.connect(lambda keep: told.append((keep, page.grid.held())))
+    page.controller.edits_changed.emit()
+    assert told == [(True, [1, 1, False])]

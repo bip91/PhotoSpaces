@@ -443,6 +443,7 @@ class MainPage(QObject):
         self._viewer.marks_changed()
         self._viewer._strip.images_changed()
         self.grid.edits_changed()
+        self.gridReset.emit(True)  # Its rows made again: the place kept.
         self.beside.soon()
 
     def _grid_mode_changed(self) -> None:

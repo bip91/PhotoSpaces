@@ -240,17 +240,21 @@ ListView {
     onCountChanged: tellSeen()
 
     // -- width: the rows are justified again, the top photo stays on top ------
+    // Behind another display (« En grand », its sheet narrows the grid) nothing is laid
+    // out again: back to the grid, it is as it was left.
+    readonly property bool covered: page.display.kind !== "grid"
+    onCoveredChanged: if (!covered) relayout.restart()
     onWidthChanged: relayout.restart()
     Component.onCompleted: relayout.restart()
     Timer {
         id: relayout
         interval: 40
         onTriggered: {
+            if (grid.covered && grid.count > 0) return
             const at = grid.indexAt(20, grid.contentY + grid.topMargin + 20)
             const top = page.rows.firstElementOfRow(at)
-            const titled = at >= 0 && page.rows.rowOf(top) !== at  // A band's title was on top.
             if (page.rows.relayout(grid.rowsWidth) && top >= 0) {
-                const row = page.rows.rowOf(top), first = titled ? page.rows.headOf(row) : row
+                const first = page.rows.headOf(page.rows.rowOf(top))  // With its band's title.
                 if (first === 0) grid.toBeginning()
                 else grid.positionViewAtIndex(first, ListView.Beginning)
             }
