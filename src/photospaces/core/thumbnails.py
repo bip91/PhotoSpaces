@@ -16,7 +16,7 @@ from pathlib import Path
 from PIL import Image, ImageOps
 
 from .elements import is_decodable
-from .imaging import ensure_heif_support
+from .imaging import opened
 
 DEFAULT_SIZE = 256
 
@@ -128,9 +128,8 @@ class ThumbnailCache:
             return None
         if target.exists():
             return target
-        ensure_heif_support()
         try:
-            with Image.open(path) as image:
+            with opened(path) as image:
                 image.draft("RGB", (self.size, self.size))  # Fast JPEG downscale.
                 thumb = ImageOps.exif_transpose(image)
                 thumb.thumbnail((self.size, self.size))
@@ -155,7 +154,7 @@ class ThumbnailCache:
             if stamp is not None and stamp.width and not path.exists():
                 size = (stamp.width, stamp.height)
             else:
-                with Image.open(path) as original:
+                with opened(path) as original:
                     size = upright_size(original)  # The recipe is in the original's pixels.
             with Image.open(plain) as image:
                 edited, _ = recipe.apply(image.convert("RGB"), size)

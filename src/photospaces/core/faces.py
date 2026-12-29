@@ -65,16 +65,15 @@ class FaceFinder:
     def find(self, path: Path) -> list[Face] | None:
         """The faces of the photo (None: it cannot be read)."""
         import numpy as np
-        from PIL import Image, ImageOps
+        from PIL import ImageOps
 
         from .elements import is_decodable
-        from .imaging import ensure_heif_support
+        from .imaging import opened
 
         if not is_decodable(path):
             return None
-        ensure_heif_support()
         try:
-            with Image.open(path) as image:
+            with opened(path) as image:
                 image.draft("RGB", (SIDE, SIDE))
                 upright = ImageOps.exif_transpose(image)
                 upright.thumbnail((SIDE, SIDE))

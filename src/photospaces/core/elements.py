@@ -27,11 +27,14 @@ SHOT = frozenset((Kind.PHOTO, Kind.VIDEO))  # What a camera takes: what places a
 RAW_EXTENSIONS = frozenset(
     {".arw", ".cr2", ".cr3", ".dng", ".nef", ".orf", ".raf", ".rw2", ".srw", ".pef"}
 )
-# Formats Pillow (with pillow-heif) can decode for thumbnails.
-DECODABLE_EXTENSIONS = frozenset(
+# What shows a picture (core/imaging.opened): the formats of Pillow (with pillow-heif), and raw files.
+PILLOW_EXTENSIONS = frozenset(
     {".jpg", ".jpeg", ".png", ".gif", ".bmp", ".tif", ".tiff", ".webp", ".heic", ".heif"}
 )
-PHOTO_EXTENSIONS = DECODABLE_EXTENSIONS | RAW_EXTENSIONS
+DECODABLE_EXTENSIONS = PILLOW_EXTENSIONS | RAW_EXTENSIONS
+PHOTO_EXTENSIONS = DECODABLE_EXTENSIONS
+# The picture a camera or a phone writes beside its raw file, same name (IMG_1.CR2, IMG_1.JPG).
+TWIN_EXTENSIONS = frozenset({".jpg", ".jpeg", ".heic", ".heif"})
 VIDEO_EXTENSIONS = frozenset(
     {".mp4", ".mov", ".m4v", ".avi", ".mkv", ".mts", ".m2ts", ".3gp", ".wmv", ".webm"}
 )

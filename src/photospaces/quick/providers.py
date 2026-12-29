@@ -390,9 +390,9 @@ _path_locks: dict[Path, threading.Lock] = {}
 def _upright(path: Path, need: int):
     """The upright photo, at least ``need`` pixels on its short side if it
     has them; read once for the faces asked together (Qt's loading threads)."""
-    from PIL import Image, ImageOps
+    from PIL import ImageOps
 
-    from photospaces.core.imaging import ensure_heif_support
+    from photospaces.core.imaging import opened
     with _read_lock:
         lock = _path_locks.setdefault(path, threading.Lock())
     with lock:  # A second face of the same photo waits for the first reading.
@@ -401,8 +401,7 @@ def _upright(path: Path, need: int):
             if kept is not None and (min(kept.size) >= need or kept.info.get("whole")):
                 _read.move_to_end(path)
                 return kept
-        ensure_heif_support()
-        with Image.open(path) as image:
+        with opened(path) as image:
             image.draft("RGB", (need, need))
             upright = ImageOps.exif_transpose(image).convert("RGB")
             upright.info["whole"] = upright.size == image.size  # Nothing larger to read.

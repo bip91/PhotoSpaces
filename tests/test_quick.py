@@ -2445,3 +2445,24 @@ def test_a_reading_that_fails_waits_for_the_disk_to_go(tmp_path, monkeypatch):
     monkeypatch.setattr("builtins.open", failing)
     workers.unread(broken)
     assert slept == [workers.UNMOUNT_S]
+
+
+def test_a_shot_written_twice_is_looked_at_once(face_page, root):
+    from conftest import make_raw
+    page, lib, c = face_page, face_page.library, face_page.controller
+    page.fill_models()
+    jpeg = next(e for e in lib.elements() if e.extension == ".jpg")
+    make_raw(jpeg.path.with_suffix(".NEF"))
+    make_raw(jpeg.path.with_name("alone.NEF"))
+    lib.refresh(root.resolve())
+    looked = []
+
+    class Finder:
+        def find(self, path):
+            looked.append(path.name)
+            return []
+    c.recognition.get("faces").finder = lambda folder: Finder()
+    c.recognise("faces", lib.elements())
+    c.recognise_pool.waitForDone()
+    assert "alone.NEF" in looked and jpeg.path.name in looked
+    assert jpeg.path.with_suffix(".NEF").name not in looked

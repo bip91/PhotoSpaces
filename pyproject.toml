@@ -13,6 +13,7 @@ dependencies = [
     "PySide6>=6.7",
     "Pillow>=10",
     "pillow-heif>=0.16",
+    "rawpy>=0.23",  # Raw files (LibRaw; MIT, brings numpy): the picture the camera made (core/raw.py).
     "holidays>=0.60",  # Public holidays, by country (MIT): proposals of events.
 ]
 

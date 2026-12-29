@@ -26,8 +26,8 @@ from photospaces.core.displays import MAX_PROPORTIONS, MIN_PROPORTIONS, justify_
 from photospaces.core.edits import edited_proportions
 from photospaces.core.elements import Element
 from photospaces.core.episodes import Episodes
-from photospaces.core.originals import UNDER
-from photospaces.quick.text import plural
+from photospaces.core.originals import RAW_UNDER, UNDER
+from photospaces.quick.text import number, plural
 
 GAP = 12  # Between tiles and between rows, as in the mockup.
 HEADER_HEIGHT = 64  # A day's card, and the gap under it, for 16 px text.
@@ -203,9 +203,12 @@ class Photos(GridMode):
         grid = self.grid
         said = plural(day.last - day.first, grid.elements[day.first].kind_word[0])
         if grid.versions:
-            under = sum(grid.versions.get(e.id) == UNDER for e in grid.elements[day.first:day.last])
+            marks = [grid.versions.get(e.id) for e in grid.elements[day.first:day.last]]
+            under, raws = marks.count(UNDER), marks.count(RAW_UNDER)
             if under:
                 said += f" · {plural(under, 'original', 'originaux')} sous leur version"
+            if raws:
+                said += f" · {number(raws)} RAW sous leur image"
         return said
 
     def tile(self, i, w, h):

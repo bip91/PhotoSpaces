@@ -28,6 +28,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from .elements import RAW_EXTENSIONS
+
 if TYPE_CHECKING:
     from .elements import Element
 
@@ -98,6 +100,11 @@ class AnalysisCache:
         self.db.executescript(
             "CREATE TABLE IF NOT EXISTS analysed (path TEXT PRIMARY KEY, size INTEGER, mtime REAL,"
             " version INTEGER);" + self._tables)
+        if self.db.execute("PRAGMA user_version").fetchone()[0] < 1:
+            with self.db:  # Noted as unreadable before 2026-12-29, when raw files were not read (core/raw).
+                self.db.executemany("DELETE FROM analysed WHERE lower(path) LIKE ?",
+                                    [(f"%{extension}",) for extension in sorted(RAW_EXTENSIONS)])
+                self.db.execute("PRAGMA user_version = 1")
         self.changes = 0  # Batches put in this session: what reads it can tell it changed.
 
     def pending(self, elements: Iterable[Element]) -> list[Element]:

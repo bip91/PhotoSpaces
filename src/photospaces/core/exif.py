@@ -8,9 +8,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from PIL import Image
-
-from .imaging import ORIENTATION, QUARTER_TURNS, ensure_heif_support
+from .imaging import ORIENTATION, QUARTER_TURNS, opened
 
 EXIF_IFD = 0x8769
 TAG_DATETIME = 0x0132
@@ -95,9 +93,8 @@ def _text(raw: bytes) -> str | None:
 def read_header(path: Path) -> Header:
     """Capture date (DateTimeOriginal, then DateTimeDigitized, then DateTime)
     and size as shown, from the file's header; empty for an unreadable file."""
-    ensure_heif_support()
     try:
-        with Image.open(path) as image:
+        with opened(path) as image:
             width, height = image.size
             exif = image.getexif()
             sub = exif.get_ifd(EXIF_IFD)

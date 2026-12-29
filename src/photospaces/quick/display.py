@@ -56,7 +56,7 @@ class Display(QObject):
         items.append(menus.item(f"{'✓ ' if best else ''}Les épisodes, une case par voyage, fête, sortie",
                                 lambda: self.set_summary(True)))
         shown = self.originals.all
-        items.append(menus.item(f"{'✓ ' if shown else ''}Les originaux des versions",
+        items.append(menus.item(f"{'✓ ' if shown else ''}Les originaux des versions et les RAW",
                                 lambda: self.originals.set_all(not shown)))
         return items
 

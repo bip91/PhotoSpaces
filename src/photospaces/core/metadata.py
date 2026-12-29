@@ -11,7 +11,7 @@ from pathlib import Path
 
 from .exif import (EXIF_IFD, TAG_DATETIME, TAG_DATETIME_DIGITIZED, TAG_DATETIME_ORIGINAL, camera_name,
                    parse_exif_datetime, text_of)
-from .imaging import ensure_heif_support, upright_size
+from .imaging import opened, upright_size
 
 GPS_IFD = 0x8825
 MAKE, MODEL, SOFTWARE = 0x010F, 0x0110, 0x0131
@@ -72,11 +72,8 @@ def read_info(path: Path) -> FileInfo:
     path = Path(path)
     st = path.stat()
     base = dict(path=path, size_bytes=st.st_size, modified=datetime.fromtimestamp(st.st_mtime))
-    ensure_heif_support()
     try:
-        from PIL import Image
-
-        with Image.open(path) as image:
+        with opened(path) as image:
             width, height = upright_size(image)
             image_format = image.format
             exif = image.getexif()

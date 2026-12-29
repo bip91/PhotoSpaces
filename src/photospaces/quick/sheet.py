@@ -143,6 +143,9 @@ class Sheet(QObject):
         versions = self._versions(element)
         if versions is not None:
             found.append(versions)
+        twin = self._twin(element)
+        if twin is not None:
+            found.append(twin)
         found.append(self._file(element))
         return found
 
@@ -331,6 +334,16 @@ class Sheet(QObject):
             return None
         return self._section("versions", "Versions", chips=[{"id": str(v.path), "text": v.name, "go": True}
                                                             for v in versions])
+
+    def _twin(self, element) -> dict | None:
+        """The same shot written twice by the camera: a click shows the other file."""
+        raw = self.library.raw_of(element)
+        twin = raw or self.library.picture_of(element)
+        if twin is None:
+            return None
+        return self._section("twin", "Fichier RAW" if raw is not None else "Image de l'appareil",
+                             chips=[{"id": str(twin.path), "text": twin.name, "go": True}],
+                             sub="La même prise de vue, écrite deux fois par l'appareil.")
 
     @Slot(str)
     def goTo(self, path: str) -> None:

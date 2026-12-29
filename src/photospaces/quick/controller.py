@@ -715,7 +715,8 @@ class Controller(QObject):
         if key in self._recognising or not self.offered(key) or self.models_missing(key):
             return 0
         recogniser = self.recognition.get(key)
-        pending = recogniser.cache.pending(self._readable(elements))
+        pending = recogniser.cache.pending(  # The raw file of a shot whose JPEG is here: the same faces twice.
+            e for e in self._readable(elements) if self.library.picture_of(e) is None)
         if not pending:
             return 0
         by_path = {e.path: e for e in pending}

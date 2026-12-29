@@ -18,8 +18,8 @@ def _is_hidden(entry: os.DirEntry) -> bool:
 
 
 # What other programs keep beside a photo: XMP (darktable, digiKam, Lightroom…),
-# ART, RawTherapee, DxO, ON1.
-SIDECARS = (".xmp", ".arp", ".pp3", ".dop", ".on1")
+# ART, RawTherapee, DxO, ON1; an iPhone (its edits: IMG_1.AAE beside IMG_1.HEIC).
+SIDECARS = (".xmp", ".arp", ".pp3", ".dop", ".on1", ".aae")
 
 
 def accompanies(name: str, names: set[str]) -> bool:

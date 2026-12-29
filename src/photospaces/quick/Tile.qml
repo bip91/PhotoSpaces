@@ -115,17 +115,18 @@ Item {
         anchors.right: parent.right; anchors.bottom: parent.bottom
         anchors.rightMargin: 8; anchors.bottomMargin: t.current ? 48 : 8
         sourceComponent: Rectangle {
-            readonly property bool door: t.version === "under" || t.version === "beside"
+            readonly property bool door: /^(raw_)?(under|beside)$/.test(t.version)
             width: badgeWord.implicitWidth + 16; height: badgeWord.implicitHeight + 8
             radius: height / 2
             color: badgeArea.containsMouse && door ? colours.accent_light : "white"
             border.width: 1
-            border.color: t.version === "original" ? colours.muted : colours.accent
+            border.color: t.version === "original" || t.version === "raw" ? colours.muted : colours.accent
             Txt {
                 id: badgeWord
                 anchors.centerIn: parent
-                text: ({ under: "Version ▸", beside: "Version ◂", version: "Version", original: "Original" })[t.version]
-                color: t.version === "original" ? colours.text : colours.accent_dark
+                text: ({ under: "Version ▸", beside: "Version ◂", version: "Version", original: "Original",
+                         raw_under: "RAW ▸", raw_beside: "RAW ◂", raw: "RAW" })[t.version]
+                color: t.version === "original" || t.version === "raw" ? colours.text : colours.accent_dark
                 font.pixelSize: page.display.fontSize - 4; font.weight: Font.DemiBold
             }
             MouseArea {
@@ -138,7 +139,8 @@ Item {
                 onClicked: { tile.focusGrid(); page.originals.toggle(t.i) }
                 ToolTip.visible: containsMouse
                 ToolTip.delay: 500
-                ToolTip.text: t.version === "under" ? "Montrer l'original à côté" : "Masquer l'original"
+                ToolTip.text: ({ under: "Montrer l'original à côté", beside: "Masquer l'original",
+                                 raw_under: "Montrer le fichier RAW à côté", raw_beside: "Masquer le fichier RAW" })[t.version] || ""
             }
         }
     }

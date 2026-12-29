@@ -75,18 +75,12 @@ def test_preview_is_the_whole_picture_upright(tmp_path):
     assert previews.icon(pdf) == "document"
 
 
-def test_a_raw_photo_has_no_preview_yet():
-    raw = Element(Path("/p/IMG.CR2"), Path("/p"), "IMG.CR2", Kind.PHOTO, 1, 0.0, 0.0)
-    assert not previews.has_preview(raw) and previews.icon(raw) == "photo"
-
-
-def test_a_raw_and_a_jpeg_are_photos_not_read_alike():
-    """The decoder goes by the file's format, not by the element's kind."""
-    jpeg = Element(Path("/p/IMG.JPG"), Path("/p"), "IMG.JPG", Kind.PHOTO, 1, 0.0, 0.0)
-    raw = Element(Path("/p/IMG.CR2"), Path("/p"), "IMG.CR2", Kind.PHOTO, 1, 0.0, 0.0)
-    assert isinstance(previews.decoder_of(jpeg), previews.PillowDecoder)
-    assert previews.decoder_of(raw) is None
-    assert "Previewable" in previews.decoder_of(jpeg).traits
+def test_a_raw_and_a_jpeg_are_previewed_alike():
+    """By one decoder: a raw file gives the picture its camera made (core/raw)."""
+    for name in ("IMG.JPG", "IMG.CR2"):
+        element = Element(Path("/p") / name, Path("/p"), name, Kind.PHOTO, 1, 0.0, 0.0)
+        assert isinstance(previews.decoder_of(element), previews.PillowDecoder)
+        assert previews.has_preview(element) and "Previewable" in previews.decoder_of(element).traits
 
 
 def test_a_new_decoder_appears_in_every_display(monkeypatch):

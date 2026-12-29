@@ -548,16 +548,15 @@ def render(path: Path, max_side: int, recipe: Recipe):
     """The photo as shown: upright, edited, at most ``max_side`` pixels.
     Returns (RGB Pillow image, full size of the edited photo), or None if it
     can't be decoded. Reads the file, never writes it."""
-    from PIL import Image, ImageOps
+    from PIL import ImageOps
 
     from .elements import is_decodable
-    from .imaging import ensure_heif_support, upright_size
+    from .imaging import opened, upright_size
 
     if not is_decodable(path):
         return None
-    ensure_heif_support()
     try:
-        with Image.open(path) as image:
+        with opened(path) as image:
             size = upright_size(image)
             image.draft("RGB", (max_side, max_side))  # Fast JPEG downscale.
             upright = ImageOps.exif_transpose(image)

@@ -74,10 +74,10 @@ def _xmp(original: Path, recipe: Recipe) -> bytes:
 def save_version(original: Path, recipe: Recipe, folder: Path | None = None) -> Path:
     """Write the photo as edited, full size, at the first free name; returns
     it. Never over a file (created exclusively); the original only read."""
-    from PIL import Image
+    from .imaging import opened
 
     original = Path(original)
-    with Image.open(original) as image:
+    with opened(original) as image:
         size = max(image.size)
         exif = image.getexif()
         icc = image.info.get("icc_profile")

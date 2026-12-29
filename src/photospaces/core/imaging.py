@@ -19,18 +19,33 @@ def ensure_heif_support() -> bool:
     return _heif_registered
 
 
+def opened(path):
+    """A photo's file, opened as a Pillow picture (a context manager; read
+    only): the one door for all who read photos, whatever the format. A raw
+    file gives the picture its camera made (core/raw). Raises if unreadable."""
+    from pathlib import Path
+
+    from .elements import RAW_EXTENSIONS
+    path = Path(path)
+    if path.suffix.lower() in RAW_EXTENSIONS:
+        from .raw import opened as raw_opened
+        return raw_opened(path)
+    from PIL import Image
+    ensure_heif_support()
+    return Image.open(path)
+
+
 def load_preview(path, max_side: int):
     """The photo as an RGB Pillow image, upright, at most ``max_side`` wide or
     high; None if it can't be decoded. Reads the file, never writes it."""
-    from PIL import Image, ImageOps
+    from PIL import ImageOps
 
     from .elements import is_decodable
 
     if not is_decodable(path):
         return None
-    ensure_heif_support()
     try:
-        with Image.open(path) as image:
+        with opened(path) as image:
             image.draft("RGB", (max_side, max_side))  # Fast JPEG downscale.
             upright = ImageOps.exif_transpose(image)
             upright.thumbnail((max_side, max_side))

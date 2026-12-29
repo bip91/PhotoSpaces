@@ -17,11 +17,11 @@ One preview per element, in several forms:
 - ``icon``: the name of its type's icon, for what has no preview.
 
 A decoder is not an object of the universe: it is the code that reads a
-**file format** (Pillow for JPEG, PNG, HEIC; later rawpy for RAW, ffmpeg for
+**file format** (Pillow for JPEG, PNG, HEIC, rawpy for RAW; later ffmpeg for
 videos, a renderer for PDF). It implements the trait ``Previewable`` (the
 traits it serves are in ``traits``) for the formats it reads. The decoder
 used for an element is chosen by the format of the file that represents it,
-not by the element's kind: a RAW and a JPEG are both photos, not read alike.
+not by the element's kind.
 ``register`` adds one (plugins, docs/01), and every display shows its
 formats. No Qt here.
 """
@@ -48,8 +48,8 @@ class Decoder(Protocol):
 
 
 class PillowDecoder:
-    """The formats Pillow (and pillow-heif) reads. RAW files are photos it
-    does not read: without a preview, for now."""
+    """The formats read as a Pillow picture (core/imaging.opened): Pillow's,
+    HEIC (pillow-heif), raw files (LibRaw: the camera's own picture, core/raw)."""
 
     extensions = DECODABLE_EXTENSIONS
     traits = ("Previewable",)
