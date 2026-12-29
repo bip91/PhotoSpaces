@@ -1,6 +1,6 @@
 # Actions, cibles et gestes (à valider)
 
-Ouvert le 29/12/2026, revue d'ergonomie : l'outil est devenu moins simple pour son public. Ce document pose le modèle des actions avant la maquette. Rien n'est construit. Maquette : [Actions.html](maquette/Actions.html). Vocabulaire : [glossaire](00-glossaire.md) ; règles d'ergonomie : [02](02-lot0-ergonomie.md).
+Ouvert le 29/12/2026, revue d'ergonomie : l'outil est devenu moins simple pour son public. Ce document pose le modèle des actions avant la maquette. Rien n'est construit. Maquette : [Actions.html](maquette/Actions.html). Inventaire : [07](07-inventaire-des-actions.md). Vocabulaire : [glossaire](00-glossaire.md) ; règles d'ergonomie : [02](02-lot0-ergonomie.md).
 
 ## Principe
 

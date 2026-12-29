@@ -1,0 +1,126 @@
+# Inventaire des actions (à valider)
+
+Relevé le 29/12/2026 dans le code de la branche `actions`, pour la nouvelle barre. Modèle et règles : [06](06-actions-et-cibles.md). Maquette : [Actions.html](maquette/Actions.html).
+
+Cibles : **C** les photos (ou visages) cochées · **1** une seule · **V** la vue, rien de coché · **O** un objet désigné par sa ligne ou sa carte. Une cible entre parenthèses est à ajouter ; les autres existent.
+
+## Les 55 actions du registre
+
+### Regarder (8)
+
+| Action | Identifiant | Cibles | Raccourcis | Changement |
+| --- | --- | --- | --- | --- |
+| Voir en grand | `large` | C, 1, (V) | barre de la photo, double clic, Entrée, « En grand » en haut | |
+| Diaporama | `slideshow` | C, V, (1) | sous un album, s'il est gardé | en grand : part de la photo affichée |
+| Livre | `book` | C, V, (1) | sous un album, s'il est gardé | |
+| Sur la carte | `map` | C, V, (1) | « Carte » en haut | |
+| Voir la photo d'un visage | `face_photo` | C, 1 | barre du visage | se fond dans « En grand » |
+| Voir les photos d'un appareil | `camera_photos` | C, 1, O | « … » de sa carte | |
+| Ouvrir avec l'application habituelle | `open_with` | 1 | « … » de la photo ; double clic pour ce qui n'est pas une photo | |
+| Montrer le dossier | `show_folder` | 1 | « … » de la photo | |
+
+### Partager (3)
+
+| Action | Identifiant | Cibles | Raccourcis | Changement |
+| --- | --- | --- | --- | --- |
+| Imprimer… | `print` | C, V, (1), (O) | « Sortir ▾ » du livre | en premier |
+| Faire un PDF… | `pdf` | C, V, (1), (O) | « Sortir ▾ » du livre | |
+| Faire une page Web… | `web` | C, V, (1), (O) | « Sortir ▾ » du livre | |
+
+### Ranger (5)
+
+| Action | Identifiant | Cibles | Raccourcis | Changement |
+| --- | --- | --- | --- | --- |
+| Ajouter à un album | `album_add` | C, 1 | fiche | |
+| Nouvel album… | `album_new` | C, 1 | fiche | |
+| Retirer de l'album | `album_remove` | C, 1 | « … » de la photo, ✕ de la fiche | seulement dans un album |
+| Noter | `rate` | C, 1 | fiche | |
+| Une étoile de plus | `more_stars` | 1 | barre de la photo | reste un raccourci, hors menu |
+
+### Qui, où, quoi (17, ramenées à 4 rubriques)
+
+| Rubrique | Dire | Confirmer ce qui est proposé | Refuser ou retirer |
+| --- | --- | --- | --- |
+| **Qui** (visages) | `name_person`, `name_new` | `confirm_person` | `not_person`, `unidentify` |
+| **Où** | `locate`, `locate_new`, `locate_online` | `locate_proposed` | `unlocate` |
+| **À quelle occasion** | `event`, `event_new` | `event_proposed` | `event_remove`, `event_refuse` |
+| **Ce qu'on y voit** | `confirm_thing` avec une catégorie | `confirm_thing` sans catégorie | `refuse_thing` |
+
+Cibles : C et 1 partout. Raccourcis : la fiche ; pour les visages, le titre de leur bande.
+
+Changements : dans chaque rubrique, **un seul « dire »** (les noms connus, puis « Quelqu'un d'autre… », « Un autre lieu… »), qui propose lui-même de créer ou de chercher en ligne. « Confirmer » et « Refuser » n'apparaissent que s'il y a une proposition, **avec son nom** (« C'est Lucie », « Pas à Cancale »).
+
+### Retoucher (1 au registre, 14 dehors)
+
+| Action | Identifiant | Cibles | Raccourcis | Changement |
+| --- | --- | --- | --- | --- |
+| Enregistrer comme version | `save_version` | C, 1 | tête de l'écran de retouche | quitte « Partager » |
+
+### Corbeille (4)
+
+| Action | Identifiant | Cibles | Raccourcis | Changement |
+| --- | --- | --- | --- | --- |
+| Mettre à la corbeille | `trash` | C, 1 ; jamais V | barre de la photo, Suppr | |
+| Remettre en place | `restore` | 1, (C) | barre de la photo, dans la corbeille | |
+| Tout remettre en place | `restore_all` | O (la corbeille) | | seulement dans la corbeille |
+| Vider la corbeille… | `empty_trash` | O (la corbeille) | | seulement dans la corbeille, confirmée |
+
+### Hors des six verbes (17)
+
+| Où | Actions | Pourquoi |
+| --- | --- | --- |
+| À gauche de la barre, avec le compte | `check_all`, `clear`, `invert`, `show_checked` | elles désignent la cible. « Inverser » passe dans la saisie : rarement utile |
+| « … » d'une photo | `check_day` | désigne ; double « Tout cocher » du titre du jour |
+| En haut | `undo`, `save_search` | déjà là : « Annuler », « Enregistrer » |
+| « Affichage ▾ » | `bigger`, `smaller` | manipulent l'interface |
+| Colonne, « + Ajouter des photos… » | `open_folder` | ne porte sur aucune photo déjà là |
+| Colonne, « … » de « Personnes » | `find_faces` | travail de fond sur toute la photothèque |
+| Colonne, « … » du disque | `write_sidecars` | réglage du support |
+| « … » d'un appareil (**O**) | `camera_owner`, `camera_owner_new`, `camera_clock`, `camera_rename` | portent sur l'appareil, pas sur ses photos. Un seul « Propriétaire… » |
+| Disparaît | `info` | la fiche dit la même chose, et mieux |
+
+Toutes restent atteignables en les tapant dans le champ du haut, sauf `info`.
+
+## Ce qui agit sans être au registre
+
+À y faire entrer, pour être tapé, annulé et présenté comme le reste.
+
+| Cible | Actions | Aujourd'hui dans |
+| --- | --- | --- |
+| Une photo → Retoucher | tourner, miroir, redresser, recadrer, corriger automatiquement, régler lumière et couleurs, effet, force de l'effet, taille, revenir à l'original ; retirer le recadrage, le redressement, la correction ; faire de même sur les cochées | écran de retouche |
+| Une photo d'un album | légende | en grand, livre |
+| Une photo | retirer une personne dite sans visage | ✕ de la fiche |
+| Album, règle | renommer, supprimer | boutons sous la colonne |
+| Personne | voir ses photos, renommer, supprimer, date de naissance | bouton sous la colonne et « … » |
+| Lieu | renommer, Wikipédia, carte, chercher en ligne | « … » |
+| Événement | renommer, dates, ajouter une personne | « … » |
+| Catégorie | renommer | « … » |
+| Dossier, disque | relire, retirer de la liste, quand écrire les retouches | « … » |
+| Épisode | nommer, couper, rattacher au précédent ou au suivant | « … » de sa case |
+
+Les réglages du diaporama et du livre (durée, mise en page, ordre) restent chez eux : ils manipulent la présentation ouverte.
+
+## Ce que l'inventaire révèle
+
+1. **La cible n'est décrite que par oui ou non** (`needs_checked`). Il faut déclarer les cibles acceptées par chaque action ; c'est la première chose à coder.
+2. **« Retoucher » est presque tout entier hors du registre.** « Corriger automatiquement » sur 12 photos cochées est impossible aujourd'hui, sauf à en retoucher une puis à copier : or la mesure doit se faire photo par photo.
+3. **La fiche court-circuite le registre** pour les étoiles, les ✕, « C'est cela » et les objets. Le résultat est annulable, mais deux chemins font la même chose.
+4. **« Voir la photo » avec plusieurs visages cochés n'ouvre que la première**, sans le dire.
+5. **Dans la corbeille, on remet une photo ou toutes**, jamais quelques-unes : rien ne s'y coche.
+6. **On ne peut supprimer ni un lieu ni un événement** créé par erreur, alors qu'une personne ou un album, oui.
+7. **Un même objet a ses verbes à deux endroits** : boutons sous la colonne pour un album, « … » pour un lieu, les deux pour une personne. Tout va dans « … ».
+8. **« Pas elle » est écrit sur le bouton quelle que soit la personne** : dire son nom, « Pas Paul ».
+
+## À trancher
+
+- **Visages cochés** : « Regarder », « Partager » et « Ranger » agissent sur leurs photos ; pas de corbeille. Proposé, comme dans la maquette.
+- **« Cocher toute la journée » et « Inverser »** : seulement en les tapant. Proposé.
+- **Cocher dans la corbeille**, pour en remettre quelques-unes : utile, mais après la barre.
+
+## Ordre de construction proposé
+
+1. `core/actions` : chaque action dit son verbe et ses cibles ; `Target` dit sa sorte et son nom. Sans rien changer à l'écran.
+2. La barre du bas : les six verbes, la cible en tête de leurs menus.
+3. « Corriger automatiquement », « Revenir à l'original » et les effets au registre, sur plusieurs photos.
+4. Le champ du haut cherche et agit ; « Que faire ? » et « Répéter » partent.
+5. Les « … » de la colonne, puis la fiche, par le registre.
