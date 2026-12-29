@@ -1,6 +1,6 @@
 # Actions, cibles et gestes (à valider)
 
-Ouvert le 29/12/2026, revue d'ergonomie : l'outil est devenu moins simple pour son public. Ce document pose le modèle des actions avant la maquette. Rien n'est construit. Vocabulaire : [glossaire](00-glossaire.md) ; règles d'ergonomie : [02](02-lot0-ergonomie.md).
+Ouvert le 29/12/2026, revue d'ergonomie : l'outil est devenu moins simple pour son public. Ce document pose le modèle des actions avant la maquette. Rien n'est construit. Maquette : [Actions.html](maquette/Actions.html). Vocabulaire : [glossaire](00-glossaire.md) ; règles d'ergonomie : [02](02-lot0-ergonomie.md).
 
 ## Principe
 
@@ -20,14 +20,14 @@ Le mot est « cible » (`Target` dans le code) : « portée » désigne déjà c
 | Une photo | sa barre, son « … », la fiche | « Corbeille · cette photo » |
 | Un groupe | le titre d'un jour, d'un épisode, d'une bande | « Tout cocher · 18 janvier » |
 | Un objet (album, personne, lieu, dossier) | le « … » de sa ligne | « Renommer · Bretagne » |
-| La vue | barre du bas, rien de coché | « Imprimer · les 240 photos affichées » |
+| La vue (en grand : la photo affichée) | barre du bas, rien de coché | « Imprimer · les 240 photos affichées » |
 | Une description (plus tard) | la ligne de saisie | « Imprimer · Lucie, 2024 : 31 photos » |
 
 Règles proposées :
 
 1. **La cible est toujours dite**, avec son nombre, là où l'action se lance et dans le texte d'Annuler.
 2. **La vue ne sert de cible par défaut qu'à ce qui ne change rien** (regarder, imprimer, PDF). Ce qui modifie ou met à la corbeille demande des coches ou un objet désigné.
-3. **La barre du bas n'agit jamais sur la photo courante** : ce serait deviner.
+3. **Dans la grille, la barre du bas n'agit jamais sur la photo courante** : ce serait deviner. En grand, sans coche, la photo affichée est seule à l'écran : c'est elle la cible, et la barre le dit.
 4. **Les coches hors de la vue comptent, et se disent** (« dont 3 hors de cette vue »).
 5. **La cible est figée au lancement** : une question ou une analyse en cours ne la fait pas changer.
 6. **Un objet n'est pas ses photos** : « Supprimer l'album » porte sur l'album, « Imprimer l'album » sur ses photos. C'est le verbe qui déclare ce qu'il accepte.
@@ -47,17 +47,33 @@ Règles proposées :
 - `Target` n'est qu'une liste de chemins et un drapeau `one` : elle ne sait dire ni sa sorte, ni son nom.
 - `Invocation` ne garde pas sa cible, et `Target` parle en chemins : pour durer d'un lancement à l'autre, une cible doit parler en identités de l'univers.
 
-## Liste « à faire » (en attente ; la place est réservée)
+## Fonctions en attente : où elles se placent
 
-Idée : une chose à faire est **une action pas encore lancée**, avec sa cible et son complément (peut-être incomplets) : « Imprimer · 12 photos », « Nommer · 40 visages ». Elle se lance, se modifie ou se retire.
+Relevées dans 01, 02, 05 et CLAUDE.md. L'organisation doit les accueillir sans nouveau bouton permanent.
 
-Elle pourrait venir de la personne (« Plus tard »), de l'application (une proposition à confirmer, une action qui attend un disque débranché), plus tard d'un assistant, qui y déposerait ses propositions au lieu d'agir.
+| Fonction en attente | Verbe | Cible | Complément |
+| --- | --- | --- | --- |
+| Exporter dans un dossier, préparer un tirage | Partager | photos, album, vue | destination, format, ce qui sort |
+| Partager un espace ou une collection avec un autre univers (frontière, A17) | Partager | album, règle, **espace** | destinataire, calque de sortie, ponctuel ou suivi |
+| Sauvegarder | réglage dans le « … » du support (décidé le 29/12/2026) | un support | où, quand |
+| Pipette « Ceci est gris », horizon détecté, raviver une vieille photo | Retoucher | une photo, puis les cochées | valeur |
+| Copier les réglages d'une photo sur d'autres | Retoucher | photos cochées | la recette de la photo source |
+| Dupliquer en variante | Retoucher | une photo | nom |
+| Choisir entre notre retouche et celle du XMP | Retoucher | photos dont la retouche diffère | laquelle garder |
+| Ouvrir dans un éditeur externe | Retoucher | une photo | logiciel |
+| Importer (carte, téléphone, Picasa, Takeout) | **Ajouter** | un support | photos choisies, destination |
+| Oublier un support | « … » de sa ligne | un support | confirmation |
+| Corriger des dates par lot | Qui, où, quand, quoi | photos, appareil | décalage |
+| Déplacer ou créer une catégorie, « aussi dans » | « … » de sa ligne | une étiquette | parent |
+| Rafales, doublons, photos floues | Ranger (une vue proposée, puis cocher) | vue | — |
 
-Ce que cela demande dès maintenant : une action et sa cible enregistrables ensemble. Rien d'autre à construire.
+Ce que ce relevé apprend :
 
-Garde-fous : ce n'est pas une marque sur la photo (l'état « à traiter » a été écarté, voir 02) ; ni pastille d'alerte, ni relance.
-
-À trancher : le sens exact de cette liste, et si la cible est figée (ces 12 photos) ou vivante (les photos sans lieu).
+1. **« Partager » grossira le plus**, et doit être un verbe visible dès maintenant, pas une ligne de « Autres ».
+2. **L'espace entier est une cible** qui n'est pas dans la liste plus haut : un objet comme un autre, mais il lui faut un endroit à l'écran d'où le désigner.
+3. **Le complément n'est pas toujours un simple nom.** Pour une frontière : à qui, ce qui sort, une fois ou suivi. `Invocation.argument` est un texte ; il faudra un complément structuré, et une étape « voici ce qui va sortir » avant d'agir. `OutputLayer` en est le début.
+4. **Un partage suivi est une action qui dure** : verbe, cible vivante (une règle), destination. Il lui faut une action et une cible enregistrables ensemble, en identités de l'univers.
+5. **« Ajouter des photos » manque aux six verbes** : il ne porte sur aucune photo déjà là. Sa place est à gauche, avec les dossiers et les supports.
 
 ## Assistance
 

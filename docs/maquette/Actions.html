@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Photothèque — six verbes, une cible toujours dite (maquette, à valider)</title>
+<style>
+@font-face { font-family: Inter; font-weight: 400; src: url(../../src/photospaces/core/data/fonts/Inter-Regular.ttf); }
+@font-face { font-family: Inter; font-weight: 500; src: url(../../src/photospaces/core/data/fonts/Inter-Medium.ttf); }
+@font-face { font-family: Inter; font-weight: 600; src: url(../../src/photospaces/core/data/fonts/Inter-SemiBold.ttf); }
+@font-face { font-family: Inter; font-weight: 700; src: url(../../src/photospaces/core/data/fonts/Inter-Bold.ttf); }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 24px; background: #DAD8D2; font-family: Inter, system-ui, sans-serif; color: #1C1C1A; font-size: 15px; line-height: 1.45; }
+h1 { font-size: 22px; margin: 0 0 4px; } h2 { font-size: 17px; margin: 26px 0 6px; }
+.lead, .notes { max-width: 1366px; color: #3C3C38; } .lead { margin: 0 0 14px; } .notes li { margin: 5px 0; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 3px solid #2457C5; outline-offset: 1px; }
+.demo { display: flex; gap: 8px; align-items: center; margin: 0 0 12px; flex-wrap: wrap; }
+.demo button, .btn { min-height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #C9C6BE; background: #FFF; font-weight: 500; white-space: nowrap; }
+.demo button.on { background: #1C1C1A; color: #FFF; border-color: #1C1C1A; }
+.btn.primary { background: #2457C5; border-color: #2457C5; color: #FFF; font-weight: 600; }
+.btn:disabled { color: #8d8b84; background: #F6F5F2; cursor: default; }
+.btn.on { background: #E6EDFB; color: #1A3F8F; border-color: #2457C5; }
+#screen { width: 1366px; height: 768px; background: #F6F5F2; border-radius: 10px; overflow: hidden; position: relative; display: flex; flex-direction: column; box-shadow: 0 10px 30px rgba(0,0,0,.18); }
+#top { height: 68px; flex: none; display: flex; align-items: center; gap: 12px; padding: 0 20px; background: #FFF; border-bottom: 1px solid #E2E0DA; }
+.tab { border: 0; background: none; padding: 8px 6px; font-size: 16px; color: #5F5F5A; border-bottom: 3px solid transparent; }
+.tab.on { color: #1C1C1A; font-weight: 700; border-color: #2457C5; }
+#search { flex: 1; min-width: 0; height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid #C9C6BE; border-radius: 10px; background: #FFF; margin-left: 10px; }
+#search input { flex: 1; min-width: 80px; border: 0; outline: 0; font: inherit; background: none; }
+#search:focus-within { border: 2px solid #2457C5; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 6px 3px 11px; border-radius: 99px; background: #E6EDFB; color: #1A3F8F; font-weight: 500; white-space: nowrap; }
+.chip button { border: 0; background: none; padding: 0 5px; }
+.seg { display: inline-flex; border: 1px solid #C9C6BE; border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; border-right: 1px solid #E2E0DA; background: #FFF; height: 36px; padding: 0 13px; } .seg button:last-child { border: 0; }
+.seg .on { background: #E6EDFB; color: #1A3F8F; font-weight: 600; }
+#body { flex: 1; min-height: 0; display: flex; }
+#col { width: 256px; flex: none; background: #FBFAF8; border-right: 1px solid #E2E0DA; padding: 10px 12px; display: flex; flex-direction: column; overflow: auto; }
+.sec { font-size: 12px; font-weight: 700; letter-spacing: .06em; color: #5F5F5A; margin: 12px 8px 3px; }
+.line { display: flex; align-items: center; min-height: 32px; border-radius: 8px; padding-right: 4px; flex: none; }
+.line .go { flex: 1; min-width: 0; text-align: left; border: 0; background: none; padding: 4px 8px; display: flex; gap: 6px; }
+.line .go .n { margin-left: auto; color: #5F5F5A; font-size: 13px; } .line.sub { padding-left: 14px; }
+.line.on { background: #E6EDFB; color: #1A3F8F; font-weight: 600; } .line:hover { background: #F0EEE9; } .line.on:hover { background: #E6EDFB; }
+.dots { border: 0; background: none; border-radius: 6px; width: 30px; height: 28px; font-weight: 700; } .dots:hover { background: #E2E0DA; }
+.add { margin: 4px 0; text-align: left; color: #2457C5; border: 1px dashed #A9B9DE; background: none; border-radius: 8px; padding: 6px 10px; font-weight: 600; flex: none; }
+#main { flex: 1; min-width: 0; overflow: auto; padding: 12px 18px; position: relative; }
+.band { display: flex; align-items: center; gap: 10px; margin: 6px 0 9px; min-height: 36px; } .band b { font-size: 16px; } .band .c { color: #5F5F5A; flex: 1; }
+.band + .tiles { margin-bottom: 16px; } .tiles { display: flex; flex-wrap: wrap; gap: 12px; }
+.tile { position: relative; border-radius: 9px; overflow: hidden; background: #E2E0DA; cursor: pointer; flex: none; }
+.tile svg { display: block; width: 100%; height: 100%; }
+.tile.checked { outline: 4px solid #2457C5; outline-offset: -4px; }
+.tile.cur { box-shadow: 0 0 0 2px #F6F5F2, 0 0 0 4px #1C1C1A; }
+.dot { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; border-radius: 50%; border: 2px solid #FFF; background: rgba(20,20,18,.35); color: #FFF; font-weight: 700; padding: 0; }
+.checked .dot { background: #2457C5; }
+.own { position: absolute; left: 0; right: 0; bottom: 0; height: 38px; background: rgba(20,20,18,.62); display: flex; align-items: center; padding: 0 3px; }
+.own button { width: 36px; height: 36px; border: 0; background: none; color: #FFF; padding: 8px; } .own .gap { flex: 1; } .own svg { width: 20px; height: 20px; }
+.star { position: absolute; left: 8px; top: 8px; color: #F5C451; text-shadow: 0 1px 2px #000; }
+.big { height: 100%; display: flex; align-items: center; justify-content: center; gap: 18px; } .big .tile { width: 720px; height: 480px; }
+.arrow { width: 48px; height: 48px; border-radius: 50%; border: 1px solid #C9C6BE; background: #FFF; font-size: 22px; }
+#bar { height: 84px; flex: none; background: #FFF; border-top: 1px solid #E2E0DA; display: flex; align-items: center; padding: 0 20px; gap: 16px; }
+#count { width: 236px; flex: none; } #count b { font-size: 16px; display: block; } #count .links { font-size: 14px; }
+.link { border: 0; background: none; color: #2457C5; text-decoration: underline; padding: 2px 0; margin-right: 14px; }
+.rule { width: 1px; height: 56px; background: #E2E0DA; flex: none; }
+#verbs { flex: 1; display: flex; align-items: center; gap: 4px; }
+.verb { border: 0; background: none; border-radius: 9px; min-width: 96px; height: 64px; padding: 6px 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-weight: 500; white-space: nowrap; }
+.verb:hover, .verb.open { background: #E6EDFB; } .verb svg, .own svg { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; } .verb svg { width: 25px; height: 25px; }
+.verb.trash { color: #8E3A17; margin-left: auto; } .verb.trash:hover { background: #FBE4DC; }
+.hint { color: #5F5F5A; padding: 0 18px; border-left: 1px solid #E2E0DA; margin-left: 12px; }
+.pop { position: absolute; background: #FFF; border: 1px solid #C9C6BE; border-radius: 12px; padding: 6px; width: 330px; box-shadow: 0 10px 28px rgba(0,0,0,.2); z-index: 5; max-height: 600px; overflow: auto; }
+.pop .on-what { background: #F6F5F2; border-radius: 8px; padding: 7px 11px; font-weight: 600; margin-bottom: 4px; }
+.pop .h { font-size: 12px; font-weight: 700; color: #5F5F5A; padding: 8px 11px 2px; letter-spacing: .04em; }
+.pop button.it { display: flex; width: 100%; text-align: left; border: 0; background: none; border-radius: 8px; padding: 8px 11px; gap: 8px; } .pop button.it:hover, .pop button.it.first { background: #E6EDFB; }
+.it .r { margin-left: auto; color: #5F5F5A; font-size: 13px; white-space: nowrap; } .it.later { color: #6d6b65; } .it.later .r { border: 1px solid #C9C6BE; border-radius: 99px; padding: 0 8px; font-size: 12px; }
+#veil { position: absolute; inset: 0; background: rgba(20,20,18,.35); z-index: 8; display: flex; align-items: center; justify-content: center; }
+.dlg { background: #FFF; border-radius: 14px; padding: 22px 24px; width: 560px; } .dlg h3 { margin: 0 0 10px; font-size: 19px; } .dlg p { margin: 8px 0; }
+.dlg .row { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; } .dlg input[type=text] { width: 100%; font: inherit; padding: 9px 11px; border: 1px solid #C9C6BE; border-radius: 8px; }
+.dlg .out { background: #F6F5F2; border-radius: 10px; padding: 10px 14px; margin: 8px 0; } .dlg label { display: block; padding: 4px 0; }
+#toast { position: absolute; left: 50%; transform: translateX(-50%); bottom: 98px; background: #1C1C1A; color: #FFF; border-radius: 10px; padding: 10px 16px; z-index: 7; display: flex; gap: 16px; align-items: center; } #toast button { background: none; border: 0; color: #B9CDFB; font-weight: 700; }
+.empty { color: #5F5F5A; padding: 60px; text-align: center; } [hidden] { display: none !important; }
+</style></head><body>
+<h1>Six verbes, une cible toujours dite</h1>
+<p class="lead">Maquette à valider, d'après <code>docs/06-actions-et-cibles.md</code>. Elle répond aux clics : cochez, ouvrez un verbe, tapez en haut. Rien n'est enregistré ; photos, noms et lieux sont inventés.</p>
+<div class="demo" id="demo"><b>États :</b>
+<button data-s="none">1. Rien de coché</button><button data-s="checked">2. Photos cochées</button><button data-s="large">3. En grand</button><button data-s="tags">4. Étiquettes</button><button data-s="typed">5. Écrire ce qu'on veut</button>
+<button id="later" aria-pressed="false">Montrer les fonctions à venir</button></div>
+<div id="screen">
+ <div id="top">
+  <button class="tab" id="t-photos">Photos</button><button class="tab" id="t-tags">Étiquettes</button>
+  <div id="search"><span aria-hidden="true">🔍</span><span id="chips" style="display:flex;gap:6px"></span><input id="q" autocomplete="off" placeholder="Chercher, ou dire quoi faire : « imprimer Lucie 2025 »" aria-label="Chercher, ou dire quoi faire"></div>
+  <button class="btn" id="undo">↶ Annuler</button><button class="btn" id="disp">Affichage ▾</button><div class="seg" id="seg"></div>
+ </div>
+ <div id="body"><div id="col"></div><div id="main"></div></div>
+ <div id="bar"><div id="count"></div><div class="rule"></div><div id="verbs"></div></div>
+ <div id="pop" class="pop" hidden></div><div id="toast" hidden role="status"></div><div id="veil" hidden></div>
+</div>
+<div class="notes">
+<h2>Ce que la maquette propose</h2><ul>
+<li><b>Les verbes ne bougent jamais.</b> « Regarder » et « Partager », qui ne changent rien, sont toujours là. Les quatre autres apparaissent à leur suite dès qu'une photo est cochée. La barre garde sa hauteur : la grille ne saute pas.</li>
+<li><b>La cible est écrite en tête de chaque menu</b> : « 3 photos cochées », « Les 23 photos affichées », « Cette photo ». En grand et sans coche, c'est la photo affichée.</li>
+<li><b>Le « … » d'une photo contient les mêmes verbes</b>, sur elle seule ; celui d'une ligne à gauche, ce qui porte sur cet objet.</li>
+<li><b>Un seul champ</b>, en haut : il cherche, et il agit. Il montre ce qu'il a compris avant de faire quoi que ce soit.</li>
+<li><b>Sauvegarde</b> : dans le « … » du disque, à gauche (décidé le 29/12/2026).</li></ul>
+<h2>Cinq tâches à essayer, sans aide</h2><ol>
+<li>Jeter deux photos, puis en récupérer une.</li><li>Faire un album avec les photos du 14 juillet.</li><li>Dire que Marie est sur une photo.</li><li>Imprimer les photos de Noël.</li><li>Retrouver les photos de Lucie à Cancale.</li></ol>
+<h2>À trancher</h2><ol>
+<li><b>« Retouche » quitte le sélecteur d'affichage</b> (« Grille | En grand | Carte ») et devient le verbe « Retoucher ». Cela revient sur la décision du 20/12/2026.</li>
+<li><b>« Que faire ? » et « Répéter » quittent le bas</b> : le champ du haut les remplace, la dernière action y est proposée en premier.</li>
+<li><b>Sur des visages, « Ranger » et « Partager » portent sur leurs photos</b>, et le menu le dit ; la corbeille n'y est pas.</li>
+<li><b>En grand, avec des photos cochées ailleurs</b>, la barre agit sur les cochées, pas sur la photo qu'on regarde (sa propre barre s'en charge). C'est la règle actuelle ; est-ce clair pour tous ?</li>
+<li>Le nom du verbe <b>« Qui, où, quoi »</b> : est-il compris sans explication ?</li></ol></div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fold = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const pl = (n, w) => n + " " + w.split(" ").map(x => n > 1 ? x + "s" : x).join(" ");
+const DAYS = [["2025-07-14","Lundi 14 juillet 2025","Cancale","14 juillet 2025",9],["2025-04-06","Dimanche 6 avril 2025","Maison","Anniversaire de Lucie",8],["2024-12-24","Mardi 24 décembre 2024","Maison","Noël 2024",6]];
+const PHOTOS = []; const WHO = [["Lucie"],["Lucie","Marie"],[],["Marie"],["Paul"],[],["Lucie","Paul"],[],[]];
+DAYS.forEach((d, k) => { for (let i = 0; i < d[4]; i++) PHOTOS.push({id: PHOTOS.length, day: d[0], title: d[1], place: d[2], event: d[3], who: [...WHO[(i + k) % 9]], stars: i === 1 ? 3 : 0, w: [1.5,1.33,.75,1.5,1.33][(i + k) % 5], k, i}); });
+let S, undo = [], later = false, tileH = 150, group = "jour", toastTimer;
+const fresh = () => ({tab: "photos", view: {t: "all"}, chips: [], checked: [], cur: 0, display: "grille", trash: [], albums: {"Pour Mamie": [1, 4, 10]}, open: {}, done: [], photos: JSON.parse(JSON.stringify(PHOTOS))});
+S = fresh();
+function pic(p, face) {
+  const sky = ["#9CC4DE","#E9C9A6","#2C3A5C"][p.k], ground = ["#D9C79A","#8FAE7B","#5B4636"][p.k], h = (p.i * 37) % 60;
+  if (face) return `<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="${sky}"/><path d="M10 100c0-32 80-32 80 0" fill="hsl(${p.id * 47},35%,45%)"/><circle cx="50" cy="45" r="24" fill="#E8C3A0"/><path d="M26 42c2-32 46-32 48 0-10-12-36-14-48 0" fill="hsl(${20 + p.i * 6},35%,${25 + p.i * 6}%)"/></svg>`;
+  const people = p.who.map((w, n) => `<g transform="translate(${70 + n * 45 + h},118)"><circle r="12" cy="-22" fill="#E8C3A0"/><path d="M-17 34c0-52 34-52 34 0" fill="hsl(${w.length * 70 + n * 60},40%,45%)"/></g>`).join("");
+  return `<svg viewBox="0 0 240 160" preserveAspectRatio="xMidYMid slice"><rect width="240" height="160" fill="${sky}"/><circle cx="${180 - h}" cy="${34 + h / 4}" r="13" fill="#FBEFC8"/><path d="M0 ${100 + h / 5}Q60 ${75 + h / 3} 120 100T240 ${92 + h / 6}V160H0Z" fill="${ground}"/>${people}</svg>`;
+}
+const I = {look:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',share:'<path d="M12 15V3M7 8l5-5 5 5M5 13v7h14v-7"/>',tidy:'<path d="M3 7h7l2 2h9v11H3zM3 7V4h6l2 3"/>',who:'<circle cx="9" cy="8" r="4"/><path d="M2 21c0-9 14-9 14 0M18 5v6M15 8h6"/>',edit:'<path d="M4 20l4-1L20 7l-3-3L5 16zM14 7l3 3"/>',trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/>',big:'<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>'};
+const svg = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+const alive = () => S.photos.filter(p => !S.trash.includes(p.id));
+function matches(p, chips) {
+  const by = {}; chips.forEach(c => (by[c.a] = by[c.a] || []).push(c.v));
+  return Object.entries(by).every(([a, vs]) => vs.some(v => a === "who" ? p.who.includes(v) : a === "year" ? p.day.startsWith(v) : p[a] === v));
+}
+function shown() {
+  if (S.tab === "tags") return alive().filter(p => p.who.length);
+  const v = S.view; if (v.t === "trash") return S.photos.filter(p => S.trash.includes(p.id));
+  return alive().filter(p => (v.t !== "checked" || S.checked.includes(p.id)) && (v.t !== "album" || (S.albums[v.v] || []).includes(p.id)) && (v.t !== "recent" || p.k === 0) && matches(p, S.chips));
+}
+const checked = () => alive().filter(p => S.checked.includes(p.id));
+/* « En grand », nothing checked: the photo on the screen is what the bar acts on. */
+const alone = () => S.tab === "photos" && S.display === "grand" && !checked().length && shown().some(p => p.id === S.cur);
+/* A target: what a verb acts on, always with its words. */
+const targetBar = () => checked().length ? {ids: checked().map(p => p.id), text: S.tab === "tags" ? `Les photos des ${pl(checked().length, "visage coché")}` : pl(checked().length, "photo cochée")} : alone() ? {ids: [S.cur], text: "La photo affichée", one: true} : {ids: shown().map(p => p.id), text: shown().length === 1 ? "La photo affichée" : `Les ${pl(shown().length, "photo affichée")}`, view: true};
+const targetOne = p => ({ids: [p.id], text: "Cette photo", one: true});
+function act(text, change) { undo.push(JSON.stringify(S)); change(); say(text, true); draw(); }
+function say(text, can) { clearTimeout(toastTimer); $("toast").innerHTML = `<span>${esc(text)}</span>` + (can ? "<button>Annuler</button>" : ""); $("toast").hidden = false; const b = $("toast").querySelector("button"); if (b) b.onclick = back; toastTimer = setTimeout(() => $("toast").hidden = true, 6000); }
+function back() { if (!undo.length) return; S = JSON.parse(undo.pop()); say("Annulé"); draw(); }
+const each = (t, f) => S.photos.filter(p => t.ids.includes(p.id)).forEach(f);
+const mock = what => () => say(`${what} : pas détaillé dans la maquette`);
+const soon = (n, f) => later ? [{n, later: true, f: f || mock(n)}] : [];
+const has = (t, name) => S.photos.filter(p => t.ids.includes(p.id)).every(p => p.who.includes(name));
+const isWho = (t, name) => act(`${name} : ${pl(t.ids.length, "photo")}`, () => each(t, p => { if (!p.who.includes(name)) p.who.push(name); }));
+const setPlace = (t, v) => act(`${v} : ${pl(t.ids.length, "photo")}`, () => each(t, p => p.place = v));
+const setEvent = (t, v) => act(`${v} : ${pl(t.ids.length, "photo")}`, () => each(t, p => p.event = v));
+const toTrash = t => act(`${pl(t.ids.length, "photo")} à la corbeille`, () => { S.trash.push(...t.ids); S.checked = S.checked.filter(i => !t.ids.includes(i)); });
+const VERBS = {
+ look: {w: "Regarder", items: t => [{n: "En grand", f: () => { S.cur = t.ids[0]; S.display = "grand"; draw(); }}, {n: "Diaporama", f: mock("Diaporama")}, {n: "Livre", f: mock("Livre")}, {n: "Sur la carte", f: () => { S.display = "carte"; draw(); }}]},
+ share: {w: "Partager", items: t => [{n: "Imprimer…", f: () => goesOut("Imprimer", t)}, {n: "Faire un PDF…", f: () => goesOut("Faire un PDF", t)}, {n: "Faire une page Web…", f: () => goesOut("Faire une page Web", t)}, ...soon("Copier dans un dossier…", () => goesOut("Copier dans un dossier", t)), ...soon("Préparer un tirage…"), ...soon("Partager avec la famille…", () => goesOut("Partager avec la famille", t, true))]},
+ tidy: {w: "Ranger", items: t => [{h: "Dans un album"}, ...Object.keys(S.albums).map(a => ({n: a, f: () => act(`${pl(t.ids.length, "photo")} dans « ${a} »`, () => S.albums[a] = [...new Set([...S.albums[a], ...t.ids])])})), {n: "Nouvel album…", f: () => ask("Nouvel album", `Nom de l'album (${pl(t.ids.length, "photo")}) :`, "Créer l'album", v => act(`Album « ${v} » créé`, () => S.albums[v] = [...t.ids]))}, ...(S.view.t === "album" && !t.view ? [{n: `Retirer de « ${S.view.v} »`, f: () => { const a = S.view.v; act(`Retirées de « ${a} »`, () => S.albums[a] = S.albums[a].filter(i => !t.ids.includes(i))); }}] : []), {h: "Étoiles"}, ...[3, 2, 1, 0].map(n => ({n: n ? "★".repeat(n) : "Aucune étoile", f: () => act(n ? pl(n, "étoile") : "Étoiles retirées", () => each(t, p => p.stars = n))}))]},
+ who: {w: "Qui, où, quoi", items: t => [{h: "Qui"}, ...["Lucie", "Marie", "Paul"].filter(n => !has(t, n)).map(n => ({n, f: () => isWho(t, n)})), {n: "Quelqu'un d'autre…", f: () => ask("Qui est-ce ?", "Son nom :", "Nommer", v => isWho(t, v))}, {h: "Où"}, ...["Cancale", "Maison"].map(n => ({n, f: () => setPlace(t, n)})), {n: "Un autre lieu…", f: () => ask("Où était-ce ?", "Le nom du lieu :", "Localiser", v => setPlace(t, v))}, {h: "Quoi"}, {n: "À quelle occasion…", f: () => ask("À quelle occasion ?", "« Anniversaire de Lucie », « Vacances » :", "Enregistrer", v => setEvent(t, v))}, {n: "Ce qu'on y voit…", f: mock("Objets")}, ...soon("Corriger la date…")]},
+ edit: {w: "Retoucher", items: t => [{n: "Corriger automatiquement", f: () => act(`${pl(t.ids.length, "photo corrigée")}`, () => {})}, {n: "Noir et blanc", f: () => act("Noir et blanc", () => {})}, {n: "Recadrer, redresser, régler…", f: mock("Écran de retouche")}, {n: "Enregistrer comme version", f: mock("Version")}, {n: "Revenir à l'original", f: () => act("Revenu à l'original", () => {})}, ...soon("Appliquer les réglages d'une autre photo…"), ...soon("Raviver une vieille photo")]},
+};
+const KEYS = {none: ["look", "share"], some: ["look", "share", "tidy", "who", "edit"]};
+function menu(anchor, on, items, up) {
+  const p = $("pop"); p.innerHTML = (on ? `<div class="on-what">${esc(on)}</div>` : "") + items.map((i, n) => i.h ? `<div class="h">${esc(i.h)}</div>` : `<button class="it ${i.later ? "later" : ""}" data-n="${n}">${esc(i.n)}${i.later ? '<span class="r">à venir</span>' : i.r ? `<span class="r">${esc(i.r)}</span>` : ""}</button>`).join("");
+  p.querySelectorAll(".it").forEach(b => b.onclick = e => { e.stopPropagation(); shut(); items[b.dataset.n].f(); }); place(anchor, up);
+}
+function place(anchor, up) {
+  const p = $("pop"), a = anchor.getBoundingClientRect(), s = $("screen").getBoundingClientRect(); p.hidden = false; const h = p.offsetHeight;
+  p.style.left = Math.max(8, Math.min(a.left - s.left, 1366 - p.offsetWidth - 8)) + "px";
+  p.style.top = Math.max(8, up || a.bottom - s.top + h > 760 ? a.top - s.top - h - 6 : a.bottom - s.top + 6) + "px";
+}
+const shut = () => { $("pop").hidden = true; document.querySelectorAll(".verb.open").forEach(v => v.classList.remove("open")); };
+function dialog(html, ok) { $("veil").innerHTML = `<div class="dlg" role="dialog" aria-modal="true">${html}</div>`; $("veil").hidden = false; const close = () => $("veil").hidden = true; $("veil").querySelector(".no").onclick = close; const y = $("veil").querySelector(".primary"); y.onclick = () => { if (ok() !== false) close(); }; ($("veil").querySelector("input[type=text]") || y).focus(); }
+function ask(title, label, yes, f) { dialog(`<h3>${esc(title)}</h3><p>${esc(label)}</p><input type="text"><div class="row"><button class="btn no">Ne rien faire</button><button class="btn primary">${esc(yes)}</button></div>`, () => { const v = $("veil").querySelector("input").value.trim(); if (!v) return false; f(v); }); $("veil").querySelector("input").onkeydown = e => { if (e.key === "Enter") $("veil").querySelector(".primary").click(); }; }
+/* One step for every way out: what leaves, what stays. */
+function goesOut(what, t, border) {
+  dialog(`<h3>${esc(what)}</h3><p>${esc(t.text)}${t.view || !t.one ? "" : " : 1 photo"}</p><div class="out"><b>Ce qui va sortir</b><br>${pl(t.ids.length, "photo")}, telles que retouchées` + (border ? `<label><input type="checkbox" checked> Les noms des personnes</label><label><input type="checkbox"> L'endroit exact (GPS)</label><label><input type="checkbox"> Mes étoiles</label><label><input type="radio" name="m" checked> Une seule fois</label><label><input type="radio" name="m"> Et les prochaines, au fur et à mesure</label>` : `, avec leurs légendes`) + `</div><p>Vos photos ne sont pas modifiées.</p><div class="row"><button class="btn no">Ne rien faire</button><button class="btn primary">${esc(what)}</button></div>`, () => say(`${what} : ${pl(t.ids.length, "photo")}`));
+}
+function oneMenu(anchor, p) { const t = targetOne(p); menu(anchor, "Cette photo", [...KEYS.some.map(k => ({n: VERBS[k].w, r: "▸", f: () => setTimeout(() => { const a = document.querySelector(`[data-dots="${p.id}"]`) || $("main"); menu(a, `Cette photo · ${VERBS[k].w}`, VERBS[k].items(t)); })})), {n: "Mettre à la corbeille", f: () => toTrash(t)}]); }
+function tile(p, face) {
+  const c = S.checked.includes(p.id), cur = S.cur === p.id, grand = S.display === "grand" && !face, w = face ? 112 : Math.round(tileH * p.w), out = S.view.t === "trash" && S.tab === "photos";
+  return `<div class="tile ${c ? "checked" : ""} ${cur && !grand ? "cur" : ""}" data-p="${p.id}" style="${grand ? "" : `width:${w}px;height:${face ? 112 : tileH}px`}">${pic(p, face)}${p.stars && !face ? `<span class="star">${"★".repeat(p.stars)}</span>` : ""}${out ? "" : `<button class="dot" data-c="${p.id}" aria-label="${c ? "Décocher" : "Cocher"} cette photo">${c ? "✓" : ""}</button>`}` +
+    (cur && !face ? `<div class="own">${out ? `<button data-back="${p.id}" style="width:auto">Remettre en place</button>` : `<button data-t="${p.id}" title="Mettre cette photo à la corbeille">${svg("trash")}</button><span class="gap"></span>${w > 150 || grand ? `<button data-s="${p.id}" title="Une étoile de plus" style="color:#F5C451;font-size:19px;padding:0">${p.stars ? "★" : "☆"}</button>` : ""}${grand || w < 130 ? "" : `<button data-b="${p.id}" title="Voir en grand">${svg("big")}</button>`}<button data-dots="${p.id}" title="Que faire de cette photo ?" style="font-weight:700">…</button>`}</div>` : "") + "</div>";
+}
+function draw() {
+  shut();
+  $("t-photos").classList.toggle("on", S.tab === "photos"); $("t-tags").classList.toggle("on", S.tab === "tags");
+  const v = S.view, words = {checked: "Photos cochées", recent: "Derniers ajouts", trash: "Corbeille", album: "Album : " + v.v};
+  const chips = S.tab === "tags" ? [] : [...(v.t !== "all" ? [{x: words[v.t], f: () => S.view = {t: "all"}}] : []), ...S.chips.map((c, n) => ({x: c.v, f: () => S.chips.splice(n, 1)}))];
+  $("chips").innerHTML = chips.map((c, n) => `<span class="chip">${esc(c.x)}<button data-n="${n}" aria-label="Retirer ${esc(c.x)}">×</button></span>`).join("");
+  $("chips").querySelectorAll("button").forEach(b => b.onclick = () => { chips[b.dataset.n].f(); draw(); });
+  $("undo").disabled = !undo.length;
+  $("seg").innerHTML = [["grille", "Grille"], ["grand", "En grand"], ["carte", "Carte"]].map(([k, n]) => `<button data-k="${k}" class="${S.display === k ? "on" : ""}" ${S.tab === "tags" && k !== "grille" ? "disabled" : ""}>${n}</button>`).join("");
+  $("seg").querySelectorAll("button").forEach(b => b.onclick = () => { S.display = b.dataset.k; draw(); });
+  drawColumn(); drawMain(); drawBar();
+}
+function drawColumn() {
+  const L = [], line = (n, c, on, f, o = {}) => { L.push({f, m: o.m}); return `<div class="line ${on ? "on" : ""} ${o.sub ? "sub" : ""}"><button class="go" data-n="${L.length - 1}">${esc(n)}<span class="n">${c}</span></button>${o.m ? `<button class="dots" data-m="${L.length - 1}" aria-label="Que faire de ${esc(n)} ?">…</button>` : ""}</div>`; };
+  const go = view => () => { S.tab = "photos"; S.view = view; S.chips = []; if (S.display === "carte") S.display = "grille"; }, only = (a, v) => () => { S.view = {t: "all"}; S.chips = [{a, v}]; };
+  const count = f => alive().filter(f).length, vt = (t, x) => S.view.t === t && (!x || S.view.v === x) && !S.chips.length; let h = "";
+  if (S.tab === "tags") h = `<div class="sec">VISAGES</div>` + line("À nommer", count(p => ["Marie", "Lucie"].some(n => !S.done.includes(n) && p.who.includes(n) && (n === "Marie" || !p.who.includes("Marie")))), true, () => {}) + `<div class="sec">PERSONNES</div>` + ["Lucie", "Marie", "Paul"].map(n => line(n, count(p => p.who.includes(n)), false, mock(n))).join("");
+  else {
+    h = line("Toutes les photos", alive().length, vt("all"), go({t: "all"})) + line("Photos cochées", checked().length, vt("checked"), go({t: "checked"})) + line("Derniers ajouts", 9, vt("recent"), go({t: "recent"})) + `<div class="sec">RETROUVER</div>`;
+    for (const [a, n] of [["who", "Personnes"], ["place", "Lieux"], ["event", "Événements"]]) {
+      const vals = [...new Set(alive().flatMap(p => p[a]))]; h += line((S.open[a] ? "▾ " : "▸ ") + n, vals.length, false, () => S.open[a] = !S.open[a]);
+      if (S.open[a]) h += vals.map(x => line(x, count(p => [].concat(p[a]).includes(x)), S.chips.some(c => c.a === a && c.v === x), only(a, x), {sub: 1, m: [{n: "Renommer…", f: mock("Renommer")}, {n: "Voir ses photos", f: () => { only(a, x)(); draw(); }}]})).join("");
+    }
+    h += `<div class="sec">ALBUMS</div>` + Object.keys(S.albums).map(a => line(a, S.albums[a].filter(i => !S.trash.includes(i)).length, vt("album", a), go({t: "album", v: a}), {m: [{n: "Renommer…", f: mock("Renommer")}, ...soon("Partager cet album…", () => goesOut("Partager avec la famille", {ids: S.albums[a], text: `L'album « ${a} »`}, true)), {n: "Supprimer l'album (les photos restent)", f: () => act(`Album « ${a} » supprimé, ses photos restent`, () => { delete S.albums[a]; S.view = {t: "all"}; })}]})).join("");
+    h += `<div class="sec">DOSSIERS ET DISQUES</div>` + line("Images", alive().length, false, go({t: "all"}), {m: [{n: "Relire le dossier", f: mock("Relire")}, {n: "Sauvegarde…", r: later ? "chaque semaine" : "à venir", f: mock("Sauvegarde, un réglage du disque")}, {n: "Retirer de la liste", f: mock("Retirer")}]}) + `<button class="add">+ Ajouter des photos…</button>`;
+    h += `<div style="flex:1"></div>` + line("🗑 Corbeille", S.trash.length, vt("trash"), go({t: "trash"}));
+  }
+  $("col").innerHTML = h; $("col").querySelectorAll(".go").forEach(b => b.onclick = () => { L[b.dataset.n].f(); draw(); });
+  $("col").querySelectorAll(".dots").forEach(b => b.onclick = e => { e.stopPropagation(); menu(b, b.parentNode.querySelector(".go").firstChild.textContent, L[b.dataset.m].m); });
+  const add = $("col").querySelector(".add"); if (add) add.onclick = e => { e.stopPropagation(); menu(add, "Ajouter des photos", [{n: "Un dossier de cet ordinateur…", f: mock("Ajouter un dossier")}, ...soon("Une carte ou un téléphone…"), ...soon("Mon ancien Picasa…")]); };
+}
+function drawMain() {
+  const m = $("main"), all = shown(); let h = "", y = m.scrollTop;
+  const bands = [];
+  if (S.tab === "tags") {
+    for (const n of ["Marie", "Lucie"]) if (!S.done.includes(n)) bands.push({t: `Peut-être ${n}`, name: n, ps: all.filter(p => p.who.includes(n) && (n === "Marie" || !p.who.includes("Marie")))});
+    h = !bands.length ? '<div class="empty">Tous les visages ont été regardés.</div>' : bands.map((b, n) => `<div class="band"><b>${b.t}</b><span class="c">${pl(b.ps.length, "visage")}</span><button class="btn primary" data-yes="${n}">C'est ${b.name}</button><button class="btn" data-no="${n}">Pas ${b.name}</button><button class="btn" data-all="${n}">Tout cocher</button></div><div class="tiles">${b.ps.map(p => tile(p, true)).join("")}</div>`).join("");
+  } else if (!all.length) h = `<div class="empty">${S.view.t === "trash" ? "La corbeille est vide." : S.view.t === "checked" ? "Aucune photo cochée. Cliquez le rond d'une photo pour la cocher." : "Aucune photo ici."}</div>`;
+  else if (S.display === "grand") { if (!all.some(p => p.id === S.cur)) S.cur = all[0].id; const i = all.findIndex(p => p.id === S.cur); h = `<div class="big"><button class="arrow" data-go="-1" ${i ? "" : "disabled"} aria-label="Photo précédente">‹</button><div>${tile(all[i])}<p style="margin:10px 0 0;text-align:center">${esc(all[i].title)} · ${esc(all[i].place)}${all[i].who.length ? " · " + esc(all[i].who.join(", ")) : ""} <span style="color:#5F5F5A">(${i + 1} sur ${all.length})</span></p></div><button class="arrow" data-go="1" ${i < all.length - 1 ? "" : "disabled"} aria-label="Photo suivante">›</button></div>`; }
+  else if (S.display === "carte") { const places = [...new Set(all.map(p => p.place))]; h = `<div style="height:100%;border-radius:10px;background:linear-gradient(115deg,#AAD3DF 0 35%,#E6EBDD 35%);position:relative">${places.map((p, n) => `<button class="btn" data-place="${esc(p)}" style="position:absolute;left:${28 + n * 22}%;top:${35 + n * 14}%"><b>${esc(p)}</b> · ${pl(all.filter(x => x.place === p).length, "photo")}</button>`).join("")}</div>`; }
+  else {
+    const key = p => group === "jour" ? p.title : group === "mois" ? p.title.split(" ").slice(2).join(" ") : p.day.slice(0, 4);
+    for (const p of all) { const t = key(p); if (!bands.length || bands[bands.length - 1].t !== t) bands.push({t, ps: []}); bands[bands.length - 1].ps.push(p); }
+    h = bands.map((b, n) => `<div class="band"><b>${esc(b.t)}</b><span class="c">${esc(b.ps[0].event)} · ${pl(b.ps.length, "photo")}</span>${S.view.t === "trash" ? "" : `<button class="btn" data-all="${n}">${b.ps.every(p => S.checked.includes(p.id)) ? "Tout décocher" : "Tout cocher"}</button>`}</div><div class="tiles">${b.ps.map(p => tile(p)).join("")}</div>`).join("");
+  }
+  m.innerHTML = h; m.scrollTop = y;
+  const on = (a, f) => m.querySelectorAll(`[data-${a}]`).forEach(e => e.onclick = ev => { ev.stopPropagation(); shut(); f(e.dataset[a], e); }), P = id => S.photos[+id], tog = ids => { undo.push(JSON.stringify(S)); const every = ids.every(i => S.checked.includes(i)); S.checked = every ? S.checked.filter(i => !ids.includes(i)) : [...new Set([...S.checked, ...ids])]; draw(); };
+  on("p", id => { S.cur = +id; draw(); }); on("c", id => { S.cur = +id; tog([+id]); }); on("all", n => tog(bands[n].ps.map(p => p.id)));
+  on("t", id => toTrash(targetOne(P(id)))); on("s", id => act("Étoiles", () => P(id).stars = (P(id).stars + 1) % 4)); on("b", id => { S.cur = +id; S.display = "grand"; draw(); }); on("dots", (id, e) => oneMenu(e, P(id)));
+  on("back", id => act("Photo remise en place", () => S.trash = S.trash.filter(i => i !== +id))); on("go", d => { const i = all.findIndex(p => p.id === S.cur); S.cur = all[i + +d].id; draw(); });
+  on("place", p => { S.chips = [{a: "place", v: p}]; S.display = "grille"; draw(); }); on("yes", n => act(`${bands[n].name} : ${pl(bands[n].ps.length, "visage confirmé")}`, () => S.done.push(bands[n].name))); on("no", n => act(`Pas ${bands[n].name} : ne sera plus proposé`, () => S.done.push(bands[n].name)));
+  if (S.display === "grille") m.querySelectorAll("[data-p]").forEach(e => e.ondblclick = () => { if (S.tab === "photos") { S.display = "grand"; draw(); } });
+}
+function drawBar() {
+  const n = checked().length, face = S.tab === "tags", trash = S.view.t === "trash" && !face, off = n - shown().filter(p => S.checked.includes(p.id)).length;
+  $("count").innerHTML = trash ? `<b>${pl(S.trash.length, "photo")} à la corbeille</b><span style="color:#5F5F5A">Rien n'est encore perdu</span>` : `<b>${n ? pl(n, face ? "visage coché" : "photo cochée") : alone() ? "La photo affichée" : "Rien de coché"}</b><span class="links"><button class="link" id="ca">Tout cocher</button>${n ? '<button class="link" id="cn">Tout décocher</button>' : ""}${off > 0 ? `<br><button class="link" id="co">dont ${off} hors de cette vue</button>` : ""}</span>`;
+  const v = $("verbs");
+  if (trash) { v.innerHTML = `<button class="btn" id="ra" ${S.trash.length ? "" : "disabled"}>Tout remettre en place</button><button class="btn" id="ev" style="margin-left:auto;color:#8E3A17" ${S.trash.length ? "" : "disabled"}>Vider la corbeille…</button>`; $("ra").onclick = () => act("Tout est remis en place", () => S.trash = []); $("ev").onclick = () => dialog(`<h3>Vider la corbeille</h3><p>Détruire définitivement ${pl(S.trash.length, "photo")} ? Après cela, on ne peut plus les récupérer.</p><div class="row"><button class="btn no">Ne pas vider</button><button class="btn primary" style="background:#8E3A17;border-color:#8E3A17">Vider la corbeille</button></div>`, mock("Vider")); return; }
+  v.innerHTML = KEYS[n || alone() ? "some" : "none"].map(k => `<button class="verb" data-v="${k}" aria-haspopup="menu">${svg(k)}<span>${VERBS[k].w} ▾</span></button>`).join("") + (n || alone() ? (face ? "" : `<button class="verb trash" id="tr">${svg("trash")}<span>Corbeille</span></button>`) : `<span class="hint">Cochez des ${face ? "visages pour dire qui c'est" : "photos pour les ranger, les retoucher,<br>dire qui est dessus, ou les jeter"}.</span>`);
+  v.querySelectorAll("[data-v]").forEach(b => b.onclick = e => { e.stopPropagation(); const was = b.classList.contains("open"); shut(); if (was) return; const t = targetBar(); if (face && b.dataset.v === "who") t.text = pl(n, "visage coché"); menu(b, t.text, VERBS[b.dataset.v].items(t), true); b.classList.add("open"); });
+  if ($("tr")) $("tr").onclick = () => toTrash(targetBar()); $("ca").onclick = () => { undo.push(JSON.stringify(S)); S.checked = [...new Set([...S.checked, ...shown().map(p => p.id)])]; draw(); };
+  if ($("cn")) $("cn").onclick = () => { undo.push(JSON.stringify(S)); S.checked = []; draw(); }; if ($("co")) $("co").onclick = () => { S.view = {t: "checked"}; S.chips = []; draw(); };
+}
+/* The one field: criteria, a verb, or both; understood words only, shown before anything is done. */
+const DO = [["Imprimer", ["imprimer", "imprime", "imprimante"], t => goesOut("Imprimer", t)], ["Faire un PDF", ["pdf"], t => goesOut("Faire un PDF", t)], ["Voir en grand", ["grand", "regarder", "voir"], t => VERBS.look.items(t)[0].f()], ["Diaporama", ["diaporama"], mock("Diaporama")], ["Nouvel album", ["album"], t => VERBS.tidy.items(t).find(i => i.n === "Nouvel album…").f()], ["Mettre à la corbeille", ["corbeille", "jeter", "jette", "supprimer", "effacer"], toTrash, true]];
+function understand(text) {
+  const vals = [...[...new Set(alive().flatMap(p => p.who))].map(v => ["who", v]), ...[...new Set(alive().map(p => p.place))].map(v => ["place", v]), ["year", "2024"], ["year", "2025"], ["event", "Noël 2024"], ["event", "Anniversaire de Lucie"], ["event", "14 juillet 2025"]], chips = [], left = []; let verb = null;
+  for (const w of fold(text).split(/[^\w]+/).filter(w => w && !["les","des","de","la","le","un","une","photos","photo","a","avec","en","faire","dans","du","d","l","mettre"].includes(w))) {
+    const c = w.length > 2 && vals.find(([, v]) => fold(v).split(" ").some(x => x.startsWith(w))), d = w.length > 2 && DO.find(d => d[1].some(x => x.startsWith(w)));
+    if (d) verb = d; else if (c) { if (!chips.some(x => x.v === c[1])) chips.push({a: c[0], v: c[1]}); } else left.push(w);
+  } return {chips, verb, left};
+}
+$("q").oninput = () => {
+  const text = $("q").value; if (!text.trim()) { shut(); return; } const u = understand(text), items = [];
+  const ps = u.chips.length ? alive().filter(p => matches(p, u.chips)) : null, what = u.chips.map(c => c.v).join(", "), show = () => { $("q").value = ""; S.tab = "photos"; S.view = {t: "all"}; S.chips = u.chips; S.display = "grille"; draw(); };
+  if (u.verb) { const t = ps ? {ids: ps.map(p => p.id), text: `${what} : ${pl(ps.length, "photo")}`} : targetBar(), no = !t.ids.length || (u.verb[3] && t.view); items.push({n: no ? `${u.verb[0]} : dites quelles photos, ou cochez-les` : `${u.verb[0]} · ${t.text}`, f: () => { if (no) return; $("q").value = ""; u.verb[2](t); }}); }
+  if (ps) items.push({n: `Voir : ${what}`, r: pl(ps.length, "photo"), f: show}); if (!items.length) items.push({n: `Rien compris dans « ${text} »`, f: () => {}});
+  menu($("search"), u.left.length && (u.verb || ps) ? `Pas compris : ${u.left.join(", ")}` : "Voici ce que j'ai compris", items); $("pop").style.width = "480px"; $("pop").querySelector(".it").classList.add("first");
+};
+$("q").onkeydown = e => { if (e.key === "Enter" && !$("pop").hidden) $("pop").querySelector(".it").click(); };
+$("search").onclick = e => { e.stopPropagation(); $("q").focus(); };
+$("undo").onclick = back; $("t-photos").onclick = () => { S.tab = "photos"; draw(); }; $("t-tags").onclick = () => { S.tab = "tags"; S.display = "grille"; draw(); };
+$("disp").onclick = e => { e.stopPropagation(); menu($("disp"), null, [{h: "Regrouper"}, ...["jour", "mois", "année"].map(g => ({n: (group === g ? "✓ " : "") + "Par " + g, f: () => { group = g; draw(); }})), {h: "Taille des photos"}, ...[["Petites", 105], ["Moyennes", 150], ["Grandes", 215]].map(([n, s]) => ({n: (tileH === s ? "✓ " : "") + n, f: () => { tileH = s; draw(); }})), {h: "Taille du texte"}, {n: "Agrandir le texte", f: mock("Texte")}, {n: "Réduire le texte", f: mock("Texte")}]); };
+$("later").onclick = () => { later = !later; $("later").classList.toggle("on", later); $("later").setAttribute("aria-pressed", later); draw(); };
+document.addEventListener("click", e => { if (!$("pop").contains(e.target)) shut(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") { if (!$("veil").hidden) $("veil").hidden = true; else if (!$("pop").hidden) shut(); else if (S.display === "grand") { S.display = "grille"; draw(); } } if (e.ctrlKey && e.key === "k") { e.preventDefault(); $("q").focus(); } });
+function state(k) {
+  S = fresh(); undo = []; $("q").value = ""; $("veil").hidden = true; $("toast").hidden = true;
+  if (k === "checked") S.checked = [0, 1, 3]; if (k === "large") { S.display = "grand"; S.cur = 1; } if (k === "tags") { S.tab = "tags"; S.checked = [1, 3]; }
+  draw(); document.querySelectorAll("#demo [data-s]").forEach(b => b.classList.toggle("on", b.dataset.s === k));
+  if (k === "typed") { $("q").value = "imprimer Lucie 2025"; $("q").oninput(); $("q").focus({preventScroll: true}); }
+}
+document.querySelectorAll("#demo [data-s]").forEach(b => b.onclick = e => { e.stopPropagation(); state(b.dataset.s); });
+const [first, open] = location.hash.slice(1).split("+"); state(["checked", "large", "tags", "typed"].includes(first) ? first : "none");
+if (open === "later") $("later").click(); else if (open) { const b = document.querySelector(`[data-v="${open}"]`); if (b) b.click(); }
+</script></body></html>
