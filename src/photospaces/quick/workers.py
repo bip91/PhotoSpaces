@@ -7,7 +7,9 @@ is changed on the main thread only.
 from __future__ import annotations
 
 from collections import OrderedDict
+import os
 import sys
+import time
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal
@@ -16,8 +18,24 @@ from PySide6.QtGui import QImage, QPixmap
 from photospaces.core import ThumbnailCache
 from photospaces.core.sidecar import ours_beside
 from photospaces.core import exif
+from photospaces.core.elements import is_decodable
 
 DATE_BATCH = 200
+UNMOUNT_S = 2.0  # A disk pulled out: its files fail at once, its folder goes a moment later.
+
+
+def unread(path: Path) -> None:
+    """Nothing could be read of this photo: is it the photo, or its disk being
+    pulled out? Reading fails before the folder goes: wait for it to go, so that
+    the main thread can tell (``Controller._lost``)."""
+    if not os.path.exists(path):
+        return
+    try:
+        with open(path, "rb") as file:
+            while file.read(1 << 20):
+                pass
+    except OSError:
+        time.sleep(UNMOUNT_S)
 
 
 class _ThumbSignals(QObject):
@@ -124,6 +142,8 @@ class DatesJob(QRunnable):
             if self.cancelled:
                 break
             header = exif.read_header(path)  # Date and size: one opening.
+            if header.size is None:
+                unread(path)
             batch.append((path, header.taken_at, header.size, header.camera, header.derived_from))
             if len(batch) >= DATE_BATCH:
                 self.signals.batch.emit(batch)
@@ -196,6 +216,10 @@ class LazyFinder:
         try:
             found = self._finder.find(path)
         except Exception:  # A file the models cannot read: looked at as unreadable.
+            found = None
+        if found is None:
+            if is_decodable(path):  # A raw file is never read: nothing to wonder.
+                unread(path)
             return None
         if self.after is not None:
             try:

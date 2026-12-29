@@ -474,14 +474,27 @@ class Controller(QObject):
 
     DISKS_LOOK = 4000  # ms between two looks at the opened folders' disks.
 
-    def look_for_disks(self) -> None:
+    def _lost(self, paths: Iterable[Path]) -> set[Path]:
+        """Of the photos nothing could be read of, those whose disk was pulled out
+        meanwhile: nothing is noted of them, they wait for it (noted as unreadable,
+        they would never be looked at again)."""
+        missing = [p for p in paths if not p.exists()]
+        if not missing:
+            return set()
+        changed = self.look_for_disks()
+        elements = [e for e in map(self.library.get, missing) if e is not None]
+        return {e.path for e in elements if e.root in changed or self.library.is_unplugged(e)}
+
+    def look_for_disks(self) -> set[Path]:
+        """The opened folders whose disks came or went since the last look."""
         if self._stopped:
-            return
+            return set()
         back, gone = self.library.look_for_disks()
         for root in back:
             self.rescan(root)
         if gone:
             self.content_changed.emit()
+        return {*back, *gone}
 
     def open_folder(self, folder: Path, shown: bool = True) -> Path | None:
         """Show what the universe knows at once, then scan in the background.
@@ -583,7 +596,8 @@ class Controller(QObject):
         self.pool.start(job)
 
     def _on_dates(self, batch: list) -> None:
-        self.library.apply_dates(batch)
+        lost = self._lost(path for path, _, size, *_ in batch if size is None)
+        self.library.apply_dates([said for said in batch if said[0] not in lost])
         self._dates_done += len(batch)
         # The grid is not reordered batch after batch: photos would move under
         # the user's eyes. It is reordered once, when every date is read.
@@ -716,7 +730,8 @@ class Controller(QObject):
         def batch(results) -> None:
             if key not in self._analyses:
                 return
-            recogniser.cache.put([(by_path[path], found) for path, found in results])
+            lost = self._lost(path for path, found in results if found is None)
+            recogniser.cache.put([(by_path[path], found) for path, found in results if path not in lost])
             self._analyses[key][1] += len(results)
             self._update_status()
             self.recognised.emit(key)

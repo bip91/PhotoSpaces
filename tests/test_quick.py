@@ -2396,3 +2396,52 @@ def test_a_band_that_looks_like_someone_is_named_by_its_button(face_page):
     assert {m.key for m in lib.faces.members(lib) if m.person is not None and m.person.id == lucie.id} == keys
     page.undo()
     assert lib.people.tags(lucie.id) == []
+
+
+def test_a_disk_pulled_out_while_its_photos_are_read_notes_nothing_of_them(face_page, root, tmp_path):
+    """Noted as unreadable, they would never be looked at again."""
+    from PySide6.QtCore import QCoreApplication
+    page, lib, c = face_page, face_page.library, face_page.controller
+    page.fill_models()
+    recogniser = c.recognition.get("faces")
+    photos = [e for e in lib.elements() if e.kind.value == "photo"]
+    away = root.with_name("elsewhere")
+
+    class Pulled:  # The disk goes at the first photo.
+        def find(self, path):
+            if root.exists():
+                root.rename(away)
+            return None
+    recogniser.finder = lambda folder: Pulled()
+    try:
+        assert c.recognise("faces", photos) == len(photos)
+        c.recognise_pool.waitForDone()
+        c._on_dates([(e.path, None, None, None, None) for e in photos])
+        for _ in range(20):
+            QCoreApplication.processEvents()
+        assert lib.unplugged and not c.recognising("faces")
+        assert recogniser.cache.analysed() == 0
+        assert all(lib.get(e.path).taken_at == e.taken_at and lib.get(e.path).width == e.width for e in photos)
+    finally:
+        away.rename(root)
+    c.look_for_disks()
+    assert len(recogniser.cache.pending(photos)) == len(photos)  # Back: looked at then.
+    c._on_dates([(photos[0].path, None, None, None, None)])  # Its disk here: truly unreadable.
+    assert lib.get(photos[0].path).width is None
+
+
+def test_a_reading_that_fails_waits_for_the_disk_to_go(tmp_path, monkeypatch):
+    from photospaces.quick import workers
+    slept = []
+    monkeypatch.setattr(workers.time, "sleep", slept.append)
+    broken = tmp_path / "a.jpg"
+    broken.write_bytes(b"not a photo")
+    workers.unread(broken)
+    workers.unread(tmp_path / "gone.jpg")
+    assert slept == []
+
+    def failing(*args):
+        raise OSError(5, "Input/output error")
+    monkeypatch.setattr("builtins.open", failing)
+    workers.unread(broken)
+    assert slept == [workers.UNMOUNT_S]
