@@ -385,6 +385,11 @@ class Controller(QObject):
         change = self.library.people.rename(person_id, name)
         self._change(self.people_changed, change, f"Renommer « {name.strip()} »")
 
+    def delete_person(self, person_id: str) -> None:
+        person = self.library.people.get(person_id)
+        change = self.library.people.delete(person_id)
+        self._change(self.people_changed, change, f"Supprimer « {person.name if person else ''} »")
+
     def create_album(self, name: str, paths: Iterable[Path] = (), shown: dict | None = None) -> Collection:
         """``shown``: how it is played, when a slideshow is kept as an album."""
         change = self.library.collections.create_album(name, self.library.ids_of(paths), shown=shown)

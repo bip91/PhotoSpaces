@@ -70,7 +70,7 @@ class PeopleStore(TagKind):
 
     def row_verbs(self, subject_id: str) -> list[tuple[str, str, bool]]:
         """Her line's « … »: her birth is an event (core/events), its date said here."""
-        return [("born", "Date de naissance…", True), ("rename", "Renommer…", True)]
+        return [("born", "Date de naissance…", True), ("rename", "Renommer…", True), ("delete", "Supprimer…", True)]
 
     def first_source(self, recogniser):
         from .naming import FacesSource
@@ -122,6 +122,19 @@ class PeopleStore(TagKind):
                     hers[unplaced] = (hers[unplaced][0], tag.region)
                 else:
                     hers.append((self.engine.link(TAGGED, tag.element, person_id, carried or None), tag.region))
+        return Change(person_id, op)
+
+    def delete(self, person_id: str) -> Change:
+        """The name only (a mistake, someone named twice): her photos are untouched,
+        her faces are to name again. One operation."""
+        person, engine = self.get(person_id), self.engine
+        if person is None:
+            return Change(person_id, None)
+        with engine.operation(f"Supprimer « {person.name} »", self.author) as op:
+            for nature in engine.schema.links:  # Whatever is said of her: faces, her cameras, events.
+                for link in engine.links(nature, target=person_id) + engine.links(nature, source=person_id):
+                    engine.unlink(link.id)
+            engine.delete(person_id)
         return Change(person_id, op)
 
     def _uncover(self, tag: Tag, person_id: str, links: Iterable) -> None:

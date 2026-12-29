@@ -15,7 +15,7 @@ from photospaces.core.actions import Invocation
 from photospaces.core.containers import column
 from photospaces.core.sidecar import POLICIES
 from photospaces.core.viewers import VIEWERS
-from photospaces.quick.text import number
+from photospaces.quick.text import number, plural
 
 
 def _line(kind: str, label: str = "", **values) -> dict:
@@ -152,9 +152,25 @@ class Column(QObject):
                  "rename": lambda: self._rename(kind, subject),
                  "dates": lambda: self._event_dates(subject),
                  "person": lambda: self._event_person(subject),
-                 "born": lambda: self._born(subject)}
+                 "born": lambda: self._born(subject),
+                 "delete": lambda: self._delete_person(subject)}
         return [page.menus.item(text, deeds[key], possible)
                 for key, text, possible in kind.row_verbs(subject)]
+
+    def _delete_person(self, person_id: str) -> None:
+        """« Supprimer… »: at once when she is on no photo (a mistake), asked first otherwise."""
+        page, people = self.page, self.page.library.people
+        person = people.get(person_id)
+        if person is None:
+            return
+        photos = len(set(people.tagged(person_id)))
+        if not photos:
+            page.controller.delete_person(person_id)
+            return
+        page.questions.confirm(
+            "Supprimer", f"Supprimer le nom « {person.name} », dit sur {plural(photos, 'photo')} ?",
+            "Aucune photo n'est touchée. Ses visages reviennent dans « À nommer ».",
+            "Supprimer", "Garder", lambda: page.controller.delete_person(person_id))
 
     def _event_dates(self, event_id: str) -> None:
         """« Dates… »: its day, or from one day to another; empty, read from its photos again."""

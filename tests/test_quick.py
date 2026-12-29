@@ -15,6 +15,7 @@ from PySide6.QtCore import QSettings, Qt  # noqa: E402
 
 from photospaces.core import Library, ThumbnailCache  # noqa: E402
 from photospaces.quick.page import MainPage  # noqa: E402
+from photospaces.core.people import Tag  # noqa: E402
 from photospaces.core.actions import Invocation, Target, find as core_find  # noqa: E402
 
 from conftest import make_photo, snapshot_tree  # noqa: E402
@@ -2337,3 +2338,30 @@ def test_a_photo_retouched_keeps_the_grid_s_place(page):
     page.gridReset.connect(lambda keep: told.append((keep, page.grid.held())))
     page.controller.edits_changed.emit()
     assert told == [(True, [1, 1, False])]
+
+
+def test_a_name_made_by_mistake_is_deleted_from_its_line(face_page):
+    page, lib = face_page, face_page.library
+    found_faces(page)
+    page.actions.host.name_faces([m.key for m in page.grid.elements[:4]], "Lucie", new=True)
+    lucie, element = lib.people.find("Lucie"), lib.elements()[0]
+    empty = lib.people.name("Luice", []).id  # Nobody on it.
+    lib.people.not_person(empty, [Tag(element.id, (0.1, 0.1, 0.2, 0.2))])  # Said of her all the same.
+    page.column.rebuild()
+
+    def delete(person_id):
+        page.menus.run(next(i["id"] for i in page.column.lineMenu(f"faces:{person_id}") if i["text"] == "Supprimer…"))
+    delete(empty)
+    assert page.asked == [] and lib.people.get(empty) is None
+    assert not any(l["key"] == f"faces:{empty}" for l in page.column.lines)
+    page.undo()
+    assert lib.people.get(empty).name == "Luice"
+    page.column.choose(f"faces:{lucie.id}")
+    unnamed = lib.faces.counts(lib)["unnamed"]
+    delete(lucie.id)
+    assert "4 photos" in str(page.asked[-1]) and lib.people.get(lucie.id) is not None  # Asked first.
+    page.questions.answer(page.asked[-1][0], True, "")
+    assert lib.people.get(lucie.id) is None and page.view.source.key == "faces:unnamed"
+    assert lib.faces.counts(lib)["unnamed"] == unnamed + 4
+    page.undo()
+    assert len(lib.people.tags(lucie.id)) == 4
