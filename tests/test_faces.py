@@ -308,3 +308,53 @@ def test_one_person_is_not_recognised_twice_on_a_photo(photos):
     said(library, elements, "Lucie", 0)
     states = [m.state for m in library.faces.members(library) if m.element is elements[1]]
     assert sorted(states) == ["recognised", "unnamed"]
+
+
+def test_likenesses_followed_are_those_worked_out_at_once():
+    """Faces found meanwhile, faces named, one taken away: the same as from scratch."""
+    from photospaces.core.evident import Evident
+    faces = [f for seed in range(6) for f in person(seed + 40, 9, spread=0.8)]
+    named = {"a": [0, 1, 2, 3, 4], "b": [9, 10], "c": [18]}
+
+    def of(evident, named):
+        return [(i, p, round(s, 4)) for i, p, s in evident.among(named)]
+    followed = Evident()
+    followed.start(faces[:30])
+    of(followed, {"a": [0, 1], "b": [9, 10, 11]})
+    followed.add(faces[30:])
+    whole = Evident()
+    whole.start(faces)
+    assert of(followed, named) == of(whole, named) != []
+
+
+def test_what_is_said_and_found_is_followed_as_read_anew(photos):
+    """A gesture reads again the faces of its photos alone: as every face read again."""
+    from photospaces.core.naming import FaceIndex, tags
+    cache = FaceCache()
+    library, elements = faces_library(photos, cache)
+    index, people = library.faces, library.people
+
+    def check():
+        def of(i):
+            return sorted((m.key, m.state, m.person, m.likeness, m.proposal and m.proposal[1:]) for m in i.members(library))
+        assert of(index) == of(FaceIndex(cache))
+    group = likely(50, 6)
+    cache.put([(e, [f]) for e, f in zip(elements[:4], group)])
+    check()
+    found = index.members(library)
+    named = people.name("Lucie", tags(found[:2]))
+    check()
+    people.leave_unidentified(tags(found[2:3]))
+    check()
+    cache.put([(e, [f]) for e, f in zip(elements[4:6], group[4:])])  # An analysis goes on.
+    check()
+    refused = people.not_person(named.id, tags([m for m in index.members(library) if m.proposal][:1]))
+    check()
+    people.rename(named.id, "Lucie B.")
+    check()
+    library.engine.undo(refused.operation, "test")
+    check()
+    people.untag(named.id, [found[0].element.id])
+    check()
+    cache.put([(elements[0], [])])  # Looked at again: no face any more.
+    check()

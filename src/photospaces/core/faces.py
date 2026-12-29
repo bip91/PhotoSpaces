@@ -108,12 +108,24 @@ class FaceCache(AnalysisCache):
                # « grouped »: at which likeness, empty once the faces found change.
                "CREATE TABLE IF NOT EXISTS likeness (path TEXT, k INTEGER, grp INTEGER, PRIMARY KEY (path, k));"
                "CREATE TABLE IF NOT EXISTS grouped (same REAL);")
-    generation = 0  # One more each time the faces found change.
+
+    def __init__(self, path: Path | None = None) -> None:
+        super().__init__(path)
+        self._kept: list[str] = []  # The photos whose faces changed in this session.
+
+    @property
+    def generation(self) -> int:
+        """One more each time the faces found change."""
+        return len(self._kept)
+
+    def changed_since(self, generation: int) -> list[Path]:
+        """The photos whose faces changed after ``generation``."""
+        return list(map(Path, dict.fromkeys(self._kept[generation:])))
 
     def _keep(self, path: str, faces: list[Face] | None) -> None:
         gone = self.db.execute("DELETE FROM face WHERE path = ?", (path,)).rowcount
         if faces or gone:
-            self.generation += 1
+            self._kept.append(path)
             self.db.execute("DELETE FROM grouped")
         self.db.executemany("INSERT INTO face VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                             [(path, k, *f.region, f.score, f.signature) for k, f in enumerate(faces or ())])

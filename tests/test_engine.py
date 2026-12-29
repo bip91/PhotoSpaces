@@ -255,3 +255,20 @@ def test_touched_since_one_attribute(engine):
         engine.delete(edited)
         engine.delete(plain)  # Its recipe undone: nothing to write for it any more.
     assert engine.touched_since(seq, "recipe")[1] == {edited}
+
+
+def test_what_was_linked_since_and_the_links_of_many(engine):
+    with engine.operation("setup", "test"):
+        subject = engine.create("Tag", {"name": "Lucie", "roles": ["Personne"]})
+        a, b, c = (engine.create("Photo", {}) for _ in range(3))
+    start = engine.event_seq()
+    with engine.operation("name", "test") as op:
+        engine.link("tagged", a, subject)
+        engine.link("tagged", b, subject)
+    assert engine.linked_since(start) == {a, b}
+    assert [l.source for l in engine.links_from(("tagged", "rejected"), [a, b, c])] == [a, b]
+    assert engine.links_from(("rejected",), [a]) == [] == engine.links_from(("tagged",), [])
+    middle = engine.event_seq()
+    assert engine.linked_since(middle) == set()
+    engine.undo(op, "test")
+    assert engine.linked_since(middle) == {a, b}  # Unlinked by the undo.

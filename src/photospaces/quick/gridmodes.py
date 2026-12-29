@@ -113,6 +113,10 @@ class GridMode:
         """Under a band's title."""
         raise NotImplementedError
 
+    def verbs(self, day: Day) -> list:
+        """What a band's header offers to say of all of it (BaseSource.band_verbs)."""
+        return []
+
     def tile(self, i: int, w: int, h: int) -> dict:
         """What QML draws of element ``i``."""
         raise NotImplementedError
@@ -237,6 +241,9 @@ class OwnGroups(Photos):
 
     def grouping(self):
         return self.grid.own_groups
+
+    def verbs(self, day):
+        return self.grid.own_groups.band_verbs(self.grid.elements[day.first:day.last])
 
 
 class EpisodesMode(GridMode):

@@ -76,6 +76,56 @@ class BaseSource:
         """The category a member is shown under (ThingsSource); None: none."""
         return None
 
+    def band_verbs(self, members: list) -> list:
+        """What can be said of a whole band of these members from its header
+        (« C'est Lucie » on « Peut-être Lucie »): core/actions.Invocation, each
+        with its words."""
+        return []
+
+    def shows(self, library: Library) -> str: ...
+    def follows_marks(self, library: Library) -> bool: ...
+    def attributes(self, library: Library) -> frozenset[str]: ...
+    def tag(self, library: Library) -> str | None: ...
+    def empty_text(self, library: Library) -> str: ...
+    def as_rule(self, library: Library, query: Query) -> tuple[str, Query] | None: ...
+
+
+class BaseSource:
+    """What a source says of itself, so the interface never asks its type:
+    the defaults; each source changes what differs."""
+
+    in_trash = False  # Its elements are in the trash.
+    of_library = False  # It gives elements of the library itself: sorted by their rank.
+    collection_id: str | None = None  # The collection it shows, if any.
+    person_id: str | None = None  # The person whose photos it shows, if any.
+    keeps_order = False  # Its members come in their own order (by group), not by date.
+    shows_faces = False  # Its members are faces (core/naming), not photos.
+    members = False  # Its members are not photos (faces, cameras): checked and found their own way.
+    offers_people = False  # Its verbs choose among the people (faces: « Nommer »).
+    kind_words = ("photo", "photos")  # What its members are called.
+    feminine = True  # « cochées » or « cochés ».
+    container = "Everything"  # The type of the container it shows (engine/photos.py).
+    by_episodes = True  # Its photos can show a cell per episode (the mosaic; not the trash).
+    # What it shows of each kind of tag, if it shows one (its own sources say).
+    event = None  # An event's id (core/events.EventsSource).
+    place = None  # A place's id (core/places.PlacesSource).
+    thing = None  # A category's key (core/things.ThingsSource).
+
+    @property
+    def subject(self) -> str | None:
+        """The subject its line stands for (a person, a place, an event: its « … »
+        menu, TagKind.row_verbs); None: none."""
+        return None
+
+    def proposed_of(self, member) -> str | None:
+        """The category a member is shown under (ThingsSource); None: none."""
+        return None
+
+    def confirms(self, members: list) -> tuple[str, str] | None:
+        """What a band of these members is proposed as, to confirm all at once
+        from its header (« Peut-être Lucie »): its subject and name; None: nothing."""
+        return None
+
     def shows(self, library: Library) -> str:
         """The type of the container shown: its traits are in play (core/traits)."""
         return self.container

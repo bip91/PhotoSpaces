@@ -499,6 +499,28 @@ class Engine:
                 sql, args = sql + f" AND l.{column} = ?", args + [n]
         return [Link(r[0], r[1], r[2], r[3], _load(r[4]) or {}) for r in self.db.execute(sql, args)]
 
+    def links_from(self, natures: Iterable[str], sources: Iterable[str]) -> list[Link]:
+        """The links of these natures from any of these objects, in few reads:
+        what many photos say, without a query for each."""
+        natures, wanted, found = tuple(natures), [_raw(s) for s in sources], []
+        for start in range(0, len(wanted), 500):
+            chunk = wanted[start:start + 500]
+            found += self.db.execute(
+                "SELECT l.n, l.nature, lower(hex(s.id)), lower(hex(t.id)), l.attributes FROM object s "
+                "CROSS JOIN link l ON l.source = s.n JOIN object t ON t.n = l.target "
+                f"WHERE s.id IN ({','.join('?' * len(chunk))}) AND l.nature IN ({','.join('?' * len(natures))}) "
+                "ORDER BY l.n", [*chunk, *natures])
+        return [Link(r[0], r[1], r[2], r[3], _load(r[4]) or {}) for r in found]
+
+    def linked_since(self, seq: int) -> set[str]:
+        """The objects a link from them was made, changed or undone after the
+        journal's ``seq`` (undoing too: it is written there)."""
+        return {i for (i,) in self.db.execute(
+            "SELECT lower(hex(s.id)) FROM event e JOIN link l ON l.n = e.target JOIN object s ON s.n = l.source "
+            "WHERE e.seq > ? AND e.kind IN ('link', 'relink') "
+            "UNION SELECT json_extract(e.before, '$.source') FROM event e WHERE e.seq > ? AND e.kind = 'unlink'",
+            (seq, seq))}
+
     def pairs(self, nature: str, targets: Iterable[str]) -> list[tuple[str, str]]:
         """(source, target) of the links of ``nature`` toward these objects,
         without what they carry: what a whole subtree is linked from, in one read."""

@@ -19,6 +19,9 @@ ListView {
     ScrollBar.vertical: ScrollBar {
         contentItem: Rectangle { implicitWidth: 8; radius: 4; color: colours.border_strong }
     }
+    // Where each row was on screen before the rows changed (Python says which one stays: held()).
+    property var places: ({})
+    readonly property int topOfView: headerItem ? headerItem.height : 0
     readonly property int rowsWidth: width - leftMargin - rightMargin
 
     delegate: Loader {
@@ -100,6 +103,15 @@ ListView {
                         font.pixelSize: page.display.fontSize - 2
                         Layout.fillWidth: true
                     }
+                    Repeater {  // « C'est Lucie », « Pas Lucie », « Non identifiés »: all of the band.
+                        model: row && row.verbs || []
+                        Btn {
+                            small: true
+                            text: modelData
+                            tip: "Toute la bande : " + row.count
+                            onClicked: page.checks.sayOfDay(rowIndex, index)
+                        }
+                    }
                     Btn {
                         // Its photos are checkable (« Les meilleures »: cells, not photos).
                         visible: page.actions.item("check_all").shown && !page.display.summary
@@ -180,11 +192,25 @@ ListView {
     Connections {
         target: page.rows
         function onCurrentRowChanged(row) { grid.positionViewAtIndex(row, ListView.Contain) }
+        function onModelAboutToBeReset() {
+            const places = {}
+            for (const item of grid.contentItem.children)
+                if (item.rowIndex !== undefined && item.visible) places[item.rowIndex] = item.y - grid.contentY
+            grid.places = places
+        }
     }
     Connections {
         target: page
         function onGridReset(keep) {
             const row = page.rows.rowOf(page.rows.currentElement())
+            const held = keep ? page.rows.held() : []
+            if (held.length && grid.places[held[0]] !== undefined) {  // The screen stays where it was.
+                grid.positionViewAtIndex(held[1], ListView.Beginning)
+                grid.contentY += grid.topOfView - grid.places[held[0]]
+                grid.returnToBounds()
+                grid.tellSeen()
+                return
+            }
             if (keep && row >= 0) grid.positionViewAtIndex(row, ListView.Contain)
             else grid.positionViewAtBeginning()
         }

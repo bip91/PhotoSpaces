@@ -4,9 +4,12 @@ groups when they are worked out."""
 
 from __future__ import annotations
 
-from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal
+from PySide6.QtCore import QObject, QRunnable, QThreadPool, QTimer, Signal
 
 from photospaces.core.naming import FaceIndex, grouped
+
+
+REST_MS = 60_000  # Between two groupings while an analysis finds more faces: each slows the page for seconds.
 
 
 class _Signals(QObject):
@@ -35,10 +38,16 @@ class FaceGrouping(QObject):
         self.pool = QThreadPool(self)
         self.pool.setMaxThreadCount(1)
         self._job: _GroupJob | None = None
+        self._asked = False  # While resting: grouped again after.
+        self._rest = QTimer(self, singleShot=True, interval=REST_MS)
+        self._rest.timeout.connect(self._rested)
         index.later = self.start
 
     def start(self, generation: int, found: list) -> None:
         if self._job is not None:
+            return
+        if self._rest.isActive():
+            self._asked = True
             return
         self._job = _GroupJob(generation, found)
         self._job.signals.done.connect(self._done)
@@ -46,9 +55,16 @@ class FaceGrouping(QObject):
 
     def _done(self, generation: int, likeness: dict) -> None:
         self._job = None
+        self._rest.start()
         self.index.take(generation, likeness)
         self.ready.emit()
 
+    def _rested(self) -> None:
+        if self._asked:
+            self._asked = False
+            self.ready.emit()  # Shown again: the groups are asked again.
+
     def stop(self) -> None:
+        self._rest.stop()
         self.pool.clear()
         self.pool.waitForDone()

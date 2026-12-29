@@ -53,8 +53,8 @@ class GridModel(QAbstractListModel):
     """Rows: a day's header, or a row of justified tiles. QML's ListView only
     makes the visible ones. Elements are counted by their place in the view."""
 
-    KIND, TITLE, COUNT, TILES, HEIGHT, DAY_CHECKED = range(Qt.ItemDataRole.UserRole + 1,
-                                                          Qt.ItemDataRole.UserRole + 7)
+    KIND, TITLE, COUNT, TILES, HEIGHT, DAY_CHECKED, VERBS = range(
+        Qt.ItemDataRole.UserRole + 1, Qt.ItemDataRole.UserRole + 8)
     drilled = Signal(int)  # An episode's cell clicked: its index.
     modeChanged = Signal()  # Another way of showing (quick/gridmodes): it may not be for every display.
 
@@ -93,6 +93,7 @@ class GridModel(QAbstractListModel):
         self.row_height = ROW_HEIGHT
         self.header_height = HEADER_HEIGHT
         self.current = -1
+        self._held: list[int] = []  # The row whose place on screen is kept: before, now (held).
         self._acted: frozenset = frozenset()  # What an action is taking away (acting_on).
         # Rows of tiles: the first element of each, and its row's index
         # (rowOf by bisection: nothing kept per element; perf review).
@@ -123,6 +124,8 @@ class GridModel(QAbstractListModel):
         """``keep``: the photo to stay the current one, if still there; else
         the one that took its place (``_resumed``)."""
         shown = self.elements
+        held = self._on_screen() if keep is not None else -1
+        held_row = self.rowOf(held)
         mode = self._chosen()
         changed, self.mode = mode is not self.mode, mode
         self.members = elements
@@ -133,8 +136,37 @@ class GridModel(QAbstractListModel):
         if self.current < 0:
             self.current = 0 if self.elements else -1
         self._layout()
+        self._held = [held_row, self.rowOf(self._still(shown, held))] if held_row >= 0 else []
         if changed:
             self.modeChanged.emit()
+
+    def _on_screen(self) -> int:
+        """The element whose place on screen is kept when the rows change: what
+        an action takes away, else the current photo, else the first shown; the
+        person may have scrolled away from the current one."""
+        first, last = self._seen_rows
+        if last < 0:  # Not said (yet): the current one.
+            return self.current
+        acted = next((i for i, e in enumerate(self.elements) if e.key in self._acted), -1) if self._acted else -1
+        for i in (acted, self.current):
+            if i >= 0 and first <= self.rowOf(i) <= last:
+                return i
+        return self.firstElementOfRow(first)
+
+    def _still(self, shown: list[Element], place: int) -> int:
+        """Where the element at ``place`` of what was ``shown`` is now; gone, or
+        acted on: the next one still there, else the one before."""
+        for e in chain(islice(shown, place, None), reversed(shown[:place])):
+            found = -1 if e.key in self._acted else self.index_of(e.key)
+            if found >= 0:
+                return found
+        return -1
+
+    @Slot(result="QVariantList")
+    def held(self):
+        """[the row whose place on screen is to be kept, as it was, the row it
+        is now]; [] at a new view (QML, after the rows changed)."""
+        return self._held if self._held and self._held[1] >= 0 else []
 
     def edits_changed(self) -> None:
         """A recipe changed: the tiles' proportions and images again (only the
@@ -163,13 +195,12 @@ class GridModel(QAbstractListModel):
         place = next((i for i, e in enumerate(shown) if (e.key in acted if acted else e is keep)), None)
         if place is None:
             return self.find(keep)
-        for e in chain(islice(shown, place, None), reversed(shown[:place])):
-            found = -1 if e.key in acted else self.index_of(e.key)
-            if found >= 0:
-                if self._anchor is not None:
-                    self.set_anchor(e.key)  # The next range starts from here.
-                return found
-        return self.find(keep)
+        found = self._still(shown, place)
+        if found < 0:
+            return self.find(keep)
+        if self._anchor is not None:
+            self.set_anchor(self.elements[found].key)  # The next range starts from here.
+        return found
 
     def find(self, element: Element) -> int:
         """Where ``element`` is now: the same object, found by identity in C
@@ -276,9 +307,11 @@ class GridModel(QAbstractListModel):
     def seen(self, first: int, last: int) -> None:
         """The rows on screen (QML, while scrolling): their thumbnails are made
         before any other."""
-        if self.seen_by is None or (first, last) == self._seen_rows:
+        if (first, last) == self._seen_rows:
             return
         self._seen_rows = (first, last)
+        if self.seen_by is None:
+            return
         found = []
         for r in range(max(first, 0), min(last + 1, len(self.rows))):
             for i, _, _ in self.rows[r].tiles:
@@ -291,12 +324,24 @@ class GridModel(QAbstractListModel):
         day = self.days[self.rows[row].day]
         return [e.key for e in self.elements[day.first:day.last]]
 
+    def day_verbs(self, row: int) -> list:
+        """What the header of a band offers to say of all of it (core/actions.Invocation)."""
+        return self.mode.verbs(self.days[self.rows[row].day])
+
+    def set_current_in(self, row: int) -> None:
+        """The current photo in the band ``row`` heads: its first, unless it is there already."""
+        day = self.days[self.rows[row].day]
+        if not day.first <= self.current < day.last:
+            self.set_current(day.first)
+            self.set_anchor(self.elements[day.first].key)
+
     # -- Qt model ---------------------------------------------------------------
 
     def roleNames(self):
         return {self.KIND: QByteArray(b"kind"), self.TITLE: QByteArray(b"title"),
                 self.COUNT: QByteArray(b"count"), self.TILES: QByteArray(b"tiles"),
-                self.HEIGHT: QByteArray(b"rowHeight"), self.DAY_CHECKED: QByteArray(b"dayChecked")}
+                self.HEIGHT: QByteArray(b"rowHeight"), self.DAY_CHECKED: QByteArray(b"dayChecked"),
+                self.VERBS: QByteArray(b"verbs")}
 
     def rowCount(self, parent=QModelIndex()) -> int:
         return 0 if parent.isValid() else len(self.rows)
@@ -317,6 +362,8 @@ class GridModel(QAbstractListModel):
         if role == self.DAY_CHECKED:
             selection = self.selection()
             return all(e.key in selection for e in self.elements[day.first:day.last])
+        if role == self.VERBS:
+            return [v.label for v in self.mode.verbs(day)] if row.kind == "day" else []
         if role == self.TILES:
             return [self.mode.tile(i, w, h) for i, w, h in row.tiles]
         return None

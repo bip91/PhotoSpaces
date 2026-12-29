@@ -1381,6 +1381,61 @@ def test_faces_left_unidentified_go_to_their_line(face_page):
     assert len(page.grid.elements) == 2
 
 
+def test_a_band_says_at_once_who_all_its_faces_are_or_that_they_are_nobody(face_page):
+    from photospaces.core import View
+    from photospaces.core.naming import FacesSource
+    page, lib = face_page, face_page.library
+    np = pytest.importorskip("numpy")
+    from photospaces.core.faces import Face
+    axes = np.linalg.qr(np.random.default_rng(3).normal(size=(128, 7)))[0].T  # Alike by 0.5: proposed, not evident.
+    faces = [Face((0.3, 0.2, 0.2, 0.25), 0.9, ((axes[0] + axes[i + 1]) / np.sqrt(2)).astype(np.float32).tobytes())
+             for i in range(6)]
+    page.controller.faces.put([(e, [f]) for e, f in zip(sorted(lib.elements(), key=lambda e: e.name), faces)])
+    page.setTab("tags")
+    page.refresh()
+
+    def verbs():
+        return page.grid.data(page.grid.index(0), page.grid.VERBS)
+    assert verbs() == ["Non identifiés"]
+    page.actions.host.name_faces([m.key for m in page.grid.elements[:2]], "Lucie", new=True)
+    lucie = lib.people.find("Lucie")
+    assert verbs() == ["C'est Lucie", "Pas Lucie", "Non identifiés"]
+    assert page.grid.data(page.grid.index(1), page.grid.VERBS) == []  # A header's alone.
+    page.checks.sayOfDay(0, 0)
+    assert len(lib.people.tags(lucie.id)) == 6 and page.grid.elements == []
+    page.undo()  # One step.
+    assert len(page.grid.elements) == 4
+    page.checks.sayOfDay(0, 1)
+    assert verbs() == ["Non identifiés"] and len(page.grid.elements) == 4
+    page.checks.sayOfDay(0, 0)
+    assert page.grid.elements == [] and lib.faces.counts(lib)["unidentified"] == 4
+    page.undo()
+    page.undo()
+    page.set_view(View(FacesSource(person_id=lucie.id, label="Lucie")))
+    rows = [i for i, r in enumerate(page.grid.rows) if r.kind == "day"]
+    assert [len(page.grid.data(page.grid.index(r), page.grid.VERBS)) for r in rows] == [0, 3]  # Hers; « Peut-être ».
+
+
+def test_the_screen_stays_where_it_was_when_what_is_shown_changes(face_page):
+    """Scrolled away from the current photo: it went back to it at every action."""
+    page, lib = face_page, face_page.library
+    elements = sorted(lib.elements(), key=lambda e: e.name)
+    page.controller.faces.put([(e, [f]) for e, f in zip(elements, [
+        f for seed in range(4) for f in page.faces_of(seed + 1, 2)])])
+    page.setTab("tags")
+    grid = page.grid
+    assert grid.held() == []  # A new view: from the top.
+    order = [m.key for m in grid.elements]
+    grid.seen(4, 7)  # The third and fourth groups on screen; the current one is the first.
+    page.refresh()
+    assert grid.current == 0 and grid.held() == [5, 5]
+    grid.seen(4, 7)
+    page.checks.toggleDay(4)  # Where the person works.
+    assert grid.elements[grid.current].key == order[4]
+    page.actions.run(Invocation("unidentify", "", "Non identifié"))
+    assert grid.held() == [5, 5] and grid.elements[grid.current].key == order[6]  # What follows, in its place.
+
+
 def test_after_naming_the_cursor_stays_where_the_faces_were(face_page):
     """It went back to the first face of the page: the round mark did not move
     it, and the current face gone, it started again at the top."""

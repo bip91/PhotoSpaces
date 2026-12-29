@@ -98,13 +98,16 @@ class PeopleStore(TagKind):
         docs/05), or one already named. A photo already linked to the
         person keeps its link. One operation."""
         name = name.strip()
-        person = self.find(name)
+        person, tags = self.find(name), list(tags)
+        on: dict[str, list] = {}  # What was said of the faces of these photos.
+        for link in self.engine.links_from((TAGGED, UNIDENTIFIED, REJECTED), dict.fromkeys(t.element for t in tags)):
+            on.setdefault(link.source, []).append(link)
         with self.engine.operation(f"Nommer « {name} »", self.author) as op:
             person_id = person.id if person else self.new_subject(name)
             known = {link.source for link in self.engine.links(TAGGED, target=person_id)}
             for tag in tags:
                 if tag.region is not None:  # What covered this face goes: it is her now.
-                    self._uncover(tag, person_id)
+                    self._uncover(tag, person_id, on.get(tag.element, ()))
                 if tag.element in known:
                     continue
                 known.add(tag.element)
@@ -113,29 +116,26 @@ class PeopleStore(TagKind):
                                  {k: v for k, v in carried.items() if v is not None} or None)
         return Change(person_id, op)
 
-    def _uncover(self, tag: Tag, person_id: str) -> None:
-        """Before naming a face: another person's link on it (a mistake put
-        right), « non identifié », « pas elle » for this person."""
-        for nature in (TAGGED, UNIDENTIFIED, REJECTED):
-            for link in self.engine.links(nature, source=tag.element):
-                region = _region(link.attributes)
-                if region is None or overlap(region, tag.region) < 0.4:
-                    continue
-                if (nature == TAGGED and link.target == person_id) or (
-                        nature == REJECTED and link.target != person_id):
-                    continue
-                self.engine.unlink(link.id)
+    def _uncover(self, tag: Tag, person_id: str, links: Iterable) -> None:
+        """Before naming a face: of its photo's ``links``, another person's on
+        it (a mistake put right), « non identifié », « pas elle » for this person."""
+        for link in links:
+            region = _region(link.attributes)
+            if region is None or overlap(region, tag.region) < 0.4:
+                continue
+            if (link.nature == TAGGED and link.target == person_id) or (
+                    link.nature == REJECTED and link.target != person_id):
+                continue
+            self.engine.unlink(link.id)
 
-    def unidentified(self) -> dict[str, list[tuple[float, float, float, float]]]:
-        """The faces said « non identifié »: their regions, by element."""
-        root = self.root()
+    def said_on(self, elements: Iterable[str]) -> dict[str, list[tuple[str, str, tuple]]]:
+        """What the person said of the faces of these photos, by photo: (the
+        link's nature: named, not identified, not her; the person, or the node; the region)."""
         found: dict[str, list] = {}
-        if root is None:
-            return found
-        for link in self.engine.links(UNIDENTIFIED, target=root):
+        for link in self.engine.links_from((TAGGED, UNIDENTIFIED, REJECTED), elements):
             region = _region(link.attributes)
             if region is not None:
-                found.setdefault(link.source, []).append(region)
+                found.setdefault(link.source, []).append((link.nature, link.target, region))
         return found
 
     def leave_unidentified(self, tags: Iterable[Tag]) -> Change:
@@ -148,16 +148,6 @@ class PeopleStore(TagKind):
             for tag in tags:
                 self.engine.link(UNIDENTIFIED, tag.element, root, {"region": list(tag.region)})
         return Change(root, op)
-
-    def rejected(self) -> dict[str, list[tuple[str, tuple[float, float, float, float]]]]:
-        """The faces said not to be someone: (person, region), by element."""
-        found: dict[str, list] = {}
-        for person in self:
-            for link in self.engine.links(REJECTED, target=person.id):
-                region = _region(link.attributes)
-                if region is not None:
-                    found.setdefault(link.source, []).append((person.id, region))
-        return found
 
     def not_person(self, person_id: str, tags: Iterable[Tag]) -> Change:
         """« Pas Lucie »: these faces are not her. Her links that cover them go,

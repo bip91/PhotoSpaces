@@ -1,10 +1,12 @@
 """The checks, as the bottom bar tells them: how many, how many out of the
-view; in the trash, what it holds. Checking a whole day from its card."""
+view; in the trash, what it holds. Checking a whole day from its card,
+or saying something of all of it (« C'est Lucie »)."""
 
 from __future__ import annotations
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
+from photospaces.core.actions import Target
 from photospaces.quick.text import number, plural
 
 
@@ -54,9 +56,19 @@ class Checks(QObject):
 
     @Slot(int)
     def toggleDay(self, row: int) -> None:
-        paths = self.page.grid.day_paths(row)
+        grid = self.page.grid
+        paths = grid.day_paths(row)
+        grid.set_current_in(row)  # Where the person works, as the round mark does.
         selection = self.page.selection
         if all(p in selection for p in paths):
             self.page.controller.uncheck(paths, selection)
         else:
             self.page.controller.check_all(paths, selection)
+
+    @Slot(int, int)
+    def sayOfDay(self, row: int, verb: int) -> None:
+        """A verb of the band's header (« C'est Lucie »): on all of it, whatever is checked; one undo step."""
+        grid = self.page.grid
+        verbs = grid.day_verbs(row)
+        if verb < len(verbs):
+            self.page.actions.run(verbs[verb], Target(tuple(grid.day_paths(row))))
