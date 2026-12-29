@@ -15,7 +15,7 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 
-from .elements import is_decodable
+from .elements import has_picture
 from .imaging import opened
 
 DEFAULT_SIZE = 256
@@ -120,7 +120,7 @@ class ThumbnailCache:
             recipe = recipe.without("resize")  # A size is for the output, not the tile.
             if recipe.digest:
                 return self._edited(path, recipe, stamp)
-        if not is_decodable(path):
+        if not has_picture(path):
             return None
         try:
             target = self.cached_path(path, stamp)

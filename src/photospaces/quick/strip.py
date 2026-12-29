@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QAbstractListModel, QByteArray, QModelIndex, Qt
 
-from photospaces.core.elements import Element, is_decodable
+from photospaces.core.elements import Element, has_picture
 from photospaces.quick.text import MONTHS
 
 IMAGE, CHECKED, DAY, PATH = range(Qt.ItemDataRole.UserRole + 1, Qt.ItemDataRole.UserRole + 5)
@@ -59,7 +59,7 @@ class StripModel(QAbstractListModel):
             return None
         element = self.elements[index.row()]
         if role == IMAGE:
-            return self.keys.address(element.path) if is_decodable(element.path) else ""
+            return self.keys.address(element.path) if has_picture(element.path) else ""
         if role == CHECKED:
             return self.checked(element.path)
         if role == DAY:

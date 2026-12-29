@@ -11,7 +11,7 @@ import QtQuick.Controls
 Item {
     id: tile
     objectName: "tile-" + t.i
-    property var t  // i, w, h, name, image, src, ext, checked, checkable, stars, caption, current, version, away
+    property var t  // i, w, h, name, image, src, ext, checked, checkable, stars, caption, current, version, copies, video, away
     signal focusGrid()
     signal menu(int i, Item anchor)
     width: t.w
@@ -108,40 +108,77 @@ Item {
         }
     }
 
-    // A version or its original (core/originals), above the bar if current. « Version ▸ »:
-    // its original hidden, a click shows it beside it; « Version ◂ »: a click hides it again.
+    // What stands for others not shown (core/originals), above the bar if current.
+    component Badge: Rectangle {
+        property string word
+        property bool door: true  // A click does something.
+        property bool quiet: false
+        property string tip
+        signal clicked()
+        width: badgeWord.implicitWidth + 16; height: badgeWord.implicitHeight + 8
+        radius: height / 2
+        color: badgeArea.containsMouse && door ? colours.accent_light : "white"
+        border.width: 1
+        border.color: quiet ? colours.muted : colours.accent
+        property alias hovered: badgeArea.containsMouse
+        Txt {
+            id: badgeWord
+            anchors.centerIn: parent
+            text: parent.word
+            color: parent.quiet ? colours.text : colours.accent_dark
+            font.pixelSize: page.display.fontSize - 4; font.weight: Font.DemiBold
+        }
+        MouseArea {
+            id: badgeArea
+            anchors.fill: parent
+            anchors.margins: -4
+            enabled: parent.door
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: { tile.focusGrid(); parent.clicked() }
+            ToolTip.visible: containsMouse && parent.tip !== ""
+            ToolTip.delay: 500
+            ToolTip.text: parent.tip
+        }
+    }
+    // « Version ▸ »: its original hidden, a click shows it beside it; « Version ◂ »: hides it again.
     Loader {
+        id: versionBadge
         active: !!t.version
         anchors.right: parent.right; anchors.bottom: parent.bottom
         anchors.rightMargin: 8; anchors.bottomMargin: t.current ? 48 : 8
+        sourceComponent: Badge {
+            door: /^(raw_)?(under|beside)$/.test(t.version)
+            quiet: t.version === "original" || t.version === "raw"
+            word: ({ under: "Version ▸", beside: "Version ◂", version: "Version", original: "Original",
+                     raw_under: "RAW ▸", raw_beside: "RAW ◂", raw: "RAW" })[t.version] || ""
+            tip: ({ under: "Montrer l'original à côté", beside: "Masquer l'original",
+                    raw_under: "Montrer le fichier RAW à côté", raw_beside: "Masquer le fichier RAW" })[t.version] || ""
+            onClicked: page.originals.toggle(t.i)
+        }
+    }
+    // « ×2 ▸ »: the same file elsewhere, hidden; a click shows it.
+    Loader {
+        active: !!t.copies
+        anchors.right: versionBadge.active ? versionBadge.left : parent.right; anchors.bottom: parent.bottom
+        anchors.rightMargin: versionBadge.active ? 6 : 8; anchors.bottomMargin: t.current ? 48 : 8
+        sourceComponent: Badge {
+            objectName: "copies-" + t.i
+            door: t.copies !== "Copie"
+            quiet: !door
+            word: t.copies
+            tip: hovered ? page.originals.where(t.i) : ""
+            onClicked: page.originals.toggleCopies(t.i)
+        }
+    }
+    Loader {  // A video: not a photo.
+        active: !!t.video
+        anchors.centerIn: parent
         sourceComponent: Rectangle {
-            readonly property bool door: /^(raw_)?(under|beside)$/.test(t.version)
-            width: badgeWord.implicitWidth + 16; height: badgeWord.implicitHeight + 8
-            radius: height / 2
-            color: badgeArea.containsMouse && door ? colours.accent_light : "white"
-            border.width: 1
-            border.color: t.version === "original" || t.version === "raw" ? colours.muted : colours.accent
-            Txt {
-                id: badgeWord
-                anchors.centerIn: parent
-                text: ({ under: "Version ▸", beside: "Version ◂", version: "Version", original: "Original",
-                         raw_under: "RAW ▸", raw_beside: "RAW ◂", raw: "RAW" })[t.version]
-                color: t.version === "original" || t.version === "raw" ? colours.text : colours.accent_dark
-                font.pixelSize: page.display.fontSize - 4; font.weight: Font.DemiBold
-            }
-            MouseArea {
-                id: badgeArea
-                anchors.fill: parent
-                anchors.margins: -4
-                enabled: parent.door
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: { tile.focusGrid(); page.originals.toggle(t.i) }
-                ToolTip.visible: containsMouse
-                ToolTip.delay: 500
-                ToolTip.text: ({ under: "Montrer l'original à côté", beside: "Masquer l'original",
-                                 raw_under: "Montrer le fichier RAW à côté", raw_beside: "Masquer le fichier RAW" })[t.version] || ""
-            }
+            width: 44; height: 44; radius: 22
+            color: "#99141414"
+            border.width: 1.5; border.color: "#DDFFFFFF"
+            Txt { anchors.centerIn: parent; anchors.horizontalCenterOffset: 2; text: "▶"; color: "white"; font.pixelSize: 18 }
         }
     }
 

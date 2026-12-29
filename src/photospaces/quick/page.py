@@ -386,6 +386,7 @@ class MainPage(QObject):
         source_elements = list(self.view.source.elements(self.library))  # Read once.
         elements = self.view.with_query(self.query).elements(self.library, source_elements)
         elements, self.grid.versions = self._originals.apply(elements)  # Originals under their version.
+        self.grid.copies, self.grid.under = self._originals.originals.copies, self._originals.originals.under
         self.grid.set_elements(elements, current if keep_position else None)
         self.total = len(source_elements)
         self._analyse(source_elements)

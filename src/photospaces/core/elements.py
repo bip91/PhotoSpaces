@@ -21,6 +21,7 @@ class Kind(StrEnum):
     OTHER = "other"
 
 
+UNSHOWN = (0, 0)  # The size of a video no picture was found of: read, not to read again at each start.
 SHOT = frozenset((Kind.PHOTO, Kind.VIDEO))  # What a camera takes: what places and events are about.
 
 
@@ -51,6 +52,12 @@ def kind_for(path: Path) -> Kind:
 
 def is_decodable(path: Path) -> bool:
     return path.suffix.lower() in DECODABLE_EXTENSIONS
+
+
+def has_picture(path: Path) -> bool:
+    """Something stands for it in a tile: a photo itself, a moment of a video."""
+    suffix = path.suffix.lower()
+    return suffix in DECODABLE_EXTENSIONS or suffix in VIDEO_EXTENSIONS
 
 
 @dataclass(frozen=True, slots=True)
@@ -141,8 +148,9 @@ def make_element(
     st = stat or path.stat()
     display_name = name or path.name
     kind = kind_for(Path(display_name))
-    header = read_header(path) if read_date and kind is Kind.PHOTO else Header()
-    width, height = header.size or (None, None)
+    header = read_header(path) if read_date and kind in SHOT else Header()
+    unread = UNSHOWN if kind is Kind.VIDEO and read_date else (None, None)
+    width, height = header.size or unread
     return Element(
         path=path,
         root=root,

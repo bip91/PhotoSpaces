@@ -142,7 +142,7 @@ class DatesJob(QRunnable):
             if self.cancelled:
                 break
             header = exif.read_header(path)  # Date and size: one opening.
-            if header.size is None:
+            if header.size is None and is_decodable(path):  # Not a video: gigabytes.
                 unread(path)
             batch.append((path, header.taken_at, header.size, header.camera, header.derived_from))
             if len(batch) >= DATE_BATCH:

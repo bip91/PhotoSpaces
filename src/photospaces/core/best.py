@@ -43,7 +43,7 @@ class Best:
             self._tagged = (engine.link_changes, tags)
         return self._tagged[1]
 
-    def _signed(self) -> dict[str, tuple[int, int]]:
+    def signs(self) -> dict[str, tuple[int, int]]:
         """The elements with stars or tags, by id: (stars, tags)."""
         stars, tags = self.library.ratings(), self._tags()
         if self._signs[0] != self.library.engine.changes:
@@ -69,7 +69,7 @@ class Best:
         when equal). Only those with a sign (stars, tags, a version) are
         weighed fully; the outings decide alone when none has any (most
         photos have none: 50 000 by year, 140 → 30 ms)."""
-        signed, moments, nowhere, nothing, photo = self._signed(), self._moments(), (0, 0.0), (0, 0), Kind.PHOTO
+        signed, moments, nowhere, nothing, photo = self.signs(), self._moments(), (0, 0.0), (0, 0), Kind.PHOTO
 
         def weighed(e: Element) -> tuple:
             return (e.kind is photo, *signed.get(e.id, nothing), bool(e.derived_from), bool(e.camera),

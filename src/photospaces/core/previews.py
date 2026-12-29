@@ -17,8 +17,8 @@ One preview per element, in several forms:
 - ``icon``: the name of its type's icon, for what has no preview.
 
 A decoder is not an object of the universe: it is the code that reads a
-**file format** (Pillow for JPEG, PNG, HEIC, rawpy for RAW; later ffmpeg for
-videos, a renderer for PDF). It implements the trait ``Previewable`` (the
+**file format** (Pillow for JPEG, PNG, HEIC, rawpy for RAW, OpenCV for
+videos; later, a renderer for PDF). It implements the trait ``Previewable`` (the
 traits it serves are in ``traits``) for the formats it reads. The decoder
 used for an element is chosen by the format of the file that represents it,
 not by the element's kind.
@@ -30,7 +30,7 @@ from __future__ import annotations
 
 from typing import Protocol
 
-from .elements import DECODABLE_EXTENSIONS, Element, Kind
+from .elements import DECODABLE_EXTENSIONS, VIDEO_EXTENSIONS, Element, Kind
 from .imaging import load_preview
 
 DEFAULT_PROPORTIONS = 4 / 3  # What a display assumes until the header is read.
@@ -65,6 +65,24 @@ class PillowDecoder:
         return load_preview(element.path, max_side)
 
 
+class VideoDecoder(PillowDecoder):
+    """Videos: one of their first moments (core/video), in a tile only (they
+    are not photos: ``load_preview`` does not read them)."""
+
+    extensions = VIDEO_EXTENSIONS
+
+    def image(self, element: Element, max_side: int, part: str | None):
+        from .imaging import opened
+        if part is not None:
+            return None
+        try:
+            with opened(element.path) as picture:
+                picture.thumbnail((max_side, max_side))
+                return picture.convert("RGB")
+        except Exception:
+            return None
+
+
 DECODERS: dict[str, Decoder] = {}  # By extension.
 
 
@@ -75,6 +93,7 @@ def register(decoder: Decoder) -> None:
 
 
 register(PillowDecoder())
+register(VideoDecoder())
 
 
 def decoder_of(element: Element) -> Decoder | None:
@@ -105,5 +124,5 @@ def icon(element: Element) -> str:
     return ICONS.get(element.kind, "document")
 
 
-__all__ = ["DECODERS", "DEFAULT_PROPORTIONS", "Decoder", "ICONS", "PillowDecoder", "decoder_of",
+__all__ = ["DECODERS", "DEFAULT_PROPORTIONS", "Decoder", "ICONS", "PillowDecoder", "VideoDecoder", "decoder_of",
            "has_preview", "icon", "preview", "proportions", "register"]

@@ -22,11 +22,15 @@ def ensure_heif_support() -> bool:
 def opened(path):
     """A photo's file, opened as a Pillow picture (a context manager; read
     only): the one door for all who read photos, whatever the format. A raw
-    file gives the picture its camera made (core/raw). Raises if unreadable."""
+    file gives the picture its camera made (core/raw), a video one of its
+    first moments (core/video). Raises if unreadable."""
     from pathlib import Path
 
-    from .elements import RAW_EXTENSIONS
+    from .elements import RAW_EXTENSIONS, VIDEO_EXTENSIONS
     path = Path(path)
+    if path.suffix.lower() in VIDEO_EXTENSIONS:
+        from .video import opened as video_opened
+        return video_opened(path)
     if path.suffix.lower() in RAW_EXTENSIONS:
         from .raw import opened as raw_opened
         return raw_opened(path)

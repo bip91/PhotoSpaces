@@ -49,7 +49,7 @@ def exif_reads(monkeypatch):
 
 def test_second_opening_reads_no_exif(photos, opened, exif_reads):
     opened(photos)
-    assert len(exif_reads) == 5
+    assert len(exif_reads) == 6
     exif_reads.clear()
     second = opened(photos)
     assert exif_reads == []
@@ -94,7 +94,7 @@ def test_refresh_picks_up_changes(photos, opened, exif_reads):
 def test_pending_dates_survive_restart(photos, opened):
     lib = opened(photos, read_dates=False)
     pending = lib.pending_dates()
-    assert len(pending) == 5
+    assert len(pending) == 6
     done = pending[0]
     lib.apply_dates([(done, exif.read_capture_date(done))])
     again = opened()

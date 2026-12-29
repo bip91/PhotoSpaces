@@ -58,6 +58,9 @@ class Display(QObject):
         shown = self.originals.all
         items.append(menus.item(f"{'✓ ' if shown else ''}Les originaux des versions et les RAW",
                                 lambda: self.originals.set_all(not shown)))
+        copies = self.originals.all_copies
+        items.append(menus.item(f"{'✓ ' if copies else ''}Toutes les copies d'une même photo",
+                                lambda: self.originals.set_all_copies(not copies)))
         return items
 
     @Property(bool, notify=changed)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, replace
 from datetime import datetime
@@ -16,7 +17,7 @@ from photospaces.engine import (
 from photospaces.engine.engine import HOLDS, SYSTEM
 from photospaces.engine.media import REPRESENTS, STORED_ON
 
-from .elements import RAW_EXTENSIONS, SHOT, TWIN_EXTENSIONS, Element, Kind, kind_for, make_element
+from .elements import RAW_EXTENSIONS, SHOT, UNSHOWN, TWIN_EXTENSIONS, VIDEO_EXTENSIONS, Element, Kind, kind_for, make_element
 from .raw import misread
 from .traits import kind_traits
 from .layouts import LayoutStore
@@ -45,6 +46,7 @@ from .trash_effects import TRASH_DESTROY, TRASH_MOVE, TrashDestroy, TrashMove
 
 FAVORITE = 5  # ★ of the POC: the top rating, read as STARS stars.
 STARS = 3  # A rating is 0 to 3 stars (decided 2026-12-19).
+LEAST_COPY = 1000  # Bytes: a smaller file is empty or broken, not a copy.
 IN_TRASH = "in_trash"  # Element → the space's Trash, while its file is in a trash folder.
 
 
@@ -155,6 +157,7 @@ class Library:
         self._trashes: dict[Path, Trash] = {}
         self._pending_dates: set[Path] = set()
         self._outings: tuple = (None, [])
+        self._copies_known: tuple[int, dict] = (-1, {})  # The copies of each file (copies).
         self._twins_known: tuple[int, dict, dict] = (-1, {}, {})  # Raw and JPEG of one shot (_twins).
         self._versions_known: tuple[int, dict] = (-1, {})  # The original of each version (original_of).
         self.dates_read = 0  # Batches of dates read so far: what is worked out from the dates is kept until the next.
@@ -357,7 +360,8 @@ class Library:
                     width=said.get("width"), height=said.get("height"), camera=said.get("camera"),
                     derived_from=said.get("derived"))
                 if not said.get("read") or (path.suffix.lower() in RAW_EXTENSIONS
-                                            and misread(said.get("width"), said.get("height"))):
+                                            and misread(said.get("width"), said.get("height"))) or (
+                        path.suffix.lower() in VIDEO_EXTENSIONS and said.get("width") is None):
                     self._pending_dates.add(path)
 
     def _take_up_index(self, root: Path) -> None:
@@ -583,7 +587,7 @@ class Library:
             element = make_element(path, root, stat=st, read_date=read_dates)
             self._elements[path] = element
             touched.append(path)
-            if element.kind is Kind.PHOTO and not read_dates:
+            if element.kind in SHOT and not read_dates:
                 self._pending_dates.add(path)
             else:
                 self._pending_dates.discard(path)
@@ -765,6 +769,29 @@ class Library:
             self._twins_known = (self._elements.generation, raws, pictures)
         return raws, pictures
 
+    def copies(self) -> dict[str, tuple[Element, ...]]:
+        """The photos and videos here several times: each one's id → all the
+        copies of its file, it included, by path. The same file as far as its
+        size and all its header say (day to the second, dimensions, camera);
+        its name too where the header says too little (no date, a raw file:
+        those of a burst weigh the same). Enough to show them once, never to destroy."""
+        generation, known = self._copies_known
+        if generation != self._elements.generation:
+            known = {}
+            shot = [e for e in self._elements.values() if e.kind in SHOT and e.size >= LEAST_COPY and e.id is not None]
+            sizes = Counter(e.size for e in shot)
+            same: dict[tuple, list[Element]] = {}
+            for e in shot:
+                if sizes[e.size] > 1:
+                    name = e.name.lower() if e.taken_at is None or e.extension in RAW_EXTENSIONS else None
+                    same.setdefault((e.size, name, e.taken_at, e.width, e.height, e.camera), []).append(e)
+            for these in same.values():
+                if len(these) > 1:
+                    group = tuple(sorted(these, key=lambda e: str(e.path)))
+                    known.update((e.id, group) for e in group)
+            self._copies_known = (self._elements.generation, known)
+        return known
+
     def raw_of(self, element: Element) -> Element | None:
         """The raw file of the same shot, beside this picture."""
         return self._twins()[0].get(element.path)
@@ -822,7 +849,7 @@ class Library:
             element = self._elements.get(path)
             if element is None:
                 continue
-            width, height = (rest[0] if rest and rest[0] else (None, None))
+            width, height = (rest[0] if rest and rest[0] else UNSHOWN if element.kind is Kind.VIDEO else (None, None))
             camera = rest[1] if len(rest) > 1 else None
             derived = rest[2] if len(rest) > 2 else None
             before = self._before.pop(path, None)

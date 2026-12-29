@@ -58,3 +58,69 @@ def test_an_original_without_its_version_in_the_view_shows(tmp_path):
     library, p = library_with_versions(tmp_path)
     kept, marks = Originals(library).apply([p["IMG_1"], p["IMG_2"]])
     assert kept == [p["IMG_1"], p["IMG_2"]] and marks == {}
+
+
+# -- the copies of one file (Library.copies) ------------------------------------------
+
+def library_with_copies(tmp_path):
+    """« DSC_1 » in two folders, its version in both; « DSC_2 » once; the
+    same day, another photo of the same weight."""
+    from conftest import make_photo
+    import shutil
+    day = datetime(2019, 7, 22, 10)
+    make_photo(tmp_path / "a" / "DSC_1.jpg", day, size=(640, 480))
+    make_photo(tmp_path / "a" / "DSC_1_lzn.jpg", day, size=(320, 240))
+    shutil.copytree(tmp_path / "a", tmp_path / "b")
+    make_photo(tmp_path / "a" / "DSC_2.jpg", datetime(2019, 7, 23, 10), size=(640, 480))
+    library = Library()
+    library.open_folder(tmp_path)
+    for e in list(library.elements()):
+        if e.name == "DSC_1_lzn.jpg":
+            library._elements[e.path] = replace(e, derived_from="DSC_1.jpg")
+    library._elements._changed()
+    return library, {f"{e.path.parent.name}/{e.path.stem}": e for e in library.elements()}
+
+
+def test_the_copies_of_a_file_are_known(tmp_path):
+    library, p = library_with_copies(tmp_path)
+    copies = library.copies()
+    assert copies[p["b/DSC_1"].id] == (p["a/DSC_1"], p["b/DSC_1"])
+    assert p["a/DSC_2"].id not in copies  # The same weight, another moment.
+
+
+def test_copies_are_shown_once_and_their_badge_shows_the_others(tmp_path):
+    from photospaces.core.originals import COPY
+    library, p = library_with_copies(tmp_path)
+    originals = Originals(library)
+    view = library.in_date_order(library.elements())
+    kept, marks = originals.apply(view)
+    assert {e.id for e in kept} == {p["a/DSC_1_lzn"].id, p["a/DSC_2"].id}  # The original under its version too.
+    assert marks == {p["a/DSC_1_lzn"].id: UNDER} and originals.copies[p["a/DSC_1_lzn"].id] == "×2 ▸"
+    assert originals.toggle_copies(p["a/DSC_1_lzn"])
+    kept, _ = originals.apply(view)
+    assert {p["a/DSC_1_lzn"].id, p["b/DSC_1_lzn"].id} <= {e.id for e in kept}
+    assert originals.copies[p["a/DSC_1_lzn"].id] == "×2 ◂" and originals.copies[p["b/DSC_1_lzn"].id] == COPY
+    assert not originals.toggle_copies(p["a/DSC_2"])
+    originals.shown.clear()
+    kept, _ = originals.apply([p["b/DSC_1"], p["a/DSC_2"]])  # One folder: its copy shows.
+    assert kept == [p["b/DSC_1"], p["a/DSC_2"]] and originals.copies == {}
+    originals.all = originals.all_copies = True
+    assert len(originals.apply(view)[0]) == 5
+
+
+def test_the_copy_worked_on_is_the_one_shown(tmp_path):
+    library, p = library_with_copies(tmp_path)
+    library.set_stars([p["b/DSC_1"].path], 2)
+    originals = Originals(library)
+    kept, _ = originals.apply([p["a/DSC_1"], p["b/DSC_1"]])
+    assert [e.id for e in kept] == [p["b/DSC_1"].id]
+
+
+def test_a_version_and_its_original_shown_by_copies_of_two_folders(tmp_path):
+    library, p = library_with_copies(tmp_path)
+    library.set_stars([p["b/DSC_1"].path], 2)  # The original of b, the version of a.
+    originals = Originals(library)
+    view = library.elements()
+    assert {e.id for e in originals.apply(view)[0]} == {p["a/DSC_1_lzn"].id, p["a/DSC_2"].id}
+    assert originals.toggle(p["a/DSC_1_lzn"])
+    assert p["b/DSC_1"].id in {e.id for e in originals.apply(view)[0]}

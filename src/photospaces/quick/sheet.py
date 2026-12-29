@@ -146,6 +146,11 @@ class Sheet(QObject):
         twin = self._twin(element)
         if twin is not None:
             found.append(twin)
+        others = self.page.originals.others(element)
+        if others:
+            found.append(self._section("copies", "Aussi dans", rows=[{"label": disk, "value": folder}
+                                                                     for disk, folder in others],
+                                       sub="Le même fichier, à un autre endroit."))
         found.append(self._file(element))
         return found
 

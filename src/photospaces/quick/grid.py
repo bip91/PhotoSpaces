@@ -75,6 +75,8 @@ class GridModel(QAbstractListModel):
         self.thumb_key = thumb_key  # path -> int, for the thumbnails' provider
         self.edited = None  # () -> the recipes by identity (given by the page: core/edits.EditStore.recipes).
         self.recipes: dict = {}  # Read once for the view.
+        self.copies: dict[str, str] = {}  # « ×2 ▸ »: the badge of a photo here several times, by id.
+        self.under: dict[str, int] = {}  # How many of its copies are hidden under it.
         self.versions: dict[str, str] = {}  # The badge of a version or original, by id (core/originals).
         self.seen_by = None  # addresses -> None: told the thumbnails on screen (quick/providers.ThumbMaker.seen)
         self.next_by = None  # addresses -> None: told the faces that come next (quick/providers.FaceImages.ahead)

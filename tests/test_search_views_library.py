@@ -188,10 +188,10 @@ def test_dates_read_in_background(photos):
     lib = Library()
     lib.open_folder(photos, read_dates=False)
     pending = lib.pending_dates()
-    assert len(pending) == 5  # Photos only.
+    assert len(pending) == 6  # Photos, and the video: its size.
     assert all(lib.get(p).taken_at is None for p in pending)
     updated = lib.apply_dates((p, read_capture_date(p)) for p in pending)
-    assert len(updated) == 5
+    assert len(updated) == 6
     assert lib.pending_dates() == []
     sapin = lib.get(photos.resolve() / "Noël" / "Sapin.jpg")
     assert sapin.taken_at == datetime(2023, 12, 25, 18, 0)
