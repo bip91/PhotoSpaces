@@ -1425,7 +1425,8 @@ def test_the_screen_stays_where_it_was_when_what_is_shown_changes(face_page):
     order = [m.key for m in grid.elements]
     grid.seen(4, 7)  # The third and fourth groups on screen; the current one is the first.
     page.refresh()
-    assert grid.current == 0 and grid.held() == [5, 5]
+    assert grid.current == 0 and grid.held() == [5, 5, False] and grid.held() == []  # Once.
+    assert grid.headOf(5) == 4 and grid.headOf(4) == 4 and grid.headOf(0) == 0
     grid.seen(4, 7)
     moved = []
     grid.currentRowChanged.connect(moved.append)
@@ -1433,7 +1434,7 @@ def test_the_screen_stays_where_it_was_when_what_is_shown_changes(face_page):
     assert moved == []
     assert grid.elements[grid.current].key == order[4]
     page.actions.run(Invocation("unidentify", "", "Non identifié"))
-    assert grid.held() == [5, 5] and grid.elements[grid.current].key == order[6]  # What follows, in its place.
+    assert grid.held() == [5, 5, True] and grid.elements[grid.current].key == order[6]  # What follows, in its place.
 
 
 def test_after_naming_the_cursor_stays_where_the_faces_were(face_page):

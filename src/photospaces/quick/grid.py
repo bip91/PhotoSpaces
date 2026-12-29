@@ -95,7 +95,7 @@ class GridModel(QAbstractListModel):
         self.row_height = ROW_HEIGHT
         self.header_height = HEADER_HEIGHT
         self.current = -1
-        self._held: list[int] = []  # The row whose place on screen is kept: before, now (held).
+        self._held: list = []  # The row whose place on screen is kept: before, now (held).
         self._acted: frozenset = frozenset()  # What an action is taking away (acting_on).
         # Rows of tiles: the first element of each, and its row's index
         # (rowOf by bisection: nothing kept per element; perf review).
@@ -138,7 +138,8 @@ class GridModel(QAbstractListModel):
         if self.current < 0:
             self.current = 0 if self.elements else -1
         self._layout()
-        self._held = [held_row, self.rowOf(self._still(shown, held))] if held_row >= 0 else []
+        still = self._still(shown, held) if held_row >= 0 else -1
+        self._held = [held_row, self.rowOf(still), self.elements[still].key != shown[held].key] if still >= 0 else []
         if changed:
             self.modeChanged.emit()
 
@@ -167,8 +168,16 @@ class GridModel(QAbstractListModel):
     @Slot(result="QVariantList")
     def held(self):
         """[the row whose place on screen is to be kept, as it was, the row it
-        is now]; [] at a new view (QML, after the rows changed)."""
-        return self._held if self._held and self._held[1] >= 0 else []
+        is now, whether another photo took its place]; [] at a new view (QML,
+        once after the rows changed)."""
+        held, self._held = self._held, []
+        return held
+
+    @Slot(int, result=int)
+    def headOf(self, row: int) -> int:
+        """The header just above a row, else the row itself: a band's first
+        photos are not brought into sight without its title."""
+        return row - 1 if 0 < row < len(self.rows) and self.rows[row - 1].kind == "day" else row
 
     def edits_changed(self) -> None:
         """A recipe changed: the tiles' proportions and images again (only the
@@ -250,8 +259,11 @@ class GridModel(QAbstractListModel):
         row_height = max(MIN_ROW_HEIGHT, min(MAX_ROW_HEIGHT, row_height))
         if (row_height, header_height) == (self.row_height, self.header_height):
             return False
+        held = self._on_screen()
+        held_row = self.rowOf(held)
         self.row_height, self.header_height = row_height, header_height
         self._layout()
+        self._held = [held_row, self.rowOf(held), False] if held_row >= 0 else []
         return True
 
     def _layout(self) -> None:

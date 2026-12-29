@@ -191,7 +191,7 @@ ListView {
 
     Connections {
         target: page.rows
-        function onCurrentRowChanged(row) { grid.positionViewAtIndex(row, ListView.Contain) }
+        function onCurrentRowChanged(row) { grid.bring(row) }
         function onModelAboutToBeReset() {
             const places = {}
             for (const item of grid.contentItem.children)
@@ -208,12 +208,26 @@ ListView {
                 grid.positionViewAtIndex(held[1], ListView.Beginning)
                 grid.contentY += grid.topOfView - grid.places[held[0]]
                 grid.returnToBounds()
+                if (held[2]) grid.bring(held[1])  // Another band's photos there: their title too.
                 grid.tellSeen()
                 return
             }
-            if (keep && row >= 0) grid.positionViewAtIndex(row, ListView.Contain)
-            else grid.positionViewAtBeginning()
+            if (keep && row >= 0) grid.bring(row)
+            else grid.toBeginning()
         }
+    }
+
+    // A row into sight, with the title of its band if it is the first under it.
+    function bring(row) {
+        positionViewAtIndex(row, ListView.Contain)
+        const head = page.rows.headOf(row)
+        if (head === 0) toBeginning()
+        else if (head !== row) positionViewAtIndex(head, ListView.Contain)
+    }
+    // positionViewAtBeginning leaves the margin above out of sight.
+    function toBeginning() {
+        positionViewAtBeginning()
+        contentY = originY - topMargin
     }
 
     // The rows on screen: their thumbnails are made first (quick/providers.ThumbMaker).
@@ -232,9 +246,14 @@ ListView {
         id: relayout
         interval: 40
         onTriggered: {
-            const top = page.rows.firstElementOfRow(grid.indexAt(20, grid.contentY + grid.topMargin + 20))
-            if (page.rows.relayout(grid.rowsWidth) && top >= 0)
-                grid.positionViewAtIndex(page.rows.rowOf(top), ListView.Beginning)
+            const at = grid.indexAt(20, grid.contentY + grid.topMargin + 20)
+            const top = page.rows.firstElementOfRow(at)
+            const titled = at >= 0 && page.rows.rowOf(top) !== at  // A band's title was on top.
+            if (page.rows.relayout(grid.rowsWidth) && top >= 0) {
+                const row = page.rows.rowOf(top), first = titled ? page.rows.headOf(row) : row
+                if (first === 0) grid.toBeginning()
+                else grid.positionViewAtIndex(first, ListView.Beginning)
+            }
         }
     }
 
