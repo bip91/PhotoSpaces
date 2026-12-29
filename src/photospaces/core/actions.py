@@ -11,7 +11,7 @@ What the user ran is an ``Invocation`` (action + argument), kept in a short
 history: the most recent come first in the list and as quick buttons.
 
 Each action also does what it says: ``ActionSpec.run`` acts on a ``Target``
-(the checked photos, or one photo) through a ``Host``, the program's verbs as
+(core/targets: the checked photos, one photo, the view) through a ``Host``, the program's verbs as
 the interface provides them. What an action needs from the person (a name, a
 confirmation) is declared (``asks``) and asked by the interface before
 ``run``, which stays synchronous. No Qt here: a button, a menu, the action
@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Protocol
 
 from .search import _fold
+from .targets import Chosen, One, Shown, Subject, Target
 from .traits import APPLICATION
 
 
@@ -81,15 +82,6 @@ class Invocation:
 
 
 @dataclass(frozen=True)
-class Target:
-    """What a verb acts on: the checked photos, or one photo (its bar, its
-    « … » menu). Actions that need no photos ignore it."""
-
-    paths: tuple[Path, ...] = ()
-    one: bool = False  # A single photo chosen by its own button, not the checks.
-
-
-@dataclass(frozen=True)
 class AskName:
     """The action needs a name, unless the invocation already carries one."""
 
@@ -127,8 +119,8 @@ class Host(Protocol):
     def restore(self, paths: Sequence[Path] | None) -> None: ...  # None: everything.
     def empty_trash(self) -> None: ...
     def show_large(self, paths: Sequence[Path], one: bool) -> None: ...  # one: among its view.
-    def output(self, output: str, paths: Sequence[Path]) -> None: ...  # « pdf », « print », « web ».
-    def present(self, presentation: str, paths: Sequence[Path]) -> None: ...  # « slideshow », « book »; none checked: the view.
+    def output(self, output: str, target: Target) -> None: ...  # « pdf », « print », « web ».
+    def present(self, presentation: str, target: Target) -> None: ...  # « slideshow », « book ».
     def open_externally(self, path: Path) -> None: ...  # With the system's usual application.
     def show_folder(self, path: Path) -> None: ...
     def check_days(self, paths: Sequence[Path]) -> None: ...  # The photos of their days.
@@ -147,7 +139,7 @@ class Host(Protocol):
     def locate_online(self, paths: Sequence[Path], text: str) -> None: ...  # A name sent, after a warning.
     def add_to_event(self, paths: Sequence[Path], event: str, new: bool = False) -> None: ...  # Or a new name.
     def remove_from_event(self, paths: Sequence[Path], event_id: str) -> None: ...
-    def show_map(self, paths: Sequence[Path]) -> None: ...  # The checked photos, else the view.
+    def show_map(self, target: Target) -> None: ...
     def confirm_events(self, paths: Sequence[Path]) -> None: ...  # « C'est bien cela ».
     def refuse_events(self, paths: Sequence[Path]) -> None: ...  # « Pas cet événement ».
     def set_camera_clock(self, keys: Sequence, text: str) -> None: ...  # « +1 h ».
@@ -158,6 +150,27 @@ class Host(Protocol):
     def choose_folder(self) -> None: ...
     def change_font_size(self, step: int) -> None: ...
     def undo(self) -> None: ...
+
+
+@dataclass(frozen=True)
+class Verb:
+    """One of the few words the bar shows, always in the same place."""
+
+    key: str
+    word: str
+
+
+LOOK = Verb("look", "Regarder")
+SHARE = Verb("share", "Partager")
+TIDY = Verb("tidy", "Ranger")
+SAY = Verb("say", "Qui, où, quoi")
+EDIT = Verb("edit", "Retoucher")
+TRASH = Verb("trash", "Corbeille")
+VERBS = (LOOK, SHARE, TIDY, SAY, EDIT, TRASH)  # In the bar's order.
+
+# The targets an action takes (core/targets).
+CHOSEN = (Chosen, One)  # Designated by the person: whatever changes the photos.
+ANY = (Chosen, One, Shown)  # The view too, nothing checked: only what changes nothing.
 
 
 # What an action does: on a target, with its argument, through the host; it
@@ -171,7 +184,9 @@ class ActionSpec:
     name: str  # As in the menu: « Ajouter à un album… »
     group: str  # Menu section: « Voir », « Ranger »…
     words: tuple[str, ...] = ()  # Other words that find it (folded).
-    needs_checked: bool = True
+    verb: Verb | None = None  # Whose menu holds it; None: elsewhere (docs/07).
+    # The targets it takes; (): it acts on no member, whatever the target.
+    targets: tuple[type[Target], ...] = CHOSEN
     # Its choices: (argument, label) pairs; « Ajouter à « {name} » ».
     values: Callable[[ActionContext], list[tuple[str, str]]] | None = None
     # A free argument: what the typed words become (« Nouvel album « Été » »).
@@ -205,6 +220,14 @@ class ActionSpec:
     instead: str = ""
     # The icon of each of its values in a menu (the stars of a rating), if any.
     value_icon: Callable[[str], str] | None = None
+
+    def takes(self, target: Target) -> bool:
+        return not self.targets or isinstance(target, self.targets)
+
+    @property
+    def needs_checked(self) -> bool:
+        """From the bar it needs checks: it takes several members, but not the view."""
+        return Chosen in self.targets and Shown not in self.targets
 
     def icon_of(self, argument: str) -> str:
         return self.value_icon(argument) if self.value_icon is not None else ""
@@ -278,26 +301,31 @@ def _plural(n: int, word: str) -> str:
 ACTIONS: list[ActionSpec] = [
     ActionSpec("large", "Voir en grand", "Voir", ("afficher", "ouvrir", "agrandir", "regarder"),
                trait="Previewable",
+               verb=LOOK,
                run=lambda h, t, a: h.show_large(t.paths, t.one),
                word="En grand", icon="large", tip="Voir les photos cochées en grand", bar="right",
                bar_icon="expand", bar_order=2),
     ActionSpec("slideshow", "Diaporama", "Voir", ("defiler", "projection", "montrer", "plein", "ecran"),
-               needs_checked=False, trait="Previewable",
-               run=lambda h, t, a: h.present("slideshow", t.paths),
+               trait="Previewable",
+               verb=LOOK, targets=ANY,
+               run=lambda h, t, a: h.present("slideshow", t),
                tip="Montrer en plein écran, une photo après l'autre : les photos cochées, "
                    "ou toutes celles de la vue"),
     ActionSpec("book", "Livre", "Voir", ("livre", "pages", "mise", "page", "imprimer", "feuilleter"),
-               needs_checked=False, trait="Previewable",
-               run=lambda h, t, a: h.present("book", t.paths),
+               trait="Previewable",
+               verb=LOOK, targets=ANY,
+               run=lambda h, t, a: h.present("book", t),
                tip="Mettre en pages, deux par deux, avec les légendes : les photos cochées, "
                    "ou toutes celles de la vue"),
     ActionSpec("map", "Carte", "Voir", ("carte", "plan", "lieux", "ou", "geographie"),
-               needs_checked=False, trait="Locatable", remembered=False,
-               run=lambda h, t, a: h.show_map(t.paths),
+               trait="Locatable", remembered=False,
+               verb=LOOK, targets=ANY,
+               run=lambda h, t, a: h.show_map(t),
                word="Carte", icon="place",
                tip="Voir sur une carte où ont été prises les photos cochées, ou toutes celles de la vue"),
     ActionSpec("show_checked", "Voir les photos cochées", "Voir", ("afficher", "selection"),
-               needs_checked=False, trait="Checkable",
+               trait="Checkable",
+               targets=(),
                run=lambda h, t, a: h.show_checked()),
     # Outputs (core/outputs): through the output layer, into « Sorties ». They read the
     # files, but are not ``needs_file``: photos whose disk is away, the output itself
@@ -305,24 +333,29 @@ ACTIONS: list[ActionSpec] = [
     ActionSpec("save_version", "Enregistrer comme version", "Partager",
                ("version", "enregistrer", "copie", "exporter", "jpeg", "retouchée", "lzn"),
                trait="Editable", needs_file=True,  # In « Que faire ? », « Autres », the retouching's head.
+               verb=EDIT,
                run=lambda h, t, a: h.save_versions(t.paths),
                tip="La photo telle que retouchée, en une image à part ; l'original n'est pas modifié"),
     ActionSpec("pdf", "Faire un PDF…", "Partager", ("pdf", "fichier", "envoyer", "livre", "exporter"),
-               needs_checked=False, trait="Previewable",
-               run=lambda h, t, a: h.output("pdf", t.paths),
+               trait="Previewable",
+               verb=SHARE, targets=ANY,
+               run=lambda h, t, a: h.output("pdf", t),
                tip="Les photos cochées, ou celles de la vue, mises en pages dans un fichier PDF"),
     ActionSpec("print", "Imprimer…", "Partager", ("imprimante", "papier", "tirage"),
-               needs_checked=False, trait="Previewable",
-               run=lambda h, t, a: h.output("print", t.paths),
+               trait="Previewable",
+               verb=SHARE, targets=ANY,
+               run=lambda h, t, a: h.output("print", t),
                tip="Les photos cochées, ou celles de la vue, mises en pages et imprimées"),
     ActionSpec("web", "Faire une page Web…", "Partager", ("web", "internet", "site", "html", "navigateur"),
-               needs_checked=False, trait="Previewable",
-               run=lambda h, t, a: h.output("web", t.paths),
+               trait="Previewable",
+               verb=SHARE, targets=ANY,
+               run=lambda h, t, a: h.output("web", t),
                tip="Les photos cochées, ou celles de la vue, avec leurs légendes, en une page "
                    "qui s'ouvre dans tout navigateur"),
     ActionSpec("rate", "Noter…", "Ranger",
                ("note", "etoile", "etoiles", "prefere", "favori", "favoris", "aime", "coeur"),
-               trait="Rateable", values=_ratings, run=lambda h, t, a: h.set_stars(t.paths, int(a)),
+               trait="Rateable", values=_ratings, verb=TIDY,
+               run=lambda h, t, a: h.set_stars(t.paths, int(a)),
                value_icon=lambda a: f"stars_{a}", tint="star",
                word="Noter", icon="favorite", tip="Donner de 0 à 3 étoiles aux photos cochées"),
     # The stars of a photo's bar show its rating (none: one star in dashes);
@@ -330,14 +363,17 @@ ACTIONS: list[ActionSpec] = [
     ActionSpec("more_stars", "Une étoile de plus", "Ranger", menus=(), trait="Rateable", bar="right",
                bar_order=1,
                bar_icon=lambda state: f"stars_{state.get('stars', 0)}", tint="star", instead="rate",
+               verb=TIDY, targets=(One,),
                run=lambda h, t, a: h.more_stars(t.paths), icon="favorite",
                tip="Un clic : une étoile de plus ; après trois, plus d'étoile"),
     ActionSpec("album_add", "Ajouter à un album…", "Ranger", ("mettre", "ranger", "album"),
                values=_albums, available=lambda c: bool(c.albums), trait="Member",
+               verb=TIDY,
                run=lambda h, t, a: h.add_to_album(a, t.paths)),
     ActionSpec("album_new", "Nouvel album avec ces photos…", "Ranger",
                ("nouveau", "creer", "album"), free=lambda name: f"Nouvel album « {name} »",
                trait="Member",
+               verb=TIDY,
                run=_new_album, remembered=False,
                asks=AskName("Nouvel album",
                             lambda t: f"Nom de l'album ({_plural(len(t.paths), 'photo')}) :",
@@ -345,26 +381,31 @@ ACTIONS: list[ActionSpec] = [
     ActionSpec("album_remove", "Retirer de l'album", "Ranger", ("enlever", "sortir", "album"),
                values=_current_album, available=lambda c: c.current_album is not None,
                trait="Member",
+               verb=TIDY,
                run=lambda h, t, a: h.remove_from_album(a, t.paths),
                word="Retirer", icon="album_remove", menus=("line", "photo"),
                tip="Retirer de cet album : les photos restent partout ailleurs, intactes"),
     ActionSpec("save_search", "Enregistrer la recherche…", "Ranger",
-               ("regle", "garder", "memoriser", "sauver"), needs_checked=False,
+               ("regle", "garder", "memoriser", "sauver"),
                available=lambda c: c.can_save_search, trait="Collecting",
+               targets=(),
                run=lambda h, t, a: h.save_search()),
     # Faces (lot 4): looked for on demand, named on a card (quick/faces.py).
     ActionSpec("find_faces", "Reconnaître les visages…", "Ranger",
                ("visage", "visages", "personne", "personnes", "reconnaissance", "qui", "nommer"),
-               needs_checked=False, available=lambda c: c.faces, remembered=False,
+               available=lambda c: c.faces, remembered=False,
+               targets=(),
                run=lambda h, t, a: h.find_faces(),
                tip="Chercher les visages sur toutes les photos, pour nommer les personnes"),
     # The faces checked, on the page « Étiquettes » (trait Face, docs/05 A16).
     ActionSpec("name_person", "Nommer…", "Nommer", ("nommer", "qui", "personne", "c'est", "identifier"),
                values=_people, available=lambda c: bool(c.people), trait="Face", remembered=False,
+               verb=SAY,
                run=lambda h, t, a: h.name_faces(t.paths, a),
                word="Nommer", icon="person", tip="Dire qui est sur les visages cochés"),
     ActionSpec("name_new", "Nouvelle personne…", "Nommer", ("nommer", "nouvelle", "personne", "qui"),
                free=lambda name: f"Nouvelle personne « {name} »", trait="Face", remembered=False,
+               verb=SAY,
                run=lambda h, t, a: h.name_faces(t.paths, a, new=True),
                asks=AskName("Nommer",
                             lambda t: f"Qui est-ce ({_plural(len(t.paths), 'visage')}) ? "
@@ -373,26 +414,31 @@ ACTIONS: list[ActionSpec] = [
     ActionSpec("confirm_person", "C'est bien cette personne", "Nommer", ("oui", "confirmer", "c'est"),
                values=_person_shown("C'est {}"), available=lambda c: c.current_person is not None,
                trait="Face", remembered=False,
+               verb=SAY,
                run=lambda h, t, a: h.name_faces(t.paths, a),
                word="Confirmer", icon="check", tip="Les visages cochés sont bien cette personne"),
     ActionSpec("not_person", "Pas cette personne", "Nommer", ("non", "pas", "erreur", "retirer"),
                values=_person_shown("Pas {}"), available=lambda c: c.current_person is not None,
                trait="Face", remembered=False,
+               verb=SAY,
                run=lambda h, t, a: h.not_person(t.paths, a),
                word="Pas elle", icon="album_remove",
                tip="Les visages cochés ne sont pas cette personne : ils ne lui seront plus proposés"),
     ActionSpec("unidentify", "Non identifié", "Nommer", ("inconnu", "ignorer", "ecarter", "personne"),
                trait="Face", remembered=False,
+               verb=SAY,
                run=lambda h, t, a: h.unidentify(t.paths),
                word="Non identifié", icon="faces",
                tip="Personne à nommer : ces visages vont dans « Non identifiés », on pourra les nommer plus tard"),
     # Where the photos checked were taken (core/places): a place known, or a new one.
     ActionSpec("locate", "Localiser…", "Ranger", ("localiser", "lieu", "ou", "endroit", "ville", "pays"),
                values=_places, available=lambda c: bool(c.places), trait="Locatable", remembered=False,
+               verb=SAY,
                run=lambda h, t, a: h.locate(t.paths, a),
                word="Localiser", icon="place", tip="Dire où les photos cochées ont été prises"),
     ActionSpec("locate_new", "Nouveau lieu…", "Ranger", ("localiser", "lieu", "nouveau", "ou", "endroit"),
                free=lambda name: f"Localiser : « {name} »", trait="Locatable", remembered=False,
+               verb=SAY,
                run=lambda h, t, a: h.locate(t.paths, a, new=True),
                asks=AskName("Localiser", lambda t: f"Où ont été prises ces {_plural(len(t.paths), 'photo')} ?\n"
                                                    "Le nom du lieu (« Cancale », « chez Mamie ») :", "Localiser"),
@@ -400,6 +446,7 @@ ACTIONS: list[ActionSpec] = [
     ActionSpec("locate_online", "Chercher le lieu en ligne…", "Ranger",
                ("localiser", "lieu", "chercher", "en ligne", "internet", "carte", "ou"),
                free=lambda name: f"Chercher « {name} » en ligne", trait="Locatable", remembered=False,
+               verb=SAY,
                run=lambda h, t, a: h.locate_online(t.paths, a),
                asks=AskName("Chercher le lieu en ligne",
                             lambda t: "Le nom du lieu (« Cancale », « Mont-Saint-Michel ») :\n"
@@ -407,21 +454,25 @@ ACTIONS: list[ActionSpec] = [
                word="En ligne", icon="place", tip="Trouver le lieu sur une carte en ligne, et où il se trouve"),
     ActionSpec("locate_proposed", "C'est bien ici", "Ranger", ("oui", "confirmer", "lieu", "ici"),
                available=lambda c: c.place_proposed, trait="Locatable", remembered=False,
+               verb=SAY,
                run=lambda h, t, a: h.locate_proposed(t.paths),
                word="C'est ici", icon="check", tip="Les photos cochées ont bien été prises au lieu proposé"),
     ActionSpec("unlocate", "Pas ici", "Ranger", ("lieu", "retirer", "erreur", "pas", "non"),
                available=lambda c: c.place_said, trait="Locatable", remembered=False,
+               verb=SAY,
                run=lambda h, t, a: h.unlocate(t.paths),
                word="Pas ici", icon="album_remove",
                tip="Les photos cochées n'ont pas été prises là : le lieu est retiré, ou plus jamais proposé"),
     # What the photos checked were taken during (core/events): an event known, or a new one.
     ActionSpec("event", "Événement…", "Ranger", ("evenement", "occasion", "fete", "anniversaire", "vacances"),
                values=_events, available=lambda c: bool(c.events), trait="Datable", remembered=False,
+               verb=SAY,
                run=lambda h, t, a: h.add_to_event(t.paths, a),
                word="Événement", icon="calendar", tip="Mettre les photos cochées dans un événement"),
     ActionSpec("event_new", "Nouvel événement…", "Ranger",
                ("evenement", "nouveau", "occasion", "fete", "anniversaire", "mariage", "vacances"),
                free=lambda name: f"Nouvel événement : « {name} »", trait="Datable", remembered=False,
+               verb=SAY,
                run=lambda h, t, a: h.add_to_event(t.paths, a, new=True),
                asks=AskName("Nouvel événement",
                             lambda t: f"Quel moment montrent ces {_plural(len(t.paths), 'photo')} ?\n"
@@ -432,15 +483,18 @@ ACTIONS: list[ActionSpec] = [
                values=lambda c: [(c.current_event[0], f"Retirer de « {c.current_event[1]} »")]
                if c.current_event else [],
                available=lambda c: c.current_event is not None, trait="Datable", remembered=False,
+               verb=SAY,
                run=lambda h, t, a: h.remove_from_event(t.paths, a),
                word="Retirer", icon="album_remove",
                tip="Les photos cochées ne sont pas de cet événement : elles en sont retirées"),
     ActionSpec("event_proposed", "C'est bien cela", "Ranger", ("oui", "confirmer", "evenement", "cela"),
                available=lambda c: c.event_proposed, trait="Datable", remembered=False,
+               verb=SAY,
                run=lambda h, t, a: h.confirm_events(t.paths),
                word="C'est cela", icon="check", tip="Les photos cochées sont bien de l'événement proposé"),
     ActionSpec("event_refuse", "Pas cet événement", "Ranger", ("non", "pas", "erreur", "evenement"),
                available=lambda c: c.event_proposed, trait="Datable", remembered=False,
+               verb=SAY,
                run=lambda h, t, a: h.refuse_events(t.paths),
                word="Pas cela", icon="album_remove",
                tip="Les photos cochées ne sont pas de l'événement proposé : il ne leur sera plus proposé"),
@@ -467,52 +521,63 @@ ACTIONS: list[ActionSpec] = [
                asks=AskName("Renommer l'appareil", lambda t: "Nom de l'appareil :", "Renommer")),
     ActionSpec("camera_photos", "Voir ses photos", "Voir", ("photos", "voir", "appareil"), trait="Clocked",
                menus=("line", "photo"), remembered=False,
+               verb=LOOK,
                run=lambda h, t, a: h.show_camera_photos(t.paths),
                word="Ses photos", icon="album", tip="Les photos prises par les appareils cochés, sur l'onglet Photos"),
     # The photos checked, on the page « Étiquettes », kind « Objets » (core/things).
     ActionSpec("confirm_thing", "C'est bien cela", "Nommer", ("oui", "confirmer", "c'est", "objet"),
                values=_things_to_say, available=lambda c: bool(c.things), remembered=False,
+               verb=SAY,
                run=lambda h, t, a: h.confirm_thing(t.paths, a),
                word="C'est", icon="check", tip="Les photos cochées montrent bien ce qui est proposé"),
     ActionSpec("refuse_thing", "Ce n'est pas cela", "Nommer", ("non", "pas", "erreur", "objet"),
                values=_things_to_refuse, available=lambda c: bool(c.things), remembered=False,
+               verb=SAY,
                run=lambda h, t, a: h.refuse_thing(t.paths, a),
                word="Pas cela", icon="album_remove",
                tip="Les photos cochées ne montrent pas ce qui est proposé : plus proposé sur elles"),
     ActionSpec("face_photo", "Voir la photo", "Voir", ("photo", "grand", "voir"), trait="Face",
                menus=("line", "photo"), bar="right", bar_icon="expand", bar_order=2, remembered=False,
+               verb=LOOK,
                run=lambda h, t, a: h.show_face_photo(t.paths[0]),
                word="Voir la photo", icon="large", tip="La photo de ce visage, en grand"),
-    ActionSpec("check_all", "Tout cocher", "Cocher", ("selectionner", "tout"), needs_checked=False,
+    ActionSpec("check_all", "Tout cocher", "Cocher", ("selectionner", "tout"),
                trait="Checkable",
+               targets=(Shown,),
                run=lambda h, t, a: h.check_all(),
                word="Tout cocher", icon="check_all", tip="Cocher toutes les photos affichées"),
     ActionSpec("invert", "Inverser les coches", "Cocher", ("cocher", "inverse"),
-               needs_checked=False, trait="Checkable",
+               trait="Checkable",
+               targets=(Shown,),
                run=lambda h, t, a: h.invert(),
                word="Inverser", icon="invert", tip="Cocher celles qui ne le sont pas, décocher les autres"),
     ActionSpec("clear", "Tout décocher", "Cocher", ("deselectionner", "aucune", "rien"),
                trait="Checkable",
+               targets=(Chosen,),
                run=lambda h, t, a: h.clear_checks(),
                word="Tout décocher", icon="uncheck_all", tip="Ne plus rien cocher, nulle part"),
     ActionSpec("trash", "Mettre à la corbeille", "Corbeille",
                ("supprimer", "effacer", "jeter", "poubelle", "detruire"), trait="Trashable", needs_file=True,
+               verb=TRASH,
                run=lambda h, t, a: h.trash(t.paths),
                word="Corbeille", icon="trash", tip="Mettre les photos cochées à la corbeille (récupérables)",
                bar="left"),
     ActionSpec("restore", "Remettre en place", "Corbeille", ("restaurer", "recuperer"),
-               menus=("photo",), trait="Restorable", needs_checked=False, needs_file=True,
+               menus=("photo",), trait="Restorable", needs_file=True,
+               verb=TRASH, targets=(One,),
                run=lambda h, t, a: h.restore(t.paths), icon="restore_arrow",
                tip="Remettre à sa place", bar="left"),
     ActionSpec("restore_all", "Tout remettre en place", "Corbeille",
-               ("restaurer", "recuperer", "corbeille"), needs_checked=False, trait="Bin",
+               ("restaurer", "recuperer", "corbeille"), trait="Bin",
+               verb=TRASH, targets=(Subject,),
                run=lambda h, t, a: h.restore(None),
                word="Tout remettre", icon="restore_arrow",
                tip="Remettre en place tout ce qui est dans la corbeille",
                blocked=lambda c: "" if c.trash_count else "la corbeille est vide"),
     ActionSpec("empty_trash", "Vider la corbeille…", "Corbeille",
-               ("supprimer", "detruire", "definitivement"), needs_checked=False,
+               ("supprimer", "detruire", "definitivement"),
                trait="Bin",
+               verb=TRASH, targets=(Subject,),
                run=lambda h, t, a: h.empty_trash(),
                blocked=lambda c: "" if c.trash_count else "la corbeille est vide",
                asks=AskConfirm("Vider la corbeille",
@@ -522,31 +587,38 @@ ACTIONS: list[ActionSpec] = [
                word="Vider…", icon="trash", tip="Vider la corbeille : détruit définitivement, après confirmation"),
     ActionSpec("write_sidecars", "Écrire les retouches à côté des photos", "Autres",
                ("xmp", "ecrire", "retouches", "fichier", "darktable", "sauver", "enregistrer"),
-               needs_checked=False, run=lambda h, t, a: h.write_sidecars_now(), remembered=False,
+               targets=(),
+               run=lambda h, t, a: h.write_sidecars_now(), remembered=False,
                blocked=lambda c: "" if c.sidecars_waiting else "aucune retouche n'attend d'être écrite",
                tip="Écrire maintenant, à côté des photos, les retouches qui attendent "
                    "(disques « De temps en temps » ou « Quand je le demande »)"),
     ActionSpec("open_folder", "Ouvrir un dossier…", "Autres",
-               ("ajouter", "importer", "dossier"), needs_checked=False, trait="Volumes",
+               ("ajouter", "importer", "dossier"), trait="Volumes",
+               targets=(),
                run=lambda h, t, a: h.choose_folder()),
     ActionSpec("undo", "Annuler la dernière action", "Autres", ("defaire", "retour", "oups"),
-               needs_checked=False, available=lambda c: c.can_undo,
+               available=lambda c: c.can_undo,
+               targets=(),
                run=lambda h, t, a: h.undo(), remembered=False),
     ActionSpec("bigger", "Agrandir le texte", "Affichage", ("plus", "gros", "police", "taille"),
-               needs_checked=False,
+               targets=(),
                run=lambda h, t, a: h.change_font_size(1)),
     ActionSpec("smaller", "Réduire le texte", "Affichage", ("moins", "petit", "police", "taille"),
-               needs_checked=False,
+               targets=(),
                run=lambda h, t, a: h.change_font_size(-1)),
     # The « … » menu of one photo.
-    ActionSpec("open_with", "Ouvrir avec l'application habituelle", "Autres", needs_checked=False,
-               menus=("photo",), needs_file=True, run=lambda h, t, a: h.open_externally(t.paths[0])),
-    ActionSpec("show_folder", "Montrer le dossier", "Autres", needs_checked=False,
-               menus=("photo",), needs_file=True, run=lambda h, t, a: h.show_folder(t.paths[0])),
-    ActionSpec("check_day", "Cocher toute la journée", "Cocher", needs_checked=False,
-               menus=("photo",), trait="Checkable", run=lambda h, t, a: h.check_days(t.paths)),
-    ActionSpec("info", "Informations…", "Autres", needs_checked=False,
-               menus=("photo",), run=lambda h, t, a: h.show_info(t.paths[0])),
+    ActionSpec("open_with", "Ouvrir avec l'application habituelle", "Autres",
+               menus=("photo",), needs_file=True, verb=LOOK, targets=(One,),
+               run=lambda h, t, a: h.open_externally(t.paths[0])),
+    ActionSpec("show_folder", "Montrer le dossier", "Autres",
+               menus=("photo",), needs_file=True, verb=LOOK, targets=(One,),
+               run=lambda h, t, a: h.show_folder(t.paths[0])),
+    ActionSpec("check_day", "Cocher toute la journée", "Cocher",
+               menus=("photo",), trait="Checkable", targets=(One,),
+               run=lambda h, t, a: h.check_days(t.paths)),
+    ActionSpec("info", "Informations…", "Autres",
+               menus=("photo",), targets=(One,),
+               run=lambda h, t, a: h.show_info(t.paths[0])),
 ]
 
 _STOP_WORDS = {"a", "au", "aux", "avec", "ce", "ces", "d", "dans", "de", "des", "du", "en",
@@ -725,9 +797,9 @@ def question(spec: ActionSpec, invocation: Invocation) -> AskName | AskConfirm |
 
 
 def run(invocation: Invocation, host: Host, target: Target) -> Invocation | None:
-    """Do it; return what the history keeps (None: nothing)."""
+    """Do it, if it takes this target; return what the history keeps (None: nothing)."""
     spec = find(invocation.action)
-    if spec is None:
+    if spec is None or not spec.takes(target):
         return None
     kept = spec.run(host, target, invocation.argument)
     if kept is not None:

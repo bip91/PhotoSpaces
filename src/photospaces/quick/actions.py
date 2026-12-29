@@ -23,7 +23,8 @@ from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 from photospaces.core import CheckedSource, View, traits
 from photospaces.core import actions as core
 from photospaces.core.actions import (ACTIONS, ActionContext, ActionSpec, ActionSuggester,
-                                      AskConfirm, AskName, Invocation, Target, find, remember)
+                                      AskConfirm, AskName, Invocation, find, remember)
+from photospaces.core.targets import Checked, Chosen, One, Shown, Subject, Target, Words
 
 from .host import PageHost
 
@@ -104,11 +105,11 @@ class ActionItem(QObject):
         """On photo ``i`` of the grid, whatever the checks."""
         element = self._actions.page.grid.element(i)
         if element is not None:
-            self.trigger_on_path(element.key)  # A photo's path, or a face's key.
+            self.trigger_on_path(element.key, self._actions.words())  # A photo's path, or a face's key.
 
-    def trigger_on_path(self, path) -> None:
+    def trigger_on_path(self, path, words: Words = Words()) -> None:
         """On one photo, wherever it is shown (the big view), whatever the checks."""
-        self._actions.run(self._actions.invocation(self.spec), Target((path,), one=True))
+        self._actions.run(self._actions.invocation(self.spec), One((path,), words))
 
 
 class Actions(QObject):
@@ -349,14 +350,40 @@ class Actions(QObject):
             return [e.path for e in page.grid.members if e.path in page.selection]
         return [e.path for e in View(CheckedSource()).elements(library)]
 
+    def words(self) -> Words:
+        """What the members of the view shown are called."""
+        source = self.page.view.source
+        return Words(*source.kind_words, source.feminine)
+
+    def target(self, spec: ActionSpec) -> Target:
+        """What the bar gives ``spec`` to act on: what is checked; else the view,
+        or the container shown, if it takes them. Settled now: a question asked
+        or a view that changes meanwhile does not change it."""
+        page = self.page
+        view, words = page.view, self.words()
+        # The checks do not reach into the trash.
+        checked = () if page.trash_mode else tuple(self._checked_paths())
+        if not checked or Chosen not in spec.targets:
+            if Shown in spec.targets:
+                collection = page.collection_of(view)
+                return Shown(tuple(e.key for e in page.grid.members), words,
+                             collection.name if collection is not None else view.label,
+                             collection.id if collection is not None else None)
+            if Subject in spec.targets:
+                return Subject(id=view.source.key, name=view.label)
+        return Checked(checked, words)
+
     def run(self, invocation: Invocation, target: Target | None = None) -> None:
-        """Run what the action line, a menu or a button chose: on the checked
-        photos, or on ``target``; ask first what the action declares."""
+        """Run what the action line, a menu or a button chose: on
+        ``target``, or on what the bar acts on (``self.target``); ask first
+        what the action declares."""
         spec = find(invocation.action)
         if spec is None:
             return
         if target is None:
-            target = Target(tuple(self._checked_paths()))
+            target = self.target(spec)
+        if not spec.takes(target):
+            return
         ask, questions = core.question(spec, invocation), self.page.questions
         if isinstance(ask, AskName):
             known = None
@@ -585,7 +612,7 @@ class Actions(QObject):
         self.page.menus.start()
         if element is None:
             return []
-        target = Target((element.path,), one=True)
+        target = One((element.path,), Words() if element.is_element else self.words())
         suggester = self.photo_suggester(element)
         _, left_out = self._fitted(suggester, self.page.library.stars(element.path), width, without)
         return [self._line(s, target=target) for s in suggester.for_photo(left_out)]

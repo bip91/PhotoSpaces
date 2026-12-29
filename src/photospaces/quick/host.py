@@ -9,6 +9,7 @@ from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
 
 from photospaces.core.library import STARS
+from photospaces.core.targets import Target
 
 from photospaces.quick.text import number, plural, short_date
 
@@ -80,23 +81,12 @@ class PageHost:
     def save_versions(self, paths: Sequence[Path]) -> None:
         self.page.versions.save(list(paths))
 
-    def output(self, output: str, paths: Sequence[Path]) -> None:
-        page = self.page
-        if paths:
-            page.outputs.start(output, list(paths), "Photos cochées")
-        else:  # The view; an album as its book was kept.
-            collection = page.collection_of(page.view)
-            page.outputs.start(output, [e.path for e in page.grid.members],
-                               collection.name if collection is not None else page.view.label,
-                               collection.id if collection is not None else None)
+    def output(self, output: str, target: Target) -> None:
+        self.page.outputs.start(output, list(target.paths), target.title, target.collection_id)
 
-    def present(self, presentation: str, paths: Sequence[Path]) -> None:
-        page = self.page
-        shown = page.presenters[presentation]
-        if paths:
-            shown.open(list(paths), None, "Photos cochées")
-        else:  # The view; an album or a rule as it was kept.
-            page.present_view(presentation)
+    def present(self, presentation: str, target: Target) -> None:
+        self.page.presenters[presentation].open(list(target.paths), None, target.title,
+                                                target.collection_id)
 
     def open_externally(self, path: Path) -> None:
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
@@ -104,12 +94,11 @@ class PageHost:
     def show_folder(self, path: Path) -> None:
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.parent)))
 
-    def show_map(self, paths: Sequence[Path]) -> None:
-        page = self.page
-        if paths:
-            page.map.open(paths, "Photos cochées")
-        else:  # The view: the page's display « Carte ».
-            page.show_as("map")
+    def show_map(self, target: Target) -> None:
+        if target.whole_view:  # The page's display « Carte ».
+            self.page.show_as("map")
+        else:
+            self.page.map.open(target.paths, target.title)
 
     def check_days(self, paths: Sequence[Path]) -> None:
         days = {e.day for e in map(self.page.library.get, paths) if e is not None}

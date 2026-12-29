@@ -17,7 +17,8 @@ from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
-from photospaces.core.actions import Invocation, Target
+from photospaces.core.actions import Invocation
+from photospaces.core.targets import One, Words
 from photospaces.core.attributes import day_title
 from photospaces.core.elements import Kind
 from photospaces.core.metadata import read_info
@@ -88,9 +89,9 @@ class Sheet(QObject):
         found = getattr(found, "element", found)  # A face: its photo.
         return self.library.get(found.path) if found is not None else None
 
-    def _target(self) -> Target | None:
+    def _target(self) -> One | None:
         element = self.element()
-        return Target((element.path,), one=True) if element is not None else None
+        return One((element.path,)) if element is not None else None
 
     @Property(str, notify=changed)
     def title(self) -> str:
@@ -228,7 +229,7 @@ class Sheet(QObject):
         if not 0 <= i < len(self._faces):
             return []
         member, actions, menus = self._faces[i], self.page.actions, self.page.menus
-        target = Target((member.key,))
+        target = One((member.key,), Words("visage", "visages", False))
         menus.start()
         items = []
 

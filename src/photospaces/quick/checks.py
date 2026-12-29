@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
-from photospaces.core.actions import Target
+from photospaces.core.targets import Band, Checked
 from photospaces.quick.text import number, plural
 
 
@@ -37,10 +37,7 @@ class Checks(QObject):
     def text(self) -> str:
         if self.page.trash_mode:
             return plural(self.library.trash_count(), "élément") + " dans la corbeille"
-        n = self.count
-        source = self.page.view.source
-        said = ("coché" + ("e" if source.feminine else "")) + ("s" if n > 1 else "")
-        return f"{plural(n, source.kind_words[0])} {said}"
+        return Checked(tuple(self._checked()), self.page.actions.words()).text
 
     @Property(str, notify=changed)
     def outsideText(self) -> str:
@@ -71,4 +68,5 @@ class Checks(QObject):
         grid = self.page.grid
         verbs = grid.day_verbs(row)
         if verb < len(verbs):
-            self.page.actions.run(verbs[verb], Target(tuple(grid.day_paths(row))))
+            self.page.actions.run(verbs[verb], Band(
+                tuple(grid.day_paths(row)), self.page.actions.words(), grid.days[grid.rows[row].day].title))

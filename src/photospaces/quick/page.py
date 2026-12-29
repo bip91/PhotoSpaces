@@ -22,7 +22,8 @@ from photospaces.core import (
     AllSource, CheckedSource, CollectionSource, Library,
     Query, View,
 )
-from photospaces.core.actions import Invocation, Target
+from photospaces.core.actions import Invocation
+from photospaces.core.targets import One
 from photospaces.core.naming import FaceIndex, FacesSource
 from photospaces.core.perspectives import Perspective, key_of
 from photospaces.quick.online import Online
@@ -183,7 +184,7 @@ class MainPage(QObject):
         g.open_large.connect(self.open_large)
         g.drilled.connect(self._drill.down)
         g.modeChanged.connect(self._grid_mode_changed)
-        g.trash_one.connect(lambda p: self._actions.run(Invocation("trash"), Target((p,), one=True)))
+        g.trash_one.connect(lambda p: self._actions.run(Invocation("trash"), One((p,))))
         self._display.rowsChanged.connect(lambda: self.gridReset.emit(True))
 
     # -- the zones and services, for QML ----------------------------------------------

@@ -1,6 +1,6 @@
 # Actions, cibles et gestes (à valider)
 
-Ouvert le 29/12/2026, revue d'ergonomie : l'outil est devenu moins simple pour son public. Ce document pose le modèle des actions avant la maquette. Rien n'est construit. Maquette : [Actions.html](maquette/Actions.html). Inventaire : [07](07-inventaire-des-actions.md). Vocabulaire : [glossaire](00-glossaire.md) ; règles d'ergonomie : [02](02-lot0-ergonomie.md).
+Ouvert le 29/12/2026, revue d'ergonomie : l'outil est devenu moins simple pour son public. Ce document pose le modèle des actions avant la maquette. Construit : les cibles et les verbes dans `core` (`core/targets.py`, `core/actions.py`), rien encore à l'écran. Maquette : [Actions.html](maquette/Actions.html). Inventaire : [07](07-inventaire-des-actions.md). Vocabulaire : [glossaire](00-glossaire.md) ; règles d'ergonomie : [02](02-lot0-ergonomie.md).
 
 ## Principe
 
@@ -44,8 +44,7 @@ Règles proposées :
 
 - Hors du registre : les menus de la colonne (`row_verbs`, menu d'un dossier), les gestes des épisodes, les outils de retouche, les réglages d'affichage.
 - Quelques actions ne sont offertes que sur une photo (« Montrer le dossier », « Cocher toute la journée »).
-- `Target` n'est qu'une liste de chemins et un drapeau `one` : elle ne sait dire ni sa sorte, ni son nom.
-- `Invocation` ne garde pas sa cible, et `Target` parle en chemins : pour durer d'un lancement à l'autre, une cible doit parler en identités de l'univers.
+- `Invocation` ne garde pas sa cible, et `Target` parle encore en chemins : pour durer d'un lancement à l'autre, une cible doit parler en identités de l'univers.
 
 ## Fonctions en attente : où elles se placent
 

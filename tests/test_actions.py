@@ -89,8 +89,9 @@ class FakeHost:
 
 def test_an_action_does_what_it_says_on_its_target():
     from pathlib import Path
-    from photospaces.core.actions import Target, run
-    host, target = FakeHost(), Target((Path("a.jpg"), Path("b.jpg")))
+    from photospaces.core.actions import run
+    from photospaces.core.targets import Checked
+    host, target = FakeHost(), Checked((Path("a.jpg"), Path("b.jpg")))
     assert run(Invocation("rate", "2"), host, target) == Invocation("rate", "2")
     assert run(Invocation("album_add", "a2"), host, target).argument == "a2"
     assert host.calls == [("set_stars", target.paths, 2), ("add_to_album", "a2", target.paths)]
@@ -99,8 +100,9 @@ def test_an_action_does_what_it_says_on_its_target():
 
 def test_a_new_album_asks_its_name_then_is_repeated_as_adding_to_it():
     from pathlib import Path
-    from photospaces.core.actions import AskName, Target, answered, find, question, run
-    spec, target = find("album_new"), Target((Path("a.jpg"),))
+    from photospaces.core.actions import AskName, answered, find, question, run
+    from photospaces.core.targets import Checked
+    spec, target = find("album_new"), Checked((Path("a.jpg"),))
     asked = question(spec, Invocation("album_new"))
     assert isinstance(asked, AskName) and "1 photo" in asked.label(target)
     invocation = answered(Invocation("album_new"), "Été")
@@ -117,3 +119,34 @@ def test_emptying_the_trash_asks_first_and_says_when_there_is_nothing():
     empty = first("vider", traits=TRASH, checks=False)
     assert not empty.enabled and empty.detail == "la corbeille est vide"
     assert first("vider", traits=TRASH, checks=False, trash_count=2).enabled
+
+
+def test_each_verb_holds_its_actions_and_only_what_changes_nothing_takes_the_view():
+    from photospaces.core.actions import LOOK, SHARE, VERBS
+    from photospaces.core.targets import Shown
+    assert {a.verb for a in ACTIONS} - {None} == set(VERBS)
+    of_the_view = {a.id for a in ACTIONS if Shown in a.targets}
+    assert of_the_view == {"slideshow", "book", "map", "pdf", "print", "web", "check_all", "invert"}
+    assert {a.verb for a in ACTIONS if a.id in of_the_view} == {LOOK, SHARE, None}
+
+
+def test_an_action_refuses_a_target_it_does_not_take():
+    from pathlib import Path
+    from photospaces.core.actions import run
+    from photospaces.core.targets import One, Shown
+    host, view = FakeHost(), Shown((Path("a.jpg"), Path("b.jpg")))
+    assert run(Invocation("trash"), host, view) is None and host.calls == []
+    run(Invocation("trash"), host, One((Path("a.jpg"),)))
+    assert host.calls == [("trash", (Path("a.jpg"),))]
+
+
+def test_a_target_says_itself():
+    from photospaces.core.targets import Band, Checked, One, OnScreen, Shown, Subject, Words
+    face, camera = Words("visage", "visages", False), Words("appareil", "appareils", False)
+    assert Checked((1, 2, 3)).text == "3 photos cochées" and Checked((1,), face).text == "1 visage coché"
+    assert Checked((1, 2), face).title == "Visages cochés"
+    assert [One((1,), w).text for w in (Words(), face, camera)] == ["Cette photo", "Ce visage", "Cet appareil"]
+    assert OnScreen((1,)).text == "La photo affichée" == Shown((1,)).text
+    assert Shown(tuple(range(1200)), name="Noël").text == "Les 1 200 photos affichées"
+    assert Band((1, 2), name="18 janvier").text == "18 janvier : 2 photos"
+    assert Subject(name="Corbeille").text == "Corbeille"

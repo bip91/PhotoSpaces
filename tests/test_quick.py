@@ -16,7 +16,8 @@ from PySide6.QtCore import QSettings, Qt  # noqa: E402
 from photospaces.core import Library, ThumbnailCache  # noqa: E402
 from photospaces.quick.page import MainPage  # noqa: E402
 from photospaces.core.people import Tag  # noqa: E402
-from photospaces.core.actions import Invocation, Target, find as core_find  # noqa: E402
+from photospaces.core.actions import Invocation, find as core_find  # noqa: E402
+from photospaces.core.targets import One  # noqa: E402
 
 from conftest import make_photo, snapshot_tree  # noqa: E402
 
@@ -2013,7 +2014,7 @@ def test_a_face_on_the_sheet_is_named_by_the_bars_menu_on_it_alone(face_page):
     assert [f["name"] for f in people["faces"]] == ["Mamie"]
     assert [i["text"] for i in page.sheet.faceMenu(0)][:2] == ["Pas Mamie", "Nommer…"]
     other = next(m for m in lib.faces.members(lib) if m.state == "unnamed")  # Another face: Mamie offered.
-    page.actions.run(Invocation("name_new", "", "Nommer"), Target((other.key,)))
+    page.actions.run(Invocation("name_new", "", "Nommer"), One((other.key,)))
     assert page.questions.known == ["Mamie"]
     page.questions.answer(page.asked[-1][0], True, "Mamie")  # Taken from the list: the same person.
     assert len(list(lib.people)) == 1 and len(lib.people.tags(mamie.id)) == 2
@@ -2466,3 +2467,36 @@ def test_a_shot_written_twice_is_looked_at_once(face_page, root):
     c.recognise_pool.waitForDone()
     assert "alone.NEF" in looked and jpeg.path.name in looked
     assert jpeg.path.with_suffix(".NEF").name not in looked
+
+
+# -- the targets of the bar (core/targets, docs/06) ----------------------------------------
+
+def test_the_bar_acts_on_the_checks_else_on_the_view_only_for_what_changes_nothing(page):
+    pdf, trash = core_find("pdf"), core_find("trash")
+    assert page.actions.target(pdf).text == "Les 8 photos affichées"
+    assert not trash.takes(page.actions.target(pdf))  # Never a whole view to the trash.
+    page.actions.run(Invocation("trash"), page.actions.target(pdf))
+    assert page.library.trash_count() == 0
+    page.controller.check_all(page.grid.day_paths(0), page.library.selection)
+    target = page.actions.target(pdf)
+    n = len(page.library.selection)
+    assert target == page.actions.target(trash) and target.text == f"{n} photos cochées" == page.checks.text
+    page.actions.item("clear").trigger()
+    assert len(target.paths) == n  # Settled when launched, whatever happens to the checks after.
+
+
+def test_an_album_shown_is_presented_as_itself_and_the_checks_do_not_reach_the_trash(page):
+    from photospaces.core import CollectionSource, TrashSource, View
+    from photospaces.core.targets import Shown, Subject
+    lib, slideshow = page.library, core_find("slideshow")
+    paths = [e.path for e in page.grid.members]
+    album = page.controller.create_album("Noël", paths[:2])
+    page.set_view(View(CollectionSource(album.id, "Noël")))
+    target = page.actions.target(slideshow)
+    assert (target.title, target.collection_id, len(target.paths)) == ("Noël", album.id, 2)
+    page.controller.check_all(paths[:3], lib.selection)
+    page.controller.trash([paths[4]])
+    page.set_view(View(TrashSource()))
+    target = page.actions.target(slideshow)  # What the trash shows, not the three checked elsewhere.
+    assert isinstance(target, Shown) and len(target.paths) == 1
+    assert isinstance(page.actions.target(core_find("empty_trash")), Subject)

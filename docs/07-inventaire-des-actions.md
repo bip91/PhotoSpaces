@@ -102,7 +102,7 @@ Les réglages du diaporama et du livre (durée, mise en page, ordre) restent che
 
 ## Ce que l'inventaire révèle
 
-1. **La cible n'est décrite que par oui ou non** (`needs_checked`). Il faut déclarer les cibles acceptées par chaque action ; c'est la première chose à coder.
+1. **La cible n'était décrite que par oui ou non** (`needs_checked`). Fait le 29/12/2026 : chaque action déclare les cibles qu'elle accepte, et refuse les autres.
 2. **« Retoucher » est presque tout entier hors du registre.** « Corriger automatiquement » sur 12 photos cochées est impossible aujourd'hui, sauf à en retoucher une puis à copier : or la mesure doit se faire photo par photo.
 3. **La fiche court-circuite le registre** pour les étoiles, les ✕, « C'est cela » et les objets. Le résultat est annulable, mais deux chemins font la même chose.
 4. **« Voir la photo » avec plusieurs visages cochés n'ouvre que la première**, sans le dire.
@@ -119,7 +119,7 @@ Les réglages du diaporama et du livre (durée, mise en page, ordre) restent che
 
 ## Ordre de construction proposé
 
-1. `core/actions` : chaque action dit son verbe et ses cibles ; `Target` dit sa sorte et son nom. Sans rien changer à l'écran.
+1. `core/actions` : chaque action dit son verbe et ses cibles ; `Target` dit sa sorte et son nom. Sans rien changer à l'écran. **Fait le 29/12/2026.**
 2. La barre du bas : les six verbes, la cible en tête de leurs menus.
 3. « Corriger automatiquement », « Revenir à l'original » et les effets au registre, sur plusieurs photos.
 4. Le champ du haut cherche et agit ; « Que faire ? » et « Répéter » partent.
