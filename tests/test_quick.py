@@ -1399,21 +1399,18 @@ def test_a_band_says_at_once_who_all_its_faces_are_or_that_they_are_nobody(face_
     assert verbs() == ["Non identifiés"]
     page.actions.host.name_faces([m.key for m in page.grid.elements[:2]], "Lucie", new=True)
     lucie = lib.people.find("Lucie")
-    assert verbs() == ["C'est Lucie", "Pas Lucie", "Non identifiés"]
+    assert verbs() == ["C'est Lucie", "Non identifiés"]
     assert page.grid.data(page.grid.index(1), page.grid.VERBS) == []  # A header's alone.
     page.checks.sayOfDay(0, 0)
     assert len(lib.people.tags(lucie.id)) == 6 and page.grid.elements == []
     page.undo()  # One step.
     assert len(page.grid.elements) == 4
     page.checks.sayOfDay(0, 1)
-    assert verbs() == ["Non identifiés"] and len(page.grid.elements) == 4
-    page.checks.sayOfDay(0, 0)
     assert page.grid.elements == [] and lib.faces.counts(lib)["unidentified"] == 4
-    page.undo()
     page.undo()
     page.set_view(View(FacesSource(person_id=lucie.id, label="Lucie")))
     rows = [i for i, r in enumerate(page.grid.rows) if r.kind == "day"]
-    assert [len(page.grid.data(page.grid.index(r), page.grid.VERBS)) for r in rows] == [0, 3]  # Hers; « Peut-être ».
+    assert [len(page.grid.data(page.grid.index(r), page.grid.VERBS)) for r in rows] == [0, 2]  # Hers; « Peut-être ».
 
 
 def test_the_screen_stays_where_it_was_when_what_is_shown_changes(face_page):
@@ -1430,7 +1427,10 @@ def test_the_screen_stays_where_it_was_when_what_is_shown_changes(face_page):
     page.refresh()
     assert grid.current == 0 and grid.held() == [5, 5]
     grid.seen(4, 7)
-    page.checks.toggleDay(4)  # Where the person works.
+    moved = []
+    grid.currentRowChanged.connect(moved.append)
+    page.checks.toggleDay(4)  # Where the person works; the page does not move.
+    assert moved == []
     assert grid.elements[grid.current].key == order[4]
     page.actions.run(Invocation("unidentify", "", "Non identifié"))
     assert grid.held() == [5, 5] and grid.elements[grid.current].key == order[6]  # What follows, in its place.

@@ -42,6 +42,7 @@ from photospaces.quick.gridmodes import HEADER_HEIGHT, Day, GridMode, OwnGroups,
 ROW_HEIGHT = 180  # Height of a row of photos, by default (the « Affichage » slider).
 MIN_ROW_HEIGHT, MAX_ROW_HEIGHT = 100, 400
 GRID_STEP = 20  # One notch of the slider, the wheel or Ctrl +.
+NEXT_FACES = 80  # The faces cut ahead, after the last on screen: each reads its whole photo (~250 ms).
 PAGE_ROWS = 3  # Page up / page down.
 
 SHIFT = Qt.KeyboardModifier.ShiftModifier.value
@@ -76,6 +77,7 @@ class GridModel(QAbstractListModel):
         self.recipes: dict = {}  # Read once for the view.
         self.versions: dict[str, str] = {}  # The badge of a version or original, by id (core/originals).
         self.seen_by = None  # addresses -> None: told the thumbnails on screen (quick/providers.ThumbMaker.seen)
+        self.next_by = None  # addresses -> None: told the faces that come next (quick/providers.FaceImages.ahead)
         self._seen_rows = (-1, -1)
         self.checks = True  # The checks reach the photos shown (not in the trash).
         self.grouping = by_day()  # How the view is cut into groups.
@@ -316,9 +318,15 @@ class GridModel(QAbstractListModel):
         for r in range(max(first, 0), min(last + 1, len(self.rows))):
             for i, _, _ in self.rows[r].tiles:
                 e = self.elements[i]
-                if e.region is None and previews.has_preview(e.element):  # A whole photo's thumbnail.
-                    found.append(self.thumb_key.address(e.element.path))
+                if previews.has_preview(e.element):
+                    found.append(self.thumb_key.picture(e))
         self.seen_by(found)
+        if self.next_by is not None and self.own_groups is not None:
+            row = min(last, len(self.rows) - 1)
+            after = next((r.first + len(r.widths) for r in reversed(self.rows[:row + 1]) if r.widths), 0)
+            made = self.thumb_key.made
+            coming = (self.thumb_key.picture(e) for e in self.elements[after:after + NEXT_FACES] if e.region is not None)
+            self.next_by([a for a in coming if a not in made])
 
     def day_paths(self, row: int) -> list[Path]:
         day = self.days[self.rows[row].day]
@@ -329,10 +337,11 @@ class GridModel(QAbstractListModel):
         return self.mode.verbs(self.days[self.rows[row].day])
 
     def set_current_in(self, row: int) -> None:
-        """The current photo in the band ``row`` heads: its first, unless it is there already."""
+        """The current photo in the band ``row`` heads: its first, unless it
+        is there already; the page does not move under the person's hand."""
         day = self.days[self.rows[row].day]
         if not day.first <= self.current < day.last:
-            self.set_current(day.first)
+            self.set_current(day.first, show=False)
             self.set_anchor(self.elements[day.first].key)
 
     # -- Qt model ---------------------------------------------------------------
@@ -370,14 +379,16 @@ class GridModel(QAbstractListModel):
 
     # -- the current photo ------------------------------------------------------
 
-    def set_current(self, i: int) -> None:
+    def set_current(self, i: int, show: bool = True) -> None:
+        """``show``: its row is brought into sight."""
         if i == self.current or not 0 <= i < len(self.elements):
             return
         old = self.current
         self.current = i
         for row in {self.rowOf(old), self.rowOf(i)} - {-1}:
             self.dataChanged.emit(self.index(row), self.index(row), [self.TILES])
-        self.currentRowChanged.emit(self.rowOf(i))
+        if show:
+            self.currentRowChanged.emit(self.rowOf(i))
 
     def _moved(self, key: int, page_rows: int) -> int:
         """Where an arrow (or page, home, end) takes the current photo."""

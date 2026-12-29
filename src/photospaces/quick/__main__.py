@@ -73,7 +73,11 @@ def load(page: MainPage, keys: ThumbKeys, cache: ThumbnailCache, synthetic: bool
     engine.addImageProvider("icon", Icons())
     page.large_images.synthetic = synthetic
     engine.addImageProvider("large", page.large_images)
-    engine.addImageProvider("face", FaceImages(keys, cache))
+    faces = FaceImages(keys, cache, maker)
+    page.grid.next_by = faces.ahead  # The faces of the rows below, cut before one comes to them.
+    page.controller.before_look = maker.wait_quiet
+    page.controller.after_look["faces"] = faces.keep
+    engine.addImageProvider("face", faces)
     context = engine.rootContext()
     context.setContextProperty("page", page)
     context.setContextProperty("thumbWatch", watch)

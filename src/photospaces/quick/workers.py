@@ -7,6 +7,7 @@ is changed on the main thread only.
 from __future__ import annotations
 
 from collections import OrderedDict
+import sys
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal
@@ -174,9 +175,12 @@ class LazyFinder:
     """A recogniser's finder (core/recognition) made in the worker thread at
     its first photo (OpenCV's objects stay in the thread that made them),
     let go when the job ends: the models are in memory only while they run.
-    One per job."""
+    One per job. ``before()``: called before each photo (what is on screen is read
+    first); ``after(path, found)``: told what was found, in the same thread."""
 
-    def __init__(self, recogniser, models: Path) -> None:
+    def __init__(self, recogniser, models: Path, before=None, after=None) -> None:
+        self.before = before
+        self.after = after
         self.recogniser = recogniser
         self.models = models
         self._finder = None
@@ -187,10 +191,18 @@ class LazyFinder:
     def __call__(self, path: Path):
         if self._finder is None:
             self._finder = self.recogniser.finder(self.models)
+        if self.before is not None:
+            self.before()
         try:
-            return self._finder.find(path)
+            found = self._finder.find(path)
         except Exception:  # A file the models cannot read: looked at as unreadable.
             return None
+        if self.after is not None:
+            try:
+                self.after(path, found)
+            except Exception as error:  # A full disk: what was found is not lost for a picture.
+                print(f"{path} : {error}", file=sys.stderr)
+        return found
 
 
 class _FetchSignals(QObject):

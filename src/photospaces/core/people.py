@@ -96,7 +96,8 @@ class PeopleStore(TagKind):
     def name(self, name: str, tags: Iterable[Tag]) -> Change:
         """These faces are ``name``: a new person (taguer crée l'instance,
         docs/05), or one already named. A photo already linked to the
-        person keeps its link. One operation."""
+        person keeps its link, placed if it was not; another face of it
+        named too has its own. One operation."""
         name = name.strip()
         person, tags = self.find(name), list(tags)
         on: dict[str, list] = {}  # What was said of the faces of these photos.
@@ -104,16 +105,23 @@ class PeopleStore(TagKind):
             on.setdefault(link.source, []).append(link)
         with self.engine.operation(f"Nommer « {name} »", self.author) as op:
             person_id = person.id if person else self.new_subject(name)
-            known = {link.source for link in self.engine.links(TAGGED, target=person_id)}
+            known: dict[str, list] = {}  # Her links, by photo.
+            for link in self.engine.links(TAGGED, target=person_id):
+                known.setdefault(link.source, []).append((link.id, _region(link.attributes)))
             for tag in tags:
                 if tag.region is not None:  # What covered this face goes: it is her now.
                     self._uncover(tag, person_id, on.get(tag.element, ()))
-                if tag.element in known:
+                hers = known.setdefault(tag.element, [])
+                if hers and (tag.region is None or any(r and overlap(r, tag.region) >= 0.4 for _, r in hers)):
                     continue
-                known.add(tag.element)
                 carried = {"region": list(tag.region) if tag.region else None, "by": tag.by}
-                self.engine.link(TAGGED, tag.element, person_id,
-                                 {k: v for k, v in carried.items() if v is not None} or None)
+                carried = {k: v for k, v in carried.items() if v is not None}
+                unplaced = next((i for i, (_, r) in enumerate(hers) if r is None), None)
+                if unplaced is not None:  # Said to be on the photo: now one knows where.
+                    self.engine.update_link(hers[unplaced][0], carried)
+                    hers[unplaced] = (hers[unplaced][0], tag.region)
+                else:
+                    hers.append((self.engine.link(TAGGED, tag.element, person_id, carried or None), tag.region))
         return Change(person_id, op)
 
     def _uncover(self, tag: Tag, person_id: str, links: Iterable) -> None:

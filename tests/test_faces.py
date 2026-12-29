@@ -358,3 +358,16 @@ def test_what_is_said_and_found_is_followed_as_read_anew(photos):
     check()
     cache.put([(elements[0], [])])  # Looked at again: no face any more.
     check()
+
+
+def test_every_face_named_is_named_even_on_a_photo_she_is_on_already(photos):
+    """« C'est Lucie » on a band left the faces of photos already linked to her."""
+    library = Library()
+    library.open_folder(photos)
+    people = library.people
+    one, two = [e.id for e in library.elements()][:2]
+    here, there = (0.1, 0.1, 0.2, 0.2), (0.6, 0.1, 0.2, 0.2)
+    lucie = people.name("Lucie", [Tag(one, here), Tag(two)]).id
+    people.name("Lucie", [Tag(one, here), Tag(one, there), Tag(two, there)])
+    assert sorted((t.element, t.region) for t in people.tags(lucie)) == sorted(
+        [(one, here), (one, there), (two, there)])  # The second photo's link: placed.

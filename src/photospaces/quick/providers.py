@@ -47,15 +47,21 @@ class ThumbKeys:
         if region is None:
             return self.address(member.element.path, later)
         x, y, w, h = region
-        return f"image://face/{self(member.element.path)}/{x:.4f},{y:.4f},{w:.4f},{h:.4f}"
+        address = f"image://face/{self._numbered(member.element.path)}/{x:.4f},{y:.4f},{w:.4f},{h:.4f}"
+        return address + "~" if later and address not in self.made else address
 
-    def _address(self, path: Path) -> str:
+    def _numbered(self, path: Path) -> int:
+        """Its number; what is known of the file noted, if its disk is unplugged."""
         n = self(path)
         stamp = self.stamp_of(path) if self.stamp_of is not None else None
         if stamp is not None:
             self.stamps[n] = stamp
         else:
             self.stamps.pop(n, None)
+        return n
+
+    def _address(self, path: Path) -> str:
+        n = self._numbered(path)
         recipe = self.recipe_of(path) if self.recipe_of is not None else None
         if recipe is not None:
             recipe = recipe.without("resize")
@@ -97,6 +103,9 @@ class _Turn(QRunnable):
             self.maker.done(address)
 
 
+AHEAD_AT_ONCE = 1  # Made ahead at the same time: the disk is left to what is on screen.
+
+
 class ThumbMaker(QObject):
     """Makes the thumbnails the grid asked for and the cache did not have,
     in a pool of its own: those of the rows on screen first (``seen``), then
@@ -118,6 +127,8 @@ class ThumbMaker(QObject):
         self._lock = threading.Lock()
         self._waiting: dict[str, object] = {}  # Address → read, in the order asked.
         self._busy: set[str] = set()  # Being made: never twice at once.
+        self._ahead: dict[str, object] = {}  # To make when nothing is asked (``ahead``), in order.
+        self._ahead_busy: set[str] = set()
         self._seen: frozenset[str] = frozenset()  # On screen now (the grid says).
         self._done: list[str] = []
         self._timer = QTimer(self)
@@ -138,11 +149,34 @@ class ThumbMaker(QObject):
         """The thumbnails on screen now: made before any other (main thread)."""
         self._seen = frozenset(addresses)
 
+    def wait_quiet(self, seconds: float = 3.0) -> None:
+        """An analysis lets what is on screen be read first, for a while at most
+        (its own thread): on an external disk each slows the other tenfold."""
+        until = time.monotonic() + seconds
+        while time.monotonic() < until:
+            with self._lock:
+                if self._seen.isdisjoint(self._waiting) and self._seen.isdisjoint(self._busy):
+                    return
+            time.sleep(0.05)
+
+    def ahead(self, reads: dict) -> None:
+        """What will be asked soon (address → read): made while nothing is asked,
+        ``AHEAD_AT_ONCE`` at a time; in place of what was said before."""
+        with self._lock:
+            self._ahead = {a: read for a, read in reads.items() if a not in self._busy and a not in self._waiting}
+        for _ in range(AHEAD_AT_ONCE):
+            self.pool.start(_Turn(self))
+
     def take(self) -> tuple[str, object] | None:
-        """The most wanted: one on screen, else the last asked (a worker's thread)."""
+        """The most wanted: one on screen, else the last asked, else one ahead (a worker's thread)."""
         with self._lock:
             if not self._waiting:
-                return None
+                if not self._ahead or len(self._ahead_busy) >= AHEAD_AT_ONCE:
+                    return None
+                address = next(iter(self._ahead))
+                self._busy.add(address)
+                self._ahead_busy.add(address)
+                return address, self._ahead.pop(address)
             seen = self._seen
             address = next((a for a in reversed(self._waiting) if a in seen), None) \
                 or next(reversed(self._waiting))
@@ -153,8 +187,12 @@ class ThumbMaker(QObject):
     def done(self, address: str) -> None:
         with self._lock:
             self._busy.discard(address)
+            self._ahead_busy.discard(address)
             self._done.append(address)
             first = len(self._done) == 1
+            more = bool(self._ahead)
+        if more:
+            self.pool.start(_Turn(self))
         if first:
             self._batch.emit()  # To the main thread: the timer starts there.
 
@@ -167,6 +205,7 @@ class ThumbMaker(QObject):
     def stop(self) -> None:
         with self._lock:
             self._waiting.clear()
+            self._ahead.clear()
         self.pool.clear()
         self.pool.waitForDone()
 
@@ -335,6 +374,7 @@ class Icons(QQuickImageProvider):
 
 
 FACE_SIDE = 160  # A face's picture, when its frame does not say.
+READ_AT_ONCE = 2  # Photos read again for their faces: an external disk gives less with four (measured 2026-12-29).
 FACE_MARGIN = 1.7  # The face and some of the head and hair around it.
 
 
@@ -398,15 +438,43 @@ class FaceImages(QQuickImageProvider):
     """A face, cut from its photo: « image://face/<n>/<x>,<y>,<w>,<h> »
     (``n`` the file's number, ThumbKeys; the region in the address, so
     nothing is read from the cache of faces in Qt's loading threads). Kept
-    on disk once cut, with a cache (core/thumbnails.ThumbnailCache.face)."""
+    on disk once cut, with a cache (core/thumbnails.ThumbnailCache.face).
+    « …~ » (the grid's): if already cut, else nothing for now and ``maker``
+    cuts it (as Thumbnails: each reads a whole photo, and those of the rows
+    scrolled past held up those on screen, seconds long; 2026-12-29)."""
 
-    def __init__(self, keys: ThumbKeys, cache: ThumbnailCache | None = None) -> None:
+    def __init__(self, keys: ThumbKeys, cache: ThumbnailCache | None = None,
+                 maker: ThumbMaker | None = None) -> None:
         super().__init__(QQuickImageProvider.ImageType.Image,
                          QQuickImageProvider.Flag.ForceAsynchronousImageLoading)
         self.keys = keys
         self.cache = cache
+        self.maker = maker
+        self._reading = threading.BoundedSemaphore(READ_AT_ONCE)
+
+    def _cut(self, path: Path, region: tuple, side: int):
+        with self._reading:
+            return face_picture(path, region, side)
+
+    def keep(self, path: Path, faces) -> None:
+        """The faces an analysis just found on a photo: cut now, in its thread, while
+        the file is in memory, rather than read again from the disk when shown."""
+        for face in faces or ():
+            self.cache.face(path, face.region, FACE_SIDE, face_picture)
+
+    def ahead(self, addresses) -> None:
+        """The faces the person comes to next: cut meanwhile (main thread)."""
+        reads = {}
+        for address in addresses:
+            n, region = address.removeprefix("image://face/").split("/")
+            path, stamp = self.keys.paths[int(n)], self.keys.stamps.get(int(n))
+            box = tuple(float(v) for v in region.split(","))
+            reads[address] = lambda path=path, box=box, stamp=stamp: self.cache.face(
+                path, box, FACE_SIDE, self._cut, stamp)
+        self.maker.ahead(reads)
 
     def requestImage(self, id_, size, requested):
+        later, id_ = id_.endswith("~"), id_.rstrip("~")
         try:
             n, region = id_.split("/")[:2]
             path = self.keys.paths[int(n)]
@@ -416,7 +484,15 @@ class FaceImages(QQuickImageProvider):
         side = max(requested.width(), requested.height()) if requested is not None else 0
         side = side if side > 0 else FACE_SIDE
         if self.cache is not None:
-            kept = self.cache.face(path, region, side, face_picture, self.keys.stamps.get(int(n)))
+            stamp = self.keys.stamps.get(int(n))
+            if later and self.maker is not None:
+                kept = self.cache.face(path, region, side, None, stamp)
+                if kept is None:
+                    self.maker.ask(f"image://face/{id_}",
+                                   lambda: self.cache.face(path, region, side, self._cut, stamp))
+                    return _WAITING
+            else:
+                kept = self.cache.face(path, region, side, face_picture, stamp)
             image = QImage(str(kept)) if kept is not None else QImage()
         else:
             picture = face_picture(path, region, side)

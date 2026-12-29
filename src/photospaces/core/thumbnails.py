@@ -76,7 +76,8 @@ class ThumbnailCache:
         """A face's square picture, ``side`` pixels, made once by ``cut(path,
         region, side)`` (a Pillow image, None if the photo can't be read) and
         kept beside the thumbnails, by the file as they are: cutting it reads
-        the photo again (~180 ms, measured 2026-12-20), reading it back ~1 ms."""
+        the photo again (~180 ms, measured 2026-12-20), reading it back ~1 ms.
+        ``cut`` None: only if already made."""
         try:
             size, mtime = self._file(path, stamp)
         except OSError:
@@ -86,7 +87,7 @@ class ThumbnailCache:
         target = self.folder.parent / "faces" / key[:2] / f"{key}.jpg"
         if target.exists():
             return target
-        picture = cut(path, region, side)
+        picture = cut(path, region, side) if cut is not None else None
         if picture is None:
             return None
         target.parent.mkdir(parents=True, exist_ok=True)

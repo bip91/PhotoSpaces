@@ -147,6 +147,9 @@ class Controller(QObject):
         self._identity_roots: list[Path] = []
         self._identity_done = 0
         self._identity_total = 0
+        # Around each photo looked at (quick/workers.LazyFinder): by the images' providers.
+        self.before_look = None
+        self.after_look: dict[str, object] = {}
         self._stopped = False
         self._dates_total = 0
         self._dates_done = 0
@@ -699,7 +702,8 @@ class Controller(QObject):
         by_path = {e.path: e for e in pending}
         threads = self.recognise_pool.maxThreadCount()
         chunks = [pending[i::threads] for i in range(threads) if pending[i::threads]]
-        jobs = [ComputeJob(LazyFinder(recogniser, self.recognition.models), [e.path for e in chunk],
+        jobs = [ComputeJob(LazyFinder(recogniser, self.recognition.models, self.before_look,
+                                      self.after_look.get(key)), [e.path for e in chunk],
                            recogniser.batch) for chunk in chunks]
         self._recognising[key] = list(jobs)
         self._analyses[key] = [jobs, 0, len(pending), recogniser.what]

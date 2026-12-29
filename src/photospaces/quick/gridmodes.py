@@ -220,7 +220,7 @@ class Photos(GridMode):
                 "stars": grid.stars(e.path) if photo else 0,
                 "caption": e.caption,  # A card's (a camera): what it says under its name.
                 "version": grid.versions.get(e.id, "") if photo else "",  # Its badge (core/originals).
-                "away": bool(photo and grid.away is not None and grid.away(e)),  # Its disk unplugged.
+                "away": bool(e.element is not None and grid.away is not None and grid.away(e.element)),  # Its disk unplugged.
                 "current": i == grid.current}
 
     def press(self, i, modifiers):

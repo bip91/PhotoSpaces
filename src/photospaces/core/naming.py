@@ -427,8 +427,8 @@ class FacesSource(BaseSource):
         return _in_groups([m for m in found if m.state == self.which], sizes)
 
     def band_verbs(self, members: list[FaceMember]) -> list[Invocation]:
-        """On faces alike not named yet: « C'est Lucie », « Pas Lucie » if she is
-        proposed for all of them, « Non identifiés »."""
+        """On faces alike not named yet: « C'est Lucie » if she is proposed for all
+        of them, « Non identifiés » (« Pas Lucie » beside it said it twice: decided 2026-12-29)."""
         from .actions import Invocation
         if any(m.state != "unnamed" or m.likeness < 0 for m in members):
             return []  # Alike to none, or not grouped yet: nothing to say of all at once.
@@ -436,8 +436,7 @@ class FacesSource(BaseSource):
         said = {(m.proposal.subject, m.proposal.name) if m.proposal is not None else None for m in members}
         if len(said) == 1 and None not in said:
             person, name = said.pop()
-            verbs = [Invocation("confirm_person", person, f"C'est {name}"),
-                     Invocation("not_person", person, f"Pas {name}")] + verbs
+            verbs.insert(0, Invocation("confirm_person", person, f"C'est {name}"))
         return verbs
 
     def groups(self, members: list[FaceMember]) -> list[Group]:
