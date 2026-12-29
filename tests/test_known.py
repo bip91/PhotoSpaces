@@ -149,7 +149,7 @@ def test_what_the_index_held_is_taken_up_once(tmp_path, photos, opened):
     then, its disk away, shows its photos dated as the index knew them."""
     lib = opened(photos)
     root = photos.resolve()
-    files = {e.path: lib._file_of(e.id) for e in lib.elements()}
+    files = {e.path: lib.file_of(e.path) for e in lib.elements()}
     with lib.engine.operation("then", "test", "system"):  # As the universe was then.
         for file in files.values():
             obj = lib.engine.get(file)

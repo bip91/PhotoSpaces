@@ -11,7 +11,7 @@ from operator import attrgetter
 from pathlib import Path
 
 from photospaces.engine import (
-    EffectError, Engine, Known, current_author, files_said, forget, known_files, memory_universe, mount_of,
+    EffectError, Engine, Known, current_author, file_at, files_said, forget, known_files, memory_universe, mount_of,
     mounts, rebase, register, say, volume_for,
 )
 from photospaces.engine.engine import HOLDS, SYSTEM
@@ -23,6 +23,7 @@ from .traits import kind_traits
 from .layouts import LayoutStore
 from .tags import Tags
 from .best import Best
+from .replicas import Replicas
 from .episodes import Episodes
 from .cameras import Cameras
 from .events import EventStore
@@ -134,8 +135,17 @@ class _Elements(dict):
 
     def by_id(self) -> dict[str, Element]:
         if self._by_id is None:
-            self._by_id = {e.id: e for e in self.values() if e.id is not None}
+            self._by_id, self._shared = {}, {}
+            for e in self.values():
+                if e.id is not None and self._by_id.setdefault(e.id, e) is not e:
+                    self._shared.setdefault(e.id, [self._by_id[e.id]]).append(e)
         return self._by_id
+
+    def shared(self) -> dict[str, list[Element]]:
+        """The photos several files represent (core/replicas): their files, by identity."""
+        self.by_id()
+        return self._shared
+
 
 class Library:
     """Without an index, everything stays in memory. With one, folders open
@@ -181,6 +191,7 @@ class Library:
         self.events = EventStore(self.engine, self.author)  # What they were taken during (core/events).
         self.tags = Tags(self.engine, [self.people, self.things, self.places, self.events], self.author)
         self.cameras = Cameras(self.engine, self.author)  # Their clocks, as corrected (core/cameras).
+        self.replicas = Replicas(self)  # Several files, one photo (core/replicas).
         self.best = Best(self)  # The best photo of a period, « Les meilleures » (core/best).
         self.episodes = Episodes(self)  # A trip, a party, a day at the sea (core/episodes).
         self.records = Records()  # « Autres données »: the small objects (core/records).
@@ -307,7 +318,10 @@ class Library:
         with self.engine.operation(f"Fichiers déplacés : {root.name}", SYSTEM, "system"):
             for before, now in pairs:
                 place = self.place_of(root, now)
-                self._move_file_record(self._file_of(before.id), place.volume, place.relative()(now))
+                self._move_file_record(self.file_of(before.path), place.volume, place.relative()(now))
+                fingerprint = self.replicas.fingerprints.pop(before.path, None)
+                if fingerprint is not None:
+                    self.replicas.fingerprints[now] = fingerprint
                 self._elements[now] = replace(
                     self._elements[now], id=before.id, taken_at=before.taken_at, width=before.width,
                     height=before.height, camera=before.camera, derived_from=before.derived_from)
@@ -338,7 +352,6 @@ class Library:
     def _load(self, root: Path) -> None:
         """The folder's elements as the universe knows them, each place on its
         disk (here or not); the files in the trash are the trash's."""
-        trashed = {element for _, element, _ in self._in_trash()}
         places = self.accesses[root].places
         for place in places:
             size = len(place.prefix)
@@ -347,7 +360,7 @@ class Library:
                      and len(str(p.path)) > len(str(place.path))]
             for relative, (known, said) in files_said(self.engine, place.volume).items():
                 if (relative is None or not relative.startswith(place.prefix) or relative.startswith(trash)
-                        or known.element in trashed or any(relative.startswith(i) for i in inner)):
+                        or TRASH_DIR_NAME in relative.split("/") or any(relative.startswith(i) for i in inner)):
                     continue
                 path = place.path.joinpath(*relative[size:].split("/"))
                 if path in self._elements or self.place_of(root, path) is not place:
@@ -359,6 +372,8 @@ class Library:
                     taken_at=datetime.fromisoformat(taken) if taken else None, id=known.element,
                     width=said.get("width"), height=said.get("height"), camera=said.get("camera"),
                     derived_from=said.get("derived"))
+                if said.get("fingerprint"):
+                    self.replicas.fingerprints[path] = said["fingerprint"]
                 if not said.get("read") or (path.suffix.lower() in RAW_EXTENSIONS
                                             and misread(said.get("width"), said.get("height"))) or (
                         path.suffix.lower() in VIDEO_EXTENSIONS and said.get("width") is None):
@@ -390,8 +405,9 @@ class Library:
         the others say it when they are). One system operation, if anything changed."""
         said = {}
         for element in elements:
-            if element.id is not None:
-                said[self._file_of(element.id)] = self._said(element, element.path not in self._pending_dates)
+            file = self.file_of(element.path) if element.id is not None else None
+            if file is not None:
+                said[file] = self._said(element, element.path not in self._pending_dates)
         if said:
             say(self.engine, said, name)
 
@@ -575,6 +591,7 @@ class Library:
         known = {p: e for p, e in self._elements.items() if e.root == root}
         seen: set[Path] = set()
         new: list[Path] = []
+        changed: list[Path] = []
         touched: list[Path] = []  # Changed, or read again: what the universe keeps of them too.
         for path, st in files:
             seen.add(path)
@@ -596,6 +613,8 @@ class Library:
                 new.append(path)
             elif not unchanged:
                 result.changed += 1
+                changed.append(path)
+        self.replicas.changed(changed)
         gone = [p for p in known if p not in seen and not self.is_unplugged(known[p])]
         moved = self._moved(root, [known[p] for p in gone], new)
         result.moved = len(moved)
@@ -608,6 +627,8 @@ class Library:
             self.selection.set_checked(path, True)
         result.removed = len(gone) - len(moved)
         result.added -= len(moved)
+        for path in gone:
+            self.replicas.fingerprints.pop(path, None)
         self._sync_identities(root, seen)
         self._say((self._elements[p] for p in touched if p in self._elements), f"Fichiers relus : {root.name}")
         self._take_up_poc_favorites(root)
@@ -624,6 +645,7 @@ class Library:
         gone = [p for p, e in self._elements.items() if e.root == root]
         for path in gone:
             del self._elements[path]
+            self.replicas.fingerprints.pop(path, None)
         self._pending_dates.difference_update(gone)
         self.selection.uncheck(gone)
 
@@ -664,6 +686,27 @@ class Library:
             if vanished:
                 forget(self.engine, place.volume, vanished)
         self._identify(root)
+
+    def file_of(self, path: Path) -> str | None:
+        """The universe's ``File`` of a file of an opened folder."""
+        where = self.where(path)
+        return file_at(self.engine, *where) if where is not None else None
+
+    def shared(self) -> dict[str, list[Element]]:
+        """The photos here by several files (core/replicas): their files, by identity."""
+        return self._elements.shared()
+
+    def files_of(self, ids: Iterable[str]) -> list[Element]:
+        """Every file here of these photos, in order (``elements_of``: one of each)."""
+        by_id, shared = self._elements.by_id(), self._elements.shared()
+        return [e for i in ids if i in by_id for e in shared.get(i, (by_id[i],))]
+
+    def identities_became(self, now: dict[str, str]) -> None:
+        """Photos made one (core/replicas): each identity gone → the one it is now."""
+        by_id = {i: self._elements.shared().get(i, [e]) for i, e in self._elements.by_id().items() if i in now}
+        for i, files in by_id.items():
+            for e in files:
+                self._elements[e.path] = replace(e, id=now[i])
 
     def ensure_identities(self, paths: Iterable[Path]) -> None:
         """Register now the given files that have no identity yet: a mark set
@@ -774,7 +817,8 @@ class Library:
         copies of its file, it included, by path. The same file as far as its
         size and all its header say (day to the second, dimensions, camera);
         its name too where the header says too little (no date, a raw file:
-        those of a burst weigh the same). Enough to show them once, never to destroy."""
+        those of a burst weigh the same). Enough to show them once; the files of
+        one photo (``shared``) are known by their content (core/replicas)."""
         generation, known = self._copies_known
         if generation != self._elements.generation:
             known = {}
@@ -785,8 +829,9 @@ class Library:
                 if sizes[e.size] > 1:
                     name = e.name.lower() if e.taken_at is None or e.extension in RAW_EXTENSIONS else None
                     same.setdefault((e.size, name, e.taken_at, e.width, e.height, e.camera), []).append(e)
-            for these in same.values():
-                if len(these) > 1:
+            shared = self._elements.shared()
+            for these in [*same.values(), *shared.values()]:
+                if len(these) > 1 and these[0].id not in known:
                     group = tuple(sorted(these, key=lambda e: str(e.path)))
                     known.update((e.id, group) for e in group)
             self._copies_known = (self._elements.generation, known)
@@ -878,8 +923,7 @@ class Library:
     def rated(self, at_least: int) -> frozenset[Path]:
         """The elements here with at least ``at_least`` stars: one search of
         the universe (an indexed field), for the filter « Note »."""
-        ratings, by_id = self.ratings(), self._elements.by_id()
-        return frozenset(by_id[i].path for i, r in ratings.items() if r >= at_least and i in by_id)
+        return frozenset(e.path for e in self.files_of(i for i, r in self.ratings().items() if r >= at_least))
 
     def ratings(self) -> dict[str, int]:
         """Every element rated, with its rating: one search, kept until the
@@ -905,7 +949,7 @@ class Library:
         rateable = {kind for kind in Kind if "Rateable" in kind_traits(self, kind)}
         paths = [p for p in paths if p in self._elements and self._elements[p].kind in rateable]
         self.ensure_identities(paths)
-        changes = [self._elements[p].id for p in paths if self.stars(p) != stars]
+        changes = list(dict.fromkeys(self._elements[p].id for p in paths if self.stars(p) != stars))
         if not changes:
             return None
         name = f"Note : {stars} étoile{'s' if stars > 1 else ''}" if stars else "Retrait de la note"
@@ -968,16 +1012,20 @@ class Library:
         self.engine.set_meta(key, "done")
 
     def ids_of(self, paths: Iterable[Path]) -> list[str]:
-        """The identities of these files, in order (registered now if need be)."""
+        """The photos of these files, in order, each once (registered now if need be)."""
         paths = [p for p in paths if p in self._elements]
         self.ensure_identities(paths)
-        return [self._elements[p].id for p in paths]
+        return list(dict.fromkeys(self._elements[p].id for p in paths))
 
     def elements_of(self, ids: Iterable[str]) -> list[Element]:
         """The elements with these identities, in order, that are here now
-        (in an opened folder, not in the trash)."""
-        by_id = self._elements.by_id()
-        return [by_id[i] for i in ids if i in by_id]
+        (in an opened folder, not in the trash); of several files of one
+        photo, the first on a disk that is here."""
+        by_id, shared = self._elements.by_id(), self._elements.shared()
+        if not shared or not self.anything_away:
+            return [by_id[i] for i in ids if i in by_id]
+        return [next((e for e in shared.get(i, ()) if not self.is_unplugged(e)), by_id[i])
+                for i in ids if i in by_id]
 
     def _take_up_poc_favorites(self, root: Path) -> None:
         """The POC kept ★ in the index (a cache). Taken up once per folder by
@@ -1020,9 +1068,10 @@ class Library:
         """(link, element, attributes) of everything in the trash, every volume."""
         return [(link.id, link.source, link.attributes) for link in self.engine.links(IN_TRASH)]
 
-    def trashed_ids(self) -> set[str]:
-        """The identities of the elements in the trash now (core/traits)."""
-        return {element for _, element, _ in self._in_trash()}
+    @staticmethod
+    def is_trashed(element: Element) -> bool:
+        """This file is in a trash (another of the same photo may be in its place)."""
+        return TRASH_DIR_NAME in element.path.parts
 
     def _trash_entry(self, root: Path, attributes: dict) -> TrashEntry:
         return TrashEntry(attributes["entry"], self.at(attributes["volume"], attributes["path"]),
@@ -1040,8 +1089,8 @@ class Library:
         place = self.accesses[root].own
         return place.volume, f"{place.prefix}{TRASH_DIR_NAME}/{stored}"
 
-    def _file_of(self, element: str) -> str:
-        return self.engine.links(REPRESENTS, target=element)[0].source
+    def _file_in_trash(self, root: Path, stored: str) -> str:
+        return file_at(self.engine, *self._trash_place(root, stored))
 
     def _move_file_record(self, file: str, volume: str, path: str) -> None:
         """The file is now at ``path`` on ``volume`` (into a trash on another disk)."""
@@ -1075,9 +1124,9 @@ class Library:
             for outcome in done:
                 path, root = items[outcome.index]
                 moved = outcome.result
-                element = self._elements[path].id
-                self.engine.link(IN_TRASH, element, trash, moved)
-                self._move_file_record(self._file_of(element), *self._trash_place(root, moved["stored"]))
+                file = self.file_of(path)
+                self.engine.link(IN_TRASH, self._elements[path].id, trash, moved)
+                self._move_file_record(file, *self._trash_place(root, moved["stored"]))
 
         operation, outcomes = self.engine.perform("Mettre à la corbeille", self.author, "human",
                                                   effects, record)
@@ -1088,6 +1137,7 @@ class Library:
                 continue
             result.entries.append(self._trash_entry(root, outcome.result))
             self._elements.pop(path, None)
+            self.replicas.fingerprints.pop(path, None)
             self._pending_dates.discard(path)
             self.selection.set_checked(path, False)
         if result.entries:
@@ -1113,7 +1163,8 @@ class Library:
             for outcome in done:
                 link, element, attributes = found[outcome.index]
                 self.engine.unlink(link)
-                self._move_file_record(self._file_of(element), attributes["volume"], attributes["path"])
+                file = self._file_in_trash(self._root_of_trashed(attributes), attributes["stored"])
+                self._move_file_record(file, attributes["volume"], attributes["path"])
 
         try:
             operation, _ = self.engine.perform("Restaurer", self.author, "human", effects, record,
@@ -1161,13 +1212,21 @@ class Library:
 
         def record(done) -> None:
             for outcome in done:
-                _, element, attributes = found[outcome.index]
-                self._destroy_element(element, self._file_of(element))
+                link, element, attributes = found[outcome.index]
+                file = self._file_in_trash(self._root_of_trashed(attributes), attributes["stored"])
+                self._destroy_element(element, file, link)
 
         _, outcomes = self.engine.perform("Vider la corbeille", self.author, "human", effects, record)
         return sum(1 for o in outcomes if o.ok)
 
-    def _destroy_element(self, element: str, file: str) -> None:
+    def _destroy_element(self, element: str, file: str, in_trash: int) -> None:
+        """The file destroyed, and its photo with it unless another file represents it."""
+        if len(self.engine.links(REPRESENTS, target=element)) > 1:
+            self.engine.unlink(in_trash)
+            for link in self.engine.links(REPRESENTS, source=file) + self.engine.links(STORED_ON, source=file):
+                self.engine.unlink(link.id)
+            self.engine.delete(file)
+            return
         keys = [self.engine.key(element), self.engine.key(file)]
         for (link,) in self.engine.db.execute(
                 "SELECT n FROM link WHERE source IN (?, ?) OR target IN (?, ?)", (*keys, *keys)).fetchall():
@@ -1187,8 +1246,8 @@ class Library:
     def _resync(self, root: Path) -> None:
         """After files moved by an undo: elements whose file went to the trash
         leave, those whose file came back return."""
-        trashed = {element for _, element, _ in self._in_trash()}
-        gone = [p for p, e in self._elements.items() if e.root == root and e.id in trashed]
+        trashed = {self.at(a["volume"], a["path"]) for _, _, a in self._in_trash()}  # Where they were.
+        gone = [p for p, e in self._elements.items() if e.root == root and p in trashed]
         for path in gone:
             del self._elements[path]
         self._pending_dates.difference_update(gone)
@@ -1201,7 +1260,7 @@ class Library:
             for relative, known in known_here.items():
                 path = place.path.joinpath(*relative[size:].split("/"))
                 if (not relative.startswith(trash) and path not in self._elements
-                        and known.element not in trashed and place is self.place_of(root, path)
+                        and path not in trashed and TRASH_DIR_NAME not in path.parts and place is self.place_of(root, path)
                         and path.is_file()):
                     self._elements[path] = replace(make_element(path, root), id=known.element)
                     back.append(self._elements[path])

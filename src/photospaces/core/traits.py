@@ -82,10 +82,9 @@ def in_play(library: Library, elements: Iterable[Element] = (),
         for member in elements:
             found |= member.traits
         return frozenset(found)
-    trashed = library.trashed_ids() if elements else set()
-    if trashed and any(e.id in trashed for e in elements):
+    if elements and library.is_trashed(elements[0]):  # A view shows the trash or not, never both.
         found |= IN_TRASH
-        kinds = {e.kind for e in elements if e.id not in trashed}
+        kinds = {e.kind for e in elements if not library.is_trashed(e)}
     else:  # One pass, in C: a view of 50 000 photos (perf review, 2026-12-19).
         kinds = set(map(attrgetter("kind"), elements))
     for kind in kinds:

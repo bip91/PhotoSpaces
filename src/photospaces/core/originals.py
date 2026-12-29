@@ -15,7 +15,8 @@ The raw file of a shot whose JPEG is in the view goes the same way (decided
 So do the copies of one file (``Library.copies``; decided 2026-12-29: 4 500 of
 them, more than half on another disk, the person's backups): one is shown,
 « ×2 ▸ » shows the others. Never more than a way of showing: nothing is
-destroyed, nor said of the others when something is said of the one shown.
+destroyed. Of the same content for sure, they are one photo (core/replicas):
+what is said of one is said of all.
 
 A face, a card (not a photo) is never hidden. No Qt.
 """
@@ -24,6 +25,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Sequence
+from pathlib import Path
 
 from .elements import RAW_EXTENSIONS, Element
 
@@ -44,8 +46,8 @@ class Originals:
         self.library = library
         self.all = False  # Every original shown (the person's choice).
         self.all_copies = False  # Every copy shown (the person's choice).
-        self.copies: dict[str, str] = {}  # The badge of each photo here several times, by id (``apply``).
-        self.under = Counter()  # How many copies are hidden under each, by id (``apply``).
+        self.copies: dict[Path, str] = {}  # The badge of each photo here several times, by path (``apply``).
+        self.under = Counter()  # How many copies are hidden under each, by path (``apply``).
         self._behind: dict[str, Element] = {}  # What each badge shows or hides, by id (``apply``).
         self.shown: set[str] = set()  # Originals shown by their version's badge (ids; not kept).
 
@@ -135,12 +137,12 @@ class Originals:
             if away or any(e.id in signs for e in these):
                 shown = max(these, key=lambda e: (signs.get(e.id, (0, 0)), not self.library.is_unplugged(e)))
             if self.all_copies or first + COPY in self.shown:
-                self.copies.update((e.id, COPY) for e in these)
+                self.copies.update((e.path, COPY) for e in these)
                 if not self.all_copies:
-                    self.copies[shown.id] = f"×{len(these)} ◂"
+                    self.copies[shown.path] = f"×{len(these)} ◂"
                 continue
-            self.copies[shown.id] = f"×{len(these)} ▸"
-            self.under[shown.id] = len(these) - 1
+            self.copies[shown.path] = f"×{len(these)} ▸"
+            self.under[shown.path] = len(these) - 1
             for e in these:
                 if e is not shown:
                     one[e.id] = shown

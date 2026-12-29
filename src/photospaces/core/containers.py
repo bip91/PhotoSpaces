@@ -131,7 +131,8 @@ def _name(obj: Obj, default: str) -> str:
 
 
 def _everything(library: Library, obj: Obj) -> list[Entry]:
-    return [Entry("all", _name(obj, "Toutes les photos"), AllSource(), len(library))]
+    return [Entry("all", _name(obj, "Toutes les photos"), AllSource(),
+                  len(library) - sum(len(files) - 1 for files in library.shared().values()))]
 
 
 def _selection(library: Library, obj: Obj) -> list[Entry]:
@@ -141,7 +142,14 @@ def _selection(library: Library, obj: Obj) -> list[Entry]:
 
 def _recent(library: Library, obj: Obj) -> list[Entry]:
     source = RecentSource(obj.attributes.get("days", 30))
-    return [Entry("recent", _name(obj, "Derniers ajouts"), source, len(source.elements(library)))]
+    found = [Entry("recent", _name(obj, "Derniers ajouts"), source, len(source.elements(library)))]
+    spares = len(library.replicas.spares())
+    if spares:  # Only when there are some.
+        from .replicas import SparesSource
+        found.append(Entry(SparesSource.key, "Copies en trop", SparesSource(), spares,
+                           tooltip="Les fichiers qui sont deux fois sur le même disque : on peut en jeter une copie, "
+                                   "la photo reste. Les copies sur un autre disque (vos sauvegardes) n'y sont pas."))
+    return found
 
 
 def _trash(library: Library, obj: Obj) -> list[Entry]:

@@ -3,7 +3,8 @@
 The logical and the physical are kept apart (docs/05):
 
 - an element (``Photo``, ``Video``, ``Document``) is what the user sees and
-  annotates; its identity is in the universe;
+  annotates; its identity is in the universe; several files of the same
+  content represent one element (core/replicas);
 - a ``File`` represents an element (link ``represents``) and is on a
   ``Volume`` (link ``stored_on``), at a path *relative* to the volume's root;
 - where a volume is mounted is local to this device: the ``local_mount``
@@ -160,6 +161,15 @@ def known_files(engine: Engine, volume: str) -> dict[str, Known]:
         "JOIN object e ON e.n = r.target "
         "WHERE s.nature = ? AND s.target = ?", (REPRESENTS, STORED_ON, n))
     return {path: Known(element, file) for path, element, file in rows}
+
+
+def file_at(engine: Engine, volume: str, path: str) -> str | None:
+    """The file the universe knows at this path of the volume (index ``file_path``)."""
+    row = engine.db.execute(
+        "SELECT lower(hex(f.id)) FROM object f INDEXED BY file_path JOIN link s ON s.source = f.n AND s.nature = ? "
+        "AND s.target = ? WHERE f.type = 'File' AND json_extract(f.attributes, '$.path') = ?",
+        (STORED_ON, engine.key(volume), path)).fetchone()
+    return row[0] if row else None
 
 
 def files_said(engine: Engine, volume: str) -> dict[str, tuple[Known, dict]]:

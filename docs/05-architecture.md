@@ -461,6 +461,25 @@ Un espace peut montrer une variante plutôt que l'original : « Généalogie » 
 
 Une filiation généalogique (« Marie est la fille de… ») est un lien d'un espace Généalogie, jamais le `parent` de l'arbre des sujets.
 
+## Une photo, ses fichiers (décidé le 29/12/2026)
+
+Une photo est un objet composé, et forme un tout quels que soient les fichiers qui la portent :
+
+| Composante | Exemple | Dans l'univers | État |
+| --- | --- | --- | --- |
+| Réplique sur le même disque | `aisne/` et `sd/` | un `File` de plus, lien `represents` vers le même élément | fait |
+| Sauvegarde sur un autre disque | le TOSHIBA | la même chose : un `File` sur un autre `Volume` | fait |
+| Fichier d'accompagnement | `.xmp`, `.arp`, `.THM`, `.AAE` | pas un élément ; suit son fichier (corbeille) | fait |
+| RAW de la même prise de vue | `DSC_1.NEF`, `DSC_1.JPG` | encore deux éléments, rapprochés à l'affichage | à faire (`companion`) |
+| Film d'une Live Photo | `IMG_1.HEIC`, `IMG_1.MOV` | encore deux éléments | à faire (`companion`) |
+| Version retouchée | `DSC_1_lzn.jpg` | un autre élément (`derived_from`) : une autre photo, pas une composante | inchangé |
+
+- **Identité par le contenu** : deux fichiers sont la même photo si leur contenu entier est le même (`Stored.fingerprint`), jamais sur la foi de l'en-tête. Seuls les fichiers qui se ressemblent (taille, en-tête) sont lus en entier, une fois, en arrière-plan.
+- **Ce qui est dit de la photo l'est une fois**, quel que soit le fichier : note, personnes, lieu, événements, albums, retouche. À la réunion, le travail fait sur chaque fichier est mis ensemble. S'il se contredit (deux recettes, deux noms sur un visage, deux lieux), les photos restent séparées : l'application ne choisit pas la parole de la personne.
+- **Un fichier modifié ensuite sur le disque** redevient une photo à part, avec une copie de ce qui était dit.
+- **La corbeille prend un fichier**, pas l'objet : l'élément ne disparaît qu'avec son dernier fichier. À trancher : ce que veut dire jeter la photo elle-même quand une sauvegarde est sur un autre disque (docs/01 : une suppression ne se propage jamais seule vers une sauvegarde).
+- La réunion est une opération « système » du journal, après une sauvegarde de l'univers ; rien n'est touché sur les disques.
+
 ## Critères : un langage sur les attributs (A14, à valider)
 
 Constat (19/12/2026) : une même chose, la date, est décrite à cinq endroits tenus d'accord à la main : le critère et sa famille (filtrer, combiner, enregistrer), `parse_term` (reconnaître « juillet 2024 »), les facettes « Année » et « Mois » (proposer, compter), `group_by_day` (regrouper la grille), le titre et le « Tout cocher » d'un jour. Ce n'est pas une collection de critères mais une hiérarchie d'objets à trois niveaux.

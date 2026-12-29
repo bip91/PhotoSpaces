@@ -95,11 +95,11 @@ def test_copies_are_shown_once_and_their_badge_shows_the_others(tmp_path):
     view = library.in_date_order(library.elements())
     kept, marks = originals.apply(view)
     assert {e.id for e in kept} == {p["a/DSC_1_lzn"].id, p["a/DSC_2"].id}  # The original under its version too.
-    assert marks == {p["a/DSC_1_lzn"].id: UNDER} and originals.copies[p["a/DSC_1_lzn"].id] == "×2 ▸"
+    assert marks == {p["a/DSC_1_lzn"].id: UNDER} and originals.copies[p["a/DSC_1_lzn"].path] == "×2 ▸"
     assert originals.toggle_copies(p["a/DSC_1_lzn"])
     kept, _ = originals.apply(view)
     assert {p["a/DSC_1_lzn"].id, p["b/DSC_1_lzn"].id} <= {e.id for e in kept}
-    assert originals.copies[p["a/DSC_1_lzn"].id] == "×2 ◂" and originals.copies[p["b/DSC_1_lzn"].id] == COPY
+    assert originals.copies[p["a/DSC_1_lzn"].path] == "×2 ◂" and originals.copies[p["b/DSC_1_lzn"].path] == COPY
     assert not originals.toggle_copies(p["a/DSC_2"])
     originals.shown.clear()
     kept, _ = originals.apply([p["b/DSC_1"], p["a/DSC_2"]])  # One folder: its copy shows.

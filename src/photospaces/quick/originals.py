@@ -54,7 +54,7 @@ class OriginalsShown(QObject):
         """The other copies of a file: (disk, folder)."""
         library = self.originals.library
         return [(library.disk_name(e), str(e.path.parent))
-                for e in library.copies().get(element.id, ()) if e is not element and e.id != element.id]
+                for e in library.copies().get(element.id, ()) if e.path != element.path]
 
     @property
     def all_copies(self) -> bool:

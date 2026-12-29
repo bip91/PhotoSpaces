@@ -656,7 +656,8 @@ class EditStore:
                    if self.can_take(p, r) and r != self.get(p)}
         if not changes:
             return None
-        ids = dict(zip(changes, lib.ids_of(changes)))
+        lib.ensure_identities(changes)
+        ids = {p: lib.get(p).id for p in changes}
         with lib.engine.operation(text, author or lib.author, author_kind) as op:
             for path, recipe in changes.items():
                 obj = lib.engine.get(ids[path])

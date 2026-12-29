@@ -91,7 +91,8 @@ En quatre questions (A17) : l'**univers** dit à qui, l'**espace** pour faire qu
 | Volume | `Volume` | — à proposer | — | disque, carte, partage : un système de fichiers, reconnu par son identité (UUID, adresse du partage), jamais par son point de montage ; souvent débranché, ses photos restent connues |
 | Oublier un support | — | — | « Oublier ce support… » | seul geste qui oublie ce qu'on sait d'un volume ; « Retirer de la liste » ne fait que le retirer de la colonne |
 | Point d'accès | `Access` (à faire) | à proposer | — | ce par quoi un appareil atteint un volume, avec sa configuration propre (en partie locale à l'appareil ; aujourd'hui la table `local_mount`) : le système de fichiers (`FolderAccess`), WebDAV, Nextcloud, un téléphone ; dit ce qu'il sait faire (miniatures, métadonnées, changements, écriture) ; un support s'y utilise connecté (indexé, démontable) ou par import sélectif |
-| Empreinte | `fingerprint` | empreinte (Blob) | — | identité du contenu d'un fichier ; pour retrouver un fichier renommé (lot 1) |
+| Empreinte | `fingerprint` | empreinte (Blob) | — | identité du contenu d'un fichier ; deux fichiers de même empreinte sont la même photo ; plus tard, retrouver un fichier renommé |
+| Réplique | `replica` | `File` de plus | copie | un des fichiers de même contenu qui portent une photo, sur le même disque ou sur un autre (sauvegarde) |
 
 ## Le moteur
 

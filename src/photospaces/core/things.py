@@ -138,11 +138,12 @@ def proposals(library: Library, recogniser: ObjectRecogniser) -> dict:
     may be); of what is left, the finest. By element, the likeliest first
     (core/proposals.Proposal)."""
     said = library.things.said()
-    found = {}
+    found, seen = {}, set()
     for path, likely in recogniser.proposed().items():
         element = library.get(path)
-        if element is None:
+        if element is None or element.id in seen:  # Another file of the same photo.
             continue
+        seen.add(element.id)
         made = _proposed(library, recogniser, element, likely, said)
         if made:
             found[element] = made
@@ -151,7 +152,9 @@ def proposals(library: Library, recogniser: ObjectRecogniser) -> dict:
 
 def proposals_of(library: Library, recogniser: ObjectRecogniser, element) -> list:
     """What to propose on one photo (its sheet), as ``proposals``."""
-    likely = recogniser.proposed().get(element.path)
+    proposed = recogniser.proposed()
+    files = [element, *library.files_of([element.id])]  # Any file of the photo.
+    likely = next((proposed[e.path] for e in files if e.path in proposed), None)
     return _proposed(library, recogniser, element, likely, library.things.said()) if likely else []
 
 

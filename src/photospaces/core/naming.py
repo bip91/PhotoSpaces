@@ -131,6 +131,7 @@ class FaceIndex:
         self._said_for = None
         self._people: dict[str, Person] = {}
         self._rejected: dict[str, list] = {}  # « Pas Lucie »: (person, region), by element.
+        self._by_file: dict[str, Path] = {}  # The file of each photo whose faces are shown.
         self._places: dict[str, list[int]] = {}  # The faces of each element, in ``_found``.
         self._seq = 0  # Where the journal stood.
         self._read: list[FaceMember] = []
@@ -248,6 +249,7 @@ class FaceIndex:
         whole = (self._whole, self._for, self.waiting, library.generation, id(library))
         if whole != self._said_for or any(people.get(k, p) != p for k, p in self._people.items()):
             self._said, self._places, self._rejected, self._said_for = [], {}, {}, whole
+            self._by_file = {}
             touched = set()
         else:
             touched = engine.linked_since(self._seq) & self._places.keys()
@@ -257,6 +259,8 @@ class FaceIndex:
         elements = {}
         for i in range(len(self._said), len(self._found)):
             element = library.get(self._found[i][0])
+            if element is not None and self._by_file.setdefault(element.id, element.path) != element.path:
+                element = None  # Another file of the same photo: the same faces, once.
             elements[i] = element
             self._said.append(None)
             if element is not None:  # Else folder closed, file gone or in the trash.

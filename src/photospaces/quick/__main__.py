@@ -174,6 +174,24 @@ def backup(engine, policy) -> str | None:
     return None
 
 
+def backup_before_uniting(engine, policy):
+    """What the controller asks before it makes one photo of several files: a
+    backup of the universe as it was, the first time ever. False: not done."""
+    from photospaces.engine import BackupError, backup_now, prune
+
+    def ready() -> bool:
+        if engine.meta("replicas_backup") is None:
+            try:
+                backup_now(engine, policy.folder)
+                prune(policy.folder, policy.keep)
+            except (BackupError, OSError) as error:
+                print(f"La sauvegarde de la photothèque n'a pas pu être faite : {error}", file=sys.stderr)
+                return False
+            engine.set_meta("replicas_backup", "done")
+        return True
+    return ready
+
+
 def alone(text: str) -> int:
     """Say something before the page can be shown, in a window of its own."""
     engine = QQmlApplicationEngine()
@@ -327,6 +345,8 @@ def main(argv: list[str] | None = None) -> int:
     if isinstance(geometry, QRect) and geometry.isValid():
         window.setGeometry(geometry)
     bench = Bench(window, page, timings, watch or ThumbWatch())
+    if engine_ is not None:
+        page.controller.before_uniting = backup_before_uniting(engine_, backup_policy)
     if backup_failed:
         QTimer.singleShot(0, lambda: page.questions.tell(
             "Sauvegarde", "La sauvegarde de la photothèque n'a pas pu être faite.", backup_failed))

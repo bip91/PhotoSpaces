@@ -13,6 +13,8 @@ from photospaces.core import Collection, Library, Query, Recipe, Selection, Tras
 from photospaces.core.collections import Change
 from photospaces.core.paths import within
 
+from photospaces.core.replicas import Fingerprinter
+
 from .text import number, plural
 from .workers import ComputeJob, DatesJob, FetchJob, LazyFinder, ScanJob
 
@@ -154,6 +156,13 @@ class Controller(QObject):
         self._dates_total = 0
         self._dates_done = 0
         self._analyses: dict[str, list] = {}  # Key -> [job, done, total, label].
+        # The files that look the same, read whole, then made one photo (core/replicas): last of
+        # all, when nothing else goes on. ``before_uniting``: a backup of the universe, once.
+        self.copies_pool = QThreadPool(self)
+        self.copies_pool.setMaxThreadCount(1)
+        self._comparing: tuple | None = None  # (job, done, total)
+        self._uniting: list = []
+        self.before_uniting: Callable[[], bool] | None = None
         self._rereading: dict[Path, int] = {}  # Folders read again: how many files were found moved.
         # A disk plugged back is scanned again; one unplugged keeps its photos (core/library).
         self._disks = QTimer(self)
@@ -587,6 +596,7 @@ class Controller(QObject):
         if not pending:
             self._dates_total = self._dates_done = 0
             self._reread_done()
+            self._start_comparing()
             return
         self._dates_total, self._dates_done = len(pending), 0
         job = DatesJob(pending)
@@ -608,6 +618,67 @@ class Controller(QObject):
         self.content_changed.emit()
         self._start_dates()  # Folders opened meanwhile.
         self._update_status()
+
+    COMPARE_BATCH = 20
+    UNITE_BATCH = 25  # Photos made one at a time on the main thread, then the window breathes.
+
+    def _start_comparing(self) -> None:
+        """Read whole the files that look the same as another, if nothing else goes on."""
+        if self._comparing is not None or self._uniting or self._stopped or self.busy():
+            return
+        pending = self.library.replicas.pending()
+        if not pending:
+            self._start_uniting()
+            return
+        read = Fingerprinter(self.before_look)
+        job = ComputeJob(read, pending, self.COMPARE_BATCH)
+        self._comparing = (job, 0, len(pending))
+        job.signals.batch.connect(self._on_compared)
+        job.signals.finished.connect(self._on_compared_all)
+        self.copies_pool.start(job)
+        self._update_status()
+
+    def _on_compared(self, batch: list) -> None:
+        if self._stopped:
+            return
+        lost = self._lost(path for path, found in batch if found is None)
+        self.library.replicas.apply([one for one in batch if one[0] not in lost])
+        if self._comparing is not None:
+            job, done, total = self._comparing
+            self._comparing = (job, done + len(batch), total)
+        self._update_status()
+
+    def _on_compared_all(self) -> None:
+        self._comparing = None
+        self._update_status()
+        if not self._stopped:
+            self._start_uniting()
+
+    def _start_uniting(self) -> None:
+        self._uniting = self.library.replicas.alike()
+        if not self._uniting:
+            return
+        if self.before_uniting is not None and not self.before_uniting():
+            self._uniting = []  # No backup, nothing changed: another time.
+            return
+        self._united = 0
+        QTimer.singleShot(0, self._unite_step)
+
+    def _unite_step(self) -> None:
+        if self._stopped:
+            return
+        some, self._uniting = self._uniting[:self.UNITE_BATCH], self._uniting[self.UNITE_BATCH:]
+        # Steps still to undo speak of the photos worked on: those wait for the next start.
+        self._united += self.library.replicas.unite(some, everything=self.undo_stack.count() == 0)
+        if self._uniting:
+            QTimer.singleShot(0, self._unite_step)
+        elif self._united:
+            self.content_changed.emit()
+
+    @property
+    def comparing(self) -> bool:
+        """Files that look the same are being read, or made one photo (not ``busy``: it can take long)."""
+        return self._comparing is not None or bool(self._uniting)
 
     def set_writing(self, root: Path, policy: str) -> None:
         """When the universe is written beside the photos of the folder's disk."""
@@ -709,6 +780,21 @@ class Controller(QObject):
         (an analysis of a missing file would be kept as « nothing found »)."""
         return [e for e in elements if not self.library.is_unplugged(e)]
 
+    def _once_each(self, pending: list) -> list:
+        """One file of each photo, none if another of its files was looked at."""
+        shared = self.library.shared()
+        if not shared:
+            return pending
+        waiting, taken, found = {e.path for e in pending}, set(), []
+        for e in pending:
+            if e.id in shared:
+                if e.id in taken or any(f.path not in waiting for f in shared[e.id]
+                                        if not self.library.is_unplugged(f)):
+                    continue
+                taken.add(e.id)
+            found.append(e)
+        return found
+
     def recognise(self, key: str, elements: Iterable) -> int:
         """Let ``key`` look at the photos it has not seen yet, on several
         threads; what it finds goes into its cache. Returns how many photos."""
@@ -717,6 +803,7 @@ class Controller(QObject):
         recogniser = self.recognition.get(key)
         pending = recogniser.cache.pending(  # The raw file of a shot whose JPEG is here: the same faces twice.
             e for e in self._readable(elements) if self.library.picture_of(e) is None)
+        pending = self._once_each(pending)
         if not pending:
             return 0
         by_path = {e.path: e for e in pending}
@@ -746,6 +833,7 @@ class Controller(QObject):
                 self._analyses.pop(key, None)
                 self._update_status()
                 self.recognition_done.emit(key)
+                self._start_comparing()
 
         for job in jobs:
             job.signals.batch.connect(batch)
@@ -779,6 +867,11 @@ class Controller(QObject):
         for key, (job, *_) in self._analyses.items():
             for one in job if key in self._recognising else [job]:
                 one.cancelled = True
+        self._uniting = []
+        if self._comparing is not None:
+            self._comparing[0].cancelled = self._comparing[0].compute.cancelled = True
+        self.copies_pool.clear()
+        self.copies_pool.waitForDone()
         self.pool.clear()
         self.pool.waitForDone()
         self.recognise_pool.clear()
@@ -805,5 +898,8 @@ class Controller(QObject):
             _, done, total, label = next(iter(self._analyses.values()))
             self.progress.emit(f"{label} : les photos trouvées s'ajoutent au fil de l'analyse",
                                done, total)
+        elif self._comparing is not None:
+            _, done, total = self._comparing
+            self.progress.emit("Comparaison des photos en plusieurs exemplaires", done, total)
         else:
             self.progress.emit("", 0, 0)

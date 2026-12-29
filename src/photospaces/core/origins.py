@@ -112,18 +112,18 @@ def _in_collection(library: Library, condition: Condition) -> frozenset[Path]:
 
 def _depicted(library: Library, condition: Condition) -> frozenset[Path]:
     from .naming import depicting
-    return frozenset(e.path for e in library.elements_of(depicting(library, condition.person_id)))
+    return frozenset(e.path for e in library.files_of(depicting(library, condition.person_id)))
 
 
 def _shown(library: Library, condition: Condition) -> frozenset[Path]:
-    return frozenset(e.path for e in library.elements_of(library.things.tagged_below(condition.thing_id)))
+    return frozenset(e.path for e in library.files_of(library.things.tagged_below(condition.thing_id)))
 
 
 def _tagged(library: Library, condition: Condition) -> frozenset[Path]:
     """A kind of tag's subject and those under it (core/search.TagCriterion)."""
     kind = library.tags.get(condition.kind)
     found = kind.tagged_below(condition.subject_id) if kind is not None else []
-    return frozenset(e.path for e in library.elements_of(found))
+    return frozenset(e.path for e in library.files_of(found))
 
 
 ORIGINS: dict[str, Origin] = {

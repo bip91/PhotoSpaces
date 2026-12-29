@@ -302,7 +302,7 @@ class SidecarWriter:
     def take_volume(self, volume: str) -> None:
         """A disk whose policy now writes: every recipe on it, to write."""
         library = self.library
-        for element in library.elements_of(sorted(self._recipes())):
+        for element in library.files_of(sorted(self._recipes())):
             where = library.where(element.path)
             if where is not None and where[0] == volume:
                 self.pending().add(element.id)
@@ -316,7 +316,7 @@ class SidecarWriter:
     def waiting(self) -> list:
         """The photos whose recipe waits for a later write (« batch », « manual »)."""
         library = self.library
-        return [e for e in library.elements_of(sorted(self.pending()))
+        return [e for e in library.files_of(sorted(self.pending()))
                 if self.allowed(e.path) and library.writing(e) in ("batch", "manual")]
 
     def flush(self, when: tuple[str, ...] = ("now",)) -> int:
@@ -329,7 +329,7 @@ class SidecarWriter:
         library = self.library
         recipes = library.edits.recipes()
         written, held = 0, set()
-        for element in library.elements_of(sorted(pending)):
+        for element in library.files_of(sorted(pending)):
             policy = library.writing(element)
             if policy == "off" or not self.allowed(element.path):
                 continue

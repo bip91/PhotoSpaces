@@ -11,7 +11,7 @@ from .engine import (
     SCHEMA_VERSION, ConflictError, EffectError, EffectHandler, Engine, EngineError, IrreversibleError, Link,
     ALSO_IN, NewerUniverseError, Obj, Outcome, current_author,
 )
-from .media import (Known, files_said, forget, known_files, mount_of, mounted, mounts, rebase, register,
+from .media import (Known, file_at, files_said, forget, known_files, mount_of, mounted, mounts, rebase, register,
                     say, volume_for)
 from .model import Field, LinkType, ObjectType, Provenance, Role, Schema, SchemaError, Trait
 from .photos import photo_schema
@@ -44,6 +44,6 @@ __all__ = [
     "ConflictError", "EffectError", "EffectHandler", "Engine", "EngineError", "IrreversibleError",
     "Outcome", "Field", "Known", "Link", "LinkType", "NewerUniverseError", "Obj",
     "ObjectType", "Provenance", "Role", "Schema", "SchemaError", "Trait", "backup_now", "backups", "prune",
-    "current_author", "default_backup_policy", "files_said", "forget", "known_files", "maybe_backup", "memory_universe",
+    "current_author", "default_backup_policy", "file_at", "files_said", "forget", "known_files", "maybe_backup", "memory_universe",
     "mount_of", "mounted", "mounts", "open_universe", "rebase", "photo_schema", "register", "restore", "say", "volume_for",
 ]

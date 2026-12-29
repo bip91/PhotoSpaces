@@ -209,7 +209,7 @@ class Photos(GridMode):
                 said += f" · {plural(under, 'original', 'originaux')} sous leur version"
             if raws:
                 said += f" · {number(raws)} RAW sous leur image"
-        copies = sum(grid.under.get(e.id, 0) for e in grid.elements[day.first:day.last]) if grid.under else 0
+        copies = sum(grid.under.get(e.path, 0) for e in grid.elements[day.first:day.last]) if grid.under else 0
         return said + (f" · {plural(copies, 'copie')} masquée{'s' if copies > 1 else ''}" if copies else "")
 
     def tile(self, i, w, h):
@@ -224,7 +224,7 @@ class Photos(GridMode):
                 "stars": grid.stars(e.path) if photo else 0,
                 "caption": e.caption,  # A card's (a camera): what it says under its name.
                 "version": grid.versions.get(e.id, "") if photo else "",  # Its badge (core/originals).
-                "copies": grid.copies.get(e.id, "") if photo else "",  # « ×2 ▸ » (core/originals).
+                "copies": grid.copies.get(e.path, "") if photo else "",  # « ×2 ▸ » (core/originals).
                 "video": photo and e.kind is Kind.VIDEO,
                 "away": bool(e.element is not None and grid.away is not None and grid.away(e.element)),  # Its disk unplugged.
                 "current": i == grid.current}
