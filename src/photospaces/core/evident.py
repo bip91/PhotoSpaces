@@ -14,10 +14,14 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from .faces import Face, signatures
+from .faces import Face, groups, signatures
 
 EVIDENT = 0.55  # Alike at least so much to the person (the mean of her faces it is most alike to).
 MARGIN = 0.20  # And so much more than to anyone else.
+# A group of faces that looks like someone, not enough to say so: only to set the groups of one
+# person side by side. Measured 2026-12-29 (332 groups of known people, each taken as not named):
+# the right person for 83 % of those at least so much alike to someone.
+NEAR = 0.45
 BLOCK = 1024  # Faces compared at a time.
 BEST = 3  # Her faces it is most alike to: she changes with age, light, glasses.
 
@@ -80,6 +84,33 @@ class Evident:
                 best = self._best(self._matrix, hers)
             self._keep(person, hers, best)
         return self._alike[person][2]
+
+    def near(self, bands: list[list[int]], never: Iterable[tuple[int, str]] = ()) -> list[tuple[str, float] | None]:
+        """For each group of faces (indices), the person it is most alike to and
+        how much, all its faces together; None: near nobody. ``never``: faces
+        that cannot be someone (on a photo she is on already, said not to be her)."""
+        import numpy as np
+        people = list(self._alike)
+        if not people or not bands:
+            return [None] * len(bands)
+        table = np.stack([self._alike[p][2] for p in people])
+        row = {p: k for k, p in enumerate(people)}
+        for i, person in never:
+            if person in row:
+                table[row[person], i] = 0
+        found = []
+        for band in bands:
+            scores = table[:, band].mean(axis=1)
+            k = int(scores.argmax())
+            found.append((people[k], float(scores[k])) if scores[k] >= NEAR else None)
+        return found
+
+    def families(self, bands: list[list[int]]) -> list[list[int]]:
+        """The groups of faces that look like each other (indices in ``bands``), each by its mean face."""
+        import numpy as np
+        means = [self._matrix[band].mean(axis=0) for band in bands]
+        return groups([Face((0, 0, 1, 1), 1.0, (m / (np.linalg.norm(m) or 1)).astype(np.float32).tobytes())
+                       for m in means])
 
     def among(self, named: dict[str, list[int]]) -> Iterable[tuple[int, str, float]]:
         """(face, person, how much alike) for each face evidently someone, the

@@ -2365,3 +2365,15 @@ def test_a_name_made_by_mistake_is_deleted_from_its_line(face_page):
     assert lib.faces.counts(lib)["unnamed"] == unnamed + 4
     page.undo()
     assert len(lib.people.tags(lucie.id)) == 4
+
+
+def test_the_groups_to_name_are_set_again_when_the_view_is_chosen_again(face_page):
+    """Not at each gesture: they would move under her hand."""
+    page = face_page
+    found_faces(page)
+    page.column.choose("faces:unnamed")
+    source = page.view.source
+    page.actions.host.name_faces([page.grid.elements[0].key], "Lucie", new=True)
+    assert page.view.source is source
+    page.column.choose("faces:unnamed")
+    assert page.view.source is not source

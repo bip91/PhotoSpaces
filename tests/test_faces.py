@@ -371,3 +371,44 @@ def test_every_face_named_is_named_even_on_a_photo_she_is_on_already(photos):
     people.name("Lucie", [Tag(one, here), Tag(one, there), Tag(two, there)])
     assert sorted((t.element, t.region) for t in people.tags(lucie)) == sorted(
         [(one, here), (one, there), (two, there)])  # The second photo's link: placed.
+
+
+def test_groups_likely_of_one_person_are_side_by_side(photos):
+    """Asked 2026-12-29: several groups of someone known, checked and named
+    at once; they do not move while she names them."""
+    import numpy as np
+    from photospaces.core.naming import FacesSource, tags
+
+    def turned(angle, axis):  # Alike to the first axis by the cosine of the angle.
+        v = np.zeros(128, np.float32)
+        v[0], v[axis] = np.cos(angle), np.sin(angle)
+        return Face((0.1, 0.1, 0.2, 0.2), 0.9, v.tobytes())
+    library, elements = faces_library(photos, cache := FaceCache())
+    # Marion's group, two more 0.5 alike to hers (0.25 to each other: other groups), a stranger's larger than each.
+    marion, one, two = turned(0, 1), turned(np.pi / 3, 2), turned(np.pi / 3, 3)
+    other = np.zeros(128, np.float32)
+    other[9] = 1
+    stranger = Face((0.6, 0.6, 0.2, 0.2), 0.9, other.tobytes())
+    from photospaces.core import naming
+    faces = [marion, marion, one, one, two, two]
+    cache.put([(e, [f, stranger] if k < 3 else [f]) for k, (e, f) in enumerate(zip(elements, faces))])
+    index = library.faces
+    # Grouped as at a stricter threshold: these made-up faces are exactly at 0.5.
+    keys = [(p, k) for p, k, _ in cache.everything()]
+    of = {(e.path, 0): 1 + k // 2 for k, e in enumerate(elements[:6])}
+    index.take(cache.generation, {key: of.get(key, 0) for key in keys})
+    source = FacesSource("unnamed")
+    source.elements(library)
+    lucie = library.people.name("Marion", tags([m for m in index.members(library) if m.likeness == 1]))
+    opened = FacesSource("unnamed")  # Chosen again.
+
+    def shown(source):
+        return [(g.value[0], g.title, len(g.elements)) for g in source.groups(source.elements(library))]
+    near = "Visages semblables · ressemblent à Marion"
+    assert shown(opened) == [(2, near, 2), (3, near, 2), (0, "Visages semblables", 3)]
+    library.people.not_person(lucie.id, tags([m for m in index.members(library) if m.likeness == 2]))
+    assert [g for g, _, _ in shown(opened)] == [2, 3, 0]  # Nothing moves while she works.
+    again = shown(FacesSource("unnamed"))
+    assert dict((g, t) for g, t, _ in again) == {0: "Visages semblables", 2: "Visages semblables", 3: near}
+    library.people.delete(lucie.id)
+    assert {t for _, t, _ in shown(opened)} == {"Visages semblables"}

@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
@@ -283,6 +283,48 @@ class FaceIndex:
                 self._said[i] = FaceMember(before.element if before is not None else elements[i], k, face, state,
                                            person, likeness.get((path, k), alone))
 
+    @property
+    def grouping(self) -> int | None:
+        """Which grouping of the faces is shown: another one, other groups."""
+        return self._for
+
+    def side_by_side(self, library: Library) -> dict[int, Beside]:
+        """The groups of faces alike, set so that those likely of one person
+        follow each other (asked 2026-12-29: several checked, named at once):
+        near the same person named, else like each other. The most faces to
+        name first; a person's: those proposed for her, then the nearest."""
+        found = self.members(library)
+        bands: dict[int, list[int]] = {}
+        on: dict[str, set[str]] = {}
+        for i, m in enumerate(self._said):
+            if m is not None and m.likeness >= 0:
+                bands.setdefault(m.likeness, []).append(i)
+            if m is not None and m.person is not None:
+                on.setdefault(m.element.id, set()).add(m.person.id)
+        never = [(i, p) for e, people in on.items() for i in self._places[e]
+                 if self._said[i].person is None for p in people]
+        never += [(i, p) for e, said in self._rejected.items() for i in self._places[e]
+                  for p, region in said if overlap(region, self._found[i][2].region) >= COVERS]
+        proposed = {m.likeness: m.proposal.subject for m in found if m.state == "unnamed" and m.proposal is not None}
+        waiting = Counter(m.likeness for m in found if m.state == "unnamed")
+        near = dict(zip(bands, self._evident.near(list(bands.values()), never)))
+        together: dict[object, list[int]] = {}  # The groups of each person, then of each family.
+        for g in bands:
+            person = proposed.get(g) or (near[g][0] if near[g] is not None else None)
+            if person is not None:
+                together.setdefault(person, []).append(g)
+        alone = [g for g in bands if g not in proposed and near[g] is None]
+        for k, family in enumerate(self._evident.families([bands[g] for g in alone])):
+            together[k] = [alone[i] for i in family]
+        order = {}
+        rank = sorted(together, key=lambda key: (-sum(waiting[g] for g in together[key]), min(together[key])))
+        for place, key in enumerate(rank):
+            for g in together[key]:
+                score = 2.0 if g in proposed else near[g][1] if near[g] is not None else 0.0
+                order[g] = Beside((place, -score, -len(bands[g]), g),
+                                  key if near[g] is not None and g not in proposed else None)
+        return order
+
     def counts(self, library: Library) -> Counter:
         """Faces by state, and by person (her identity: named or recognised;
         « recognised:<identity> »: recognised alone). Never groups
@@ -309,6 +351,13 @@ class FaceIndex:
         self.members(library)
         elements = map(library.get, sorted({key.path for key in keys}))
         return [m for e in elements if e is not None for m in self._by_photo.get(e.id, ()) if m.key in keys]
+
+
+class Beside(NamedTuple):
+    """Where a group of faces alike goes among the others, and the person it looks like, if any."""
+
+    place: tuple
+    person: str | None
 
 
 def _refused(m: FaceMember, person_id: str, rejected: dict) -> bool:
@@ -372,6 +421,9 @@ class FacesSource(BaseSource):
     offers_people = True
     kind_words = ("visage", "visages")
     feminine = False
+    # The groups to name as set when the view was opened, and for which grouping: they do not
+    # move while the person names them; the view chosen again sets them again.
+    _beside: dict = field(default_factory=dict, compare=False, repr=False)
 
     @property
     def subject(self) -> str | None:
@@ -424,7 +476,21 @@ class FacesSource(BaseSource):
             evident = sorted((m for m in found if m.state == "recognised"
                               and m.proposal.subject == self.person_id), key=lambda m: m.proposal.score)
             return _in_groups(mine, sizes) + evident + _in_groups(maybe, sizes)
-        return _in_groups([m for m in found if m.state == self.which], sizes)
+        mine = [m for m in found if m.state == self.which]
+        if self.which != "unnamed":
+            return _in_groups(mine, sizes)
+        beside = self._set(library)
+        last = (len(beside),)
+        return sorted(mine, key=lambda m: (m.likeness < 0, beside[m.likeness].place if m.likeness in beside else last,
+                                           m.likeness, m.element.sort_key))
+
+    def _set(self, library: Library) -> dict[int, Beside]:
+        """The groups side by side, as when the view was opened."""
+        grouping = library.faces.grouping
+        if self._beside.get("grouping", self) != grouping:
+            self._beside.update(grouping=grouping, order=library.faces.side_by_side(library))
+        self._beside["names"] = {p.id: p.name for p in library.people}
+        return self._beside["order"]
 
     def band_verbs(self, members: list[FaceMember]) -> list[Invocation]:
         """On faces alike not named yet: « C'est Lucie » if she is proposed for all
@@ -470,7 +536,9 @@ class FacesSource(BaseSource):
             return (-1, "Visages vus une seule fois")
         if m.proposal is not None:
             return (m.likeness, f"Visages semblables · peut-être {m.proposal.name}")
-        return (m.likeness, "Visages semblables")
+        beside = self._beside.get("order", {}).get(m.likeness)
+        name = self._beside["names"].get(beside.person) if beside is not None else None
+        return (m.likeness, f"Visages semblables · ressemblent à {name}" if name else "Visages semblables")
 
 
 def _in_groups(members: list[FaceMember], sizes: Counter) -> list[FaceMember]:
