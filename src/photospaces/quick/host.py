@@ -10,6 +10,7 @@ from PySide6.QtGui import QDesktopServices
 
 from photospaces.core.library import STARS
 from photospaces.core.depicted import DEPICTIVE
+from photospaces.core.shown import PICTURING
 from photospaces.core.happened import DATABLE
 from photospaces.core.located import LOCATABLE
 from photospaces.core.targets import Target
@@ -177,35 +178,31 @@ class PageHost:
     def unidentify(self, keys: Sequence) -> None:
         self._say_of_faces(keys, DEPICTIVE.leave_unidentified)
 
-    # The photos checked, things (tab « Étiquettes », « Objets »): ``key`` a thing's key, or
-    # "" for what each photo is proposed as (« À confirmer »).
+    # The photos checked, things (tab « Étiquettes », « Objets »): ``key`` a category's, or
+    # "" for the one each photo is shown under.
 
-    def _things(self, paths: Sequence, key: str) -> dict[str, list]:
-        source = self.page.view.source
-        found: dict[str, list] = {}
-        for path in paths:
-            element = self.page.library.get(path)
-            thing = key or (source.proposed_of(element) if element is not None else None)
-            if thing:
-                found.setdefault(thing, []).append(path)
-        return found
+    def _say_of_things(self, paths: Sequence, verb, said) -> None:
+        """``said``: a category for all, or each photo's own (one with none: nothing said of it)."""
+        ids = list(said) if isinstance(said, dict) else self.page.library.ids_of(paths)
+        with self.page.grid.acting_on(paths):
+            self.controller.do_on(verb, ids, said)
+        self.page.selection.uncheck(paths)
+        self.controller.selection_changed.emit()
+
+    def _shown_under(self, paths: Sequence) -> dict[str, str]:
+        """The category each photo is shown under, said or proposed."""
+        source, elements = self.page.view.source, filter(None, map(self.page.library.get, paths))
+        return {e.id: key for e in elements if (key := source.proposed_of(e))}
 
     def confirm_thing(self, paths: Sequence, key: str) -> None:
-        recogniser = self.page.recognising.recogniser
-        with self.page.grid.acting_on(paths):
-            for thing, chosen in self._things(paths, key).items():  # « C'est bien cela »: as proposed.
-                self.controller.confirm_thing(thing, recogniser.thing(thing).name, chosen,
-                                              recogniser.provenance if not key else None)
-        self.page.selection.uncheck(paths)
-        self.controller.selection_changed.emit()
+        if key:
+            self._say_of_things(paths, PICTURING.show, key)
+        else:  # « C'est bien cela »: as proposed.
+            self._say_of_things(paths, PICTURING.confirm, self._shown_under(paths))
 
     def refuse_thing(self, paths: Sequence, key: str) -> None:
-        recogniser = self.page.recognising.recogniser
-        with self.page.grid.acting_on(paths):
-            for thing, chosen in self._things(paths, key).items():
-                self.controller.refuse_thing(thing, recogniser.thing(thing).name, chosen)
-        self.page.selection.uncheck(paths)
-        self.controller.selection_changed.emit()
+        named = dict.fromkeys(self.page.library.ids_of(paths), key) if key else self._shown_under(paths)
+        self._say_of_things(paths, PICTURING.deny, named)
 
     # -- places (core/places) -------------------------------------------------------------
 

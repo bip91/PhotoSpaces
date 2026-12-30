@@ -26,7 +26,7 @@ from photospaces.core.depicted import DEPICTS
 from photospaces.core.happened import DATABLE, HAPPENED
 from photospaces.core.located import LOCATABLE, LOCATED
 from photospaces.core.metadata import read_info
-from photospaces.core.things import proposals_of as things_proposals_of
+from photospaces.core.shown import PICTURING
 from photospaces.quick.text import number
 from photospaces.quick.fileinfo import describe_file
 
@@ -277,7 +277,7 @@ class Sheet(QObject):
         work, maybe, sub = self._objects(), [], ""
         if work is not None and work.offered:
             maybe = [{"id": f"thing:{p.subject}", "text": p.name}
-                     for p in things_proposals_of(self.library, work.recogniser, element)[:3]]
+                     for p in PICTURING.sighted(self.library, [element.id]).get(element.id, [])[:3]]
             if not work.recogniser.cache.seen(element):
                 sub = ("La reconnaissance la regarde…" if work.running
                        else "Pas encore regardée par la reconnaissance : «\u00a0Ajouter…\u00a0» le propose.")
@@ -291,16 +291,19 @@ class Sheet(QObject):
         menus.start()
         work = self._objects()
         items = []
-        proposed = (things_proposals_of(self.library, work.recogniser, element)
+        proposed = (PICTURING.sighted(self.library, [element.id]).get(element.id, [])
                     if work is not None and work.offered else [])
         said = things.said()[0].get(element.id, set())
 
-        def say(key: str, by: str | None = None):
-            return lambda: c.confirm_thing(key, categories.get(key).name, paths, by)
+        def say(key: str):
+            return lambda: c.do(PICTURING.show, paths, key)
+
+        def confirm(key: str):
+            return lambda: c.do(PICTURING.confirm, paths, {element.id: key})
 
         if proposed:
             items.append(menus.heading("Proposé par la reconnaissance"))
-            items += [menus.item(f"C'est : {p.name}", say(p.subject, p.by)) for p in proposed]
+            items += [menus.item(f"C'est : {p.name}", confirm(p.subject)) for p in proposed]
         items.append(menus.heading("C'est…"))
         items += [menus.item(c_.name, say(c_.key), c_.key not in said, indent=True)
                   for c_ in sorted(categories.roots(), key=lambda c_: c_.name.casefold())]
@@ -324,7 +327,7 @@ class Sheet(QObject):
 
         self.page.questions.choose(
             "Ce que montre la photo", "Choisissez une catégorie :", [label(e) for e in every], "C'est cela",
-            lambda i: self.page.controller.confirm_thing(every[i].key, every[i].name, paths))
+            lambda i: self.page.controller.do(PICTURING.show, paths, every[i].key))
 
     def _albums(self, element) -> dict:
         albums = [a for a in self.library.collections.albums() if element.id in a.members]
@@ -423,8 +426,7 @@ class Sheet(QObject):
         if key in RELATED:
             c.do(RELATED[key].remove, paths, subject)
         elif key == "things":
-            entry = self.library.things.categories.get(subject)
-            c.refuse_thing(subject, entry.name if entry is not None else subject, paths)
+            c.do(PICTURING.deny, paths, {element.id: subject})  # Not that: not proposed there again.
         elif key == "albums":
             c.remove_from_album(subject, paths)
 
@@ -438,13 +440,7 @@ class Sheet(QObject):
         if kind in RELATABLE:
             c.do(RELATABLE[kind].confirm if yes else RELATABLE[kind].deny, paths)
         elif kind.startswith("thing:"):
-            key, work = kind.partition(":")[2], self._objects()
-            entry = self.library.things.categories.get(key)
-            name = entry.name if entry is not None else key
-            if yes:
-                c.confirm_thing(key, name, paths, work.recogniser.provenance if work is not None else None)
-            else:
-                c.refuse_thing(key, name, paths)
+            c.do(PICTURING.confirm if yes else PICTURING.deny, paths, {element.id: kind.partition(":")[2]})
 
     @Slot(int)
     def setStars(self, stars: int) -> None:

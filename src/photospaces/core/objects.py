@@ -92,6 +92,7 @@ class ObjectRecogniser(Recogniser):
     verb = "Reconnaître les objets et les lieux"
     models = (CLASSIFIER,)
     batch = 8
+
     def __init__(self, cache: ObjectCache, categories: Categories | None = None) -> None:
         super().__init__(cache)
         self.categories = categories if categories is not None else Categories.load()
@@ -125,7 +126,7 @@ class ObjectRecogniser(Recogniser):
         """The categories likely enough on each photo analysed, the finest
         first (the deepest, then the likeliest); read again when the
         analysis has found more. Which of them to propose depends on what
-        the person said (core/things.proposals)."""
+        the person said (core/shown)."""
         read = self.__dict__.get("_proposed_read")
         if read is not None and read[0] == self.cache.changes:
             return read[1]
@@ -139,5 +140,5 @@ class ObjectRecogniser(Recogniser):
             likely = [(k, v) for k, v in self.scores(classes).items()
                       if v >= PROPOSE and categories.get(k).proposed]
             if likely:
-                found[path] = sorted(likely, key=lambda kv: (-len(categories.ancestors(kv[0])), -kv[1]))
+                found[path] = sorted(likely, key=lambda kv: (-len(categories.ancestors(kv[0])), -kv[1], kv[0]))
         return found

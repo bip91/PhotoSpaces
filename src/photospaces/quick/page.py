@@ -95,12 +95,12 @@ class MainPage(QObject):
         self.perspectives: dict[str, Perspective] = {"photos": self.perspective}
         # The kinds of tag the tab shows: those of the tree of tags (core/tags), ready when
         # something proposes to them; the other data (core/records); then all the tags (to come).
-        proposed = {r.proposes_to for r in (recognition or ())}
+        for r in recognition or ():
+            library.tags.get(r.proposes_to).recogniser = r
         self._kinds = {k.key: k for k in (*library.tags, library.records)}
-        self.tag_kinds = [(k.key, k.label, k.key in proposed or k.ready_alone) for k in library.tags] \
+        self.tag_kinds = [(k.key, k.label, k.recogniser is not None or k.ready_alone) for k in library.tags] \
             + [("all", "Toutes les étiquettes", False), (library.records.key, library.records.label, True)]
         self.tag_kind = next((key for key, _, ready in self.tag_kinds if ready), self.tag_kinds[0][0])
-        self._recognition = recognition
         self.keys = keys or ThumbKeys()
         self.keys.recipe_of = library.edits.shown  # The thumbnails as edited.
         self.keys.stamp_of = library.stamp  # Kept ones, for a disk unplugged.
@@ -280,8 +280,7 @@ class MainPage(QObject):
 
     def tag_view(self, kind: str) -> View:
         """What a kind of tag shows first (its ``first_source``: faces to name, things to confirm)."""
-        recogniser = next((r for r in (self._recognition or ()) if r.proposes_to == kind), None)
-        return View(self._kinds[kind].first_source(recogniser))
+        return View(self._kinds[kind].first_source())
 
     def set_tag_kind(self, kind: str) -> None:
         if kind == self.tag_kind or kind not in {key for key, _, ready in self.tag_kinds if ready}:

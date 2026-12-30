@@ -282,30 +282,30 @@ def _born(library: Library, person) -> str:
     return f"{person.name}, naissance le {born.day:02d}/{born.month:02d}/{born.year}" if born else person.name
 
 
-def things_column(library: Library, recogniser) -> list[tuple[Section, list[Entry]]]:
+def things_column(library: Library) -> list[tuple[Section, list[Entry]]]:
     """The column of the page « Étiquettes », type « Objets »: the photos to
     confirm, then the tree of categories (docs/05, A16): each with the photos
     of its branch, proposed or confirmed, closed at first; a branch with no
     photo is left out; a category under two parents is under each."""
-    from .things import ThingsSource, proposals, shown
+    from .things import ThingsSource, categories_shown
     categories = library.things.categories
     counted: dict[str, set[str]] = {}
-    for element, keys in shown(library, recogniser).items():
+    for element, keys in categories_shown(library).items():
         for key in keys:
             if key in categories:
                 for k in {key} | categories.ancestors(key):
-                    counted.setdefault(k, set()).add(element.id)
+                    counted.setdefault(k, set()).add(element)
 
     def entry(category) -> Entry:
         children = sorted((entry(c) for c in categories.children(category.key) if counted.get(c.key)),
                           key=lambda e: (-e.count, e.sort))
-        return Entry(f"thing:{category.key}", category.name, ThingsSource(recogniser, category.key, category.name),
+        return Entry(f"thing:{category.key}", category.name, ThingsSource(category.key, category.name),
                      len(counted[category.key]), sort=fold(category.name), icon="album",
                      tooltip=f"Les photos « {category.name} », confirmées puis proposées",
                      children=tuple(children))
     roots = sorted((entry(c) for c in categories.roots() if counted.get(c.key)), key=lambda e: (-e.count, e.sort))
-    top = [Entry("things:proposed", "À confirmer", ThingsSource(recogniser, None, "À confirmer"),
-                 len(proposals(library, recogniser)), icon="faces",
+    top = [Entry("things:proposed", "À confirmer", ThingsSource(),
+                 len(library.things.sighted(library)), icon="faces",
                  tooltip="Les photos où l'analyse croit voir un objet ou un lieu : à confirmer ou non")]
     return [(Section("proposed", "Proposés"), top),
             (Section("things", "Catégories", "Rien de reconnu pour le moment."), roots)]

@@ -11,18 +11,16 @@ category is a subject under « Objets », the node that carries the role
 trait Shows); it keeps its reference in the vocabulary (``refs``:
 « categories »: « bird.n.01 »), so it is found again whatever the person
 renames it.
-« C'est : Oiseaux » links the photo by « tagged »; « Pas : Oiseaux » by
-« rejected »: nothing under it is proposed there again. One operation each,
-undone by ``engine.undo``.
+What one says of a photo with them, what is proposed to it: core/shown.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from .categories import Categories
-from .collections import Change
+from .shown import PICTURING
 from .tags import REJECTED, TAGGED, TagKind
 from .topics import WHAT
 
@@ -45,6 +43,7 @@ class ThingStore(TagKind):
 
     key = "things"
     topic = WHAT
+    relatable = PICTURING
     label = "Objets"
     role = "Objet"
     root_name = "Objets"
@@ -64,12 +63,12 @@ class ThingStore(TagKind):
     def vocabulary(self) -> Categories:
         return self.categories
 
-    def first_source(self, recogniser):
-        return ThingsSource(recogniser, None, "À confirmer")
+    def first_source(self):
+        return ThingsSource()
 
-    def column(self, library, recogniser) -> list:
+    def column(self, library) -> list:
         from .containers import things_column
-        return things_column(library, recogniser)
+        return things_column(library)
 
     def legacy_refs(self, attributes: dict) -> dict | None:
         """The first version kept the recogniser's key (« bird ») in ``recognised``."""
@@ -78,37 +77,22 @@ class ThingStore(TagKind):
             return None
         return {"recognised": None, "refs": {**attributes.get("refs", {}), Categories.name: LEGACY.get(old, old)}}
 
-    def confirm(self, key: str, name: str, elements: Iterable[str], by: str | None = None) -> Change:
-        """« C'est un bateau »: these photos show it (a refusal goes); ``by``:
-        what proposed it, if the person confirmed a proposal (provenance)."""
-        elements = list(dict.fromkeys(elements))
-        with self.engine.operation(f"C'est : {name}", self.author) as op:
-            thing_id = self._made(key, name)
-            known = set(self.tagged(thing_id))
-            for link in self.engine.links(REJECTED, target=thing_id):
-                if link.source in elements:
-                    self.engine.unlink(link.id)
-            for element in elements:
-                if element not in known:
-                    self.engine.link(TAGGED, element, thing_id, {"by": by} if by else None)
-        return Change(thing_id, op)
+    def name_of(self, key: str) -> str:
+        category = self.categories.get(key)
+        return category.name if category is not None else key
 
-    def refuse(self, key: str, name: str, elements: Iterable[str]) -> Change:
-        """« Pas un bateau »: these photos do not show it, never proposed again."""
-        elements = list(dict.fromkeys(elements))
-        with self.engine.operation(f"Pas : {name}", self.author) as op:
-            thing_id = self._made(key, name)
-            refused = set(self.refused(thing_id))
-            for link in self.engine.links(TAGGED, target=thing_id):
-                if link.source in elements:
-                    self.engine.unlink(link.id)
-            for element in elements:
-                if element not in refused:
-                    self.engine.link(REJECTED, element, thing_id)
-        return Change(thing_id, op)
+    def made(self, key: str) -> str:
+        """The node of a category, made at the first photo said to show it (in the operation)."""
+        return self._made(key, self.name_of(key))
 
-    def refused(self, thing_id: str) -> list[str]:
-        return [link.source for link in self.engine.links(REJECTED, target=thing_id)]
+    _sighted: tuple = (None, {})
+
+    def sighted(self, library) -> dict:
+        """All that is proposed to each photo (core/shown), kept as ``proposals`` are."""
+        state = self._state(library)
+        if self._sighted[0] != state:
+            self._sighted = (state, self.relatable.sighted(library))
+        return self._sighted[1]
 
     def known(self, library) -> tuple[tuple[str, str], ...]:
         """Every category, by name: the vocabulary's, used yet or not."""
@@ -124,18 +108,18 @@ class ThingStore(TagKind):
             keys = [k for p in proposed if p in categories for k in (p, *categories.get(p).parents)]
         return tuple((k, categories.get(k).name) for k in list(dict.fromkeys(keys))[:NEAR])
 
+    _said: tuple = (None, ({}, {}))
+
     def said(self) -> tuple[dict[str, set[str]], dict[str, set[str]]]:
         """What the person said, by element: the categories confirmed, the
-        categories refused (their keys)."""
-        confirmed: dict[str, set[str]] = {}
-        refused: dict[str, set[str]] = {}
-        for thing in self:
-            if thing.key:
-                for e in self.tagged(thing.id):
-                    confirmed.setdefault(e, set()).add(thing.key)
-                for e in self.refused(thing.id):
-                    refused.setdefault(e, set()).add(thing.key)
-        return confirmed, refused
+        categories refused (their keys); kept until the universe changes."""
+        if self._said[0] != self.engine.changes:
+            key_of, both = {t.id: t.key for t in self if t.key}, ({}, {})
+            for nature, found in zip((TAGGED, REJECTED), both):
+                for element, thing in self.engine.pairs(nature, key_of):
+                    found.setdefault(element, set()).add(key_of[thing])
+            self._said = (self.engine.changes, both)
+        return self._said[1]
 
 
 # -- the views of things: sources of the column, tab « Étiquettes », « Objets » -----------
@@ -147,55 +131,15 @@ from .views import BaseSource  # noqa: E402
 if TYPE_CHECKING:
     from .attributes import Group
     from .library import Library
-    from .objects import ObjectRecogniser
 
 
-def proposals(library: Library, recogniser: ObjectRecogniser) -> dict:
-    """What to propose on each photo, the person's word taken: nothing under
-    a category refused, nothing above or at one confirmed (something finer
-    may be); of what is left, the finest. By element, the likeliest first
-    (core/proposals.Proposal)."""
-    said = library.things.said()
-    found, seen = {}, set()
-    for path, likely in recogniser.proposed().items():
-        element = library.get(path)
-        if element is None or element.id in seen:  # Another file of the same photo.
-            continue
-        seen.add(element.id)
-        made = _proposed(library, recogniser, element, likely, said)
-        if made:
-            found[element] = made
-    return found
-
-
-def proposals_of(library: Library, recogniser: ObjectRecogniser, element) -> list:
-    """What to propose on one photo (its sheet), as ``proposals``."""
-    proposed = recogniser.proposed()
-    files = [element, *library.files_of([element.id])]  # Any file of the photo.
-    likely = next((proposed[e.path] for e in files if e.path in proposed), None)
-    return _proposed(library, recogniser, element, likely, library.things.said()) if likely else []
-
-
-def _proposed(library, recogniser, element, likely, said) -> list:
-    from .proposals import Proposal
-    categories = library.things.categories
-    confirmed, refused = said
-    no = set().union(*(categories.below(k) for k in refused.get(element.id, ())))
-    for k in confirmed.get(element.id, ()):
-        no |= {k} | categories.ancestors(k)
-    score = dict(likely)
-    keys = categories.finest(k for k, _ in sorted((kv for kv in likely if kv[0] not in no),
-                                                  key=lambda kv: -kv[1]))
-    return [Proposal(element, k, categories.get(k).name, score[k], recogniser.provenance) for k in keys]
-
-
-def shown(library: Library, recogniser: ObjectRecogniser) -> dict:
-    """Each element the column counts, with its categories: those confirmed
-    and those proposed (only these; their parents count them by ``below``)."""
+def categories_shown(library: Library) -> dict[str, list[str]]:
+    """What the column counts, by element: the categories confirmed and
+    those proposed (only these; their parents count them by ``below``)."""
     confirmed, _ = library.things.said()
-    found = {e: [p.subject for p in made] for e, made in proposals(library, recogniser).items()}
+    found = {e: [p.subject for p in made] for e, made in library.things.sighted(library).items()}
     for element in library.elements_of(list(confirmed)):
-        found.setdefault(element, []).extend(confirmed[element.id])
+        found.setdefault(element.id, []).extend(confirmed[element.id])
     return found
 
 
@@ -206,7 +150,6 @@ class ThingsSource(BaseSource):
     category); a category's key, its photos and those of every category
     under it, the finest first, each its confirmed then « Peut-être … »."""
 
-    recogniser: ObjectRecogniser = field(compare=False, repr=False, default=None)
     thing: str | None = None
     label: str = "À confirmer"
     container = "Subject"
@@ -228,22 +171,18 @@ class ThingsSource(BaseSource):
     def as_rule(self, library: Library, query) -> None:
         return None
 
-    def _name(self, key: str) -> str:
-        thing = self.recogniser.thing(key)
-        return thing.name if thing else key
-
     def elements(self, library: Library) -> list:
         self._said.clear()
-        proposed = proposals(library, self.recogniser)
+        proposed, name_of = library.things.sighted(library).values(), library.things.name_of
         if self.thing is None:  # Each photo once, under its likeliest finest category.
             by_key: dict[str, list] = {}
-            for element, made in proposed.items():
-                by_key.setdefault(made[0].subject, []).append(element)
-            order = sorted(by_key, key=lambda k: (-len(by_key[k]), fold_name(self._name(k))))
+            for made in proposed:
+                by_key.setdefault(made[0].subject, []).append(made[0].element)
+            order = sorted(by_key, key=lambda k: (-len(by_key[k]), fold_name(name_of(k))))
             found = []
             for key in order:
                 for element in by_key[key]:
-                    self._said[element.id] = (0, key, f"Peut-être : {self._name(key)}")
+                    self._said[element.id] = (0, key, f"Peut-être : {name_of(key)}")
                     found.append(element)
             return found
         categories = library.things.categories
@@ -256,14 +195,14 @@ class ThingsSource(BaseSource):
             mine = [k for k in confirmed[element.id] if k in under]
             if mine:
                 key = min(mine, key=lambda k: rank.get(k, len(rank)))
-                self._said[element.id] = (rank.get(key, len(rank)), 0, key, self._name(key))
+                self._said[element.id] = (rank.get(key, len(rank)), 0, key, name_of(key))
                 placed.append(element)
-        for element, made in proposed.items():
-            keys = [p.subject for p in made]
-            mine = [k for k in keys if k in under]
+        for made in proposed:
+            element = made[0].element
+            mine = [p.subject for p in made if p.subject in under]
             if mine and element.id not in self._said:
                 key = mine[0]
-                self._said[element.id] = (rank.get(key, len(rank)), 1, key, f"Peut-être : {self._name(key)}")
+                self._said[element.id] = (rank.get(key, len(rank)), 1, key, f"Peut-être : {name_of(key)}")
                 placed.append(element)
         return sorted(placed, key=lambda e: self._said[e.id][:2] + (e.sort_key,))
 

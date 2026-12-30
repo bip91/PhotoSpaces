@@ -175,10 +175,10 @@ class Records:
     label = "Autres données"
     opens_by_click = False
 
-    def first_source(self, recogniser=None):
+    def first_source(self):
         return CamerasSource()
 
-    def column(self, library: Library, recogniser=None) -> list:
+    def column(self, library: Library) -> list:
         from .containers import Entry, Section
         entry = Entry("data:cameras", "Appareils", CamerasSource(), len(cameras(library)), icon="camera",
                       tooltip="Les appareils qui ont pris les photos : à qui, leur horloge")

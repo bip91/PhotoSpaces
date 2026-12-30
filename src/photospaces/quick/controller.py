@@ -236,7 +236,7 @@ class Controller(QObject):
         one undo step, called as the journal calls it. What it relates them to."""
         change = verb(self.library, objects, *args)
         if change.operation is not None:
-            signal = {"people": self.people_changed}.get(verb.trait.kind, self.records_changed)
+            signal = {"people": self.people_changed, "things": self.things_changed}.get(verb.trait.kind, self.records_changed)
             self._change(signal, change, self.library.engine.operation_name(change.operation))
         return change.id
 
@@ -280,16 +280,6 @@ class Controller(QObject):
     def delete_layout(self, template_id: str) -> None:
         name = self.library.layouts.get(template_id).name
         self._change(self.layouts_changed, self.library.layouts.delete(template_id), f"Supprimer le gabarit « {name} »")
-
-    def confirm_thing(self, key: str, name: str, paths: Iterable[Path], by: str | None = None) -> None:
-        """« C'est : Bateau »: these photos show it (core/things); ``by``: what proposed it."""
-        change = self.library.things.confirm(key, name, self.library.ids_of(paths), by)
-        self._change(self.things_changed, change, f"C'est : {name}")
-
-    def refuse_thing(self, key: str, name: str, paths: Iterable[Path]) -> None:
-        """« Pas : Bateau »: never proposed on these photos again."""
-        change = self.library.things.refuse(key, name, self.library.ids_of(paths))
-        self._change(self.things_changed, change, f"Pas : {name}")
 
     def rename_tag(self, kind: str, subject_id: str, name: str) -> None:
         """A place's, an event's name (the line's « … » menu)."""

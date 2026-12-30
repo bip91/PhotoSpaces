@@ -1547,6 +1547,25 @@ def test_things_proposed_are_confirmed_from_the_tab_and_found_on_the_photos(face
     assert page.view.source.key == "thing:bird.n.01" and len(page.grid.elements) == 3  # All proposed again.
 
 
+def test_things_are_settled_as_shown_in_one_step_and_nothing_is_said_of_a_photo_not_shown(face_page):
+    page, lib = face_page, face_page.library
+    objects = page.recognisers["objects"].recogniser
+    bird, boat = (objects.thing(k).classes[0] for k in ("passerine.n.01", "vessel.n.02"))
+    one, two, aside = sorted((e for e in lib.elements() if e.kind.value == "photo"), key=lambda e: e.name)[:3]
+    objects.cache.put([(one, [(bird, 0.9)]), (two, [(boat, 0.9)]), (aside, [(boat, 0.9)])])
+    page.setTab("tags")
+    page.set_tag_kind("things")
+    page.column.choose("thing:animal.n.01")  # ``one`` alone.
+    page.actions.host.confirm_thing([one.path, aside.path], "")
+    assert set(lib.things.said()[0]) == {one.id}
+    page.undo()
+    page.column.choose("things:proposed")
+    page.actions.host.confirm_thing([one.path, two.path], "")
+    assert lib.things.said()[0] == {one.id: {"passerine.n.01"}, two.id: {"vessel.n.02"}}
+    page.undo()  # Two categories, one step.
+    assert lib.things.said()[0] == {}
+
+
 def test_each_kind_of_tag_is_found_again_as_it_was_left(face_page):
     """A perspective per tab and kind of tag (core/perspectives): view, search, checks."""
     page, lib = face_page, face_page.library

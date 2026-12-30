@@ -47,11 +47,11 @@ class PeopleStore(TagKind):
         """Her line's « … »: her birth is an event (core/events), its date said here."""
         return [("born", "Date de naissance…", True), ("rename", "Renommer…", True), ("delete", "Supprimer…", True)]
 
-    def first_source(self, recogniser):
+    def first_source(self):
         from .naming import FacesSource
         return FacesSource("unnamed")
 
-    def column(self, library, recogniser) -> list:
+    def column(self, library) -> list:
         from .containers import tags_column
         return tags_column(library)
 

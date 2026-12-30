@@ -18,7 +18,7 @@ No Qt.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from typing import TYPE_CHECKING
 
 from photospaces.engine import Field, Link, Trait
@@ -68,6 +68,7 @@ class Related(Trait):
         """Each of these linked to the subject (those that are stay so); ``by``: what proposed it."""
         objects = list(objects)
         links = self.links(library, objects)
+        self.unlink(library, self.refusals(library, objects, subject))  # The last word is the right one.
         for o in objects:
             there = links.get(o, [])
             if any(link.target == subject for link in there):
@@ -79,9 +80,19 @@ class Related(Trait):
         for link in links:
             library.engine.unlink(link.id)
 
-    def refuse(self, library: Library, o: str, subject: str) -> None:
-        """Never proposed to it again."""
-        library.engine.link(REJECTED, o, subject)
+    def refusals(self, library: Library, objects: Iterable[str], subject: str) -> list[Link]:
+        """The links by which some of these refuse the subject."""
+        return [link for link in library.engine.links_from((REJECTED,), objects) if link.target == subject]
+
+    def refuse(self, library: Library, objects: Iterable[str], subject: str) -> None:
+        """Not related to the subject: what said so is taken back, never proposed to them again."""
+        objects = list(objects)
+        self.unlink(library, (link for there in self.links(library, objects).values() for link in there
+                              if link.target == subject))
+        refused = {link.source for link in self.refusals(library, objects, subject)}
+        for o in objects:
+            if o not in refused:
+                library.engine.link(REJECTED, o, subject)
 
     # -- verbs ------------------------------------------------------------------------------
 
@@ -157,16 +168,29 @@ class Relatable(Trait):
         """The subject never proposed again (in the operation)."""
         return proposal.subject
 
-    def _proposed(self, library: Library, objects: Iterable[str]) -> dict[str, Proposal]:
+    def _proposed(self, library: Library, objects: Iterable[str],
+                  named: Mapping[str, str] | None = None) -> dict[str, Proposal]:
+        """What is proposed to each of these; ``named``: which one, by object, where several may be."""
         proposed = self.relation.subjects(library).proposals(library)
         return {o: proposed[o] for o in objects if o in proposed}
 
+    def _denied(self, library: Library, objects: Iterable[str],
+                named: Mapping[str, str] | None = None) -> dict[str, Proposal]:
+        """What « Pas cela » refuses: what is proposed."""
+        return self._proposed(library, objects, named)
+
+    @staticmethod
+    def _together(proposed: dict[str, Proposal]) -> dict[tuple, list[tuple[str, Proposal]]]:
+        """The objects to which the same rule proposes the same subject."""
+        found: dict[tuple, list[tuple[str, Proposal]]] = {}
+        for o, p in proposed.items():
+            found.setdefault((p.subject, p.name, p.by), []).append((o, p))
+        return found
+
     @verb("C'est bien cela")
-    def confirm(self, library: Library, objects: list[str]) -> Change:
+    def confirm(self, library: Library, objects: list[str], named: Mapping[str, str] | None = None) -> Change:
         """Each to the subject proposed to it, what proposed it kept on the link."""
-        together: dict[tuple, list[tuple[str, Proposal]]] = {}  # The same subject proposed by the same rule.
-        for o, p in self._proposed(library, objects).items():
-            together.setdefault((p.subject, p.name, p.by), []).append((o, p))
+        together = self._together(self._proposed(library, objects, named))
         if not together:
             return NOTHING
         names, first = ", ".join(dict.fromkeys(name for _, name, _ in together)), ""
@@ -178,16 +202,16 @@ class Relatable(Trait):
         return Change(first, op)
 
     @verb("Pas cela")
-    def deny(self, library: Library, objects: list[str]) -> Change:
+    def deny(self, library: Library, objects: list[str], named: Mapping[str, str] | None = None) -> Change:
         """What is proposed is refused, never proposed again; what was said is
         taken back where only one subject may be (``Related.replaced``)."""
-        proposed = self._proposed(library, objects)
+        denied = self._denied(library, objects, named)
         links = [link for there in self.relation.links(library, objects).values()
                  for link in self.relation.replaced(there)]
-        if not links and not proposed:
+        if not links and not denied:
             return NOTHING
         with library.engine.operation(self.denied, library.author) as op:
             self.relation.unlink(library, links)
-            for o, p in proposed.items():
-                self.relation.refuse(library, o, self.subject_denied(library, p))
+            for them in self._together(denied).values():
+                self.relation.refuse(library, [o for o, _ in them], self.subject_denied(library, them[0][1]))
         return Change("", op)

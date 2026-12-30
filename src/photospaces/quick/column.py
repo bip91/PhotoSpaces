@@ -63,8 +63,7 @@ class Column(QObject):
         if page.tab != "tags":
             sections = column(page.library)
         else:  # Each kind its own column (core/tags.TagKind.column).
-            work = page.recognising
-            sections = page.kind.column(page.library, work.recogniser if work is not None else None)
+            sections = page.kind.column(page.library)
         for section, section_entries in sections:
             target = end if section.key == "end" else lines
             if section.label and (section_entries or section.empty_hint):

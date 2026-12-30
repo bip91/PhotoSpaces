@@ -90,15 +90,21 @@ class TagKind:
         return tuple((s.id, self.title(s.id)) for s in self.by_use())
 
     relatable = None  # The trait of what may be linked to its subjects (core/related.Relatable).
+    recogniser = None  # What looks at the photos for it (core/recognition), if the application has one.
     _proposed: tuple = (None, {})
     _rejected: tuple = (None, {})
 
+    def _state(self, library) -> tuple:
+        """What its proposals are worked out from: they hold as long as it is the same."""
+        looked = self.recogniser.cache.changes if self.recogniser is not None else 0
+        return self.engine.changes, len(library), library.dates_read, id(library), id(self.recogniser), looked
+
     def proposals(self, library) -> dict:
         """What the trait proposes (core/proposals), by element: kept until the
-        universe, the files or their dates change."""
+        universe, the files, their dates or what the recogniser found change."""
         if self.relatable is None:
             return {}
-        state = (self.engine.changes, len(library), library.dates_read, id(library))
+        state = self._state(library)
         if self._proposed[0] != state:
             self._proposed = (state, self.relatable.proposals(library))
         return self._proposed[1]
@@ -217,11 +223,11 @@ class TagKind:
 
     # -- what the tab « Étiquettes » shows of it (redefined by each kind) ---------------
 
-    def first_source(self, recogniser):
+    def first_source(self):
         """What the tab shows first of this kind (None: nothing yet)."""
         return None
 
-    def column(self, library, recogniser) -> list:
+    def column(self, library) -> list:
         """The column of the tab for this kind: sections of entries (core/containers)."""
         return []
 

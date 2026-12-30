@@ -16,6 +16,7 @@ from photospaces.engine.model import ROOT
 from .depicted import DEPICTIVE, DEPICTS
 from .happened import DATABLE, HAPPENED
 from .located import LOCATABLE, LOCATED
+from .shown import PICTURING, SHOWS
 
 
 def photo_schema() -> Schema:
@@ -60,16 +61,10 @@ def photo_schema() -> Schema:
         Trait("Person", (Field("born", "date", indexed=True), Field("died", "date"),
                          Field("full_name"))),
         DEPICTIVE, DEPICTS,  # Who is on it (core/depicted).
-        # It shows things: one can say what (« Shows » is then given by the links). A photo, a
-        # video; not a document.
-        Trait("Picturing"),
+        PICTURING, SHOWS,  # What one sees on it (core/shown).
         # A thing or a scene (core/things). ``recognised``: the first version's key (« boat »),
         # read only to be turned into a reference (``refs``) once (core/tags.Tags.tidy).
         Trait("Thing", (Field("recognised"),)),
-        # What it shows: links (``tagged``) to things, not a stored field.
-        Trait("Shows", (Field("things", "list", data="thing", label="Objet",
-                              words=("objet", "objets", "quoi", "scene", "paysage"),
-                              stored=False),)),
         # A camera (core/cameras): ``model``, as its photos name it (« NIKON Z 5 »: what
         # it is found by, whatever the person calls it); ``offset``: seconds to add to
         # its clock, the person's correction. Not the device the application runs on (A11).

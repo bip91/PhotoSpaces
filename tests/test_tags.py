@@ -7,6 +7,7 @@ from photospaces.core.located import LOCATABLE
 from photospaces.core import Library
 from photospaces.core.depicted import Tag
 from photospaces.core.people import PeopleStore
+from photospaces.core.shown import PICTURING
 from photospaces.core.tags import ROOT, Tags, TagKind
 from photospaces.core.things import ThingStore
 from photospaces.engine.engine import HOLDS
@@ -23,7 +24,7 @@ def test_a_new_kind_node_goes_under_the_root(photos):
     engine = library.engine
     assert library.tags.root() is None  # Nothing made before it is needed.
     DEPICTIVE.identify_new(library, [Tag(elements[0].id)], "Mamie")
-    library.things.confirm("vessel.n.02", "Bateaux", [elements[1].id])
+    PICTURING.show(library, [elements[1].id], "vessel.n.02")
     LOCATABLE.locate_new(library, [elements[2].id], "Cancale")
     DATABLE.put_in_new(library, [elements[2].id], "Anniversaire de Lucie", "birthday")
     root = library.tags.root()
@@ -41,7 +42,8 @@ def test_the_kinds_made_before_the_root_are_tidied_once(photos):
     with engine.operation("Nommer", "test"):
         engine.link("tagged", elements[0].id, alone.made("Mamie"))
     things = ThingStore(engine)
-    things.confirm("vessel.n.02", "Bateaux", [elements[1].id])
+    with engine.operation("C'est", "test"):
+        engine.link("tagged", elements[1].id, things.made("vessel.n.02"))
     people_node, things_node = alone.root(), things.root()
     assert engine.subjects[people_node].parent is None
     tags = Tags(engine, [alone, things])
@@ -59,7 +61,7 @@ def test_each_node_is_taken_care_of_by_the_kind_of_its_role(photos):
     library, elements = library_with(photos)
     engine = library.engine
     DEPICTIVE.identify_new(library, [Tag(elements[0].id)], "Mamie")
-    library.things.confirm("passerine.n.01", "Passereaux", [elements[1].id])
+    PICTURING.show(library, [elements[1].id], "passerine.n.01")
     tags = library.tags
     assert tags.kind_of(library.people.find("Mamie").id) is library.people
     assert tags.kind_of(library.things.of("passerine.n.01").id) is library.things
@@ -67,13 +69,13 @@ def test_each_node_is_taken_care_of_by_the_kind_of_its_role(photos):
         beach = engine.create("Subject", {"name": "Plage"}, parent=tags.root())
     plain = tags.kind_of(beach)
     assert type(plain) is TagKind  # No role: the base, classification only.
-    assert plain.column(library, None) == [] and plain.first_source(None) is None
+    assert plain.column(library) == [] and plain.first_source() is None
 
 
 def test_what_is_classed_also_in_a_node_is_found_under_it(photos):
     library, elements = library_with(photos)
     engine, things = library.engine, library.things
-    things.confirm("bird.n.01", "Oiseaux", [elements[0].id])
+    PICTURING.show(library, [elements[0].id], "bird.n.01")
     DEPICTIVE.identify_new(library, [Tag(elements[1].id)], "Coco")  # The family's parrot, named as a person.
     coco = library.people.find("Coco").id
     birds = things.of("bird.n.01").id

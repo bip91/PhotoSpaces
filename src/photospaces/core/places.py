@@ -66,10 +66,10 @@ class PlaceStore(TagKind):
         return Place(node_id, attributes.get("name", ""), self._key(attributes),
                      parent if parent != self.root() else None, attributes.get("level", ""))
 
-    def first_source(self, recogniser=None):
+    def first_source(self):
         return PlacesSource(None, "À localiser")
 
-    def column(self, library: Library, recogniser=None) -> list:
+    def column(self, library: Library) -> list:
         return places_column(library)
 
     def children(self, place_id: str | None) -> list[Place]:

@@ -10,7 +10,7 @@ No Qt.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -117,9 +117,15 @@ class Depicts(Related):
             else:
                 there.append((engine.link(TAGGED, tag.element, subject, carried or None), tag.region))
 
-    def refuse(self, library: Library, part: str | Tag, subject: str) -> None:
-        (tag,) = parts([part])
-        library.engine.link(REJECTED, tag.element, subject, {"region": list(tag.region)} if tag.region else None)
+    def refuse(self, library: Library, objects: Iterable[str | Tag], subject: str) -> None:
+        """What said her there goes, on the photo without a place too; refused face by face."""
+        wanted = parts(objects)
+        on = self.on_photos(library, wanted)
+        links = {link.id: link for t in wanted for link in on.get(t.element, ()) if link.target == subject
+                 and (t.region is None or region_of(link) is None or covers(link, t))}
+        self.unlink(library, links.values())
+        for t in wanted:
+            library.engine.link(REJECTED, t.element, subject, {"region": list(t.region)} if t.region else None)
 
 
 class Depictive(Relatable):
@@ -153,13 +159,8 @@ class Depictive(Relatable):
         faces = [t for t in objects if t.region is not None]
         if not faces:
             return NOTHING
-        on = self.relation.on_photos(library, faces)
-        links = {link.id: link for t in faces for link in on.get(t.element, ())
-                 if link.target == person and (region_of(link) is None or covers(link, t))}
         with library.engine.operation(f"Pas : {self.relation.names(library, [person])}", library.author) as op:
-            self.relation.unlink(library, links.values())
-            for tag in faces:
-                self.relation.refuse(library, tag, person)
+            self.relation.refuse(library, faces, person)
         return Change(person, op)
 
     @verb("Non identifié")
@@ -174,7 +175,8 @@ class Depictive(Relatable):
                 library.engine.link(UNIDENTIFIED, tag.element, root, {"region": list(tag.region)})
         return Change(root, op)
 
-    def _proposed(self, library: Library, objects: Iterable[Tag]) -> dict[Tag, Proposal]:
+    def _proposed(self, library: Library, objects: Iterable[Tag],
+                  named: Mapping[str, str] | None = None) -> dict[Tag, Proposal]:
         """By face, not by photo (core/naming: what its group looks like)."""
         wanted = {(t.element, t.region): t for t in objects if t.region is not None}
         faces = getattr(library, "faces", None)  # None: no recogniser composed.

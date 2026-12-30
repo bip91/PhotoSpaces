@@ -153,10 +153,10 @@ class EventStore(TagKind):
         return Event(node_id, attributes.get("name", ""), key, parent if parent != self.root() else None,
                      bool(key), attributes.get("start") or "", attributes.get("end") or "")
 
-    def first_source(self, recogniser=None):
+    def first_source(self):
         return EventsSource(None, "À classer")
 
-    def column(self, library: Library, recogniser=None) -> list:
+    def column(self, library: Library) -> list:
         return events_column(library)
 
     def children(self, event_id: str | None) -> list[Event]:
