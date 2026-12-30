@@ -113,7 +113,7 @@ class Suggester:
             if folded and not any(w.startswith(folded) for w in (fold(f.name),) + f.words):
                 continue
             count = len(self.values(f))
-            if not f.takes_free_text and not count:
+            if not count and not (f.takes_free_text and f.data.written(self, f.attribute)):
                 continue  # Nothing to offer: no year without dated photos, etc.
             found.append(Suggestion(None, count, fill=f"{f.name} : ", label=f"{f.name} : …",
                                     detail="" if f.takes_free_text else _values_word(count)))
@@ -161,7 +161,7 @@ class Suggester:
                 found += [v for v in self.values(f) if folded in _value_text(v)][:MAX_PER_FILTER]
         if reads_as is None or reads_as.also_a_name:
             found += [s for s in (f.free(self, term) for f in self.filter_list if f.takes_free_text)
-                      if s is not None]
+                      if s is not None and (s.count or s.criterion.attribute == parsed.attribute)]
         return _unique(found)
 
     def _complete(self, chosen: Filter, rest: str) -> list[Suggestion]:

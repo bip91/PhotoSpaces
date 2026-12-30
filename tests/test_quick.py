@@ -1562,7 +1562,7 @@ def test_things_proposed_are_confirmed_from_the_tab_and_found_on_the_photos(face
     menu = [i["text"] for i in page.bar.verb("say").menu()]
     assert menu[:8] == ["3 photos cochées", "Chercher une catégorie…", "Ce qu'on y voit", "C'est bien cela", "Pas cela", "Passereaux", "Oiseaux",
                         "Aussi"]
-    assert menu[7:] == ["Aussi", "Qui  ▸", "Où  ▸", "À quelle occasion  ▸"]
+    assert menu[7:] == ["Aussi", "Qui  ▸", "Où  ▸", "À quelle occasion  ▸", "Commentaire…"]
     page.actions.run(Invocation("confirm_thing", "", "C'est bien cela"))
     assert page.grid.elements == [] and page.checks.count == 0
     assert lib.things.of("passerine.n.01") is not None
@@ -1903,7 +1903,8 @@ def test_the_bar_offers_events_and_places_on_their_kind(page):
     page.setTab("photos")
     page.grid.mark(0)
     menu = say.menu()
-    assert [m["text"] for m in menu] == ["1 photo cochée", "Chercher une personne, un lieu…", "Qui  ▸", "Où  ▸", "À quelle occasion  ▸", "Ce qu'on y voit  ▸"]
+    assert [m["text"] for m in menu] == ["1 photo cochée", "Chercher une personne, un lieu…", "Qui  ▸", "Où  ▸", "À quelle occasion  ▸", "Ce qu'on y voit  ▸",
+                                        "Commentaire…"]
     where = page.menus.open(menu[3]["id"])
     assert [m["text"] for m in where] == ["1 photo cochée · Où", "Chercher ou ajouter un lieu…", "‹  Revenir"]
     assert [m["text"] for m in page.menus.open(where[2]["id"])] == [m["text"] for m in menu]
@@ -2733,7 +2734,7 @@ def test_a_document_checked_with_photos_is_neither_named_nor_dated(page, root):
     paper = next(e for e in page.library.elements() if e.name == "programme.pdf")
     page.selection.check_all([paper.path])
     page.actions.ensure()
-    assert [v.key for v in page.bar.verbs if v.shown] == ["look", "share", "tidy"]
+    assert [v.key for v in page.bar.verbs if v.shown] == ["look", "share", "tidy", "say"]  # A comment.
     photo = page.library.elements_of([e.id for e in page.library.elements() if e.name == "v0.jpg"])[0]
     page.selection.check_all([paper.path, photo.path])
     page.actions.run(Invocation("person_on_new", "Lucie", ""))
@@ -2833,3 +2834,32 @@ def test_a_date_not_understood_is_said_and_nothing_done(page):
     page.actions.run(Invocation("event_dates", "un jour"), Subject(id=event, name="Kermesse"))
     assert page.asked[-1][1] == "message" and "pas une date comprise" in page.asked[-1][3]
     assert not lib.events.get(event).start
+
+
+def test_a_comment_from_the_sheet_and_on_the_checked_photos(page):
+    from photospaces.core.commented import COMMENTABLE
+    lib, sheet = page.library, page.sheet
+    first, second = page.grid.elements[:2]
+    page.open_large(first.path)
+
+    def section():
+        return next(s for s in sheet.sections if s["key"] == "comment")
+    assert section()["add"] == "Écrire…" and section()["words"] == ""
+    sheet.ask("comment")
+    assert page.asked[-1][1] == "text"
+    page.questions.answer(page.asked[-1][0], True, "Chez Mamie\n![x](http://ailleurs/i.png) <b>")
+    assert section()["add"] == "Modifier…"
+    assert section()["words"] == "Chez Mamie  \n[x](http://ailleurs/i.png) &lt;b>"  # Nothing fetched.
+    sheet.ask("comment")
+    assert page.asked[-1][-1].startswith("Chez Mamie")  # What it says now, to change.
+    COMMENTABLE.comment(lib, [second.id], "Autre")
+    page.selection.check_all([first.path, second.path])
+    page.actions.run(Invocation("comment"))
+    assert page.asked[-1][-1] == "" and "2 commentaires différents" in page.asked[-1][4]
+    page.questions.answer(page.asked[-1][0], True, "Noël")
+    assert COMMENTABLE.said(lib, [first.id, second.id]) == ["Noël"]
+    page.undo()
+    assert len(COMMENTABLE.said(lib, [first.id, second.id])) == 2
+    labels = [s.text for s in page.search.suggester().suggest("mamie")]
+    assert "Commentaire : mamie" in labels
+    assert "Commentaire : zzz" not in [s.text for s in page.search.suggester().suggest("zzz")]

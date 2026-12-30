@@ -39,7 +39,8 @@ Popup {
     function answer() {
         const t = token; token = 0; close()
         page.questions.answer(t, true, kind === "choose" ? String(chosen)
-                                       : kind === "warn" ? (quiet.checked ? "remember" : "") : name.text)
+                                       : kind === "warn" ? (quiet.checked ? "remember" : "")
+                                       : kind === "text" ? words.text : name.text)
     }
 
     function ask(t, k, title, text, d, y, n, value) {
@@ -48,10 +49,12 @@ Popup {
         chosen = 0
         quiet.checked = false
         name.text = k === "name" ? value : ""
+        words.text = k === "text" ? value : ""
         match()
         open()
         // A destructive question waits on the safe answer.
         if (kind === "name") { name.forceActiveFocus(); name.selectAll() }
+        else if (kind === "text") { words.forceActiveFocus(); words.cursorPosition = words.length }
         else if (kind === "confirm") noButton.forceActiveFocus()
         else okButton.forceActiveFocus()
     }
@@ -94,7 +97,30 @@ Popup {
             Keys.onUpPressed: dialog.matched = Math.max(dialog.matched - 1, -1)
             onAccepted: {
                 if (dialog.matched >= 0) text = dialog.matches[dialog.matched]
-                if (text.trim() !== "") dialog.answer()
+                if (page.questions.blank || text.trim() !== "") dialog.answer()
+            }
+        }
+        ScrollView {  // « text »: several lines; Enter goes to the next, Ctrl+Enter answers.
+            visible: dialog.kind === "text"
+            Layout.fillWidth: true
+            Layout.preferredHeight: 180
+            TextArea {
+                id: words
+                font.family: "Inter"; font.pixelSize: page.display.fontSize
+                color: colours.text
+                wrapMode: TextArea.Wrap
+                selectByMouse: true
+                padding: 10
+                background: Rectangle {
+                    radius: 8; color: colours.panel
+                    border.width: words.activeFocus ? 2 : 1
+                    border.color: words.activeFocus ? colours.accent : colours.border_strong
+                }
+                Keys.onPressed: (event) => {
+                    if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier)) {
+                        dialog.answer(); event.accepted = true
+                    }
+                }
             }
         }
         Column {  // « name »: the names known that match; a click takes one.
@@ -155,7 +181,7 @@ Popup {
                 text: dialog.yes
                 primary: dialog.kind !== "confirm"
                 danger: dialog.kind === "confirm"
-                enabled: dialog.kind !== "name" || name.text.trim() !== ""
+                enabled: dialog.kind !== "name" || page.questions.blank || name.text.trim() !== ""
                 onClicked: dialog.answer()
                 Keys.onReturnPressed: clicked()
             }

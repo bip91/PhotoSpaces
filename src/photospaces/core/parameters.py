@@ -73,6 +73,13 @@ class AName(Parameter):
         return name
 
 
+class AText(Parameter):
+    """Words, as many as one likes; none too."""
+
+    def read(self, value) -> str:
+        return str(value or "").strip()
+
+
 class ADay(Parameter):
     """A day, as one writes it: « 14/06/1975 », « 14 juin 1975 »."""
 

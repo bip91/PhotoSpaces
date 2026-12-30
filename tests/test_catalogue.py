@@ -93,3 +93,22 @@ def test_a_birthday_is_said_as_one_writes_it(library):
         catalogue.do("Person.set_born", [lucie], day="hier")
     catalogue.do("Person.set_born", [lucie], day="14 juin 2015")
     assert library.events.born(lucie) == date(2015, 6, 14)
+
+
+def test_a_comment_is_written_found_and_taken_back(library):
+    from photospaces.core.commented import COMMENTABLE
+    from photospaces.core.search import NameCriterion, Query
+    from photospaces.core.views import AllSource, View
+    catalogue, element = Catalogue(library), library.elements()[0]
+    text = "[Été] chez **Mamie**\nla cabane"  # As she wrote it, brackets and all.
+    done = catalogue.do("Commentable.comment", [element.id], text=text)
+    assert COMMENTABLE.said(library, [element.id]) == [text]
+
+    def found(words):
+        query = Query((NameCriterion(words, "Commentable.comment", "Commentaire"),))
+        return [e.path for e in View(AllSource(), query).elements(library)]
+    assert found("ete") == found("CABANE") == [element.path] and found("plage") == []
+    catalogue.do("Commentable.comment", [element.id], text=" ")
+    assert COMMENTABLE.said(library, [element.id]) == [] == found("cabane")
+    library.undo_operation(library.engine.last_operation(), "Annuler")
+    assert found("cabane") == [element.path] and done.operation

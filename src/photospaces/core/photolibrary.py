@@ -13,6 +13,7 @@ from photospaces import engine
 from photospaces.engine import Engine, Field, LinkType, ObjectType, Role, Schema, Trait
 from photospaces.engine.model import ROOT
 
+from .commented import COMMENTABLE
 from .depicted import DEPICTIVE, DEPICTS
 from .editable import EDITABLE
 from .happened import DATABLE, HAPPENED
@@ -28,6 +29,7 @@ def photo_schema() -> Schema:
         # Traits.
         NAMED, REMOVABLE,  # Called otherwise, gone: what the person made (core/subjects).
         DATABLE,  # When it was taken, and during what (core/happened).
+        COMMENTABLE,  # What the person tells of it (core/commented).
         RATEABLE,  # 0 to 3 stars (core/rated).
         # A saved search: its criteria (as the search bar stores them) and
         # what it searches before them.
@@ -110,7 +112,7 @@ def photo_schema() -> Schema:
         Trait("Presented", (Field("views", "list"), Field("presentation"), Field("seconds", "int"),
                             Field("grouping"))),
         # Types.
-        ObjectType("Element", ROOT, ("Previewable", "Trashable", "Member", "Checkable")),
+        ObjectType("Element", ROOT, ("Previewable", "Trashable", "Member", "Checkable", "Commentable")),
         ObjectType("Media", "Element", ("Datable", "Rateable", "Locatable", "Captured", "Depictive", "Picturing")),
         ObjectType("Photo", "Media", ("Editable",)),
         ObjectType("Video", "Media"),

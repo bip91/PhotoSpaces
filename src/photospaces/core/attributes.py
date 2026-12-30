@@ -376,6 +376,10 @@ class TextType(DataType):
     def parse(self, text: str) -> Condition | None:
         return NameCriterion(text.strip()) if text.strip() else None
 
+    def written(self, s: Suggester, attribute: Attribute) -> bool:
+        """Some of the elements have words there: every file a name, few a comment."""
+        return attribute.key == NameCriterion.attribute or bool(s.count(NameCriterion("", attribute.key)))
+
     def free(self, s: Suggester, attribute: Attribute, text: str) -> Suggestion | None:
         if not text:
             return None

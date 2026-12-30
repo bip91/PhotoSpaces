@@ -305,6 +305,10 @@ class NameCriterion(Condition):
     def restored(cls, data: dict) -> NameCriterion:
         return cls(data["name"], **_on(data))
 
+    @property
+    def follows_marks(self) -> bool:
+        return self.attribute != "Stored.filename"  # What the person wrote (a comment).
+
     def accepting(self) -> Callable[[object], bool]:
         folded = self.folded
         return lambda value: value is not None and folded in value

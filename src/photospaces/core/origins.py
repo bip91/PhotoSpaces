@@ -105,6 +105,11 @@ def _rated(library: Library, condition: Condition) -> frozenset[Path]:
     return library.rated(condition.at_least)
 
 
+def _commented(library: Library, condition: Condition) -> frozenset[Path]:
+    accepts = condition.accepts
+    return frozenset(e.path for e in library.files_of(i for i, c in library.comments().items() if accepts(c)))
+
+
 def _in_collection(library: Library, condition: Condition) -> frozenset[Path]:
     from .views import collection_members
     return collection_members(library, condition.collection_id)
@@ -133,6 +138,7 @@ ORIGINS: dict[str, Origin] = {
     "Stored.filename": Projection(attrgetter("folded_name")),
     "Captured.camera": Projection(attrgetter("camera")),
     "Rateable.rating": Fact(_rated),
+    "Commentable.comment": Fact(_commented),
     "Member.collections": Fact(_in_collection),
     "Depicts.people": Fact(_depicted),
     "Shows.things": Fact(_shown),

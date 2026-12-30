@@ -23,6 +23,7 @@ class Questions(QObject):
         super().__init__(parent)
         self._then: dict[int, Callable[[bool, str], None]] = {}
         self._token = 0
+        self._blank = False
         self._known: list[str] = []  # A name's question: the names offered while typing.
 
     def question(self, kind: str, title: str, text: str, detail: str, yes: str, no: str,
@@ -37,17 +38,23 @@ class Questions(QObject):
                       lambda ok, _: then() if ok else None)
 
     def name(self, title: str, label: str, value: str, yes: str,
-             then: Callable[[str], None], known: list[str] | None = None, blank: bool = False) -> None:
+             then: Callable[[str], None], known: list[str] | None = None, blank: bool = False,
+             detail: str = "", lines: bool = False) -> None:
         """A name to type; ``known``: names offered while typing (the dialog
-        completes from them). ``blank``: nothing written is an answer."""
+        completes from them). ``blank``: nothing written is an answer; ``lines``: several may be."""
+        self._blank = blank
         self._known = list(known or [])
         self.knownChanged.emit()
-        self.question("name", title, label, "", yes, "Ne rien faire", value,
+        self.question("text" if lines else "name", title, label, detail, yes, "Ne rien faire", value,
                       lambda ok, text: then(text) if ok and (text or blank) else None)
 
     @Property("QVariantList", notify=knownChanged)
     def known(self):
         return self._known
+
+    @Property(bool, notify=knownChanged)
+    def blank(self) -> bool:
+        return self._blank
 
     def warn(self, title: str, text: str, detail: str, yes: str, then: Callable[[bool], None]) -> None:
         """Before something leaves the machine; ``then(remember)``: « Ne plus me prévenir » ticked."""

@@ -467,10 +467,10 @@ class Engine:
         not empty, with its value: one query (a field not indexed)."""
         types = self.schema.subtypes(type_name)
         rows = self.db.execute(
-            f"SELECT lower(hex(id)), json_extract(attributes, '$.' || ?) FROM object "
+            f"SELECT lower(hex(id)), json_extract(attributes, '$.' || ?), json_type(attributes, '$.' || ?) FROM object "
             f"WHERE type IN ({','.join('?' * len(types))}) "
-            f"AND json_extract(attributes, '$.' || ?) IS NOT NULL", (name, *types, name)).fetchall()
-        return [(i, json.loads(v) if isinstance(v, str) and v[:1] in "[{" else v) for i, v in rows
+            f"AND json_extract(attributes, '$.' || ?) IS NOT NULL", (name, name, *types, name)).fetchall()
+        return [(i, json.loads(v) if kind in ("array", "object") else v) for i, v, kind in rows
                 if v not in ("[]", "{}", "", None)]
 
     def event_seq(self) -> int:

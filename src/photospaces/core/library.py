@@ -17,6 +17,7 @@ from photospaces.engine import (
 from photospaces.engine.engine import HOLDS, SYSTEM
 from photospaces.engine.media import REPRESENTS, STORED_ON
 
+from .folding import fold
 from .elements import RAW_EXTENSIONS, SHOT, UNSHOWN, TWIN_EXTENSIONS, VIDEO_EXTENSIONS, Element, Kind, kind_for, make_element
 from .photolibrary import memory_universe
 from .raw import misread
@@ -180,6 +181,7 @@ class Library:
         self.author = current_author()  # Who the person's operations are by.
         # Albums and rules, in the universe (migration step 3).
         self.collections = CollectionStore(self.engine, self.author)
+        self._comments: tuple[object, dict[str, str]] = (None, {})
         self.layouts = LayoutStore(self.engine, self.author)  # The person's page templates.
         self.people = PeopleStore(self.engine, self.author)  # Who is on the photos (core/people).
         self.things = ThingStore(self.engine, self.author)  # What they show (core/things).
@@ -921,6 +923,14 @@ class Library:
         """The elements here with at least ``at_least`` stars: one search of
         the universe (an indexed field), for the filter « Note »."""
         return frozenset(e.path for e in self.files_of(i for i, r in self.ratings().items() if r >= at_least))
+
+    def comments(self) -> dict[str, str]:
+        """Every element commented, with its comment folded: one search, kept until the
+        next operation (the filter « Commentaire » asks at each letter)."""
+        now = self.engine.last_operation()
+        if self._comments[0] != now:
+            self._comments = (now, {i: fold(c) for i, c in self.engine.having("Element", "comment")})
+        return self._comments[1]
 
     def ratings(self) -> dict[str, int]:
         """Every element rated, with its rating: one search, kept until the

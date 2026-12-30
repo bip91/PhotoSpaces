@@ -15,6 +15,13 @@ def number(n: int) -> str:
     return f"{n:,}".replace(",", " ")
 
 
+def markdown(text: str) -> str:
+    """Words the person wrote, as Qt draws Markdown: her line breaks kept, no
+    picture fetched and no HTML (a text pasted from elsewhere may hold some)."""
+    text = text.replace("&", "&amp;").replace("<", "&lt;").replace("![", "[")
+    return "  \n".join(text.split("\n"))
+
+
 def plural(n: int, singular: str, plural_form: str | None = None) -> str:
     word = singular if n <= 1 else (plural_form or singular + "s")
     return f"{number(n)} {word}"

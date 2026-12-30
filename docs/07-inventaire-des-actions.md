@@ -137,6 +137,12 @@ Les réglages du diaporama et du livre (durée, mise en page, ordre) restent che
    - La fiche passe par le registre pour les étoiles, les ✕, « C'est cela » et « Pas cela » : « Répéter » les connaît.
    - Reste hors du registre : le menu d'un dossier (il parle d'un disque et d'un chemin), les gestes d'un épisode.
 
+## Un commentaire sur chaque photo (demandé et fait le 30/12/2026)
+
+Quelques mots, ou une histoire, sur une photo ou sur toutes les cochées : « Commentaire… » dans « Qui, où, quoi », dans la fiche, ou en tapant « commentaire Chez Mamie ». La mise en forme Markdown est facultative, jamais expliquée à qui ne la connaît pas. Sur plusieurs photos dont les commentaires diffèrent, la fenêtre dit qu'ils seront remplacés. On cherche dedans par « Commentaire : … ».
+
+Il est distinct de la légende, propre à la place d'une photo dans un album. Reste à voir : s'il sert de légende par défaut dans le diaporama et le livre, et s'il s'écrit à côté des photos (`dc:description` du `.xmp`).
+
 ## Demander avec « ! » (décidé le 30/12/2026, à faire)
 
 « Que faire ? » reste une complétion exacte. Une demande qui commence par « ! » s'adresse à un assistant : un mode avancé, que l'on ne rencontre pas par hasard. Dans l'ordre :

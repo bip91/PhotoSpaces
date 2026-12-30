@@ -21,10 +21,11 @@ from photospaces.presentation.actions import Invocation
 from photospaces.presentation.topics import ALBUMS, OCCASION, STARS, WHAT, WHERE, WHO
 from photospaces.presentation.targets import One, Words
 from photospaces.core.attributes import day_title
+from photospaces.core.commented import COMMENTABLE
 from photospaces.core.elements import Kind
 from photospaces.core.metadata import read_info
 from photospaces.core.shown import PICTURING
-from photospaces.quick.text import number
+from photospaces.quick.text import markdown, number
 from photospaces.quick.fileinfo import describe_file
 
 # Shown at first: in the big view yes, in the grid no (decided 2026-12-20).
@@ -148,7 +149,8 @@ class Sheet(QObject):
         found = [self._when(element), self._where(element), self._events(element), self._people(element)]
         if element.kind is Kind.PHOTO:
             found.append(self._things(element))
-        found += [self._section("stars", "Note", stars=library.stars(element.path)), self._albums(element)]
+        found += [self._section("stars", "Note", stars=library.stars(element.path)),
+                  self._comment(element), self._albums(element)]
         versions = self._versions(element)
         if versions is not None:
             found.append(versions)
@@ -166,7 +168,7 @@ class Sheet(QObject):
     @staticmethod
     def _section(key: str, title: str, add: str = "", **more) -> dict:
         found = {"key": key, "title": title, "add": add, "text": "", "sub": "", "chips": [], "maybe": [],
-                 "faces": [], "stars": -1, "rows": [], "open": True}
+                 "faces": [], "stars": -1, "rows": [], "open": True, "words": "", "asks": ""}
         found.update(more)
         return found
 
@@ -260,6 +262,11 @@ class Sheet(QObject):
                        else "Pas encore regardée par la reconnaissance : «\u00a0Ajouter…\u00a0» le propose.")
         return self._section("things", "Objets", "Ajouter…", chips=chips, maybe=maybe, sub=sub)
 
+    def _comment(self, element) -> dict:
+        said = COMMENTABLE.said(self.library, [element.id])
+        return self._section("comment", "Commentaire", "Modifier…" if said else "Écrire…",
+                             words=markdown(said[0]) if said else "", asks="comment")
+
     def _albums(self, element) -> dict:
         albums = [a for a in self.library.collections.albums() if element.id in a.members]
         return self._section("albums", "Albums", "Ajouter…",
@@ -344,6 +351,12 @@ class Sheet(QObject):
         if key in TOPICS:
             return actions.topics_menu([TOPICS[key]], target)
         return []
+
+    @Slot(str)
+    def ask(self, action: str) -> None:
+        """« Écrire… »: an action that asks by itself, no menu."""
+        if self._target() is not None:
+            self._run(action)
 
     @Slot(str, str)
     def remove(self, key: str, subject: str) -> None:

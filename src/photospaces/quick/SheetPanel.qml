@@ -82,6 +82,10 @@ Rectangle {
                         id: section
                         required property var modelData
                         readonly property var s: modelData
+                        function add() {
+                            if (s.asks !== "") page.sheet.ask(s.asks)
+                            else menu.show(page.sheet.addMenu(s.key), addLink, false)
+                        }
                         width: panel.inner
                         spacing: 6
                         topPadding: 16
@@ -100,19 +104,26 @@ Rectangle {
                                 MouseArea { anchors.fill: parent; enabled: s.key === "file" || s.add !== ""
                                             cursorShape: Qt.PointingHandCursor
                                             onClicked: s.key === "file" ? page.sheet.toggleFile()
-                                                       : menu.show(page.sheet.addMenu(s.key), addLink, false) }
+                                                       : section.add() }
                             }
                             Link {
                                 id: addLink
                                 visible: s.add !== ""
                                 text: s.add
-                                onClicked: menu.show(page.sheet.addMenu(s.key), addLink, false)
+                                onClicked: section.add()
                             }
                         }
 
                         Txt { visible: s.text !== ""; width: parent.width; text: s.text; wrapMode: Text.Wrap; elide: Text.ElideNone }
                         Txt { visible: s.sub !== ""; width: parent.width; text: s.sub; color: colours.muted
                               font.pixelSize: page.display.fontSize - 2; wrapMode: Text.Wrap; elide: Text.ElideNone }
+
+                        Txt {  // What the person wrote, as she laid it out (Markdown).
+                            visible: s.words !== ""
+                            width: parent.width; text: s.words; textFormat: Text.MarkdownText
+                            wrapMode: Text.Wrap; elide: Text.ElideNone
+                            onLinkActivated: (link) => { if (/^https?:/i.test(link)) Qt.openUrlExternally(link) }
+                        }
 
                         // Its facts: a chip each, its cross takes this photo out (nothing destroyed).
                         Flow {
@@ -153,7 +164,7 @@ Rectangle {
                         }
                         Txt {
                             visible: s.chips.length === 0 && s.maybe.length === 0 && s.faces.length === 0
-                                     && s.stars < 0 && s.text === "" && s.sub === "" && s.key !== "file"
+                                     && s.stars < 0 && s.words === "" && s.text === "" && s.sub === "" && s.key !== "file"
                             text: "Rien encore"
                             color: colours.muted
                             font.pixelSize: page.display.fontSize - 2

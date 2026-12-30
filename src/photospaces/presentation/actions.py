@@ -32,6 +32,7 @@ from photospaces.engine.model import BoundVerb
 
 from photospaces.core.happened import DATABLE, HAPPENED
 from photospaces.core.editable import EDITABLE
+from photospaces.core.commented import COMMENTABLE
 from photospaces.core.edits import EFFECTS, RETIRED
 from photospaces.core.depicted import DEPICTIVE
 from photospaces.core.located import LOCATABLE
@@ -83,6 +84,8 @@ class ActionContext:
     events_proposed: frozenset[str] = frozenset()  # Names: proposed for the photos in play (outing, dates, holiday).
     # The traits of the objects in play (traits.in_play); None: all of them.
     traits: frozenset[str] | None = None
+    # The comments some photos have, each different one once, read when asked for.
+    comments: Callable[[Sequence], Sequence[str]] = lambda paths: ()
     # The object itself one is about to act on (an album, a person…): the one of the menu
     # opened, else the one shown. What acts on it goes by its own traits.
     subject: About | None = None
@@ -118,7 +121,9 @@ class AskName:
     # The names already known, offered while typing (the people named): one of
     # them is chosen, or a new one typed.
     known: Callable[[ActionContext], list[str]] | None = None
-    value: Callable[[ActionContext], str] = lambda c: ""  # What is written there at first: its name now.
+    value: Callable[[ActionContext, Target], str] = lambda c, t: ""  # What is written there at first: its name now.
+    detail: Callable[[ActionContext, Target], str] = lambda c, t: ""
+    lines: bool = False  # Several lines may be written.
     blank: bool = False  # Nothing written is an answer too (« d'après ses photos »).
 
 
@@ -442,6 +447,17 @@ def _look_for(recogniser: str, what: str, trait: str, topic: Topic) -> ActionSpe
                       run=lambda h, t, a: h.look_at(recogniser, t.paths))
 
 
+def _same(comments: Sequence[str]) -> str:
+    return comments[0] if len(comments) == 1 else ""
+
+
+def _replacing(c: ActionContext, t: Target) -> str:
+    """Said before words are lost: those of several photos, that differ."""
+    n = len(c.comments(t.paths))
+    return f"{n} commentaires différents y sont déjà : celui-ci prendra leur place." if n > 1 else \
+        "Laissez vide pour n'en avoir aucun."
+
+
 def _on_itself(id: str, name: str, words: tuple[str, ...], trait: str, offered=lambda c: True, **more) -> ActionSpec:
     """A verb of an album, a person, a place…: in the « … » of its line, and by typing where it is shown."""
     return ActionSpec(id, name, words, trait=trait, targets=(Subject,), remembered=False,
@@ -479,17 +495,17 @@ OF_SUBJECTS: list[ActionSpec] = [
                does=PERSON.set_born, free=lambda day: f"Date de naissance : {day}",
                asks=AskName("Date de naissance", lambda t: f"Date de naissance de {t.name}\n"
                                                            "(14/06/1975, ou 14 juin 1975) :", "Enregistrer",
-                            value=lambda c: say_day(c.subject.born) if c.subject.born else "")),
+                            value=lambda c, t: say_day(c.subject.born) if c.subject.born else "")),
     _on_itself("event_dates", "Dates…", ("dates", "jour", "jours", "periode", "evenement"), "Event",
                does=EVENT.set_dates, free=lambda text: f"Dates : {text}",
                asks=AskName("Dates de l'événement",
                             lambda t: f"« {t.name} » : le jour (14/07/2024), ou du premier au dernier jour "
                                       "(14/07/2024 – 20/07/2024).\nVide : d'après ses photos.", "Enregistrer",
-                            value=lambda c: _period(c.subject.period), blank=True)),
+                            value=lambda c, t: _period(c.subject.period), blank=True)),
     _on_itself("rename", "Renommer…", ("nom", "appeler", "changer"), "Named",
                does=NAMED.rename, free=lambda name: f"Renommer : « {name} »",
                asks=AskName("Renommer", lambda t: f"Nouveau nom de « {t.name} » :", "Renommer",
-                            value=lambda c: c.subject.name)),
+                            value=lambda c, t: c.subject.name)),
     _on_itself("delete", "Supprimer…", ("supprimer", "effacer", "enlever", "retirer"), "Removable",
                does=REMOVABLE.delete,
                asks=AskConfirm("Supprimer",
@@ -792,6 +808,15 @@ ACTIONS: list[ActionSpec] = [
                verb=SAY, topic=WHAT,
                run=lambda h, t, a: h.confirm_thing(t.paths, a)),
     _look_for("objects", "objets", "Picturing", WHAT),
+    ActionSpec("comment", "Commenter…", ("commentaire", "ecrire", "raconter", "histoire", "note", "texte", "legende"),
+               free=lambda text: f"Commentaire : {text}", trait="Commentable", remembered=False,
+               verb=SAY, line="Commentaire…",
+               does=COMMENTABLE.comment,
+               asks=AskName("Commentaire",
+                            lambda t: f"Ce que vous voulez retenir de {'ces ' + _plural(len(t.paths), 'photo') if len(t.paths) > 1 else 'cette photo'} :",
+                            "Enregistrer", value=lambda c, t: _same(c.comments(t.paths)), detail=_replacing,
+                            blank=True, lines=True),
+               tip="Écrire quelques mots, une histoire, sur les photos cochées"),
     ActionSpec("face_photo", "Voir la photo", ("photo", "grand", "voir"), trait="Face",
                menus=("line", "photo"), bar="right", bar_icon="expand", bar_order=2, remembered=False,
                verb=LOOK,

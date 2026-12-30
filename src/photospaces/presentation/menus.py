@@ -114,16 +114,21 @@ class VerbMenu:
 
 
 class QuestionsMenu(VerbMenu):
-    """Its topics are questions: the one worked on is open (else what has no
-    topic, or the only one), each other a line that opens it."""
+    """Its topics are questions: the one worked on is open (or the only one), each
+    other a line that opens it, among those of no topic."""
 
     def menu(self, worked_on: Topic | None = None) -> Menu:
         if len(self.topics) == 1:
             return super().menu()
         worked_on = worked_on if worked_on in self.topics else None
-        opened = [self.section(worked_on)] if worked_on in self.topics else []
-        others = tuple(Open(t.title, lambda t=t: self._question(t)) for t in self.topics if t != worked_on)
-        return Menu(self.target, (*opened, Section("Aussi" if worked_on is not None else "", others)),
+        opened = [self.section(worked_on)] if worked_on is not None else []
+        others = []
+        for topic in self.topics:
+            if topic is None:
+                others += self.section(None).lines
+            elif topic is not worked_on:
+                others.append(Open(topic.title, lambda t=topic: self._question(t)))
+        return Menu(self.target, (*opened, Section("Aussi" if worked_on is not None else "", tuple(others))),
                     find=self.find([worked_on] if opened else self.topics))
 
     def _question(self, topic: Topic) -> Menu:

@@ -25,6 +25,7 @@ from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 from photospaces.core import CheckedSource, Kind, View, traits
 from photospaces.core.naming import FaceMember
 from photospaces.core.shown import PICTURING
+from photospaces.core.commented import COMMENTABLE
 from photospaces.core.subjects import about
 from photospaces.core.suggest import Suggestion
 from photospaces.presentation import actions as core
@@ -267,6 +268,7 @@ class Actions(QObject):
             **self._who([m for m in in_play if isinstance(m, FaceMember)] if checked else ()),
             **self._said(in_play if checked else (), {page.topic} if topics is None else set(topics)),
             traits=traits.in_play(library, in_play, page.view.source),
+            comments=lambda paths: COMMENTABLE.said(library, library.ids_of(paths)),
             subject=about(library, page.view.source.subject),
             unplugged=self._unplugged(in_play),
         )
@@ -407,8 +409,9 @@ class Actions(QObject):
             known = None
             if ask.known is not None:  # The people named, wherever the faces are named from (the sheet).
                 known = ask.known(context)
-            questions.name(ask.title, ask.label(target), ask.value(context), ask.yes,
-                           lambda name: self._run(core.answered(invocation, name), target), known, ask.blank)
+            questions.name(ask.title, ask.label(target), ask.value(context, target), ask.yes,
+                           lambda name: self._run(core.answered(invocation, name), target), known, ask.blank,
+                           ask.detail(context, target), ask.lines)
         elif isinstance(ask, AskConfirm):
             questions.confirm(ask.title, ask.text(context), ask.detail,
                               ask.yes, ask.no, lambda: self._run(invocation, target))
