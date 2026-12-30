@@ -150,3 +150,20 @@ Deux règles :
 
 - **L'assistant prépare, la personne valide** : les étiquettes se posent en haut, l'action attend un bouton qui dit sur combien de photos.
 - **Le moins de données possible sort** : la recherche s'exécute ici, et l'assistant reçoit d'abord un nombre et une poignée de résultat (« 34 photos, r1 »), sur laquelle il peut continuer (« r1, à Granville », « r1 dans un album »). Les noms, lieux, dates, chemins ne sont donnés que si la demande les exige et que la personne l'a permis ; les images, jamais sans accord. À noter : les mots de la demande elle-même (« Lucie », « Granville ») partent avec elle vers un modèle en ligne ; seul le modèle local n'envoie rien.
+
+### Essai de modèles locaux (30/12/2026)
+
+Hors de l'application (llama.cpp, processeur seul), sur le PC de développement (Ryzen 5 2500U, 6 Go), 60 demandes en français, noms inventés. « Juste » : filtres, action et argument tous bons.
+
+| | Juste | Modification proposée à tort | Attente médiane | Mémoire |
+| --- | --- | --- | --- | --- |
+| Gemma 3 270M, tout | 3 / 36 | 5 | 2,0 s | 480 Mo |
+| LFM2.5 350M, tout | 4 / 36 | 18 | 1,4 s | 510 Mo |
+| Qwen3.5 0,8B, tout | 25 / 60 | 9 | 2 à 3 s (10 s la première) | 1 Go |
+| Règles pour les noms, Qwen pour l'action | 37 / 60 | 4 | 0,6 s | 1 Go |
+| Règles, Qwen si elles ne reconnaissent aucun verbe | 46 / 60 | 4 | 0 ou 0,6 s | 1 Go |
+| Règles seules (noms connus, dates, une quinzaine de verbes) | 56 / 60 | 1 | < 10 ms | 0 |
+
+Les règles ont été écrites en connaissant les demandes : leur score est flatteur, à refaire sur de vraies phrases d'autres personnes. Les modèles ont été pris tels quels, avec une seule consigne chacun, sans entraînement ; aucun de plus d'un milliard de paramètres n'a été essayé.
+
+**Constat** : à cette taille et sans entraînement, un modèle n'apporte rien aux règles, il les dégrade.
