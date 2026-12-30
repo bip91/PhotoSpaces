@@ -43,34 +43,5 @@ Rectangle {
             delegate: ViewLine { Layout.fillWidth: true; data_: modelData }
         }
         Item { Layout.preferredHeight: 8 }
-        // The chosen line's own verbs, visible (no right click needed); a folder's are in its « … ».
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.bottomMargin: 6
-            visible: page.column.collectionChosen
-            spacing: 6
-            Repeater {  // Its views kept: « Diaporama », « Livre ».
-                model: page.column.views
-                Btn {
-                    required property var modelData
-                    Layout.fillWidth: true; small: true; text: modelData.label
-                    tip: "Montrer cette collection comme elle a été gardée"
-                    onClicked: page.column.showChosen(modelData.key)
-                }
-            }
-            Btn {
-                Layout.fillWidth: true; small: true; text: "Voir ses photos"
-                visible: page.column.personChosen
-                tip: "Ses photos dans l'onglet « Photos », par le filtre « Personne »"
-                onClicked: page.column.showPersonPhotos()
-            }
-            Btn { Layout.fillWidth: true; small: true; text: "Renommer…"; onClicked: page.column.renameChosen() }
-            Btn {
-                Layout.fillWidth: true; small: true; text: "Supprimer"
-                visible: page.column.canDelete
-                tip: "Supprime la collection seulement : ses photos restent en place."
-                onClicked: page.column.deleteChosen()
-            }
-        }
     }
 }

@@ -37,13 +37,13 @@ class Questions(QObject):
                       lambda ok, _: then() if ok else None)
 
     def name(self, title: str, label: str, value: str, yes: str,
-             then: Callable[[str], None], known: list[str] | None = None) -> None:
+             then: Callable[[str], None], known: list[str] | None = None, blank: bool = False) -> None:
         """A name to type; ``known``: names offered while typing (the dialog
-        completes from them)."""
+        completes from them). ``blank``: nothing written is an answer."""
         self._known = list(known or [])
         self.knownChanged.emit()
         self.question("name", title, label, "", yes, "Ne rien faire", value,
-                      lambda ok, text: then(text) if ok and text else None)
+                      lambda ok, text: then(text) if ok and (text or blank) else None)
 
     @Property("QVariantList", notify=knownChanged)
     def known(self):

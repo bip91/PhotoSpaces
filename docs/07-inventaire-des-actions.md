@@ -99,12 +99,6 @@ Toutes restent atteignables en les tapant dans « Que faire ? », sauf `info`.
 | --- | --- | --- |
 | Une photo → Retoucher | tourner, miroir, redresser, recadrer, corriger automatiquement, régler lumière et couleurs, effet, force de l'effet, taille, revenir à l'original ; retirer le recadrage, le redressement, la correction ; faire de même sur les cochées | écran de retouche |
 | Une photo d'un album | légende | en grand, livre |
-| Une photo | retirer une personne dite sans visage | ✕ de la fiche |
-| Album, règle | renommer, supprimer | boutons sous la colonne |
-| Personne | voir ses photos, renommer, supprimer, date de naissance | bouton sous la colonne et « … » |
-| Lieu | renommer, Wikipédia, carte, chercher en ligne | « … » |
-| Événement | renommer, dates, ajouter une personne | « … » |
-| Catégorie | renommer | « … » |
 | Dossier, disque | relire, retirer de la liste, quand écrire les retouches | « … » |
 | Épisode | nommer, couper, rattacher au précédent ou au suivant | « … » de sa case |
 
@@ -114,11 +108,11 @@ Les réglages du diaporama et du livre (durée, mise en page, ordre) restent che
 
 1. **La cible n'était décrite que par oui ou non** (`needs_checked`). Fait le 29/12/2026 : chaque action déclare les cibles qu'elle accepte, et refuse les autres.
 2. **« Retoucher » est presque tout entier hors du registre.** « Corriger automatiquement » sur 12 photos cochées est impossible aujourd'hui, sauf à en retoucher une puis à copier : or la mesure doit se faire photo par photo.
-3. **La fiche court-circuite le registre** pour les étoiles, les ✕, « C'est cela » et les objets. Le résultat est annulable, mais deux chemins font la même chose.
+3. (Fait le 30/12/2026.) **La fiche court-circuite le registre** pour les étoiles, les ✕, « C'est cela » et les objets. Le résultat est annulable, mais deux chemins font la même chose.
 4. **« Voir la photo » avec plusieurs visages cochés n'ouvre que la première**, sans le dire.
 5. **Dans la corbeille, on remet une photo ou toutes**, jamais quelques-unes : rien ne s'y coche.
-6. **On ne peut supprimer ni un lieu ni un événement** créé par erreur, alors qu'une personne ou un album, oui.
-7. **Un même objet a ses verbes à deux endroits** : boutons sous la colonne pour un album, « … » pour un lieu, les deux pour une personne. Tout va dans « … ».
+6. (Fait le 30/12/2026.) **On ne peut supprimer ni un lieu ni un événement** créé par erreur, alors qu'une personne ou un album, oui.
+7. (Fait le 30/12/2026.) **Un même objet a ses verbes à deux endroits** : boutons sous la colonne pour un album, « … » pour un lieu, les deux pour une personne. Tout va dans « … ».
 8. **« Pas elle » est écrit sur le bouton quelle que soit la personne** : dire son nom, « Pas Paul ».
 
 ## Tranché et à trancher
@@ -136,13 +130,18 @@ Les réglages du diaporama et du livre (durée, mise en page, ordre) restent che
    - « Répéter » n'offre que ce qui a été fait à des photos désignées (`ActionSpec.repeats`), plus « Tout décocher » ni « Agrandir le texte » ;
    - « Que faire ? » offre aussi les filtres, « Montrer : Granville », qui deviennent une étiquette du champ du haut. D'abord si rien n'est coché, ou si on les demande (« montrer Granville ») ; sinon après ce qu'on peut faire des photos cochées.
    - Avant l'étape 5, séparer le geste (cœur) de son offre (présentation). **Fait le 30/12/2026** : un geste est le verbe d'un trait, qui dit ce qu'il prend (`@verb(label, paramètres)`, `core/parameters`) ; `ActionSpec.does` le nomme, et ne garde que les mots, la place et le moment où l'offrir. La note et les albums sont devenus des traits avec leurs verbes (`core/rated`, `core/member`).
-5. Les « … » de la colonne, puis la fiche, par le registre.
+5. Les « … » de la colonne, puis la fiche, par le registre. **Fait le 30/12/2026** :
+   - Un album, une règle, une personne, un lieu, un événement ont leurs gestes dans le cœur (`core/subjects`, traits `Named`, `Removable`, `Person`, `Event`) : renommer, supprimer, date de naissance, dates, ajouter une personne. Ils sont au catalogue, dans le « … » de la ligne, et se tapent dans « Que faire ? » quand l'objet est montré.
+   - Supprimer vaut aussi pour un lieu ou un événement : aucune photo n'est touchée, ce qu'il contenait remonte d'un niveau, une question s'il est dit sur des photos, un pas d'annulation. Ce que l'application a nommé (« Toutes les photos », les catégories) ne se renomme ni ne se supprime ; une catégorie se renomme.
+   - Plus de boutons sous la colonne : tout est dans « … », les vues gardées d'un album (Diaporama, Livre) comprises.
+   - La fiche passe par le registre pour les étoiles, les ✕, « C'est cela » et « Pas cela » : « Répéter » les connaît.
+   - Reste hors du registre : le menu d'un dossier (il parle d'un disque et d'un chemin), les gestes d'un épisode.
 
 ## Demander avec « ! » (décidé le 30/12/2026, à faire)
 
 « Que faire ? » reste une complétion exacte. Une demande qui commence par « ! » s'adresse à un assistant : un mode avancé, que l'on ne rencontre pas par hasard. Dans l'ordre :
 
-1. **Le catalogue** : chaque geste du cœur dit son nom, ce qu'il prend, sur quoi il agit, sans rien de l'écran. **Fait le 30/12/2026** (`core/catalogue`) pour les photos : note, albums, lieu, événement, personnes, objets, retouche. Un argument faux ne fait rien et dit pourquoi. Restent hors du catalogue : la corbeille, les visages (désignés à l'écran), les appareils, et ce qui renomme ou supprime un album, une personne, un lieu (étape 5).
+1. **Le catalogue** : chaque geste du cœur dit son nom, ce qu'il prend, sur quoi il agit, sans rien de l'écran. **Fait le 30/12/2026** (`core/catalogue`) pour les photos : note, albums, lieu, événement, personnes, objets, retouche. Un argument faux ne fait rien et dit pourquoi. Restent hors du catalogue : la corbeille, les visages (désignés à l'écran), les appareils.
 2. **MCP**, sur ce catalogue : d'abord la lecture seule (chercher, compter, décrire), puis les gestes annulables, auteur `agent`. Jamais « Vider la corbeille ». Désactivé par défaut.
 3. **Un modèle local extrêmement petit**, derrière « ! », pour aider la personne. À mesurer sur le PC de développement, la plus ancienne machine visée, avant de promettre quoi que ce soit : temps de réponse, mémoire, part de demandes comprises.
 

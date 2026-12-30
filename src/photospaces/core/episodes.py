@@ -43,6 +43,7 @@ from datetime import date, datetime, timedelta
 from .collections import Change
 from .elements import Element
 from .happened import DATABLE, HAPPENED
+from .subjects import NAMED
 from .outings import among
 from .search import MONTHS_FR, DateCriterion
 
@@ -360,7 +361,7 @@ class Episodes:
         its photos (its category guessed from the name)."""
         events = self.library.events
         if episode.event is not None:
-            return events.rename(episode.event, name)
+            return NAMED.rename(self.library, [episode.event], name)
         return DATABLE.put_in_new(self.library, [e.id for e in episode.elements], name, events.vocabulary.guess(name))
 
     def join(self, first: Episode, second: Episode, name: str | None = None):

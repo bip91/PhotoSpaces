@@ -164,7 +164,7 @@ def test_the_view_is_the_first_tag_and_its_cross_shows_everything(page):
     folder = next(k for k in page.column.entries if k.endswith("Vacances"))
     page.column.choose(folder)
     assert page.search.tags[0]["label"] == "Dossier : Vacances"
-    assert len(page.grid.elements) == 6 and page.column.folderChosen is False
+    assert len(page.grid.elements) == 6
     page.search.enter("v1")
     assert [t["label"] for t in page.search.tags][1].endswith("v1")
     page.search.removeTag(-1)  # All photos, the criterion kept.
@@ -1032,8 +1032,8 @@ def test_a_slideshow_kept_is_an_album_and_plays_again_as_kept(page):
     page.display.set_grouping(grouping("Datable.taken_at", "day"))  # The grid, by day again.
     page.settings.setValue("slideshow/seconds", 3)
     page.column.choose(next(k for k in page.column.entries if k.endswith(album.id)))
-    assert page.column.views == [{"key": "slideshow", "label": "Diaporama"}]
-    page.column.showChosen("slideshow")  # As it was kept: 8 s, by month.
+    line = page.view.source.key  # In its « … ».
+    page.menus.run(menu_line(page.column.lineMenu(line), "Diaporama")["id"])  # As it was kept: 8 s, by month.
     assert s.seconds == 8 and s.show.grouping.key == "Datable.taken_at/month"
     assert s.keepText == "Garder dans « Vacances en diaporama »"
     s.setSeconds(12)
@@ -1109,15 +1109,15 @@ def test_the_book_lays_out_the_view_and_is_kept_as_a_view_of_its_album(page):
     page.display.set_grouping(grouping("Datable.taken_at", "month"))
     page.settings.setValue("book/template", "book-one")
     page.column.choose(next(k for k in page.column.entries if k.endswith(album.id)))
-    assert page.column.views == [{"key": "book", "label": "Livre"}]
-    page.column.showChosen("book")  # As kept: four a page, by day.
+    line = page.view.source.key
+    page.menus.run(menu_line(page.column.lineMenu(line), "Livre")["id"])  # As kept: four a page, by day.
     assert book.template == "book-four" and book.book.grouping.key == "Datable.taken_at/day"
     assert book.book.captions == {lib.ids_of([path])[0]: "Le matin"}
     book.close()
     page.slideshow.open([e.path for e in page.grid.elements], None, album.name, album.id)
     page.slideshow.keep()  # A second view of the same album.
     page.slideshow.close()
-    assert {v["label"] for v in page.column.views} == {"Diaporama", "Livre"}
+    assert {"Diaporama", "Livre"} <= {i["text"] for i in page.column.lineMenu(line)}
     assert set(lib.collections.get(album.id).views) == {"slideshow", "book"}
 
 
@@ -1370,7 +1370,8 @@ def test_a_person_has_her_faces_then_those_like_her_and_her_photos_on_the_main_p
     page.actions.run(Invocation("name_new", "Lucie", "Nouvelle personne « Lucie »"))
     lucie = lib.people.find("Lucie")
     page.column.choose(f"faces:{lucie.id}")
-    assert page.column.personChosen and page.column.collectionChosen  # « Voir ses photos », « Renommer… ».
+    assert [i["text"] for i in page.column.lineMenu(f"faces:{lucie.id}")] == [
+        "Lucie", "Voir ses photos", "Date de naissance…", "Renommer…", "Supprimer…"]
     assert [m.state for m in page.grid.elements] == ["named", "named", "recognised", "recognised"]
     (line,) = [l for l in page.column.lines if l["key"] == f"faces:{lucie.id}"]
     assert line["count"] == "4" and "dont 2 reconnus automatiquement" in line["tooltip"]
@@ -1382,7 +1383,7 @@ def test_a_person_has_her_faces_then_those_like_her_and_her_photos_on_the_main_p
     page.controller.set_selection(frozenset({page.grid.elements[2].key}), "Coche", selection=page.selection)
     page.actions.run(page.actions.invocation(core_find("confirm_person")))
     assert [m.state for m in page.grid.elements] == ["named"] * 3
-    page.column.showPersonPhotos()
+    page.menus.run(menu_line(page.column.lineMenu(f"faces:{lucie.id}"), "Voir ses photos")["id"])
     assert page.currentTab == "photos" and page.search.tags[-1]["label"] == "Personne : Lucie"
     assert len(page.grid.elements) == 3
     page.undo()  # « C'est Lucie » undone: recognised still, her photos the same.
@@ -1815,8 +1816,10 @@ def test_a_place_line_has_its_own_menu(page):
 
     def menu():
         return {i["text"]: i for i in page.column.lineMenu(line)}
-    assert list(menu()) == ["Voir sur Wikipédia", "Voir sur la carte", "Chercher en ligne pour le ranger…", "Renommer…"]
-    assert not menu()["Voir sur la carte"]["enabled"]  # No coordinates yet.
+    unknown = "Voir sur la carte  (on ne sait pas encore où il se trouve)"
+    assert list(menu()) == ["Fougères", "Voir sur Wikipédia", unknown, "Chercher en ligne pour le ranger…",
+                            "Renommer…", "Supprimer…"]
+    assert not menu()[unknown]["enabled"]
     page.menus.run(menu()["Voir sur Wikipédia"]["id"])
     assert page.asked[-1][1] == "warn" and not opened
     page.questions.answer(page.asked[-1][0], True, "")
@@ -1959,12 +1962,11 @@ def test_a_person_line_says_her_birth_and_an_event_line_its_dates_and_people(pag
     for node in ("École et travail", "Kermesse"):
         page.column.toggleOpen(f"event:{lib.events.find(node).id}")
     line = next(l for l in page.column.lines if l.get("line") == f"event:{event}")
-    assert line["menuTip"] == "Dates, ajouter une personne, renommer…"  # Its own verbs, not a place's.
+    assert line["menuTip"] == "Ce qu'on peut faire de « Kermesse 2019 »"
     page.menus.run(menu(f"event:{event}")["Dates…"]["id"])
     page.questions.answer(page.asked[-1][0], True, "22/06/2019 – 23/06/2019")
     assert lib.events.period(event, lib) == (date(2019, 6, 22), date(2019, 6, 23))
-    page.menus.run(menu(f"event:{event}")["Ajouter une personne…"]["id"])
-    page.questions.answer(page.asked[-1][0], True, "0")  # Lucie.
+    page.menus.run(menu(f"event:{event}")["Lucie"]["id"])  # Under « Qui cela concerne ».
     page.questions.answer(page.asked[-1][0], True, "0")  # The principal.
     assert lib.events.people_of(event) == [(lucie, "principal")]
     page.menus.run(menu(f"event:{event}")["Dates…"]["id"])
@@ -2787,3 +2789,47 @@ def test_what_the_bar_does_to_the_photo_retouched_is_in_its_history(page):
     page.actions.run(Invocation("effect", "vivid", ""), One((path,)))
     page.retouch.adjust("light", 5)
     assert [h["label"] for h in page.retouch.history] == ["Original", "Tourner à droite", "Éclatant", "Lumière +5"]
+
+
+def test_an_album_is_renamed_and_deleted_from_its_line_or_by_typing(page):
+    """The same registry in the « … » of the line and in « Que faire ? »; nothing offered
+    on « Toutes les photos », which is not the person's to rename."""
+    lib = page.library
+    album = page.controller.create_album("Été", [page.grid.elements[0].path])
+    page.column.rebuild()
+    line = f"collection:{album.id}"
+    page.menus.run(menu_line(page.column.lineMenu(line), "Renommer…")["id"])
+    assert page.asked[-1][-1] == "Été"  # Its name now, to change.
+    page.questions.answer(page.asked[-1][0], True, "Été 2024")
+    assert lib.collections.get(album.id).name == "Été 2024"
+    assert not any(s.spec_id in ("rename", "delete") for s in page.actions.suggester().suggest(""))
+    page.column.choose(line)
+    page.actions.run(Invocation("rename", "Vacances"))  # As typed: « renommer Vacances ».
+    assert lib.collections.get(album.id).name == "Vacances" and page.search.tags[0]["label"] == "Album : Vacances"
+    page.actions.run(Invocation("delete"))
+    assert "l'album « Vacances », dit sur 1 photo" in page.asked[-1][3]
+    page.questions.answer(page.asked[-1][0], True, "")
+    assert lib.collections.get(album.id) is None and page.view.source.key == "all"
+    page.undo()
+    assert lib.collections.get(album.id).name == "Vacances"
+
+
+def test_a_place_shown_then_deleted_leaves_its_photos_to_locate(page):
+    lib, element = page.library, page.library.elements()[0]
+    place = LOCATABLE.locate_new(lib, [element.id], "Cancale").id
+    page.set_tag_kind("places")
+    page.setTab("tags")
+    page.column.rebuild()
+    page.column.choose(f"place:{place}")
+    page.menus.run(menu_line(page.column.lineMenu(f"place:{place}"), "Supprimer…")["id"])
+    page.questions.answer(page.asked[-1][0], True, "")
+    assert page.view.source.key == "places:unlocated" and element.path in [e.path for e in page.grid.members]
+
+
+def test_a_date_not_understood_is_said_and_nothing_done(page):
+    lib = page.library
+    event = DATABLE.put_in_new(lib, [lib.elements()[0].id], "Kermesse", None).id
+    from photospaces.presentation.targets import Subject
+    page.actions.run(Invocation("event_dates", "un jour"), Subject(id=event, name="Kermesse"))
+    assert page.asked[-1][1] == "message" and "pas une date comprise" in page.asked[-1][3]
+    assert not lib.events.get(event).start

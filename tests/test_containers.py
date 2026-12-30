@@ -91,7 +91,7 @@ def test_people_are_not_in_the_main_column_but_in_the_tags_one(photos):
     assert [(s.key, [e.label for e in entries]) for s, entries in sections] == [
         ("faces", ["À nommer", "Non identifiés"]), ("people", ["Mamie"])]
     mamie = sections[1][1][0]
-    assert (mamie.icon, mamie.verbs, mamie.source.key) == ("person", ("rename",), mamie.key)
+    assert (mamie.icon, mamie.menu, mamie.source.key) == ("person", True, mamie.key)
 
 
 def test_a_closed_folder_leaves_the_column(photos):

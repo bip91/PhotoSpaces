@@ -134,11 +134,17 @@ class Trait:
         return tuple(getattr(self, n) for n in names)
 
     def carried(self, engine, objects: Iterable[str]) -> list[str]:
-        """Those of these objects that carry it, by their type; each once, in order."""
+        """Those of these objects that carry it, by their type or, for a subject, by its
+        place in the tree; each once, in order."""
         objects = list(dict.fromkeys(objects))
         types = engine.types_of(objects)
         carriers = {t for t in set(types.values()) if self.name in engine.schema.type_traits(t)}
-        return [o for o in objects if types.get(o) in carriers]
+        return [o for o in objects if types.get(o) in carriers
+                or (o in engine.subjects and self.name in engine.role_traits(o))]
+
+    def changed(self, space, objects: Iterable[str]) -> str:
+        """What its verbs change of these objects (« marks », « people »): who shows it is told."""
+        return getattr(self, "kind", "")
 
     def field(self, name: str) -> Field | None:
         return next((f for f in self.fields if f.name == name), None)

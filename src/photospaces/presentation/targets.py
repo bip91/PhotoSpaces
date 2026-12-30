@@ -54,6 +54,10 @@ class Target:
     whole_view = False  # Nothing was designated: all that the view shows.
     collection_id = None  # The collection it is, if it is one: shown and put out as it was kept.
 
+    def do(self, host, verb, args: tuple) -> str:
+        """A gesture of the core, on what it holds."""
+        return host.do(verb, self.paths, *args)
+
     def only(self, keep) -> Target:
         """The same, with only the members ``keep`` accepts."""
         return replace(self, paths=tuple(p for p in self.paths if keep(p)))
@@ -62,6 +66,11 @@ class Target:
     def text(self) -> str:
         """Said at the head of a menu, on a button, by « Annuler »."""
         raise NotImplementedError
+
+    @property
+    def within(self) -> str:
+        """Said after something else: « … · 3 photos cochées », « … · la photo affichée »."""
+        return self.text[0].lower() + self.text[1:]
 
     @property
     def title(self) -> str:
@@ -180,10 +189,17 @@ class ShownBehind(Shown):
 
 @dataclass(frozen=True)
 class Subject(Target):
-    """An object itself (the trash, later an album, a person), not its photos."""
+    """An object itself (an album, a person, the trash), not its photos."""
 
-    id: str = ""
+    id: str = ""  # Its identity; the trash: none, there is one.
     name: str = ""
+
+    @property
+    def within(self) -> str:
+        return self.text  # A name: as the person writes it.
+
+    def do(self, host, verb, args: tuple) -> str:
+        return host.do_on(verb, [self.id], *args)
 
     @property
     def text(self) -> str:

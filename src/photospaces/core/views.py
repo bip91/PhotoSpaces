@@ -69,8 +69,8 @@ class BaseSource:
 
     @property
     def subject(self) -> str | None:
-        """The subject its line stands for (a person, a place, an event: its « … »
-        menu: presentation/kinds); None: none."""
+        """The object its line stands for (an album, a person, a place, an event), one
+        can act on itself (core/subjects); None: none."""
         return None
 
     def proposed_of(self, member) -> str | None:
@@ -242,6 +242,10 @@ class CollectionSource(BaseSource):
     def key(self) -> str:
         return f"collection:{self.collection_id}"
 
+    @property
+    def subject(self) -> str | None:
+        return self.collection_id
+
     def shows(self, library: Library) -> str:
         collection = library.collections.get(self.collection_id)
         return "Album" if collection is None or collection.is_album else "SavedSearch"
@@ -310,6 +314,10 @@ class PersonSource(BaseSource):
     @property
     def key(self) -> str:
         return f"person:{self.person_id}"
+
+    @property
+    def subject(self) -> str | None:
+        return self.person_id
 
     def tag(self, library: Library) -> str | None:
         person = library.people.get(self.person_id)

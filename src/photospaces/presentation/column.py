@@ -58,11 +58,10 @@ class Entry:
     sort: str = ""
     icon: str | None = None  # A name the interface knows how to draw.
     tooltip: str = ""
-    verbs: tuple[str, ...] = ()  # « rename », « delete », « close »: shown under the list.
     emphasis: bool = False
     children: tuple[Entry, ...] = ()
     expanded: bool = False
-    menu: bool = False  # Its line has a « … » menu (and a right click): its own verbs (a place's).
+    menu: bool = False  # Its line has a « … » menu (and a right click): what one does to it (an album, a folder).
     note: str = ""  # A word after its name, in grey: « débranché ».
 
 
@@ -131,7 +130,7 @@ class VolumeListed(Listed):
             tooltip += ("\nDébranché : ses photos restent visibles et cherchables ; "
                         "branchez son disque pour les ouvrir, les retoucher ou les jeter.")
         return Entry(f"folder:{folder}", folder.name or str(folder), FolderSource(folder),
-                     counts.get(folder, 0), tooltip=tooltip, verbs=("close",) if top else (),
+                     counts.get(folder, 0), tooltip=tooltip,
                      children=tuple(self._line(library, f, counts, children) for f in subfolders),
                      expanded=top, note="débranché" if away else "", menu=top)
 
@@ -150,7 +149,7 @@ class AlbumListed(Listed):
         source = CollectionSource(collection.id, collection.name)
         return [Entry(source.key, collection.name, source, self.count(library, collection),
                       sort=collection.name.casefold(), icon=self.icon, tooltip=self.tooltip,
-                      verbs=("rename", "delete"))]
+                      menu=True)]
 
 
 class RuleListed(AlbumListed):

@@ -25,6 +25,7 @@ from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 from photospaces.core import CheckedSource, Kind, View, traits
 from photospaces.core.naming import FaceMember
 from photospaces.core.shown import PICTURING
+from photospaces.core.subjects import about
 from photospaces.core.suggest import Suggestion
 from photospaces.presentation import actions as core
 from photospaces.presentation import menus as core_menus
@@ -266,6 +267,7 @@ class Actions(QObject):
             **self._who([m for m in in_play if isinstance(m, FaceMember)] if checked else ()),
             **self._said(in_play if checked else (), {page.topic} if topics is None else set(topics)),
             traits=traits.in_play(library, in_play, page.view.source),
+            subject=about(library, page.view.source.subject),
             unplugged=self._unplugged(in_play),
         )
         return ActionSuggester(context, self.history)
@@ -382,8 +384,9 @@ class Actions(QObject):
         page = self.page
         if Shown in spec.targets:  # « Tout cocher », whatever is checked.
             return Shown(tuple(e.key for e in page.grid.members), self.words(), page.view.label)
-        if Subject in spec.targets:
-            return Subject(id=page.view.source.key, name=page.view.label)
+        if spec.of_subject:
+            shown = about(page.library, page.view.source.subject)
+            return Subject(id=shown.id, name=shown.name) if shown is not None else Subject(name=page.view.label)
         return Checked((), self.words())
 
     def run(self, invocation: Invocation, target: Target | None = None) -> None:
@@ -398,18 +401,35 @@ class Actions(QObject):
         if not spec.takes(target):
             return
         target = self._carriers(spec, target)
-        ask, questions = core.question(spec, invocation), self.page.questions
+        context, questions = self._context(target), self.page.questions
+        ask = core.question(spec, invocation, context)
         if isinstance(ask, AskName):
             known = None
             if ask.known is not None:  # The people named, wherever the faces are named from (the sheet).
-                known = ask.known(self.suggester().context)
-            questions.name(ask.title, ask.label(target), "", ask.yes,
-                           lambda name: self._run(core.answered(invocation, name), target), known)
+                known = ask.known(context)
+            questions.name(ask.title, ask.label(target), ask.value(context), ask.yes,
+                           lambda name: self._run(core.answered(invocation, name), target), known, ask.blank)
         elif isinstance(ask, AskConfirm):
-            questions.confirm(ask.title, ask.text(self.suggester().context), ask.detail,
+            questions.confirm(ask.title, ask.text(context), ask.detail,
                               ask.yes, ask.no, lambda: self._run(invocation, target))
         else:
             self._run(invocation, target)
+
+    def _context(self, target: Target) -> ActionContext:
+        """What an action on ``target`` depends on: an object itself is that one, whatever is shown."""
+        context = self.suggester().context
+        if isinstance(target, Subject) and target.id:
+            return dataclasses.replace(context, subject=about(self.page.library, target.id))
+        return context
+
+    def subject_menu(self, object_id: str) -> list[dict]:
+        """What one does to an album, a person, a place…: the « … » of its line in the column."""
+        found = about(self.page.library, object_id)
+        if found is None:
+            return []
+        target = Subject(id=found.id, name=found.name)
+        suggester = ActionSuggester(self._context(target), self.history)
+        return self.page.menus.draw(core_menus.SubjectMenu(suggester, target).menu(), self.run)
 
     def _carriers(self, spec: ActionSpec, target: Target) -> Target:
         """Among the target, what carries the action's trait: a document checked with
@@ -421,6 +441,14 @@ class Actions(QObject):
         return target.only(lambda key: (e := library.get(key)) is None or e.kind in kinds)
 
     def _run(self, invocation: Invocation, target: Target) -> None:
+        spec = find(invocation.action)
+        if spec.does is not None:
+            try:
+                spec.given_to(invocation.argument)
+            except ValueError as wrong:  # Said in her words (core/parameters): a date not understood.
+                text, _, more = str(wrong).partition("\n")
+                self.page.questions.tell(spec.name.rstrip("…"), text, more)
+                return
         kept = core.run(invocation, self.host, target)
         if kept is not None:
             self.history = remember(self.history, kept)
@@ -485,7 +513,7 @@ class Actions(QObject):
         target = self._line_target(spec)
         if spec.needs_checked and not target.paths:  # « Tout décocher », nothing checked.
             return LineSuggestion(dataclasses.replace(suggestion, invocation=None, detail="rien n'est coché"))
-        said = target.text[0].lower() + target.text[1:]
+        said = target.within
         detail = f"{suggestion.detail} · {said}" if suggestion.detail else said
         return LineSuggestion(dataclasses.replace(suggestion, detail=detail), target)
 

@@ -52,3 +52,44 @@ def test_what_is_not_right_does_nothing_and_says_why(library, key, given):
     with pytest.raises(ValueError) as refused:
         Catalogue(library).do(key, [library.elements()[0].id], **given)
     assert str(refused.value) and library.engine.last_operation() == before
+
+
+def test_what_one_named_is_renamed_or_deleted_its_photos_untouched(library):
+    catalogue, (one, two) = Catalogue(library), [e.id for e in library.elements()[:2]]
+    brittany = catalogue.do("Locatable.locate_new", [one], name="Bretagne").id
+    cancale = catalogue.do("Locatable.locate_new", [two], name="Cancale").id
+    with library.engine.operation("Ranger", "test"):
+        library.engine.move(cancale, brittany)
+    catalogue.do("Named.rename", [brittany], name="La Bretagne")
+    assert library.places.get(brittany).name == "La Bretagne"
+    gone = catalogue.do("Removable.delete", [brittany])
+    assert library.places.get(brittany) is None and one not in library.places.located()
+    assert library.places.located()[two] == cancale  # What it held goes one level up.
+    library.undo_operation(gone.operation, "Annuler")
+    assert library.places.located()[one] == brittany
+    assert [p.name for p in library.places.chain(cancale)] == ["La Bretagne", "Cancale"]
+
+
+def test_what_the_application_named_stays_as_it_is(library):
+    from photospaces.core.containers import held
+    from photospaces.core.happened import DATABLE
+    from photospaces.core.subjects import NAMED, REMOVABLE
+    catalogue, engine = Catalogue(library), library.engine
+    catalogue.do("Locatable.locate_new", [library.elements()[0].id], name="Cancale")
+    event = DATABLE.put_in_new(library, [library.elements()[0].id], "Kermesse", "school_fair").id
+    category = engine.get(event).parent
+    given = [o.id for o in held(library) if o.type in ("Everything", "Trash", "Recent")] + [
+        library.places.root(), engine.space, engine.universe]
+    assert NAMED.carried(engine, given) == REMOVABLE.carried(engine, given) == []
+    assert REMOVABLE.carried(engine, [category, event]) == [event]
+
+
+def test_a_birthday_is_said_as_one_writes_it(library):
+    from datetime import date
+    catalogue, element = Catalogue(library), library.elements()[0]
+    catalogue.do("Depictive.identify_new", [element.id], name="Lucie")
+    lucie = library.people.find("Lucie").id
+    with pytest.raises(ValueError, match="pas une date"):
+        catalogue.do("Person.set_born", [lucie], day="hier")
+    catalogue.do("Person.set_born", [lucie], day="14 juin 2015")
+    assert library.events.born(lucie) == date(2015, 6, 14)

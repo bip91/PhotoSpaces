@@ -235,11 +235,12 @@ class Controller(QObject):
     def do_on(self, verb, objects, *args) -> str:
         """A verb of a trait on objects, by their identities, or parts of them (core/depicted.Tag):
         one undo step, called as the journal calls it. What it relates them to."""
+        changed = verb.trait.changed(self.library, objects)
         change = verb(self.library, objects, *args)
         if change.operation is not None:
             signal = {"people": self.people_changed, "things": self.things_changed,
                       "marks": self.marks_changed, "collections": self.collections_changed,
-                      "edits": self.edits_changed}.get(getattr(verb.trait, "kind", ""), self.records_changed)
+                      "edits": self.edits_changed}.get(changed, self.records_changed)
             self._change(signal, change, self.library.engine.operation_name(change.operation))
         return change.id
 
@@ -282,10 +283,6 @@ class Controller(QObject):
         name = self.library.layouts.get(template_id).name
         self._change(self.layouts_changed, self.library.layouts.delete(template_id), f"Supprimer le gabarit « {name} »")
 
-    def rename_tag(self, kind: str, subject_id: str, name: str) -> None:
-        """A place's, an event's name (the line's « … » menu)."""
-        self._change(self.records_changed, self.library.tags.get(kind).rename(subject_id, name), f"Renommer « {name.strip()} »")
-
     # -- the episodes (core/episodes): each gesture makes or extends an event -------------------
 
     def name_episode(self, episode, name: str) -> None:
@@ -297,19 +294,6 @@ class Controller(QObject):
     def cut_episode(self, episode, at: int, before: str, after: str) -> None:
         self._change(self.records_changed, self.library.episodes.cut(episode, at, before, after),
                              f"Couper : « {before} », « {after} »")
-
-    def set_event_dates(self, event_id: str, start, end) -> None:
-        self._change(self.records_changed, self.library.events.set_dates(event_id, start, end),
-                             f"Dates : {self.library.events.get(event_id).name}")
-
-    def involve(self, event_id: str, person_id: str, role: str) -> None:
-        self._change(self.records_changed, self.library.events.involve(event_id, person_id, role),
-                             f"{self.library.events.get(event_id).name} : {self.library.people.get(person_id).name}")
-
-    def set_born(self, person_id: str, day) -> None:
-        """Her birth event's date (core/events): the people's column and the birthdays proposed change."""
-        name = self.library.people.get(person_id).name
-        self._change(self.records_changed, self.library.events.set_born(person_id, day, name), f"Naissance de {name}")
 
     def set_camera_owner(self, models, person_id: str | None, new_name: str = "") -> None:
         """Whose these cameras are (None, no new name: not identified)."""
@@ -323,15 +307,6 @@ class Controller(QObject):
 
     def rename_camera(self, model: str, name: str) -> None:
         self._change(self.records_changed, self.library.cameras.rename(model, name), f"Renommer « {model} »")
-
-    def rename_person(self, person_id: str, name: str) -> None:
-        change = self.library.people.rename(person_id, name)
-        self._change(self.people_changed, change, f"Renommer « {name.strip()} »")
-
-    def delete_person(self, person_id: str) -> None:
-        person = self.library.people.get(person_id)
-        change = self.library.people.delete(person_id)
-        self._change(self.people_changed, change, f"Supprimer « {person.name if person else ''} »")
 
     def create_album(self, name: str, paths: Iterable[Path] = (), shown: dict | None = None) -> Collection:
         """``shown``: how it is played, when a slideshow is kept as an album."""
@@ -367,33 +342,6 @@ class Controller(QObject):
             return
         change = store.set_caption(collection_id, ids[0], caption)
         self._change(self.collections_changed, change, f"Légende dans « {store.get(collection_id).name} »")
-
-    def rename_collection(self, collection_id: str, name: str) -> None:
-        change = self.library.collections.rename(collection_id, name)
-        self._change(self.collections_changed, change, f"Renommer « {name.strip()} »")
-
-    def delete_collection(self, collection_id: str) -> None:
-        name = self.library.collections.get(collection_id).name
-        change = self.library.collections.delete(collection_id)
-        self._change(self.collections_changed, change, f"Supprimer « {name} »")
-
-    def add_to_album(self, collection_id: str, paths: Iterable[Path]) -> int:
-        store = self.library.collections
-        before = len(store.get(collection_id).members)
-        change = store.add(collection_id, self.library.ids_of(paths))
-        after = store.get(collection_id)
-        added = len(after.members) - before
-        self._change(self.collections_changed, change, f"Ajouter {plural(added, 'photo')} à « {after.name} »")
-        return added
-
-    def remove_from_album(self, collection_id: str, paths: Iterable[Path]) -> int:
-        store = self.library.collections
-        before = len(store.get(collection_id).members)
-        change = store.remove(collection_id, self.library.ids_of(paths))
-        after = store.get(collection_id)
-        removed = before - len(after.members)
-        self._change(self.collections_changed, change, f"Retirer {plural(removed, 'photo')} de « {after.name} »")
-        return removed
 
     # -- edits ----------------------------------------------------------------
 

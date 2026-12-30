@@ -12,6 +12,7 @@ from photospaces.core import (
     Library, NameCriterion, Not, Query, View,
 )
 from photospaces.core.collections import default_data_dir
+from photospaces.core.subjects import NAMED, REMOVABLE
 from photospaces.core.search import ExtensionCriterion, query_from_list, query_to_list
 from photospaces.core.photolibrary import open_universe
 from photospaces.engine.engine import HOLDS
@@ -119,11 +120,11 @@ def test_every_change_is_undone_through_the_journal(lib, photos):
     store, engine = lib.collections, lib.engine
     created = store.create_album("Brouillon", lib.ids_of(files(photos, "Noël/Sapin.jpg")))
     album = created.id
-    renamed = store.rename(album, "  Vacances ")
+    renamed = NAMED.rename(lib, [album], "  Vacances ")
     assert store.get(album).name == "Vacances"
-    assert store.rename(album, "Vacances").operation is None  # Nothing to change.
+    assert NAMED.rename(lib, [album], "Vacances").operation is None  # Nothing to change.
     before = store.get(album)
-    deleted = store.delete(album)
+    deleted = REMOVABLE.delete(lib, [album])
     assert store.get(album) is None and lib.get(photos.resolve() / "Noël" / "Sapin.jpg")
     engine.undo(deleted.operation, lib.author)
     assert store.get(album) == before  # Same identity, same photos.
@@ -140,8 +141,8 @@ def test_no_write_in_the_photo_folders(photos, universe):
     lib.open_folder(photos)
     album = lib.collections.create_album("A", lib.ids_of(files(photos, "Noël/Sapin.jpg"))).id
     lib.collections.create_rule("R", Query((KindCriterion(Kind.PHOTO),)))
-    lib.collections.rename(album, "B")
-    lib.collections.delete(album)
+    NAMED.rename(lib, [album], "B")
+    REMOVABLE.delete(lib, [album])
     engine.close()
     assert snapshot_tree(photos) == before
 
@@ -218,7 +219,7 @@ def test_poc_collections_are_taken_up_once(photos, universe, tmp_path):
                               "OR name LIKE 'Nouvel%'").fetchall()
     assert taken == [("system",)]
 
-    lib.collections.delete(album_id)  # The person changes their mind.
+    REMOVABLE.delete(lib, [album_id])  # The person changes their mind.
     lib.index.close()
     engine.close()
     engine = universe()
@@ -259,8 +260,8 @@ def test_a_query_follows_its_collections_renamed_or_deleted(lib):
     query = Query((CollectionCriterion(album, "Mamie"), Not(CollectionCriterion(other, "Noël")),
                    NameCriterion("img")))
     assert query.follows_collections and not Query((NameCriterion("img"),)).follows_collections
-    store.rename(album, "Mamie et Papi")
-    store.delete(other)
+    NAMED.rename(lib, [album], "Mamie et Papi")
+    REMOVABLE.delete(lib, [other])
     followed = query.followed(store)
     assert [c.label for c in followed.criteria] == ["Album : Mamie et Papi", "Nom : img"]
     class Resolver:

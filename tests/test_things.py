@@ -2,6 +2,7 @@
 recogniser's proposals (core/objects), the person's confirmations
 (core/things), the views and the column of the tab « Étiquettes »."""
 
+from photospaces.core.subjects import NAMED
 from photospaces.core import AllSource, Library, Query, View
 from photospaces.core.categories import Categories, Category
 from photospaces.presentation.kinds import ThingsShown
@@ -123,7 +124,7 @@ def test_renaming_a_category_keeps_its_key(photos):
     library, elements = library_with(photos)
     PICTURING.show(library, [elements[0].id], "vessel.n.02")
     thing = library.things.of("vessel.n.02")
-    library.things.rename(thing.id, "Voiliers")
+    NAMED.rename(library, [thing.id], "Voiliers")
     assert library.things.of("vessel.n.02").name == "Voiliers"
 
 

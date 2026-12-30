@@ -8,6 +8,7 @@ import pytest
 
 np = pytest.importorskip("numpy")
 
+from photospaces.core.subjects import NAMED, REMOVABLE
 from photospaces.core.depicted import DEPICTIVE, DEPICTS
 from photospaces.presentation.bands import offers
 from photospaces.core import Library  # noqa: E402
@@ -352,7 +353,7 @@ def test_what_is_said_and_found_is_followed_as_read_anew(photos):
     check()
     refused = DEPICTIVE.not_her(library, tags([m for m in index.members(library) if m.proposal][:1]), named.id)
     check()
-    people.rename(named.id, "Lucie B.")
+    NAMED.rename(library, [named.id], "Lucie B.")
     check()
     library.engine.undo(refused.operation, "test")
     check()
@@ -416,5 +417,5 @@ def test_groups_likely_of_one_person_are_side_by_side(photos):
     assert [g for g, _, _ in shown(opened)] == [2, 3, 0]  # Nothing moves while she works.
     again = shown(FacesSource("unnamed"))
     assert dict((g, t) for g, t, _ in again) == {0: "Visages semblables", 2: "Visages semblables", 3: near}
-    library.people.delete(lucie.id)
+    REMOVABLE.delete(library, [lucie.id])
     assert {t for _, t, _ in shown(opened)} == {"Visages semblables"}

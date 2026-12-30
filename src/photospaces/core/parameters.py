@@ -9,6 +9,7 @@ No Qt.
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import date
 from typing import TYPE_CHECKING
 
 from photospaces.engine.model import Parameter
@@ -70,3 +71,30 @@ class AName(Parameter):
         if not name:
             raise ValueError(f"{self.label} : il faut un nom")
         return name
+
+
+class ADay(Parameter):
+    """A day, as one writes it: « 14/06/1975 », « 14 juin 1975 »."""
+
+    def read(self, value) -> date:
+        from .events import parse_day
+        day = value if isinstance(value, date) else parse_day(str(value))
+        if day is None:
+            raise ValueError(f"« {value} » n'est pas une date comprise.\nPar exemple : 14/06/1975, ou 14 juin 1975.")
+        return day
+
+
+class APeriod(Parameter):
+    """A day, or from one to another: « 14/07/2024 – 20/07/2024 »; empty: none."""
+
+    def read(self, value) -> tuple[date, date] | None:
+        from .events import parse_period
+        if value is None or isinstance(value, tuple):
+            return value
+        if not str(value).strip():
+            return None
+        period = parse_period(str(value))
+        if period is None:
+            raise ValueError(f"« {value} » n'est pas une date comprise.\n"
+                             "Par exemple : 14/07/2024, ou 14/07/2024 – 20/07/2024.")
+        return period

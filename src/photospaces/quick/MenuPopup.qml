@@ -8,6 +8,7 @@ import QtQuick.Controls
 
 Popup {
     id: menu
+    margins: 6  // Always whole in the window, near its bottom too.
     property var items: []
     property var shown: []  // They, or what is found.
     property bool above: false

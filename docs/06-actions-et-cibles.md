@@ -42,7 +42,7 @@ Règles proposées :
 
 ## Ce qui manque dans le code
 
-- Hors du registre : les menus de la colonne (`row_verbs`, menu d'un dossier), les gestes des épisodes, les outils de retouche, les réglages d'affichage.
+- Hors du registre : le menu d'un dossier, les gestes des épisodes, les outils de retouche, les réglages d'affichage.
 - Quelques actions ne sont offertes que sur une photo (« Montrer le dossier », « Cocher toute la journée »).
 - `Invocation` ne garde pas sa cible, et `Target` parle encore en chemins : pour durer d'un lancement à l'autre, une cible doit parler en identités de l'univers.
 

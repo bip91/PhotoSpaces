@@ -12,7 +12,9 @@ from photospaces.core.library import STARS
 from photospaces.core.depicted import DEPICTIVE
 from photospaces.core.shown import PICTURING
 from photospaces.core.happened import DATABLE
+from photospaces.core.events import ROLES
 from photospaces.core.located import LOCATABLE
+from photospaces.core.subjects import EVENT
 from photospaces.presentation.targets import Target
 
 from photospaces.quick.text import number, plural, short_date
@@ -249,6 +251,29 @@ class PageHost:
         made = self.controller.do(verb, paths, *args)
         self._gone(paths)
         return made
+
+    def do_on(self, verb, ids: Sequence[str], *args) -> str:
+        """A gesture of the core on objects themselves (an album, a person)."""
+        return self.controller.do_on(verb, ids, *args)
+
+    def show_photos_of(self, person_id: str) -> None:
+        self.page.show_person_photos(person_id)
+
+    def present_kept(self, collection_id: str, presentation: str) -> None:
+        self.page.present_kept(collection_id, presentation)
+
+    def browse(self, what: str, place_id: str) -> None:
+        {"wikipedia": self.page.online.wikipedia, "map": self.page.online.map}[what](place_id)
+
+    def rank_online(self, place_id: str) -> None:
+        self.page.online.rank(place_id)
+
+    def involve(self, event_id: str, person_id: str) -> None:
+        """Someone an event is about: asked as what."""
+        roles, person = list(ROLES), self.page.library.people.get(person_id)
+        self.page.questions.choose("Ajouter une personne", f"{person.name} : à quel titre ?",
+                                   [ROLES[r] for r in roles], "Ajouter",
+                                   lambda i: self.do_on(EVENT.involve, [event_id], person_id, roles[i]))
 
     def _gone(self, paths: Sequence) -> None:
         """On « Étiquettes », photos settled that left the view (« À localiser »,

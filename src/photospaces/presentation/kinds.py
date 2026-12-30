@@ -1,5 +1,5 @@
 """The kinds of the tab « Étiquettes », as shown: what each lets one say
-(its topic), what it shows first, its column, the verbs of its lines. One
+(its topic), what it shows first, its column. One
 class a kind, on what the core holds of it (core/tags.TagKind); ``the_kinds``
 composes them. No Qt.
 """
@@ -23,8 +23,6 @@ if TYPE_CHECKING:
     from photospaces.core.library import Library
 
 Column = list[tuple[Section, list[Entry]]]
-RowVerb = tuple[str, str, bool]  # Its key, its words, possible now.
-RENAME: RowVerb = ("rename", "Renommer…", True)
 
 
 class KindShown:
@@ -55,20 +53,12 @@ class KindShown:
     def column(self) -> Column:
         return []
 
-    def row_verbs(self, subject_id: str) -> list[RowVerb]:
-        """The verbs of a subject's line (its « … » menu)."""
-        return [RENAME]
-
 
 class PeopleShown(KindShown):
     key, label, topic = "people", "Personnes", WHO
 
     def first_source(self):
         return FacesSource("unnamed")
-
-    def row_verbs(self, subject_id: str) -> list[RowVerb]:
-        """Her birth is an event (core/events), its date said here."""
-        return [("born", "Date de naissance…", True), RENAME, ("delete", "Supprimer…", True)]
 
     def column(self) -> Column:
         """The faces to name, those left unidentified, then each person named,
@@ -83,7 +73,7 @@ class PeopleShown(KindShown):
                      counted["unidentified"], icon="faces",
                      tooltip="Les visages laissés de côté : on peut encore les nommer")]
         people = sorted((Entry(f"faces:{p.id}", p.name, FacesSource(person_id=p.id, label=p.name),
-                               counted[p.id], sort=p.name.casefold(), icon="person", verbs=("rename",),
+                               counted[p.id], sort=p.name.casefold(), icon="person",
                                tooltip=self._born(p) + _recognised(counted[f"recognised:{p.id}"]), menu=True)
                          for p in library.people), key=lambda e: e.sort)
         return [(Section("faces", "Visages"), top),
@@ -163,16 +153,6 @@ class PlacesShown(TreeShown):
     def first_source(self):
         return PlacesSource(None, "À localiser")
 
-    def row_verbs(self, subject_id: str) -> list[RowVerb]:
-        place = self.tags.get(subject_id)
-        if place is None:
-            return []
-        return [("wikipedia", "Voir sur Wikipédia", True),
-                ("map", "Voir sur la carte", self.tags.on_a_map(subject_id)),
-                ("rank", "Chercher en ligne pour le ranger…" if not place.level else "Chercher de nouveau en ligne…",
-                 True),
-                RENAME]
-
     def line(self, node, count: int, children: tuple[Entry, ...]) -> Entry:
         return Entry(f"place:{node.id}", node.name, PlacesSource(node.id, node.name), count,
                      sort=node.name.casefold(), icon="place", tooltip=f"Les photos prises à {node.name}",
@@ -197,12 +177,6 @@ class EventsShown(TreeShown):
 
     def first_source(self):
         return EventsSource(None, "À classer")
-
-    def row_verbs(self, subject_id: str) -> list[RowVerb]:
-        event = self.tags.get(subject_id)
-        if event is None or event.category:
-            return [RENAME]
-        return [("dates", "Dates…", True), ("person", "Ajouter une personne…", True), RENAME]
 
     def line(self, node, count: int, children: tuple[Entry, ...]) -> Entry:
         return Entry(f"event:{node.id}", node.name, EventsSource(node.id, node.name), count,

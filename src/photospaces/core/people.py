@@ -16,7 +16,6 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from .collections import Change
 from .depicted import DEPICTIVE, UNIDENTIFIED, Region, Tag, region_of
 from .tags import REJECTED, TAGGED, Subject, TagKind
 
@@ -58,19 +57,6 @@ class PeopleStore(TagKind):
         """The person of that name, or a new one (in the operation)."""
         known = self.find(name)
         return known.id if known is not None else self.new_subject(name.strip())
-
-    def delete(self, person_id: str) -> Change:
-        """The name only (a mistake, someone named twice): her photos are untouched,
-        her faces are to name again. One operation."""
-        person, engine = self.get(person_id), self.engine
-        if person is None:
-            return Change(person_id, None)
-        with engine.operation(f"Supprimer « {person.name} »", self.author) as op:
-            for nature in engine.schema.links:  # Whatever is said of her: faces, her cameras, events.
-                for link in engine.links(nature, target=person_id) + engine.links(nature, source=person_id):
-                    engine.unlink(link.id)
-            engine.delete(person_id)
-        return Change(person_id, op)
 
     def said_on(self, elements: Iterable[str]) -> dict[str, list[tuple[str, str, Region]]]:
         """What the person said of the faces of these photos, by photo: (the

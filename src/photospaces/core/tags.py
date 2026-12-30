@@ -21,7 +21,6 @@ from dataclasses import dataclass
 from photospaces.engine import Engine, current_author
 from photospaces.engine.engine import HOLDS
 
-from .collections import Change
 
 TAGGED = "tagged"
 REJECTED = "rejected"  # « Pas Lucie », « Pas ici »: never proposed again.
@@ -200,15 +199,6 @@ class TagKind:
     def tagged(self, subject_id: str) -> list[str]:
         """The elements linked to the subject."""
         return [link.source for link in self.engine.links(TAGGED, target=subject_id)]
-
-    def rename(self, subject_id: str, name: str) -> Change:
-        obj = self.engine.get(subject_id)
-        name = name.strip()
-        if obj.attributes.get("name") == name:
-            return Change(subject_id, None)
-        with self.engine.operation(f"Renommer « {name} »", self.author) as op:
-            self.engine.update(subject_id, {"name": name}, expected_rev=obj.rev)
-        return Change(subject_id, op)
 
 
 class Tags:

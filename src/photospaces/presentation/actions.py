@@ -23,7 +23,7 @@ line or a key only invoke an action by its id.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import NamedTuple, Protocol
@@ -38,8 +38,11 @@ from photospaces.core.located import LOCATABLE
 from photospaces.core.member import MEMBER
 from photospaces.core.rated import RATEABLE
 from photospaces.core.search import _fold
+from photospaces.core.events import say_day
+from photospaces.core.subjects import EVENT, NAMED, PERSON, REMOVABLE, About
 from .targets import Chosen, One, OnScreen, Shown, Subject, Target
-from .topics import ALBUMS, EFFECT, OCCASION, STARS, WHAT, WHERE, WHO, WHOSE, Topic
+from .topics import ALBUMS, EFFECT, INVOLVED, KEPT, OCCASION, STARS, WHAT, WHERE, WHO, WHOSE, Topic
+from .viewers import VIEWERS
 from photospaces.core.traits import APPLICATION
 
 
@@ -80,6 +83,9 @@ class ActionContext:
     events_proposed: frozenset[str] = frozenset()  # Names: proposed for the photos in play (outing, dates, holiday).
     # The traits of the objects in play (traits.in_play); None: all of them.
     traits: frozenset[str] | None = None
+    # The object itself one is about to act on (an album, a person…): the one of the menu
+    # opened, else the one shown. What acts on it goes by its own traits.
+    subject: About | None = None
     # The name of an opened folder unplugged that some photos in play are in: what
     # needs their file waits for its disk (``ActionSpec.needs_file``).
     unplugged: str = ""
@@ -112,17 +118,20 @@ class AskName:
     # The names already known, offered while typing (the people named): one of
     # them is chosen, or a new one typed.
     known: Callable[[ActionContext], list[str]] | None = None
+    value: Callable[[ActionContext], str] = lambda c: ""  # What is written there at first: its name now.
+    blank: bool = False  # Nothing written is an answer too (« d'après ses photos »).
 
 
 @dataclass(frozen=True)
 class AskConfirm:
-    """The action asks before doing what cannot be undone."""
+    """The action asks before doing what cannot be undone, or loses work."""
 
     title: str
     text: Callable[[ActionContext], str]
     detail: str
     yes: str
     no: str
+    when: Callable[[ActionContext], bool] = lambda c: True  # Else done at once.
 
 
 class Host(Protocol):
@@ -155,6 +164,12 @@ class Host(Protocol):
     def set_camera_owner(self, keys: Sequence, person: str, new: bool = False) -> None: ...  # « »: not identified.
     def locate_new(self, paths: Sequence[Path], name: str) -> None: ...  # Asks how to rank it.
     def do(self, verb: BoundVerb, paths: Sequence[Path], *args) -> str: ...  # A gesture of the core: what it made.
+    def do_on(self, verb: BoundVerb, ids: Sequence[str], *args) -> str: ...  # On these objects themselves.
+    def show_photos_of(self, person_id: str) -> None: ...  # On « Photos », by the filter.
+    def present_kept(self, collection_id: str, presentation: str) -> None: ...  # As its view was kept.
+    def involve(self, event_id: str, person_id: str) -> None: ...  # Asks as what.
+    def browse(self, what: str, place_id: str) -> None: ...  # « wikipedia », « map »: in the browser.
+    def rank_online(self, place_id: str) -> None: ...  # Its place in the base, found online.
     def locate_online(self, paths: Sequence[Path], text: str) -> None: ...  # A name sent, after a warning.
     def put_in_new_event(self, paths: Sequence[Path], name: str) -> None: ...  # Asks of what kind.
     def show_map(self, target: Target) -> None: ...
@@ -256,6 +271,14 @@ class Stars(Choices):
         return f"stars_{argument}"
 
 
+class Kept(Choices):
+    """The views kept of the album or rule: « Diaporama », « Livre »."""
+
+    def all(self, c: ActionContext) -> list[Choice]:
+        return [Choice(k, v.label, f"{v.label} de « {c.subject.name} »") for k, v in VIEWERS.items()
+                if k in c.subject.views]
+
+
 class Effects(Choices):
     def all(self, c: ActionContext) -> list[Choice]:
         return [Choice(key, name, f"Effet : {name}") for key, (name, _) in EFFECTS.items() if key not in RETIRED] + \
@@ -346,7 +369,7 @@ class ActionSpec:
         if self.run is not None:
             return self.run(host, target, argument)
         if self.does is not None:
-            host.do(self.does, target.paths, *self.given_to(argument))
+            target.do(host, self.does, self.given_to(argument))
         return None
 
     def given_to(self, argument: str) -> tuple:
@@ -354,6 +377,15 @@ class ActionSpec:
         if self.given or (self.choices is None and self.free is None):
             return self.given
         return (self.does.takes[0].read(argument) if self.does.takes else argument,)
+
+    @property
+    def of_subject(self) -> bool:
+        """It acts on an object itself, not on photos."""
+        return Subject in self.targets
+
+    @property
+    def may_be_blank(self) -> bool:
+        return isinstance(self.asks, AskName) and self.asks.blank
 
     def takes(self, target: Target) -> bool:
         return not self.targets or (isinstance(target, self.targets) and not isinstance(target, self.but))
@@ -409,6 +441,66 @@ def _look_for(recogniser: str, what: str, trait: str, topic: Topic) -> ActionSpe
                       line=lambda c, t: f"Chercher les {what} sur {'ces photos' if len(t.paths) > 1 else 'cette photo'}",
                       run=lambda h, t, a: h.look_at(recogniser, t.paths))
 
+
+def _on_itself(id: str, name: str, words: tuple[str, ...], trait: str, offered=lambda c: True, **more) -> ActionSpec:
+    """A verb of an album, a person, a place…: in the « … » of its line, and by typing where it is shown."""
+    return ActionSpec(id, name, words, trait=trait, targets=(Subject,), remembered=False,
+                      available=lambda c: c.subject is not None and offered(c), **more)
+
+
+def _the(c: ActionContext) -> str:
+    """« l'album « Été » »."""
+    return f"{c.subject.what} « {c.subject.name} »"
+
+
+def _period(period) -> str:
+    if period is None:
+        return ""
+    start, end = map(say_day, period)
+    return start if start == end else f"{start} – {end}"
+
+
+OF_SUBJECTS: list[ActionSpec] = [
+    _on_itself("show_kept", "Montrer comme gardé", ("diaporama", "livre", "projection"), "Presented",
+               lambda c: bool(c.subject.views), choices=Kept(), topic=KEPT,
+               run=lambda h, t, a: h.present_kept(t.id, a)),
+    _on_itself("person_photos", "Voir ses photos", ("photos", "voir", "personne"), "Person",
+               run=lambda h, t, a: h.show_photos_of(t.id)),
+    _on_itself("place_wikipedia", "Voir sur Wikipédia", ("wikipedia", "encyclopedie", "lieu"), "Place",
+               run=lambda h, t, a: h.browse("wikipedia", t.id)),
+    _on_itself("place_map", "Voir sur la carte", ("carte", "plan", "lieu"), "Place",
+               blocked=lambda c: "" if c.subject.on_a_map else "on ne sait pas encore où il se trouve",
+               run=lambda h, t, a: h.browse("map", t.id)),
+    _on_itself("place_rank", "Chercher en ligne pour le ranger…", ("lieu", "ranger", "internet"), "Place",
+               line=lambda c, t: "Chercher de nouveau en ligne…" if c.subject.ranked
+               else "Chercher en ligne pour le ranger…",
+               run=lambda h, t, a: h.rank_online(t.id)),
+    _on_itself("born", "Date de naissance…", ("naissance", "ne", "nee", "anniversaire", "age"), "Person",
+               does=PERSON.set_born, free=lambda day: f"Date de naissance : {day}",
+               asks=AskName("Date de naissance", lambda t: f"Date de naissance de {t.name}\n"
+                                                           "(14/06/1975, ou 14 juin 1975) :", "Enregistrer",
+                            value=lambda c: say_day(c.subject.born) if c.subject.born else "")),
+    _on_itself("event_dates", "Dates…", ("dates", "jour", "jours", "periode", "evenement"), "Event",
+               does=EVENT.set_dates, free=lambda text: f"Dates : {text}",
+               asks=AskName("Dates de l'événement",
+                            lambda t: f"« {t.name} » : le jour (14/07/2024), ou du premier au dernier jour "
+                                      "(14/07/2024 – 20/07/2024).\nVide : d'après ses photos.", "Enregistrer",
+                            value=lambda c: _period(c.subject.period), blank=True)),
+    _on_itself("rename", "Renommer…", ("nom", "appeler", "changer"), "Named",
+               does=NAMED.rename, free=lambda name: f"Renommer : « {name} »",
+               asks=AskName("Renommer", lambda t: f"Nouveau nom de « {t.name} » :", "Renommer",
+                            value=lambda c: c.subject.name)),
+    _on_itself("delete", "Supprimer…", ("supprimer", "effacer", "enlever", "retirer"), "Removable",
+               does=REMOVABLE.delete,
+               asks=AskConfirm("Supprimer",
+                               lambda c: f"Supprimer {_the(c)}"
+                                         + (f", dit sur {_plural(c.subject.photos, 'photo')} ?" if c.subject.photos else " ?"),
+                               "Aucune photo n'est touchée, et « Annuler » le remet.", "Supprimer", "Garder",
+                               when=lambda c: c.subject.photos != 0)),  # A mistake, on no photo: at once.
+    _on_itself("event_person", "Ajouter une personne…", ("personne", "qui", "concerne", "evenement"), "Event",
+               choices=Known(lambda c: c.everyone, "Concerne : {}", "une personne"), topic=INVOLVED,
+               run=lambda h, t, a: h.involve(t.id, a)),
+]
 
 ACTIONS: list[ActionSpec] = [
     ActionSpec("large", "Voir en grand", ("afficher", "ouvrir", "agrandir", "regarder"),
@@ -783,6 +875,7 @@ ACTIONS: list[ActionSpec] = [
     ActionSpec("info", "Informations…",
                menus=("photo",), targets=(One,),
                run=lambda h, t, a: h.show_info(t.paths[0])),
+    *OF_SUBJECTS,
 ]
 
 _STOP_WORDS = {"a", "au", "aux", "avec", "ce", "ces", "d", "dans", "de", "des", "du", "en",
@@ -829,7 +922,8 @@ class ActionSuggester:
                 return False
         elif menu not in spec.menus:
             return False
-        if c.traits is not None and spec.trait not in c.traits:
+        carried = c.subject.traits if spec.of_subject and c.subject is not None else c.traits
+        if carried is not None and spec.trait not in carried:
             return False
         if menu == "line" and spec.needs_checked and not c.checks:
             return False
@@ -912,10 +1006,16 @@ class ActionSuggester:
 
     def of_verb(self, verb: Verb, target: Target) -> dict[Topic | None, list[ActionSpec]]:
         """The actions of ``verb`` on ``target``, by topic, in the registry's order."""
+        return self._by_topic((spec for spec in ACTIONS if spec.verb is verb), target)
+
+    def of_subject(self, target: Subject) -> dict[Topic | None, list[ActionSpec]]:
+        """What one does to an object itself, by topic."""
+        return self._by_topic((spec for spec in ACTIONS if spec.of_subject), target)
+
+    def _by_topic(self, specs: Iterable[ActionSpec], target: Target) -> dict[Topic | None, list[ActionSpec]]:
         found: dict[Topic | None, list[ActionSpec]] = {}
-        for spec in ACTIONS:
-            if spec.verb is verb and spec.takes(target) and self.relevant(spec) \
-                    and (self.finds(spec) or self.lines(spec, target)):
+        for spec in specs:
+            if spec.takes(target) and self.relevant(spec) and (self.finds(spec) or self.lines(spec, target)):
                 found.setdefault(spec.topic, []).append(spec)
         return found
 
@@ -1008,9 +1108,12 @@ def remember(history: list[Invocation], invocation: Invocation, limit: int = 12)
     return [invocation] + [i for i in history if (i.action, i.argument) != key][:limit - 1]
 
 
-def question(spec: ActionSpec, invocation: Invocation) -> AskName | AskConfirm | None:
+def question(spec: ActionSpec, invocation: Invocation,
+             context: ActionContext = ActionContext()) -> AskName | AskConfirm | None:
     """What to ask the person before running ``invocation``, if anything."""
     if isinstance(spec.asks, AskName) and invocation.argument:
+        return None
+    if isinstance(spec.asks, AskConfirm) and not spec.asks.when(context):
         return None
     return spec.asks
 
@@ -1020,7 +1123,7 @@ def run(invocation: Invocation, host: Host, target: Target) -> Invocation | None
     spec = find(invocation.action)
     if spec is None or not spec.takes(target):
         return None
-    if spec.free is not None and not invocation.argument.strip():
+    if spec.free is not None and not invocation.argument.strip() and not spec.may_be_blank:
         return None  # Asked its name, nothing was written.
     kept = spec.act(host, target, invocation.argument)
     if kept is not None:

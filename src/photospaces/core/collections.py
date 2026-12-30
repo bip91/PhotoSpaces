@@ -185,9 +185,6 @@ class CollectionStore:
             self.engine.link(HOLDS, self.engine.space, rule)
         return Change(rule, op)
 
-    def rename(self, collection_id: str, name: str) -> Change:
-        return self._update(collection_id, {"name": name.strip()}, f"Renommer « {name.strip()} »")
-
     def present(self, collection_id: str, presentation: str, **settings) -> Change:
         """Keep one of its views (« slideshow »: seconds, grouping; « book »:
         template, grouping); its other views stay as they are."""
@@ -287,16 +284,6 @@ class CollectionStore:
         with self.engine.operation(f"Retirer de « {name} »", self.author) as op:
             for link in links:
                 self.engine.unlink(link)
-        return Change(collection_id, op)
-
-    def delete(self, collection_id: str) -> Change:
-        """The collection only: its photos are untouched."""
-        name = self.engine.get(collection_id).attributes.get("name", "")
-        with self.engine.operation(f"Supprimer « {name} »", self.author) as op:
-            for link in (self.engine.links(CONTAINS, source=collection_id)
-                         + self.engine.links(HOLDS, target=collection_id)):
-                self.engine.unlink(link.id)
-            self.engine.delete(collection_id)
         return Change(collection_id, op)
 
 

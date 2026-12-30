@@ -19,13 +19,14 @@ from .happened import DATABLE, HAPPENED
 from .located import LOCATABLE, LOCATED
 from .member import MEMBER
 from .rated import RATEABLE
+from .subjects import EVENT, NAMED, PERSON, REMOVABLE
 from .shown import PICTURING, SHOWS
 
 
 def photo_schema() -> Schema:
     return Schema().add(
         # Traits.
-        Trait("Named", (Field("name", "text", indexed=True),)),
+        NAMED, REMOVABLE,  # Called otherwise, gone: what the person made (core/subjects).
         DATABLE,  # When it was taken, and during what (core/happened).
         RATEABLE,  # 0 to 3 stars (core/rated).
         # A saved search: its criteria (as the search bar stores them) and
@@ -56,10 +57,7 @@ def photo_schema() -> Schema:
         # ``refs``: the node's references, one per vocabulary (« categories »: « bird.n.01 »;
         # later « wikidata », « geonames »): found again whatever it is renamed (core/vocabulary).
         Trait("Classifying", (Field("roles", "list"), Field("refs", "map"))),
-        # ``born``, ``died``: no longer written (2026-12-20): a birth is an event (core/events),
-        # fed and kept up to date by other tools too; read only if a universe had them.
-        Trait("Person", (Field("born", "date", indexed=True), Field("died", "date"),
-                         Field("full_name"))),
+        PERSON,  # core/subjects.
         DEPICTIVE, DEPICTS,  # Who is on it (core/depicted).
         PICTURING, SHOWS,  # What one sees on it (core/shown).
         # A thing or a scene (core/things). ``recognised``: the first version's key (« boat »),
@@ -76,9 +74,7 @@ def photo_schema() -> Schema:
         # « county », « town », or none: the person's own place, « chez Mamie »).
         Trait("Place", (Field("latitude", "real"), Field("longitude", "real"), Field("level"))),
         LOCATED,  # Where it was taken (core/located).
-        # An event (core/events): its dates, if said (a genealogy imported, an event without
-        # a photo); else they are read from its photos.
-        Trait("Event", (Field("start", "date"), Field("end", "date"))),
+        EVENT,  # core/subjects.
         HAPPENED,
         # Step 7: what the interface offers is declared by traits (core/traits.py
         # gives each verb, filter and edit operation its trait).
@@ -122,11 +118,11 @@ def photo_schema() -> Schema:
         # Physical: a file represents an element and is on a volume.
         ObjectType("File", ROOT, ("Stored", "Read")),
         ObjectType("Volume", ROOT, ("Named", "Mounted")),
-        ObjectType("Subject", ROOT, ("Named", "Classifying")),
+        ObjectType("Subject", ROOT, ("Named", "Removable", "Classifying")),
         ObjectType("Tag", "Subject"),
         ObjectType("Container", ROOT, ("Named",)),
-        ObjectType("Album", "Container", ("Presented",)),
-        ObjectType("SavedSearch", "Container", ("Searching", "Presented")),
+        ObjectType("Album", "Container", ("Removable", "Presented")),
+        ObjectType("SavedSearch", "Container", ("Removable", "Searching", "Presented")),
         ObjectType("Trash", "Container", ("Bin",), {"name": "Corbeille"}),
         ObjectType("PageTemplate", ROOT, ("Named", "Laid")),
         ObjectType("Camera", ROOT, ("Named", "Clocked")),  # Held by the universe: the person's.  # « Gabarit »: held by the space.

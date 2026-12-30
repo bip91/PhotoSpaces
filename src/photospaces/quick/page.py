@@ -325,6 +325,12 @@ class MainPage(QObject):
             collection.name if collection is not None else self.view.label,
             collection.id if collection is not None else None)
 
+    def present_kept(self, collection_id: str, presentation: str) -> None:
+        """An album or a rule itself, whatever is checked: as its view was kept."""
+        collection = self.library.collections.get(collection_id)
+        elements = View(CollectionSource(collection.id, collection.name)).elements(self.library)
+        self.presenters[presentation].open([e.path for e in elements], None, collection.name, collection.id)
+
     def write_caption(self, album_id: str, path: Path) -> None:
         """Ask for a photo's words in an album (on the link: one album each)."""
         album, element = self.library.collections.get(album_id), self.library.get(path)
@@ -572,7 +578,10 @@ class MainPage(QObject):
     def _records_changed(self) -> None:
         """A camera's owner, clock or name changed, or photos located: what shows them."""
         self._search.forget()
-        if self.tab == "tags" or self.grid.summarised or {"Located.places", "Happened.events"} & self._attributes():
+        source = self.view.source
+        if source.subject is not None and self.library.engine.get(source.subject) is None:  # Deleted.
+            self.set_view(View(self.kind.first_source() if self.tab == "tags" else AllSource()))
+        elif self.tab == "tags" or self.grid.summarised or {"Located.places", "Happened.events"} & self._attributes():
             self.refresh()
         self._column.rebuild()
         self._map.update()  # A place said: its point.

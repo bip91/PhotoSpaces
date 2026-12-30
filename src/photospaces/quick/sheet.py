@@ -17,13 +17,11 @@ from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
+from photospaces.presentation.actions import Invocation
 from photospaces.presentation.topics import ALBUMS, OCCASION, STARS, WHAT, WHERE, WHO
 from photospaces.presentation.targets import One, Words
 from photospaces.core.attributes import day_title
 from photospaces.core.elements import Kind
-from photospaces.core.depicted import DEPICTS
-from photospaces.core.happened import DATABLE, HAPPENED
-from photospaces.core.located import LOCATABLE, LOCATED
 from photospaces.core.metadata import read_info
 from photospaces.core.shown import PICTURING
 from photospaces.quick.text import number
@@ -33,8 +31,11 @@ from photospaces.quick.fileinfo import describe_file
 SHOWN_AT_FIRST = {"grid": False, "large": True}
 
 TOPICS = {"where": WHERE, "events": OCCASION, "albums": ALBUMS, "things": WHAT}  # What each section's « Ajouter… » says.
-RELATED = {"where": LOCATED, "events": HAPPENED, "people": DEPICTS}  # What the cross of a section's chip takes back.
-RELATABLE = {"place": LOCATABLE, "event": DATABLE}  # What « C'est cela », « Pas cela » answer.
+# The actions (presentation/actions) its buttons are shortcuts of, on its photo alone.
+OUT = {"where": "unlocate", "events": "event_remove", "things": "refuse_thing",  # A chip's cross.
+       "albums": "album_remove"}
+ANSWERS = {"place": ("locate_proposed", "unlocate"), "event": ("event_proposed", "event_refuse"),
+           "thing": ("say_thing", "refuse_thing")}  # « C'est cela », « Pas cela ».
 
 
 class Sheet(QObject):
@@ -350,13 +351,7 @@ class Sheet(QObject):
         element = self.element()
         if element is None:
             return
-        paths, c = [element.path], self.page.controller
-        if key in RELATED:
-            c.do(RELATED[key].remove, paths, subject)
-        elif key == "things":
-            c.do(PICTURING.deny, paths, {element.id: subject})  # Not that: not proposed there again.
-        elif key == "albums":
-            c.remove_from_album(subject, paths)
+        self._run(OUT[key], subject)
 
     @Slot(str, bool)
     def settle(self, kind: str, yes: bool) -> None:
@@ -364,11 +359,8 @@ class Sheet(QObject):
         element = self.element()
         if element is None:
             return
-        paths, c = [element.path], self.page.controller
-        if kind in RELATABLE:
-            c.do(RELATABLE[kind].confirm if yes else RELATABLE[kind].deny, paths)
-        elif kind.startswith("thing:"):
-            c.do(PICTURING.confirm if yes else PICTURING.deny, paths, {element.id: kind.partition(":")[2]})
+        of, _, said = kind.partition(":")
+        self._run(ANSWERS[of][0 if yes else 1], said)
 
     @Slot(int)
     def setStars(self, stars: int) -> None:
@@ -377,7 +369,11 @@ class Sheet(QObject):
         if element is None:
             return
         now = self.library.stars(element.path)
-        self.page.controller.set_stars([element.path], 0 if stars == now else stars)
+        self._run("rate", str(0 if stars == now else stars))
+
+    def _run(self, action: str, argument: str = "") -> None:
+        """An action of the registry, on this photo alone."""
+        self.page.actions.run(Invocation(action, argument), self._target())
 
     @Slot(result="QVariantList")
     def writeMenu(self):

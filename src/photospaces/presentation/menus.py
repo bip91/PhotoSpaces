@@ -13,7 +13,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 from .actions import VERBS, ActionSuggester, ActionSuggestion, Invocation, Verb, find
-from .targets import Target
+from .targets import Subject, Target
 from .topics import Topic
 
 FOUND = 8  # So many names found shown for a topic; more letters find fewer.
@@ -130,6 +130,15 @@ class QuestionsMenu(VerbMenu):
         return Menu(self.target, (Section("", self.section(topic).lines),), topic.title, self.find([topic]))
 
 
+class SubjectMenu(VerbMenu):
+    """What one does to an object itself (an album, a person): the « … » of its line."""
+
+    def __init__(self, suggester: ActionSuggester, target: Subject) -> None:
+        self.suggester = suggester
+        self.target = target
+        self.topics = suggester.of_subject(target)
+
+
 class TopicsMenu(VerbMenu):
     """These topics, of whatever verbs."""
 
@@ -145,4 +154,4 @@ def topics_menu(topics: Iterable[Topic], suggester: ActionSuggester, target: Tar
     return TopicsMenu(topics, suggester, target).menu()
 
 
-__all__ = ["Act", "Find", "Menu", "Open", "QuestionsMenu", "Section", "VerbMenu", "topics_menu"]
+__all__ = ["Act", "Find", "Menu", "Open", "QuestionsMenu", "Section", "SubjectMenu", "VerbMenu", "topics_menu"]

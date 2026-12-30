@@ -26,5 +26,7 @@ OCCASION = Topic("occasion", "À quelle occasion")
 WHAT = Topic("what", "Ce qu'on y voit")
 EFFECT = Topic("effect", "Effet")
 WHOSE = Topic("whose", "À qui, à quelle heure")  # Cameras.
+INVOLVED = Topic("involved", "Qui cela concerne")  # The people of an event.
+KEPT = Topic("kept", "Le montrer comme il a été gardé")  # An album's slideshow, its book.
 
 QUESTIONS = frozenset({WHO, WHERE, OCCASION, WHAT})  # What one asks of a photo.
