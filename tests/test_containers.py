@@ -2,6 +2,7 @@
 
 import pytest
 
+from photospaces.core.depicted import DEPICTIVE
 from photospaces.core import Library, TrashSource
 from photospaces.core.containers import (
     CONTAINERS, ContainerKind, Entry, column, held, register, unregister,
@@ -81,11 +82,11 @@ def test_people_are_not_in_the_main_column_but_in_the_tags_one(photos):
     """The main page is as before lot 4 (a person is found by the filter);
     the page « Étiquettes » lists the faces to name, those aside, the people."""
     from photospaces.core.containers import tags_column
-    from photospaces.core.people import Tag
+    from photospaces.core.depicted import Tag
     library = Library()
     library.open_folder(photos)
     sapin = library.get(photos.resolve() / "Noël" / "Sapin.jpg")
-    library.people.name("Mamie", [Tag(sapin.id, (0.1, 0.1, 0.2, 0.2))])
+    DEPICTIVE.identify_new(library, [Tag(sapin.id, (0.1, 0.1, 0.2, 0.2))], "Mamie")
     assert "people" not in [section.key for section, _ in column(library)]
     sections = tags_column(library)
     assert [(s.key, [e.label for e in entries]) for s, entries in sections] == [

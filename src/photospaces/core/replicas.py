@@ -37,7 +37,8 @@ from photospaces.engine.media import REPRESENTS
 
 from .collections import CONTAINS
 from .elements import SHOT, Element
-from .people import TAGGED, UNIDENTIFIED, overlap
+from .depicted import COVERS, UNIDENTIFIED, overlap
+from .tags import REJECTED, TAGGED
 from .scan import companions_of
 from .views import BaseSource
 
@@ -45,9 +46,7 @@ if TYPE_CHECKING:
     from .attributes import Group
     from .library import Library
 
-REJECTED = "rejected"
 SAID = (TAGGED, REJECTED, UNIDENTIFIED)  # What is said of what a photo shows.
-SAME_REGION = 0.4  # As core/naming.COVERS: two boxes of one face.
 BLOCK = 1 << 20
 # A folder where files only pass, by its name: a card emptied, a camera's own, a trial (« aisne » is kept, not « sd »).
 PASSING = re.compile(r"(sd|carte|dcim|new|nouveau( dossier)?|new folder|tmp|temp|test|copie|copy|vrac)[ _-]*\d*"
@@ -226,7 +225,7 @@ class Replicas:
                     if a.target == b.target and {a.nature, b.nature} == {TAGGED, REJECTED}:
                         return True
                     continue
-                if overlap(here, there) < SAME_REGION:
+                if overlap(here, there) < COVERS:
                     continue
                 if a.nature == b.nature == TAGGED and a.target != b.target:
                     return True
@@ -264,7 +263,7 @@ class Replicas:
         if a.nature not in SAID:
             return a.nature == CONTAINS  # Once in an album; the trash holds each file.
         here, there = a.attributes.get("region"), b.attributes.get("region")
-        return here == there or bool(here and there and overlap(here, there) >= SAME_REGION)
+        return here == there or bool(here and there and overlap(here, there) >= COVERS)
 
     # -- too many on one disk -----------------------------------------------------
 

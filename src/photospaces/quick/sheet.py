@@ -22,6 +22,7 @@ from photospaces.core.topics import ALBUMS, OCCASION, STARS, WHERE
 from photospaces.core.targets import One, Words
 from photospaces.core.attributes import day_title
 from photospaces.core.elements import Kind
+from photospaces.core.depicted import DEPICTS
 from photospaces.core.happened import DATABLE, HAPPENED
 from photospaces.core.located import LOCATABLE, LOCATED
 from photospaces.core.metadata import read_info
@@ -33,7 +34,7 @@ from photospaces.quick.fileinfo import describe_file
 SHOWN_AT_FIRST = {"grid": False, "large": True}
 
 TOPICS = {"where": WHERE, "events": OCCASION, "albums": ALBUMS}  # What each section's « Ajouter… » says.
-RELATED = {"where": LOCATED, "events": HAPPENED}  # What the cross of a section's chip takes back.
+RELATED = {"where": LOCATED, "events": HAPPENED, "people": DEPICTS}  # What the cross of a section's chip takes back.
 RELATABLE = {"place": LOCATABLE, "event": DATABLE}  # What « C'est cela », « Pas cela » answer.
 
 
@@ -421,8 +422,6 @@ class Sheet(QObject):
         paths, c = [element.path], self.page.controller
         if key in RELATED:
             c.do(RELATED[key].remove, paths, subject)
-        elif key == "people":  # Said without a face found.
-            c.untag_person(subject, paths)
         elif key == "things":
             entry = self.library.things.categories.get(subject)
             c.refuse_thing(subject, entry.name if entry is not None else subject, paths)

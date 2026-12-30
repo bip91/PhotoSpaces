@@ -1,10 +1,12 @@
 """The tree of tags (docs/05, « La hiérarchie de classement »): its root,
 the kinds composed, what takes care of a node (core/tags)."""
 
+from photospaces.core.depicted import DEPICTIVE
 from photospaces.core.happened import DATABLE
 from photospaces.core.located import LOCATABLE
 from photospaces.core import Library
-from photospaces.core.people import PeopleStore, Tag
+from photospaces.core.depicted import Tag
+from photospaces.core.people import PeopleStore
 from photospaces.core.tags import ROOT, Tags, TagKind
 from photospaces.core.things import ThingStore
 from photospaces.engine.engine import HOLDS
@@ -20,7 +22,7 @@ def test_a_new_kind_node_goes_under_the_root(photos):
     library, elements = library_with(photos)
     engine = library.engine
     assert library.tags.root() is None  # Nothing made before it is needed.
-    library.people.name("Mamie", [Tag(elements[0].id)])
+    DEPICTIVE.identify_new(library, [Tag(elements[0].id)], "Mamie")
     library.things.confirm("vessel.n.02", "Bateaux", [elements[1].id])
     LOCATABLE.locate_new(library, [elements[2].id], "Cancale")
     DATABLE.put_in_new(library, [elements[2].id], "Anniversaire de Lucie", "birthday")
@@ -36,7 +38,8 @@ def test_the_kinds_made_before_the_root_are_tidied_once(photos):
     library, elements = library_with(photos)
     engine = library.engine
     alone = PeopleStore(engine)  # As before (2026-12-20): at the top, held by the space.
-    alone.name("Mamie", [Tag(elements[0].id)])
+    with engine.operation("Nommer", "test"):
+        engine.link("tagged", elements[0].id, alone.made("Mamie"))
     things = ThingStore(engine)
     things.confirm("vessel.n.02", "Bateaux", [elements[1].id])
     people_node, things_node = alone.root(), things.root()
@@ -55,7 +58,7 @@ def test_the_kinds_made_before_the_root_are_tidied_once(photos):
 def test_each_node_is_taken_care_of_by_the_kind_of_its_role(photos):
     library, elements = library_with(photos)
     engine = library.engine
-    library.people.name("Mamie", [Tag(elements[0].id)])
+    DEPICTIVE.identify_new(library, [Tag(elements[0].id)], "Mamie")
     library.things.confirm("passerine.n.01", "Passereaux", [elements[1].id])
     tags = library.tags
     assert tags.kind_of(library.people.find("Mamie").id) is library.people
@@ -71,7 +74,7 @@ def test_what_is_classed_also_in_a_node_is_found_under_it(photos):
     library, elements = library_with(photos)
     engine, things = library.engine, library.things
     things.confirm("bird.n.01", "Oiseaux", [elements[0].id])
-    library.people.name("Coco", [Tag(elements[1].id)])  # The family's parrot, named as a person.
+    DEPICTIVE.identify_new(library, [Tag(elements[1].id)], "Coco")  # The family's parrot, named as a person.
     coco = library.people.find("Coco").id
     birds = things.of("bird.n.01").id
     with engine.operation("Aussi dans", "test"):

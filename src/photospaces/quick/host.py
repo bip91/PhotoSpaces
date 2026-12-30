@@ -9,6 +9,7 @@ from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
 
 from photospaces.core.library import STARS
+from photospaces.core.depicted import DEPICTIVE
 from photospaces.core.happened import DATABLE
 from photospaces.core.located import LOCATABLE
 from photospaces.core.targets import Target
@@ -79,12 +80,10 @@ class PageHost:
     def retouch(self, target: Target) -> None:
         self.page.retouch.on_photos(list(target.paths), target.title, target.one)
 
-    def person_on(self, paths: Sequence[Path], person: str, new: bool = False) -> None:
+    def person_on(self, paths: Sequence, person: str, new: bool = False) -> None:
         """Someone on these photos, without saying where: a face named later places her."""
-        from photospaces.core.people import Tag
-        name = person if new else getattr(self.page.library.people.get(person), "name", "")
-        if paths and name.strip():
-            self.controller.name_faces(name, [Tag(i) for i in self.page.library.ids_of(paths)])
+        if person.strip():
+            self.controller.do(DEPICTIVE.identify_new if new else DEPICTIVE.identify, paths, person)
 
     def choose_thing(self, paths: Sequence[Path]) -> None:
         self.page.sheet.choose_thing(list(paths))
@@ -155,35 +154,28 @@ class PageHost:
         library = self.page.library
         return library.faces.of_keys(library, keys)
 
+    def _say_of_faces(self, keys: Sequence, verb, *args, person: str | None = None) -> None:
+        """``person``: whom it says, what proposed her is kept."""
+        from photospaces.core.naming import tags
+        faces = self._faces(keys)
+        if faces:
+            with self.page.grid.acting_on(keys):
+                self.controller.do_on(verb, tags(faces, person), *args)
+            self.page.selection.uncheck(keys)  # Gone from the view: no check left behind.
+            self.controller.selection_changed.emit()
+
     def name_faces(self, keys: Sequence, person: str, new: bool = False) -> None:
         """These faces are ``person`` (an identity; ``new``: a name)."""
-        from photospaces.core.naming import tags
-        faces = self._faces(keys)
-        name = person if new else getattr(self.page.library.people.get(person), "name", "")
-        if not faces or not name.strip():
-            return
-        with self.page.grid.acting_on(keys):
-            self.controller.name_faces(name, tags(faces, None if new else person))
-        self.page.selection.uncheck(keys)  # Gone from the view: no check left behind.
-        self.controller.selection_changed.emit()
+        if new and person.strip():
+            self._say_of_faces(keys, DEPICTIVE.identify_new, person)
+        elif not new:
+            self._say_of_faces(keys, DEPICTIVE.identify, person, person=person)
 
     def not_person(self, keys: Sequence, person_id: str) -> None:
-        from photospaces.core.naming import tags
-        faces = self._faces(keys)
-        if faces:
-            with self.page.grid.acting_on(keys):
-                self.controller.not_person(person_id, tags(faces))
-            self.page.selection.uncheck(keys)
-            self.controller.selection_changed.emit()
+        self._say_of_faces(keys, DEPICTIVE.not_her, person_id)
 
     def unidentify(self, keys: Sequence) -> None:
-        from photospaces.core.naming import tags
-        faces = self._faces(keys)
-        if faces:
-            with self.page.grid.acting_on(keys):
-                self.controller.leave_unidentified(tags(faces))
-            self.page.selection.uncheck(keys)
-            self.controller.selection_changed.emit()
+        self._say_of_faces(keys, DEPICTIVE.leave_unidentified)
 
     # The photos checked, things (tab « Étiquettes », « Objets »): ``key`` a thing's key, or
     # "" for what each photo is proposed as (« À confirmer »).

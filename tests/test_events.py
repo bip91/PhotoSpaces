@@ -3,6 +3,7 @@ in them, a photo in several, an event in another, their period."""
 
 from datetime import date
 
+from photospaces.core.depicted import DEPICTIVE
 from photospaces.core.happened import DATABLE, HAPPENED
 from photospaces.core import Library
 from photospaces.core.events import EventKinds, EventsSource
@@ -138,11 +139,11 @@ def test_days_as_typed():
 def test_a_birth_is_an_event_and_a_birthday_is_proposed(photos):
     from photospaces.core.happened import BY_BIRTHDAY
     from photospaces.core.events import CONCERNS
-    from photospaces.core.people import Tag
+    from photospaces.core.depicted import Tag
     library, elements = library_with(photos)
     events = library.events
     by_name = {e.name: e for e in elements}
-    library.people.name("Mamie", [Tag(by_name["IMG_0003.jpg"].id)])
+    DEPICTIVE.identify_new(library, [Tag(by_name["IMG_0003.jpg"].id)], "Mamie")
     mamie = library.people.find("Mamie").id
     change = events.set_born(mamie, date(1950, 12, 25), "Mamie")
     birth = events.get(change.id)
@@ -161,10 +162,10 @@ def test_a_birth_is_an_event_and_a_birthday_is_proposed(photos):
 
 
 def test_who_an_event_is_about_and_as_what(photos):
-    from photospaces.core.people import Tag
+    from photospaces.core.depicted import Tag
     library, elements = library_with(photos)
     events = library.events
-    library.people.name("Paul", [Tag(elements[0].id)])
+    DEPICTIVE.identify_new(library, [Tag(elements[0].id)], "Paul")
     paul = library.people.find("Paul").id
     wedding = DATABLE.put_in_new(library, [elements[1].id], "Mariage de Paul et Marie", "wedding").id
     events.involve(wedding, paul, "witness")
@@ -176,9 +177,9 @@ def test_who_an_event_is_about_and_as_what(photos):
 
 
 def test_a_born_said_before_events_is_still_read(photos):
-    from photospaces.core.people import Tag
+    from photospaces.core.depicted import Tag
     library, elements = library_with(photos)
-    library.people.name("Lucie", [Tag(elements[0].id)])
+    DEPICTIVE.identify_new(library, [Tag(elements[0].id)], "Lucie")
     lucie = library.people.find("Lucie").id
     with library.engine.operation("avant", "test"):
         library.engine.update(lucie, {"born": "2010-03-02"}, expected_rev=None)
@@ -186,11 +187,11 @@ def test_a_born_said_before_events_is_still_read(photos):
 
 
 def test_a_birthday_is_proposed_a_week_around_the_holidays_winning_on_their_day(photos):
-    from photospaces.core.people import Tag
+    from photospaces.core.depicted import Tag
     library, elements = library_with(photos)
     events = library.events
     by_name = {e.name: e for e in elements}
-    library.people.name("Paul", [Tag(by_name["Sapin.jpg"].id)])
+    DEPICTIVE.identify_new(library, [Tag(by_name["Sapin.jpg"].id)], "Paul")
     paul = library.people.find("Paul").id
     events.set_born(paul, date(1980, 7, 18), "Paul")  # The photos of 14 and 15 July 2024: days before.
 

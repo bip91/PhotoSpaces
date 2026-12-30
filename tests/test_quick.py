@@ -13,11 +13,12 @@ QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 
 from PySide6.QtCore import QSettings, Qt  # noqa: E402
 
+from photospaces.core.depicted import DEPICTIVE
 from photospaces.core.happened import DATABLE
 from photospaces.core.located import LOCATABLE
 from photospaces.core import Library, ThumbnailCache  # noqa: E402
 from photospaces.quick.page import MainPage  # noqa: E402
-from photospaces.core.people import Tag  # noqa: E402
+from photospaces.core.depicted import Tag  # noqa: E402
 from photospaces.core.actions import Invocation, find as core_find  # noqa: E402
 from photospaces.core.targets import One  # noqa: E402
 
@@ -201,10 +202,10 @@ def test_a_search_saved_becomes_a_rule(page):
 
 
 def test_a_person_named_is_found_on_the_main_page_by_the_filter_and_undone_in_one_step(page):
-    from photospaces.core.people import Tag
+    from photospaces.core.depicted import Tag
     lib = page.library
     v0, v1 = (lib.get(next(e.path for e in page.grid.elements if e.name == n)) for n in ("v0.jpg", "v1.jpg"))
-    person = page.controller.name_faces("Mamie", [Tag(v0.id, (0.1, 0.1, 0.2, 0.2)), Tag(v1.id)])
+    person = page.controller.do_on(DEPICTIVE.identify_new, [Tag(v0.id, (0.1, 0.1, 0.2, 0.2)), Tag(v1.id)], "Mamie")
     assert not any(line["label"] == "Mamie" for line in page.column.lines)  # Not in the main column.
     page.search.typed("mam", True)
     found = next(s for s in page.suggestions.items if s.criterion is not None and s.text == "Personne : Mamie")
@@ -1873,10 +1874,10 @@ def test_a_person_line_says_her_birth_and_an_event_line_its_dates_and_people(pag
     """« Date de naissance… » on a person's line writes her birth event (core/events);
     « Dates… » and « Ajouter une personne… » on an event's line."""
     from datetime import date
-    from photospaces.core.people import Tag
+    from photospaces.core.depicted import Tag
     lib = page.library
     elements = lib.elements()
-    lib.people.name("Lucie", [Tag(elements[0].id)])
+    DEPICTIVE.identify_new(lib, [Tag(elements[0].id)], "Lucie")
     lucie = lib.people.find("Lucie").id
     page.tag_kinds = [(k, label, ready or k == "people") for k, label, ready in page.tag_kinds]  # As with faces.
     page.set_tag_kind("people")
@@ -2354,8 +2355,9 @@ def test_a_name_made_by_mistake_is_deleted_from_its_line(face_page):
     found_faces(page)
     page.actions.host.name_faces([m.key for m in page.grid.elements[:4]], "Lucie", new=True)
     lucie, element = lib.people.find("Lucie"), lib.elements()[0]
-    empty = lib.people.name("Luice", []).id  # Nobody on it.
-    lib.people.not_person(empty, [Tag(element.id, (0.1, 0.1, 0.2, 0.2))])  # Said of her all the same.
+    with lib.engine.operation("Personne", "test"):
+        empty = lib.people.made("Luice")  # Nobody on it.
+    DEPICTIVE.not_her(lib, [Tag(element.id, (0.1, 0.1, 0.2, 0.2))], empty)  # Said of her all the same.
     page.column.rebuild()
 
     def delete(person_id):
@@ -2392,19 +2394,20 @@ def test_a_band_that_looks_like_someone_is_named_by_its_button(face_page):
     from photospaces.core.naming import Beside
     page, lib = face_page, face_page.library
     found_faces(page)
-    lucie = lib.people.name("Lucie", [])
+    with lib.engine.operation("Personne", "test"):
+        lucie = lib.people.made("Lucie")
     page.column.choose("faces:unnamed")
     source, band = page.view.source, page.grid.days[0]
     keys = {m.key for m in page.grid.elements[band.first:band.last]}
     likeness = page.grid.elements[band.first].likeness
-    source._beside["order"][likeness] = Beside(source._beside["order"][likeness].place, lucie.id)
+    source._beside["order"][likeness] = Beside(source._beside["order"][likeness].place, lucie)
     page.refresh()
     row = next(i for i, r in enumerate(page.grid.rows) if r.kind == "day")
     assert [v.label for v in page.grid.day_verbs(row)] == ["C'est Lucie", "Non identifiés"]
     page.checks.sayOfDay(row, 0)
-    assert {m.key for m in lib.faces.members(lib) if m.person is not None and m.person.id == lucie.id} == keys
+    assert {m.key for m in lib.faces.members(lib) if m.person is not None and m.person.id == lucie} == keys
     page.undo()
-    assert lib.people.tags(lucie.id) == []
+    assert lib.people.tags(lucie) == []
 
 
 def test_a_disk_pulled_out_while_its_photos_are_read_notes_nothing_of_them(face_page, root, tmp_path):

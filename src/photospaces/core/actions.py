@@ -491,11 +491,11 @@ ACTIONS: list[ActionSpec] = [
     # Who is on the photos checked, and what they show, without a face or a proposal.
     ActionSpec("person_on", "Nommer…", ("qui", "personne", "avec", "dessus", "cest", "identifier"),
                choices=Known(lambda c: c.everyone, "Nommer : {}"),
-               available=lambda c: bool(c.everyone), trait="Picturing", remembered=False,
+               available=lambda c: bool(c.everyone), trait="Depictive", remembered=False,
                verb=SAY, topic=WHO,
                run=lambda h, t, a: h.person_on(t.paths, a)),
     ActionSpec("person_on_new", "Nouvelle personne…", ("nommer", "qui", "dessus", "cest"),
-               free=lambda name: f"Nouvelle personne « {name} »", trait="Picturing", remembered=False,
+               free=lambda name: f"Nouvelle personne « {name} »", trait="Depictive", remembered=False,
                verb=SAY, topic=WHO, line="Quelqu'un d'autre…",
                run=lambda h, t, a: h.person_on(t.paths, a, new=True),
                asks=AskName("Qui est dessus",

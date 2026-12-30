@@ -202,17 +202,6 @@ class TagKind:
         """The elements linked to the subject."""
         return [link.source for link in self.engine.links(TAGGED, target=subject_id)]
 
-    def untag(self, subject_id: str, elements: Iterable[str]) -> Change:
-        """These photos no longer show the subject."""
-        wanted = set(elements)
-        links = [link.id for link in self.engine.links(TAGGED, target=subject_id) if link.source in wanted]
-        if not links:
-            return Change(subject_id, None)
-        with self.engine.operation(f"Retirer « {self.get(subject_id).name} »", self.author) as op:
-            for link in links:
-                self.engine.unlink(link)
-        return Change(subject_id, op)
-
     def rename(self, subject_id: str, name: str) -> Change:
         obj = self.engine.get(subject_id)
         name = name.strip()

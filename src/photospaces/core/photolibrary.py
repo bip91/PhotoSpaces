@@ -13,6 +13,7 @@ from photospaces import engine
 from photospaces.engine import Engine, Field, LinkType, ObjectType, Role, Schema, Trait
 from photospaces.engine.model import ROOT
 
+from .depicted import DEPICTIVE, DEPICTS
 from .happened import DATABLE, HAPPENED
 from .located import LOCATABLE, LOCATED
 
@@ -58,12 +59,9 @@ def photo_schema() -> Schema:
         # fed and kept up to date by other tools too; read only if a universe had them.
         Trait("Person", (Field("born", "date", indexed=True), Field("died", "date"),
                          Field("full_name"))),
-        # Who is on it: links (``tagged``) to the people, not a stored field.
-        Trait("Depicts", (Field("people", "list", data="person", label="Personne",
-                                words=("personne", "personnes", "qui", "visage", "visages"),
-                                stored=False),)),
-        # It shows people and things: one can say who and what (« Depicts » and « Shows » are then
-        # given by the links). A photo, a video; not a document.
+        DEPICTIVE, DEPICTS,  # Who is on it (core/depicted).
+        # It shows things: one can say what (« Shows » is then given by the links). A photo, a
+        # video; not a document.
         Trait("Picturing"),
         # A thing or a scene (core/things). ``recognised``: the first version's key (« boat »),
         # read only to be turned into a reference (``refs``) once (core/tags.Tags.tidy).
@@ -125,7 +123,7 @@ def photo_schema() -> Schema:
                             Field("grouping"))),
         # Types.
         ObjectType("Element", ROOT, ("Previewable", "Trashable", "Member", "Checkable")),
-        ObjectType("Media", "Element", ("Datable", "Rateable", "Locatable", "Captured", "Picturing")),
+        ObjectType("Media", "Element", ("Datable", "Rateable", "Locatable", "Captured", "Depictive", "Picturing")),
         ObjectType("Photo", "Media", ("Editable",)),
         ObjectType("Video", "Media"),
         ObjectType("Document", "Element"),

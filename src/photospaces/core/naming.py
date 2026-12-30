@@ -28,7 +28,9 @@ from typing import TYPE_CHECKING, NamedTuple
 from .evident import Evident
 from .faces import Face, FaceCache, groups
 from .proposals import Proposal
-from .people import TAGGED, UNIDENTIFIED, Person, Tag, overlap
+from .depicted import COVERS, UNIDENTIFIED, Tag, overlap
+from .people import Person
+from .tags import TAGGED
 from .views import BaseSource
 
 if TYPE_CHECKING:
@@ -39,7 +41,6 @@ if TYPE_CHECKING:
 
 AT_ONCE = 2000  # So many faces are grouped at once (~0.1 s); more, later (``FaceIndex.later``).
 WAITING = -2  # A face not grouped yet.
-COVERS = 0.4  # A link's region covers a face when they are this much one (intersection over union).
 FACE_TRAITS = frozenset({"Face", "Checkable"})  # « Voir la photo » is its own « Voir en grand ».
 
 

@@ -227,12 +227,18 @@ class Controller(QObject):
         """What a store returns (core: ``Change(id, operation)``)."""
         self._applied(change.operation, text, signal)
 
-    def do(self, verb, paths, *args) -> None:
-        """A verb of a trait (engine/model.Verb) on these photos: one undo step, called
-        as the journal calls it."""
-        change = verb(self.library, self.library.ids_of(paths), *args)
+    def do(self, verb, paths, *args) -> str:
+        """A verb of a trait (engine/model.Verb) on these photos."""
+        return self.do_on(verb, self.library.ids_of(paths), *args)
+
+    def do_on(self, verb, objects, *args) -> str:
+        """A verb of a trait on objects, by their identities, or parts of them (core/depicted.Tag):
+        one undo step, called as the journal calls it. What it relates them to."""
+        change = verb(self.library, objects, *args)
         if change.operation is not None:
-            self._change(self.records_changed, change, self.library.engine.operation_name(change.operation))
+            signal = {"people": self.people_changed}.get(verb.trait.kind, self.records_changed)
+            self._change(signal, change, self.library.engine.operation_name(change.operation))
+        return change.id
 
     def rank_place(self, place_id: str, found) -> None:
         """A place named by hand is this one, found online (core/online.Candidate)."""
@@ -274,23 +280,6 @@ class Controller(QObject):
     def delete_layout(self, template_id: str) -> None:
         name = self.library.layouts.get(template_id).name
         self._change(self.layouts_changed, self.library.layouts.delete(template_id), f"Supprimer le gabarit « {name} »")
-
-    def name_faces(self, name: str, tags) -> str:
-        """These faces are ``name`` (core/people.Tag); the person's identity."""
-        change = self.library.people.name(name, tags)
-        self._change(self.people_changed, change, f"Nommer « {name.strip()} »")
-        return change.id
-
-    def leave_unidentified(self, tags) -> None:
-        """« Non identifié »: faces not asked about again (core/people)."""
-        change = self.library.people.leave_unidentified(tags)
-        self._change(self.people_changed, change, f"Non identifiés ({plural(len(tags), 'visage')})")
-
-    def not_person(self, person_id: str, tags) -> None:
-        """« Pas Lucie »: these faces are not her, never proposed again (core/people)."""
-        person = self.library.people.get(person_id)
-        change = self.library.people.not_person(person_id, tags)
-        self._change(self.people_changed, change, f"Pas « {person.name if person else ''} »")
 
     def confirm_thing(self, key: str, name: str, paths: Iterable[Path], by: str | None = None) -> None:
         """« C'est : Bateau »: these photos show it (core/things); ``by``: what proposed it."""
@@ -343,11 +332,6 @@ class Controller(QObject):
 
     def rename_camera(self, model: str, name: str) -> None:
         self._change(self.records_changed, self.library.cameras.rename(model, name), f"Renommer « {model} »")
-
-    def untag_person(self, person_id: str, paths: Iterable[Path]) -> None:
-        person = self.library.people.get(person_id)
-        change = self.library.people.untag(person_id, self.library.ids_of(paths))
-        self._change(self.people_changed, change, f"Retirer « {person.name if person else ''} »")
 
     def rename_person(self, person_id: str, name: str) -> None:
         change = self.library.people.rename(person_id, name)

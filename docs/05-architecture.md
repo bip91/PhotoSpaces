@@ -148,7 +148,7 @@ Premiers traits :
 | `Exportable` | — | exporter, envoyer |
 | `Member` (contenants) | — | ajouter à, retirer de |
 
-### Les traits d'une relation (décidé le 29/12/2026, fait pour les lieux et les événements)
+### Les traits d'une relation (décidé le 29/12/2026, fait pour les lieux, les événements et les personnes)
 
 **Un trait tient tout ce qui caractérise l'objet qui le porte** : ses champs, ses verbes, ses règles, ce qu'il propose. C'est une classe (`engine/model.Trait`) ; un verbe est une méthode marquée `@verb("Localiser")`, qui reçoit toujours un ensemble (une photo est un ensemble d'une), ne garde que les objets qui portent le trait et fait une seule opération. Le trait n'a pas d'état : les valeurs sont dans les objets et leurs liens.
 
@@ -156,12 +156,14 @@ Premiers traits :
 
 **Une étiquette est une relation, pas un attribut** : Marie, Cancale, « Noël 2024 » sont des objets, avec leurs attributs. Chaque relation a deux traits (`core/related.py`) :
 
-| | Porté par | Verbes communs | Lieux (`core/located.py`) | Événements (`core/happened.py`) |
-| --- | --- | --- | --- | --- |
-| `Relatable` | le type : peut être relié | confirmer, refuser | `Locatable` : localiser, nouveau lieu, trouvé en ligne | `Datable` : événement, nouvel événement |
-| `Related` | le lien : est relié | retirer | `Located` : un seul lieu, le nouveau remplace l'ancien | `Happened` : plusieurs événements |
+| | Porté par | Verbes communs | Lieux (`core/located.py`) | Événements (`core/happened.py`) | Personnes (`core/depicted.py`) |
+| --- | --- | --- | --- | --- | --- |
+| `Relatable` | le type : peut être relié | confirmer, refuser | `Locatable` : localiser, nouveau lieu, trouvé en ligne | `Datable` : événement, nouvel événement | `Depictive` : nommer, nouvelle personne, pas elle, non identifié |
+| `Related` | le lien : est relié | retirer | `Located` : un seul lieu, le nouveau remplace l'ancien | `Happened` : plusieurs événements | `Depicts` : plusieurs personnes sur une photo, une sur un visage |
 
 Une relation ne dit que ce qui lui est propre : `replaced` (un seul sujet, ou plusieurs), `proposals` (ses règles), `subject_confirmed` et `subject_denied` (un événement proposé peut être encore à faire). Les magasins (`PlaceStore`, `EventStore`) ne tiennent que l'arbre des sujets et ce qui est gardé en mémoire (`TagKind`). L'interface lance tout verbe par un seul chemin, `Controller.do(verbe, chemins, …)`.
+
+**Un visage n'est pas un objet** : ce qu'on en dit est sur le lien de sa photo, avec sa zone. Les verbes des personnes prennent donc des parties (`Tag` : une photo, ou un visage d'elle) ; ceux de la base (confirmer, refuser, retirer) valent visage par visage. Reste à faire : `Shows` (ce qu'on y voit).
 
 ## Affichages et aperçus (A13, à valider)
 

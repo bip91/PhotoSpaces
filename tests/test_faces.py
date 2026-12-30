@@ -8,11 +8,12 @@ import pytest
 
 np = pytest.importorskip("numpy")
 
+from photospaces.core.depicted import DEPICTIVE, DEPICTS
 from photospaces.core import Library  # noqa: E402
 from photospaces.core import faces as F  # noqa: E402
 from photospaces.core import recognition as R  # noqa: E402
 from photospaces.core.faces import Face, FaceCache, groups  # noqa: E402
-from photospaces.core.people import Tag, overlap  # noqa: E402
+from photospaces.core.depicted import Tag, overlap  # noqa: E402
 
 
 def face(vector, region=(0.1, 0.1, 0.2, 0.2)):
@@ -88,16 +89,16 @@ def test_naming_faces_makes_a_person_and_links_the_photos(photos):
     people = library.people
     assert list(people) == [] and people.root() is None
     region = (0.3, 0.1, 0.2, 0.25)
-    made = people.name(" Mamie ", [Tag(elements[0].id, region), Tag(elements[1].id)])
+    made = DEPICTIVE.identify_new(library, [Tag(elements[0].id, region), Tag(elements[1].id)], " Mamie ")
     mamie = people.get(made.id)
     assert mamie.name == "Mamie" and people.root() is not None
     assert {t.element for t in people.tags(mamie.id)} == {elements[0].id, elements[1].id}
     assert people.on(elements[0].id) == [(mamie, Tag(elements[0].id, region))]
     traits = [p.trait for p in library.engine.traits_of(elements[0].id)]
     assert "Depicts" in traits  # Grafted by the link (docs/05).
-    again = people.name("mamie", [Tag(elements[1].id), Tag(elements[2].id)])  # The same person.
+    again = DEPICTIVE.identify_new(library, [Tag(elements[1].id), Tag(elements[2].id)], "mamie")  # The same person.
     assert again.id == mamie.id and len(people.tags(mamie.id)) == 3
-    gone = people.untag(mamie.id, [elements[2].id])
+    gone = DEPICTS.remove(library, [elements[2].id], mamie.id)
     assert len(people.tags(mamie.id)) == 2
     library.engine.undo(gone.operation, "test")
     library.engine.undo(again.operation, "test")
@@ -145,17 +146,17 @@ def test_a_person_has_her_faces_then_those_that_look_like_her(photos):
     library, elements = faces_library(photos, cache)
     cache.put([(e, [f]) for e, f in zip(elements, likely(9, 5))])
     unnamed = FacesSource("unnamed").elements(library)
-    lucie = library.people.name("Lucie", tags(unnamed[:2])).id
+    lucie = DEPICTIVE.identify_new(library, tags(unnamed[:2]), "Lucie").id
     mine = FacesSource(person_id=lucie, label="Lucie")
     shown = mine.elements(library)
     assert [m.state for m in shown] == ["named"] * 2 + ["unnamed"] * 3
     assert [g.title for g in mine.groups(shown)] == ["Lucie", "Peut-être Lucie"]
-    library.people.not_person(lucie, tags(shown[2:3]))  # « Pas Lucie »: not proposed again.
+    DEPICTIVE.not_her(library, tags(shown[2:3]), lucie)  # « Pas Lucie »: not proposed again.
     assert len(mine.elements(library)) == 4
     proposal = shown[3].proposal
     assert (proposal.subject, proposal.name, proposal.by) == (lucie, "Lucie", "faces:1")
     assert proposal.score == 1.0 and proposal.region == shown[3].face.region
-    library.people.name("Lucie", tags(shown[3:4], lucie))  # « C'est Lucie »: the proposal confirmed.
+    DEPICTIVE.identify_new(library, tags(shown[3:4], lucie), "Lucie")  # « C'est Lucie »: the proposal confirmed.
     assert [m.state for m in mine.elements(library)] == ["named"] * 3 + ["unnamed"]
     links = {l.source: l.attributes for l in library.engine.links("tagged", target=lucie)}
     assert links[shown[3].element.id]["by"] == "faces:1"  # Where the fact came from.
@@ -168,11 +169,11 @@ def test_faces_left_unidentified_have_their_view_and_can_be_named_from_it(photos
     library, elements = faces_library(photos, cache)
     cache.put([(e, [f]) for e, f in zip(elements, person(10, 3, spread=0.1))])
     unnamed = FacesSource("unnamed").elements(library)
-    left = library.people.leave_unidentified(tags(unnamed))
+    left = DEPICTIVE.leave_unidentified(library, tags(unnamed))
     assert FacesSource("unnamed").elements(library) == []
     aside = FacesSource("unidentified").elements(library)
     assert len(aside) == 3 and not any(t.trait == "Depicts" for t in library.engine.traits_of(elements[0].id))
-    paul = library.people.name("Paul", tags(aside[:1])).id  # Named after all: no longer aside.
+    paul = DEPICTIVE.identify_new(library, tags(aside[:1]), "Paul").id  # Named after all: no longer aside.
     assert len(FacesSource("unidentified").elements(library)) == 2
     assert len(FacesSource(person_id=paul).elements(library)) == 1  # Those left aside are not proposed.
 
@@ -189,7 +190,7 @@ def test_a_group_keeps_its_place_when_some_of_its_faces_are_named(photos):
     source = FacesSource("unnamed")
     before = source.elements(library)
     first = before[0].likeness
-    library.people.name("Lucie", tags(before[:2]))
+    DEPICTIVE.identify_new(library, tags(before[:2]), "Lucie")
     after = source.elements(library)
     assert [m.likeness for m in after[:2]] == [first, first]
     assert source.groups(after)[0].title == "Visages semblables · peut-être Lucie"
@@ -252,7 +253,7 @@ def evident_library(photos, faces):
 
 def said(library, elements, name, *which):
     region = (0.1, 0.1, 0.2, 0.2)
-    return library.people.name(name, [Tag(elements[i].id, region) for i in which]).id
+    return DEPICTIVE.identify_new(library, [Tag(elements[i].id, region) for i in which], name).id
 
 
 def test_a_face_evidently_someone_is_recognised_never_a_fact(photos):
@@ -272,7 +273,7 @@ def test_a_face_evidently_someone_is_recognised_never_a_fact(photos):
     assert counted[lucie] == 4 and counted[f"recognised:{lucie}"] == 2
 
     from photospaces.core.naming import tags
-    library.people.not_person(lucie, tags(shown[2:3]))  # « Pas Lucie »: the others stay.
+    DEPICTIVE.not_her(library, tags(shown[2:3]), lucie)  # « Pas Lucie »: the others stay.
     assert [m.state for m in hers.elements(library)] == ["named"] * 2 + ["recognised"]
 
 
@@ -342,19 +343,19 @@ def test_what_is_said_and_found_is_followed_as_read_anew(photos):
     cache.put([(e, [f]) for e, f in zip(elements[:4], group)])
     check()
     found = index.members(library)
-    named = people.name("Lucie", tags(found[:2]))
+    named = DEPICTIVE.identify_new(library, tags(found[:2]), "Lucie")
     check()
-    people.leave_unidentified(tags(found[2:3]))
+    DEPICTIVE.leave_unidentified(library, tags(found[2:3]))
     check()
     cache.put([(e, [f]) for e, f in zip(elements[4:6], group[4:])])  # An analysis goes on.
     check()
-    refused = people.not_person(named.id, tags([m for m in index.members(library) if m.proposal][:1]))
+    refused = DEPICTIVE.not_her(library, tags([m for m in index.members(library) if m.proposal][:1]), named.id)
     check()
     people.rename(named.id, "Lucie B.")
     check()
     library.engine.undo(refused.operation, "test")
     check()
-    people.untag(named.id, [found[0].element.id])
+    DEPICTS.remove(library, [found[0].element.id], named.id)
     check()
     cache.put([(elements[0], [])])  # Looked at again: no face any more.
     check()
@@ -367,8 +368,8 @@ def test_every_face_named_is_named_even_on_a_photo_she_is_on_already(photos):
     people = library.people
     one, two = [e.id for e in library.elements()][:2]
     here, there = (0.1, 0.1, 0.2, 0.2), (0.6, 0.1, 0.2, 0.2)
-    lucie = people.name("Lucie", [Tag(one, here), Tag(two)]).id
-    people.name("Lucie", [Tag(one, here), Tag(one, there), Tag(two, there)])
+    lucie = DEPICTIVE.identify_new(library, [Tag(one, here), Tag(two)], "Lucie").id
+    DEPICTIVE.identify_new(library, [Tag(one, here), Tag(one, there), Tag(two, there)], "Lucie")
     assert sorted((t.element, t.region) for t in people.tags(lucie)) == sorted(
         [(one, here), (one, there), (two, there)])  # The second photo's link: placed.
 
@@ -399,7 +400,7 @@ def test_groups_likely_of_one_person_are_side_by_side(photos):
     index.take(cache.generation, {key: of.get(key, 0) for key in keys})
     source = FacesSource("unnamed")
     source.elements(library)
-    lucie = library.people.name("Marion", tags([m for m in index.members(library) if m.likeness == 1]))
+    lucie = DEPICTIVE.identify_new(library, tags([m for m in index.members(library) if m.likeness == 1]), "Marion")
     opened = FacesSource("unnamed")  # Chosen again.
 
     def shown(source):
@@ -410,7 +411,7 @@ def test_groups_likely_of_one_person_are_side_by_side(photos):
             for g in opened.groups(opened.elements(library))]
     aside = ("unidentify", "", "Non identifiés")
     assert said == [[("confirm_person", lucie.id, "C'est Marion"), aside]] * 2 + [[aside]]
-    library.people.not_person(lucie.id, tags([m for m in index.members(library) if m.likeness == 2]))
+    DEPICTIVE.not_her(library, tags([m for m in index.members(library) if m.likeness == 2]), lucie.id)
     assert [g for g, _, _ in shown(opened)] == [2, 3, 0]  # Nothing moves while she works.
     again = shown(FacesSource("unnamed"))
     assert dict((g, t) for g, t, _ in again) == {0: "Visages semblables", 2: "Visages semblables", 3: near}

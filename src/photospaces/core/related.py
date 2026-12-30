@@ -79,6 +79,10 @@ class Related(Trait):
         for link in links:
             library.engine.unlink(link.id)
 
+    def refuse(self, library: Library, o: str, subject: str) -> None:
+        """Never proposed to it again."""
+        library.engine.link(REJECTED, o, subject)
+
     # -- verbs ------------------------------------------------------------------------------
 
     @verb("Retirer")
@@ -109,6 +113,10 @@ class Relatable(Trait):
     def __init__(self, name: str, relation: Related, fields: tuple[Field, ...] = ()) -> None:
         super().__init__(name, fields)
         object.__setattr__(self, "relation", relation)
+
+    @property
+    def kind(self) -> str:
+        return self.relation.kind
 
     # What the journal calls them.
     saying = "C'est"
@@ -181,5 +189,5 @@ class Relatable(Trait):
         with library.engine.operation(self.denied, library.author) as op:
             self.relation.unlink(library, links)
             for o, p in proposed.items():
-                library.engine.link(REJECTED, o, self.subject_denied(library, p))
+                self.relation.refuse(library, o, self.subject_denied(library, p))
         return Change("", op)

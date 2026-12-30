@@ -13,11 +13,12 @@ os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp(prefix="photospaces-test-config
 QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 
 from conftest import make_photo, snapshot_tree  # noqa: E402
+from photospaces.core.depicted import DEPICTIVE
 from photospaces.core import Library, Recipe  # noqa: E402
 from photospaces.core.containers import column  # noqa: E402
 from photospaces.core.edits import Resize  # noqa: E402
 from photospaces.core.originals import Originals  # noqa: E402
-from photospaces.core.people import Tag  # noqa: E402
+from photospaces.core.depicted import Tag  # noqa: E402
 from photospaces.core.replicas import Fingerprinter, SparesSource  # noqa: E402
 from photospaces.core.photolibrary import open_universe  # noqa: E402
 
@@ -71,9 +72,9 @@ def test_what_was_said_of_each_is_put_together_then_said_of_all(folder):
     library.set_stars([b], 3)
     library.edits.put({b: Recipe((Resize(800),))})
     x, y = library.ids_of([a, b])
-    library.people.name("Marion", [Tag(x, (0.1, 0.1, 0.2, 0.2))])
-    library.people.name("Marion", [Tag(y, (0.1, 0.1, 0.2, 0.2))])
-    library.people.name("Lucie", [Tag(y, (0.6, 0.1, 0.2, 0.2))])
+    DEPICTIVE.identify_new(library, [Tag(x, (0.1, 0.1, 0.2, 0.2))], "Marion")
+    DEPICTIVE.identify_new(library, [Tag(y, (0.1, 0.1, 0.2, 0.2))], "Marion")
+    DEPICTIVE.identify_new(library, [Tag(y, (0.6, 0.1, 0.2, 0.2))], "Lucie")
     album = library.collections.create_album("Été", [x, y]).id
     assert compared(library).unite() == 1
     assert library.stars(a) == library.stars(b) == 3
@@ -90,8 +91,8 @@ def test_two_words_that_disagree_stay_two_photos(folder):
     library.open_folder(folder)
     a, b = folder / "a" / "DSC_1.jpg", folder / "b" / "DSC_1.jpg"
     x, y = library.ids_of([a, b])
-    library.people.name("Marion", [Tag(x, (0.1, 0.1, 0.2, 0.2))])
-    library.people.name("Lucie", [Tag(y, (0.1, 0.1, 0.2, 0.2))])
+    DEPICTIVE.identify_new(library, [Tag(x, (0.1, 0.1, 0.2, 0.2))], "Marion")
+    DEPICTIVE.identify_new(library, [Tag(y, (0.1, 0.1, 0.2, 0.2))], "Lucie")
     replicas = compared(library)
     assert replicas.unite() == 0 and replicas.disagreeing == {x, y} and replicas.alike() == []
     assert ids(library, "a/DSC_1.jpg", "b/DSC_1.jpg") == [x, y]
