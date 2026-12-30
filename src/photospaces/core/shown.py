@@ -18,7 +18,7 @@ from photospaces.engine import Field
 from photospaces.engine.model import verb
 
 from .collections import Change
-from .parameters import ASubject
+from .parameters import AName, ASubject
 from .proposals import Proposal
 from .related import Relatable, Related
 
@@ -53,6 +53,16 @@ class Picturing(Relatable):
             return self._related(library, objects, known.id)
         return self._related_to_made(library, objects, things.name_of(category), lambda: things.made(category))
 
+    @verb("Nouvelle catégorie", AName("name", "le nom de la catégorie"))
+    def show_new(self, library: Library, objects: list[str], name: str, parent: str = "") -> Change:
+        """A category of the person's own, made under ``parent`` (its key), else at the top;
+        one of that name already there: that one."""
+        things = library.things
+        known = things.named(name)
+        if known is not None:
+            return self.show(library, objects, known.key)
+        return self._related_to_made(library, objects, name, lambda: things.made_new(name, parent))
+
     # -- what is proposed: by the recogniser of its kind (core/objects), the person's word taken --
 
     def sighted(self, library: Library, objects: Iterable[str] | None = None) -> dict[str, list[Proposal]]:
@@ -74,7 +84,8 @@ class Picturing(Relatable):
             for k in confirmed.get(e.id, ()):
                 no |= {k} | categories.ancestors(k)
             score = {k: v for k, v in likely[e.path] if k not in no}
-            finest = categories.finest(sorted(score, key=lambda k: -score[k]))
+            # By the recogniser's tree first: it counts a dog as an animal, wherever the person put dogs.
+            finest = categories.finest(things.shipped.finest(sorted(score, key=lambda k: -score[k])))
             found[e.id] = [Proposal(e, k, categories.get(k).name, score[k], by) for k in finest]
         return {e: made for e, made in found.items() if made}
 

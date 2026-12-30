@@ -143,6 +143,15 @@ class SubjectMenu(VerbMenu):
         self.target = target
         self.topics = suggester.of_subject(target)
 
+    def menu(self, worked_on: Topic | None = None) -> Menu:
+        here = [t for t in self.topics if t is None or not t.apart]
+        apart = tuple(Open(t.title, lambda t=t: self._apart(t)) for t in self.topics if t not in here)
+        sections = tuple(map(self.section, here))
+        return Menu(self.target, sections + ((Section("", apart),) if apart else ()), find=self.find(here))
+
+    def _apart(self, topic: Topic) -> Menu:
+        return Menu(self.target, (Section("", self.section(topic).lines),), topic.title, self.find([topic]))
+
 
 class TopicsMenu(VerbMenu):
     """These topics, of whatever verbs."""

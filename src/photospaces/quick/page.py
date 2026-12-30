@@ -29,6 +29,7 @@ from photospaces.core.naming import FaceIndex, FacesSource
 from photospaces.presentation.perspectives import Perspective, key_of
 from photospaces.quick.online import Online
 from photospaces.core.selection import Selection
+from photospaces.core.subjects import about
 from photospaces.quick.controller import Controller
 from photospaces.quick.grouping import FaceGrouping
 
@@ -312,6 +313,16 @@ class MainPage(QObject):
         self.query = Query().add(PersonCriterion(person.id, person.name))
         self.set_view(View(AllSource()))
 
+    def show_thing_photos(self, category: str) -> None:
+        """The same, found by the filter « Objet : … »."""
+        from photospaces.core.search import ThingCriterion
+        thing = self.library.things.get(category)
+        if thing is None:
+            return
+        self.setTab("photos")
+        self.query = Query().add(ThingCriterion(thing.id, thing.name))
+        self.set_view(View(AllSource()))
+
     def _found(self) -> None:
         if self.tab == "tags" or "Depicts.people" in self._attributes():  # Recognised on more photos.
             self.refresh()
@@ -592,7 +603,7 @@ class MainPage(QObject):
         """A camera's owner, clock or name changed, or photos located: what shows them."""
         self._search.forget()
         source = self.view.source
-        if source.subject is not None and self.library.engine.get(source.subject) is None:  # Deleted.
+        if source.subject is not None and about(self.library, source.subject) is None:  # Deleted.
             self.set_view(View(self.kind.first_source() if self.tab == "tags" else AllSource()))
         elif self.tab == "tags" or self.grid.summarised or {"Located.places", "Happened.events"} & self._attributes():
             self.refresh()
@@ -601,9 +612,12 @@ class MainPage(QObject):
         self.stateChanged.emit()
 
     def _things_changed(self) -> None:
-        """A thing confirmed or refused: its photos and the counts change."""
+        """A thing confirmed or refused, a category made, moved, gone: its photos and the counts change."""
         self._search.forget()
-        if self.tab == "tags" or "Shows.things" in self._attributes():
+        shown = self.view.source.thing
+        if shown is not None and shown not in self.library.things.categories:  # Deleted.
+            self.set_view(View(self.kind.first_source()))
+        elif self.tab == "tags" or "Shows.things" in self._attributes():
             self.refresh()
         self._column.rebuild()
         self.stateChanged.emit()

@@ -13,6 +13,7 @@ from photospaces import engine
 from photospaces.engine import Engine, Field, LinkType, ObjectType, Role, Schema, Trait
 from photospaces.engine.model import ROOT
 
+from .classed import THING
 from .commented import COMMENTABLE
 from .depicted import DEPICTIVE, DEPICTS
 from .editable import EDITABLE
@@ -62,9 +63,7 @@ def photo_schema() -> Schema:
         PERSON,  # core/subjects.
         DEPICTIVE, DEPICTS,  # Who is on it (core/depicted).
         PICTURING, SHOWS,  # What one sees on it (core/shown).
-        # A thing or a scene (core/things). ``recognised``: the first version's key (« boat »),
-        # read only to be turned into a reference (``refs``) once (core/tags.Tags.tidy).
-        Trait("Thing", (Field("recognised"),)),
+        THING,  # A thing or a scene: a category, the person's own or not (core/classed).
         # A camera (core/cameras): ``model``, as its photos name it (« NIKON Z 5 »: what
         # it is found by, whatever the person calls it); ``offset``: seconds to add to
         # its clock, the person's correction. Not the device the application runs on (A11).

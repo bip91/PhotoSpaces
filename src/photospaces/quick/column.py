@@ -175,6 +175,11 @@ class Column(QObject):
             self._expanded.add(key)
         self.rebuild()
 
+    def open_branch(self, key: str) -> None:
+        """Something came under this line: seen at once."""
+        self._expanded.add(key)
+        self.rebuild()
+
     def _folder_menu(self, folder: Path) -> list[dict]:
         """An opened folder's « … » (and right click): read it again; when the
         retouches are written beside the photos of its disk (an XMP file each,

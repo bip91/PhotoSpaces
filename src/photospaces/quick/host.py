@@ -9,6 +9,7 @@ from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
 
 from photospaces.core.library import STARS
+from photospaces.core.classed import THING
 from photospaces.core.depicted import DEPICTIVE
 from photospaces.core.shown import PICTURING
 from photospaces.core.happened import DATABLE
@@ -173,6 +174,9 @@ class PageHost:
         ids = list(said) if isinstance(said, dict) else self.page.library.ids_of(paths)
         with self.page.grid.acting_on(paths):
             self.controller.do_on(verb, ids, said)
+        self._settled(paths)
+
+    def _settled(self, paths: Sequence) -> None:
         if self.page.tab == "tags":  # Settled there: no check left behind.
             self.page.selection.uncheck(paths)
             self.controller.selection_changed.emit()
@@ -187,6 +191,25 @@ class PageHost:
             self._say_of_things(paths, PICTURING.show, key)
         else:  # « C'est bien cela »: as proposed.
             self._say_of_things(paths, PICTURING.confirm, self._shown_under(paths))
+
+    def say_new_thing(self, paths: Sequence, name: str) -> None:
+        """A category of the person's own, in the one shown if the view shows one."""
+        ids = self.page.library.ids_of(paths)
+        with self.page.grid.acting_on(paths):
+            self.controller.do_on(PICTURING.show_new, ids, name, self.page.view.source.thing or "")
+        self._settled(paths)
+
+    def add_category(self, parent: str, name: str) -> None:
+        """Under ``parent``, whose branch opens: it is seen there."""
+        if self.do_on(THING.add, [parent], name.strip()):
+            self.page.column.open_branch(f"thing:{self._category(parent)}")
+
+    def show_photos_of_thing(self, category: str) -> None:
+        self.page.show_thing_photos(category)
+
+    def _category(self, node: str) -> str:
+        found = self.page.library.things.get(node)
+        return found.key if found is not None else node
 
     def refuse_thing(self, paths: Sequence, key: str) -> None:
         named = dict.fromkeys(self.page.library.ids_of(paths), key) if key else self._shown_under(paths)
@@ -254,7 +277,7 @@ class PageHost:
 
     def do_on(self, verb, ids: Sequence[str], *args) -> str:
         """A gesture of the core on objects themselves (an album, a person)."""
-        return self.controller.do_on(verb, ids, *args)
+        return self.controller.do_on(verb, self.page.library.things.ensured(ids), *args)
 
     def ask_outside_assistant(self) -> None:
         self.page.outside.ask()

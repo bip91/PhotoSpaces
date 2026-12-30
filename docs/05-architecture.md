@@ -398,7 +398,7 @@ Le classeur d'objets connaît 1 000 catégories (ImageNet), trop fines et en ang
 - La catégorie montrée a ses parents ouverts, pour qu'on voie où l'on est.
 - Une catégorie à deux parents apparaît sous chacun : la même ligne, les mêmes photos ; ouvrir l'une n'ouvre pas l'autre.
 - Une branche sans photo, proposée ou confirmée, n'apparaît pas.
-- **À prévoir** : un menu par ligne (renommer, déplacer, « aussi dans… », nouvelle sous-catégorie). Le clic droit l'ouvrira, mais jamais seul : la ligne choisie montre aussi son « … », qui ouvre le même menu (l'essentiel visible sans clic droit).
+- **Fait le 30/12/2026** (`core/classed.THING`) : un menu par ligne (nouvelle catégorie dessous, renommer, déplacer, « aussi dans… », supprimer une des siennes). L'arbre montré est celui livré, avec ce que dit la personne (`ThingStore.categories`) ; une catégorie à elle est un nœud sans référence, sa clé est son identité. Le clic droit l'ouvrira, mais jamais seul : la ligne choisie montre aussi son « … », qui ouvre le même menu (l'essentiel visible sans clic droit).
 
 ### Les lieux (à valider, 20/12/2026)
 

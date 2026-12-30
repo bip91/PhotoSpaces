@@ -40,9 +40,10 @@ from photospaces.core.member import MEMBER
 from photospaces.core.rated import RATEABLE
 from photospaces.core.search import _fold
 from photospaces.core.events import say_day
+from photospaces.core.classed import THING
 from photospaces.core.subjects import EVENT, NAMED, PERSON, REMOVABLE, About
 from .targets import Chosen, One, OnScreen, Shown, Subject, Target
-from .topics import ALBUMS, EFFECT, INVOLVED, KEPT, OCCASION, STARS, WHAT, WHERE, WHO, WHOSE, Topic
+from .topics import ALBUMS, ALSO, EFFECT, INVOLVED, KEPT, MOVED, OCCASION, STARS, WHAT, WHERE, WHO, WHOSE, Topic
 from .viewers import VIEWERS
 from photospaces.core.traits import APPLICATION
 
@@ -182,6 +183,9 @@ class Host(Protocol):
     def rename_camera(self, keys: Sequence, name: str) -> None: ...
     def show_camera_photos(self, keys: Sequence) -> None: ...
     def confirm_thing(self, paths: Sequence[Path], key: str) -> None: ...  # « C'est : Bateau ».
+    def say_new_thing(self, paths: Sequence[Path], name: str) -> None: ...  # Made in the category shown.
+    def add_category(self, parent: str, name: str) -> None: ...
+    def show_photos_of_thing(self, category: str) -> None: ...  # On « Photos », by the filter.
     def refuse_thing(self, paths: Sequence[Path], key: str) -> None: ...  # « Pas : Bateau ».
     def choose_folder(self) -> None: ...
     def ask_outside_assistant(self) -> None: ...  # How much it may know (photospaces.mcp).
@@ -302,6 +306,22 @@ class Kept(Choices):
     def all(self, c: ActionContext) -> list[Choice]:
         return [Choice(k, v.label, f"{v.label} de « {c.subject.name} »") for k, v in VIEWERS.items()
                 if k in c.subject.views]
+
+
+class Places(Known):
+    """Where a category may go: the top of the tree too, if it is not there."""
+
+    def all(self, c: ActionContext) -> list[Choice]:
+        top = [] if c.subject.at_top else [Choice("", "En haut de la liste", self.words.format("En haut de la liste"))]
+        return top + super().all(c)
+
+
+class AlsoIn(Choices):
+    """Where the person put a category as well: to take it out of there."""
+
+    def all(self, c: ActionContext) -> list[Choice]:
+        return [Choice(key, text, text) for key, name in c.subject.also
+                for text in (f"Ne plus mettre dans « {name} »",)]
 
 
 class Effects(Choices):
@@ -514,6 +534,20 @@ OF_SUBJECTS: list[ActionSpec] = [
                line=lambda c, t: "Chercher de nouveau en ligne…" if c.subject.ranked
                else "Chercher en ligne pour le ranger…",
                run=lambda h, t, a: h.rank_online(t.id)),
+    _on_itself("thing_photos", "Voir ses photos", ("photos", "voir", "categorie"), "Thing",
+               lambda c: bool(c.subject.photos), run=lambda h, t, a: h.show_photos_of_thing(t.id)),
+    _on_itself("thing_add", "Nouvelle catégorie dessous…", ("nouvelle", "categorie", "ajouter", "creer"), "Thing",
+               free=lambda name: f"Nouvelle catégorie « {name} »",
+               run=lambda h, t, a: h.add_category(t.id, a),
+               asks=AskName("Nouvelle catégorie", lambda t: f"Nom de la catégorie, sous « {t.name} » :", "Créer")),
+    _on_itself("thing_not_in", "Ne plus mettre aussi dans…", ("retirer", "categorie", "enlever"), "Thing",
+               lambda c: bool(c.subject.also), does=THING.not_also_in, choices=AlsoIn()),
+    _on_itself("thing_move", "Déplacer vers…", ("deplacer", "ranger", "categorie"), "Thing",
+               does=THING.move, topic=MOVED,
+               choices=Places(lambda c: c.subject.places, "Déplacer vers : {}", "une catégorie")),
+    _on_itself("thing_also", "Aussi dans…", ("aussi", "ranger", "categorie"), "Thing",
+               does=THING.also_in, topic=ALSO,
+               choices=Known(lambda c: c.subject.places, "Aussi dans : {}", "une catégorie")),
     _on_itself("born", "Date de naissance…", ("naissance", "ne", "nee", "anniversaire", "age"), "Person",
                does=PERSON.set_born, free=lambda day: f"Date de naissance : {day}",
                asks=AskName("Date de naissance", lambda t: f"Date de naissance de {t.name}\n"
@@ -848,6 +882,11 @@ ACTIONS: list[ActionSpec] = [
                trait="Picturing", remembered=False,
                verb=SAY, topic=WHAT,
                run=lambda h, t, a: h.confirm_thing(t.paths, a)),
+    ActionSpec("new_thing", "Nouvelle catégorie…", ("nouvelle", "categorie", "objet", "creer"),
+               free=lambda name: f"Nouvelle catégorie « {name} »", trait="Picturing", remembered=False,
+               verb=SAY, topic=WHAT, field_of="say_thing",
+               run=lambda h, t, a: h.say_new_thing(t.paths, a),
+               asks=AskName("Nouvelle catégorie", lambda t: "Ce que montrent ces photos (« Mésange bleue ») :", "Créer")),
     _look_for("objects", "objets", "Picturing", WHAT),
     ActionSpec("comment", "Commenter…", ("commentaire", "ecrire", "raconter", "histoire", "note", "texte", "legende"),
                free=lambda text: f"Commentaire : {text}", trait="Commentable", remembered=False,

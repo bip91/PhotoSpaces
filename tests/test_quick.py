@@ -22,7 +22,7 @@ from photospaces.core import Library, ThumbnailCache  # noqa: E402
 from photospaces.quick.page import MainPage  # noqa: E402
 from photospaces.core.depicted import Tag  # noqa: E402
 from photospaces.presentation.actions import Invocation, find as core_find  # noqa: E402
-from photospaces.presentation.targets import One  # noqa: E402
+from photospaces.presentation.targets import One, Subject  # noqa: E402
 
 from conftest import make_photo, snapshot_tree  # noqa: E402
 
@@ -1566,7 +1566,7 @@ def test_things_proposed_are_confirmed_from_the_tab_and_found_on_the_photos(face
     page.checks.toggleDay(0)
     assert page.checks.count == 3 and len(lib.selection) == 0  # The tab's own checks.
     menu = [i["text"] for i in page.bar.verb("say").menu()]
-    assert menu[:8] == ["3 photos cochées", "Chercher une catégorie…", "Ce qu'on y voit", "C'est bien cela", "Pas cela", "Passereaux", "Oiseaux",
+    assert menu[:8] == ["3 photos cochées", "Chercher ou ajouter une catégorie…", "Ce qu'on y voit", "C'est bien cela", "Pas cela", "Passereaux", "Oiseaux",
                         "Aussi"]
     assert menu[7:] == ["Aussi", "Qui  ▸", "Où  ▸", "À quelle occasion  ▸", "Commentaire…"]
     page.actions.run(Invocation("confirm_thing", "", "C'est bien cela"))
@@ -1594,6 +1594,41 @@ def test_things_proposed_are_confirmed_from_the_tab_and_found_on_the_photos(face
     assert lib.things.of("passerine.n.01") is None  # Made by the confirmation: gone with it.
     page.setTab("tags")
     assert page.view.source.key == "thing:bird.n.01" and len(page.grid.elements) == 3  # All proposed again.
+
+
+def test_the_person_makes_and_arranges_her_categories(face_page):
+    """The « … » of a category's line: under it, elsewhere, elsewhere too; a new one said of photos."""
+    page, lib = face_page, face_page.library
+    objects = page.recognisers["objects"].recogniser
+    photos = sorted((e for e in lib.elements() if e.kind.value == "photo"), key=lambda e: e.name)[:2]
+    objects.cache.put([(e, [(objects.thing("passerine.n.01").classes[0], 0.9)]) for e in photos])
+    page.setTab("tags")
+    page.set_tag_kind("things")
+    page.column.choose("thing:animal.n.01")
+    menu = page.column.lineMenu("thing:bird.n.01")
+    assert [i["text"] for i in menu] == ["Oiseaux", "Nouvelle catégorie dessous…", "Renommer…",
+                                         "Déplacer vers  ▸", "Aussi dans  ▸"]  # On no photo yet, not hers.
+    page.menus.run(menu_line(menu, "Nouvelle catégorie dessous…")["id"])
+    page.questions.answer(page.asked[-1][0], True, "Rouges-gorges")
+    assert (2, "Rouges-gorges", "0") in entries(page)  # Its branch open: seen.
+    page.undo()
+    assert not any(label == "Rouges-gorges" for _, label, _ in entries(page))
+    page.actions.host.add_category(lib.things.of("bird.n.01").id, "Rouges-gorges")
+    hers = lib.things.find("Rouges-gorges").key
+    there = page.menus.open(menu_line(page.column.lineMenu(f"thing:{hers}"), "Déplacer vers  ▸")["id"])
+    page.menus.run(menu_line(there, "En haut de la liste")["id"])
+    assert (0, "Rouges-gorges", "0") in entries(page)
+    page.column.choose("thing:bird.n.01")
+    page.checks.toggleDay(0)
+    page.actions.run(Invocation("new_thing", "Mésange bleue", ""))
+    assert lib.things.path(lib.things.find("Mésange bleue").key) == "Animaux › Oiseaux › Mésange bleue"
+    assert len(lib.things.tagged(lib.things.find("Mésange bleue").id)) == 2
+    page.column.choose(f"thing:{hers}")
+    assert page.view.source.thing == hers and page.grid.elements == []
+    page.actions.run(Invocation("rename", "Buses", ""), Subject(id=hers, name="Rouges-gorges"))
+    assert "Buses" in page.view.source.tag(lib)
+    page.actions.run(Invocation("delete", "", ""), Subject(id=hers, name="Buses"))
+    assert page.view.source.key == "things:proposed"  # Gone: what it showed too.
 
 
 def test_things_are_settled_as_shown_in_one_step_and_nothing_is_said_of_a_photo_not_shown(face_page):
@@ -2344,7 +2379,7 @@ def test_the_sheet_says_what_a_photo_shows_and_lets_it_be_said_or_recognised(fac
     assert section()["add"] == "Ajouter…" and section()["maybe"] == [
         {"id": "thing:passerine.n.01", "text": "Passereaux"}]
     menu = sheet.addMenu("things")  # The bar's « Ce qu'on y voit », on it: what is proposed, and near.
-    assert [i["text"] for i in menu] == ["Cette photo", "Chercher une catégorie…", "Ce qu'on y voit", "Passereaux", "Oiseaux"]
+    assert [i["text"] for i in menu] == ["Cette photo", "Chercher ou ajouter une catégorie…", "Ce qu'on y voit", "Passereaux", "Oiseaux"]
     page.menus.run(menu_line(menu, "Passereaux")["id"])
     (link,) = lib.engine.links("tagged", source=photos[0].id)
     assert link.attributes["by"] == objects.provenance  # Confirmed: what proposed it is kept.

@@ -24,6 +24,7 @@ from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
 from photospaces.core import CheckedSource, Kind, View, traits
 from photospaces.core.naming import FaceMember
+from photospaces.core.parameters import Refused
 from photospaces.core.shown import PICTURING
 from photospaces.core.commented import COMMENTABLE
 from photospaces.core.subjects import about
@@ -456,7 +457,11 @@ class Actions(QObject):
                 text, _, more = str(wrong).partition("\n")
                 self.page.questions.tell(spec.name.rstrip("…"), text, more)
                 return
-        kept = core.run(invocation, self.host, target)
+        try:
+            kept = core.run(invocation, self.host, target)
+        except Refused as why:
+            self.page.questions.tell(spec.name.rstrip("…"), str(why))
+            return
         if kept is not None:
             self.history = remember(self.history, kept)
             self.settings.setValue("actions/history",

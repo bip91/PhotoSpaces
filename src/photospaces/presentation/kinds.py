@@ -99,10 +99,14 @@ class TreeShown(KindShown):
     def branches(self, nodes, counted: dict) -> list[Entry]:
         found = [(n, len(counted.get(self.identity(n), ()))) for n in nodes]
         return sorted((self.line(n, count, tuple(self.branches(self.children(n), counted)))
-                       for n, count in found if count), key=lambda e: (-e.count, e.sort))
+                       for n, count in found if count or self.kept(n)), key=lambda e: (-e.count, e.sort))
 
     def identity(self, node) -> str:
         return node.id
+
+    def kept(self, node) -> bool:
+        """Shown though no photo is there."""
+        return False
 
     def children(self, node) -> list:
         return self.tags.children(node.id)
@@ -126,10 +130,14 @@ class ThingsShown(TreeShown):
     def identity(self, node) -> str:
         return node.key
 
+    def kept(self, node) -> bool:
+        """One the person just made is to be seen, and the way to it."""
+        return any(map(self.tags.is_own, self.tags.categories.below(node.key)))
+
     def line(self, node, count: int, children: tuple[Entry, ...]) -> Entry:
         return Entry(f"thing:{node.key}", node.name, ThingsSource(node.key, node.name), count,
                      sort=fold(node.name), icon="album",
-                     tooltip=f"Les photos « {node.name} », confirmées puis proposées", children=children)
+                     tooltip=f"Les photos « {node.name} », confirmées puis proposées", children=children, menu=True)
 
     def column(self) -> Column:
         library, categories = self.library, self.tags.categories

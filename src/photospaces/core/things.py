@@ -12,6 +12,11 @@ trait Shows); it keeps its reference in the vocabulary (``refs``:
 « categories »: « bird.n.01 »), so it is found again whatever the person
 renames it.
 What one says of a photo with them, what is proposed to it: core/shown.
+
+The person's own categories (« Mésange bleue ») are nodes with no reference:
+their key is their identity. ``ThingStore.categories`` is the tree as she has it:
+the vocabulary, with her names, her categories, and what she put elsewhere
+(core/classed says how); whoever reads it sees one tree.
 """
 
 from __future__ import annotations
@@ -19,9 +24,12 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from .categories import Categories
+from photospaces.engine import ALSO_IN
+
+from .categories import Categories, Category
+from .folding import fold
 from .shown import PICTURING
-from .tags import REJECTED, TAGGED, TagKind
+from .tags import REJECTED, TAGGED, Subject, TagKind
 
 
 # The things of the first version (2026-12-20), before the tree: what the
@@ -51,10 +59,80 @@ class ThingStore(TagKind):
         self._categories = categories
 
     @property
-    def categories(self) -> Categories:
+    def shipped(self) -> Categories:
+        """The vocabulary as it came."""
         if self._categories is None:
             self._categories = Categories.load()
         return self._categories
+
+    _hers: tuple = (None, None, None)  # The universe's state, what it says, the tree made of it.
+
+    @property
+    def categories(self) -> Categories:
+        """The tree as the person has it (made again only when what she says of it changes)."""
+        changes = self.engine.changes
+        if self._hers[0] != changes:
+            entries = self._entries()
+            same = self._hers[2] is not None and entries == self._hers[1]
+            self._hers = (changes, entries, self._hers[2] if same else Categories(
+                ({c.key: c for c in self.shipped} | entries).values()))
+        return self._hers[2]
+
+    def _entries(self) -> dict[str, Category]:
+        """What the universe says of the tree: each of its nodes, by its key."""
+        nodes, root = list(self), self.root()
+        key_of = {t.id: t.key for t in nodes}
+        also: dict[str, list[str]] = {}
+        for source, target in self.engine.pairs(ALSO_IN, key_of) if nodes else ():
+            if source in key_of:
+                also.setdefault(source, []).append(key_of[target])
+        found = {}
+        for t in nodes:
+            node, came = self.engine.subjects[t.id], self.shipped.get(t.key)
+            above = () if node.parent == root else (key_of[node.parent],)
+            if came is not None and not node.attributes.get("placed"):
+                above = came.parents
+            above = tuple(dict.fromkeys((*above, *also.get(t.id, ()))))
+            found[t.key] = Category(t.key, t.name, above, came.classes if came else (),
+                                    came.proposed if came else True)
+        return found
+
+    def _subject(self, node_id: str, attributes: dict) -> Subject:
+        """Its key: its reference; one of the person's own, its identity."""
+        key = (attributes.get("refs") or {}).get(Categories.name) or node_id
+        return Subject(node_id, attributes.get("name", ""), key)
+
+    def is_own(self, key: str) -> bool:
+        """Made by the person."""
+        return key not in self.shipped and key in self.categories
+
+    def named(self, name: str) -> Category | None:
+        """The category so called, whatever its case and accents."""
+        wanted = fold(name.strip())
+        return next((c for c in self.categories if fold(c.name) == wanted), None)
+
+    def path(self, key: str) -> str:
+        """« Animaux › Oiseaux › Passereaux »."""
+        return " › ".join(c.name for c in self.categories.lineage(key))
+
+    def ensured(self, keys: Iterable[str]) -> list[str]:
+        """The identities of what one is about to act on: a category that came with the
+        application may have no node yet, it gets one (the system's work, not a step to
+        undo: it changes nothing one sees). Anything else is given back as it is."""
+        def without(key) -> bool:
+            return isinstance(key, str) and key in self.shipped and self.of(key) is None
+
+        keys = list(keys)
+        if any(map(without, keys)):
+            with self.engine.operation("Catégories", self.author, "system"):
+                for key in filter(without, keys):
+                    self.made(key)
+        return [found.id if isinstance(k, str) and k in self.shipped and (found := self.of(k)) else k for k in keys]
+
+    def made_new(self, name: str, parent: str = "") -> str:
+        """A category of the person's own, under ``parent`` (its key), else at the top (in the operation)."""
+        above = self.made(parent) if parent else self.made_root()
+        return self.engine.create("Subject", {"name": name.strip()}, parent=above)
 
     @property
     def vocabulary(self) -> Categories:
@@ -153,7 +231,12 @@ class ThingsSource(BaseSource):
         return f"thing:{self.thing}" if self.thing else "things:proposed"
 
     def tag(self, library: Library) -> str | None:
-        return f"Objets : {self.label.lower()}" if self.thing is None else f"Objet : {self.label}"
+        return f"Objets : {self.label.lower()}" if self.thing is None else \
+            f"Objet : {library.things.name_of(self.thing) if self.thing in library.things.categories else self.label}"
+
+    @property
+    def subject(self) -> str | None:
+        return self.thing
 
     def empty_text(self, library: Library) -> str:
         if self.thing:
@@ -171,7 +254,7 @@ class ThingsSource(BaseSource):
             by_key: dict[str, list] = {}
             for made in proposed:
                 by_key.setdefault(made[0].subject, []).append(made[0].element)
-            order = sorted(by_key, key=lambda k: (-len(by_key[k]), fold_name(name_of(k))))
+            order = sorted(by_key, key=lambda k: (-len(by_key[k]), fold(name_of(k))))
             found = []
             for key in order:
                 for element in by_key[key]:
@@ -228,11 +311,6 @@ class ThingsSource(BaseSource):
             run.append(m)
         close()
         return found
-
-
-def fold_name(name: str) -> str:
-    from .folding import fold
-    return fold(name)
 
 
 def _finest_first(categories: Categories, key: str) -> list[str]:

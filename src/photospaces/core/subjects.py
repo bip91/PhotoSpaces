@@ -226,11 +226,58 @@ class AboutEvent(About):
         return date.fromisoformat(event.start), date.fromisoformat(event.end or event.start)
 
 
-KINDS = {"people": AboutPerson, "places": AboutPlace, "events": AboutEvent}
+class AboutCategory(About):
+    """A category of the things photos show: one that came with the application may
+    have no node yet; it is known by its key then."""
+
+    what = "la catégorie"
+
+    def __init__(self, library: Library, object_id: str) -> None:
+        things = library.things
+        node = things.get(object_id) or things.of(object_id)
+        self.library = library
+        self.key = node.key if node is not None else object_id
+        self.id = node.id if node is not None else object_id
+        self.name = things.name_of(self.key)
+
+    @cached_property
+    def traits(self) -> frozenset[str]:
+        return super().traits if self.id in self.library.engine.subjects else frozenset({"Named", "Thing"})
+
+    @cached_property
+    def photos(self) -> int | None:
+        return super().photos if self.id in self.library.engine.subjects else 0
+
+    @cached_property
+    def places(self) -> tuple[tuple[str, str], ...]:
+        """The categories it may go under, (key, name): not itself, nor what is under it."""
+        things = self.library.things
+        inside, parents = things.categories.below(self.key), things.categories.get(self.key).parents
+        return tuple((k, name) for k, name in things.known(self.library)
+                     if k not in inside and k not in parents)
+
+    @property
+    def at_top(self) -> bool:
+        return not self.library.things.categories.get(self.key).parents
+
+    @cached_property
+    def also(self) -> tuple[tuple[str, str], ...]:
+        """Where the person put it as well."""
+        from photospaces.engine import ALSO_IN
+        things = self.library.things
+        if things.get(self.id) is None:
+            return ()
+        return tuple((t.key, t.name) for link in self.library.engine.links(ALSO_IN, source=self.id)
+                     if (t := things.get(link.target)) is not None)
+
+
+KINDS = {"things": AboutCategory, "people": AboutPerson, "places": AboutPlace, "events": AboutEvent}
 
 
 def about(library: Library, object_id: str | None) -> About | None:
     """One of these objects, if it is still there."""
+    if object_id and object_id in library.things.categories:  # By its key: it may have no node yet.
+        return AboutCategory(library, object_id)
     obj = library.engine.get(object_id) if object_id else None
     if obj is None:
         return None

@@ -18,6 +18,10 @@ if TYPE_CHECKING:
     from .library import Library
 
 
+class Refused(ValueError):
+    """What was asked makes no sense now (a category under itself): why, in the person's words."""
+
+
 class Among(Parameter):
     """One of the things known here: its key, never its name (two places may share one)."""
 

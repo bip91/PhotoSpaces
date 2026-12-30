@@ -38,6 +38,24 @@ Un anniversaire, un voyage, Noël : même façon de faire. L'application propose
 
 « Reconnaître les objets… » propose ce que l'on voit : un bateau, un oiseau, une église. À vous de confirmer.
 
+**Vos propres catégories.** L'application connaît « Passereaux », pas « Mésange bleue ». Pour l'ajouter :
+
+1. Cochez les photos.
+2. « Qui, où, quoi », puis tapez le nom dans le champ « Chercher ou ajouter une catégorie… ».
+3. Choisissez « Nouvelle catégorie « Mésange bleue » ».
+
+Elle se range dans la catégorie affichée à gauche, sinon en haut de la liste.
+
+**Les ranger.** Dans la colonne de gauche, le « … » d'une catégorie (ou un clic droit) permet de :
+
+- créer une **nouvelle catégorie dessous** ;
+- la **renommer** ;
+- la **déplacer** sous une autre, ou en haut de la liste ;
+- la mettre **aussi dans** une autre : elle apparaît aux deux endroits, avec les mêmes photos ;
+- la **supprimer**, si c'est vous qui l'avez créée. Les photos restent.
+
+Tout cela s'annule avec « Annuler ».
+
 ## Écrire un commentaire
 
 Dans la fiche, « Commentaire », puis « Écrire… » : une anecdote, un souvenir. Il sert aussi de légende dans un diaporama ou un livre, si la photo n'en a pas d'autre. On peut mettre un mot en gras en l'entourant de deux étoiles : `**Mamie**`.
