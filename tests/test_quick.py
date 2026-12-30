@@ -217,8 +217,8 @@ def test_a_person_named_is_found_on_the_main_page_by_the_filter_and_undone_in_on
 
 def test_a_new_album_asks_its_name_and_repeat_adds_to_it(page):
     page.grid.mark(0)
-    items = page.actions.albumMenu()
-    page.menus.run(items[0]["id"])  # « Nouvel album avec ces photos… »
+    items = page.bar.verb("tidy").menu()
+    page.menus.run(next(i for i in items if i["text"] == "Nouvel album…")["id"])
     token = page.asked[-1][0]
     page.questions.answer(token, True, "Été")
     album = page.library.collections.albums()[0]
@@ -240,12 +240,6 @@ def test_the_action_line_runs_what_is_chosen(page):
     assert first["enabled"]
     page.suggestions.choose(0)
     assert page.library.stars(page.grid.elements[0].path) == 3
-
-
-def test_every_action_of_the_menu_is_offered_by_theme(page):
-    items = page.actions.allMenu()
-    assert any(i["heading"] for i in items)
-    assert any(not i["enabled"] and "(" in i["text"] for i in items)  # Greyed, with its reason.
 
 
 def test_emptying_the_trash_asks_first_and_no_keeps_everything(page, root):
@@ -536,13 +530,13 @@ def test_the_crop_and_the_straightening_taken_away_alone(page):
     assert page.library.edits.get(path).get("straighten") is not None
 
 
-def test_retouche_is_a_display_greyed_on_the_map(page):
-    """« Grille | En grand | Carte | Retouche » (decided 2026-12-20): from the grid,
+def test_retouching_is_a_display_opened_by_its_verb_not_from_the_map(page):
+    """A display of its own (2026-12-20), opened by « Retoucher », no more in the
+    switch at the top (2026-12-29): from the grid,
     the current photo alone, its tools on the right (not the sheet); Échap goes
-    back where it came from, « En grand » to the big view as it was; greyed on
+    back where it came from, « En grand » to the big view as it was; refused on
     the map, which has no current photo."""
-    kinds = {k["key"]: k for k in page.display.kinds}
-    assert kinds["retouch"]["label"] == "Retouche" and kinds["retouch"]["enabled"]
+    assert "retouch" not in {k["key"] for k in page.display.kinds}
     page.grid.set_current(2)
     page.display.setKind("retouch")
     assert page.display_kind == "retouch" and page.retouch.shown and not page.sheet.shown
@@ -561,8 +555,7 @@ def test_retouche_is_a_display_greyed_on_the_map(page):
     assert page.display_kind == "grid" and not page.retouch.on
     page._map.show([page.grid.elements[0].path], "Toutes")
     assert page.display_kind == "map"
-    kinds = {k["key"]: k for k in page.display.kinds}
-    assert not kinds["retouch"]["enabled"] and "carte" in kinds["retouch"]["tip"]
+    assert "carte" in page.display_refused("retouch")
     page.display.setKind("retouch")
     assert page.display_kind == "map"
 
@@ -638,10 +631,11 @@ def test_rating_the_checked_photos_offers_its_choices(page):
     page.grid.mark(0)
     page.actions.refresh()
     page.actions.ensure()  # Done soon, or now when asked.
-    assert rate.shown and rate.enabled and rate.choices
-    menu = page.actions.item("rate").menu()
-    assert [m["text"] for m in menu][0] == "Noter : 3 étoiles" and len(menu) == 4
-    page.menus.run(menu[1]["id"])  # ★★
+    assert rate.shown and rate.enabled
+    menu = page.bar.verb("tidy").menu()
+    stars = [m for m in menu if m["icon"].startswith("stars_")]
+    assert [m["text"] for m in stars] == ["3 étoiles", "2 étoiles", "1 étoile", "Aucune étoile"]
+    page.menus.run(stars[1]["id"])  # ★★
     assert page.library.stars(page.grid.element(0).path) == 2
 
 
@@ -905,7 +899,7 @@ def test_the_sheet_writes_on_its_photo_alone(page):
     assert lib.stars(first.path) == 0
     album = page.controller.create_album("Été", [])
     menu = sheet.addMenu("albums")
-    page.menus.run(next(m for m in menu if m["text"] == "Ajouter à « Été »")["id"])
+    page.menus.run(next(m for m in menu if m["text"] == "Été")["id"])
     albums = next(s for s in sheet.sections if s["key"] == "albums")
     assert albums["chips"] == [{"id": album.id, "text": "Été"}]
     assert lib.collections.get(album.id).members == (first.id,)
@@ -920,8 +914,8 @@ def test_the_sheet_writes_on_its_photo_alone(page):
     sheet.remove("where", where["chips"][0]["id"])
     assert first.id not in lib.places.located()
     items = sheet.writeMenu()  # « Écrire sur les 2… »: the bar's menus, on both.
-    assert [i["text"] for i in items if i["heading"]] == ["Localiser", "Événement", "Album", "Noter"]
-    page.menus.run(next(i for i in items if i["text"] == "★★★")["id"])
+    assert [i["text"] for i in items if i["heading"]] == ["Où", "À quelle occasion", "Dans un album", "Étoiles"]
+    page.menus.run(next(i for i in items if i["text"] == "3 étoiles")["id"])
     assert lib.stars(first.path) == 3 and lib.stars(second.path) == 3
 
 
@@ -1291,7 +1285,7 @@ def test_the_tab_tags_shows_the_faces_by_likeness_with_checks_of_their_own(face_
     assert [d.group.title for d in page.grid.days] == ["Visages semblables"] * 2
     tile = page.grid.data(page.grid.index(1), page.grid.TILES)[0]
     assert tile["src"].startswith("image://face/") and tile["w"] == tile["h"]
-    assert page.checks.text == "0 visage coché"  # The photo's check stays in its tab.
+    assert page.checks.text == "Rien de coché"  # The photo's check stays in its tab.
     page.checks.toggleDay(0)
     assert page.checks.text == "4 visages cochés" and len(lib.selection) == 1
     shown = {k: page.actions.item(k).shown for k in ("name_new", "unidentify", "trash", "rate")}
@@ -1315,10 +1309,10 @@ def test_naming_the_faces_checked_new_then_by_completion(face_page):
     page.actions.typed("nommer ma", False)  # « Que faire ? » completes the people named.
     assert any(s.text == "Nommer : Mamie" for s in page.suggestions.items)
     page.suggestions.hide()
-    assert [i["text"] for i in page.actions.nameMenu()] == ["Nouvelle personne…", "C'est…", "Mamie"]
     page.checks.toggleDay(0)  # The other two: Mamie too, by the menu.
-    next(i for i in page.actions.nameMenu() if i["text"] == "Mamie")
-    page.actions.run(Invocation("name_person", mamie.id, "Nommer : Mamie"))
+    menu = page.bar.verb("say").menu()
+    assert [i["text"] for i in menu] == ["2 visages cochés", "Qui", "Mamie", "Quelqu'un d'autre…", "Non identifié"]
+    page.menus.run(menu[2]["id"])
     assert page.grid.elements == [] and len(list(lib.people)) == 1
     page.undo()
     assert len(page.grid.elements) == 2
@@ -1516,11 +1510,13 @@ def test_things_proposed_are_confirmed_from_the_tab_and_found_on_the_photos(face
     page.column.choose("thing:animal.n.01")  # Again, open and shown: closed.
     assert entries(page)[1:] == [(0, "Animaux", "3")]
     page.column.choose("things:proposed")
-    assert page.checks.text == "0 photo cochée"
+    assert page.checks.text == "Rien de coché"
     page.checks.toggleDay(0)
     assert page.checks.count == 3 and len(lib.selection) == 0  # The tab's own checks.
-    menu = [i["text"] for i in page.actions.thingMenu()]
-    assert menu == ["C'est bien cela", "C'est : Passereaux", "C'est : Oiseaux", "Autre catégorie…"]
+    menu = [i["text"] for i in page.bar.verb("say").menu()]
+    assert menu[:7] == ["3 photos cochées", "Ce qu'on y voit", "C'est bien cela", "Pas cela", "Passereaux", "Oiseaux",
+                        "Choisir…"]
+    assert menu[7:] == ["Aussi", "Qui  ▸", "Où  ▸", "À quelle occasion  ▸"]
     page.actions.run(Invocation("confirm_thing", "", "C'est bien cela"))
     assert page.grid.elements == [] and page.checks.count == 0
     assert lib.things.of("passerine.n.01") is not None
@@ -1823,19 +1819,27 @@ def test_events_new_known_removed_and_found_by_the_filter(page):
 
 
 def test_the_bar_offers_events_and_places_on_their_kind(page):
-    """« Événement ▾ » and « Localiser ▾ » only where the page works on events or places."""
+    """« Qui, où, quoi » opens on the question of the kind the page works on; on
+    « Photos », one line each, which opens its own menu, and back."""
     assert page.shownKind == ""
     page.set_tag_kind("events")
     page.setTab("tags")
     assert page.shownKind == "events"
     page.selection.check_all([e.path for e in page.grid.elements[:2]])
-    menu = page.actions.eventMenu()
-    assert menu[0]["text"] == "Nouvel événement avec ces photos…" and menu[0]["enabled"]
+    say = page.bar.verb("say")
+    assert [m["text"] for m in say.menu()][:2] == ["2 photos cochées", "À quelle occasion"]
     page.library.events.create([page.library.elements()[-1].id], "Noël 2023", "christmas")
-    assert [m["text"] for m in page.actions.eventMenu()][-1] == "« Noël 2023 »"
+    page.actions.refresh()
+    assert "Noël 2023" in [m["text"] for m in say.menu()]
     page.set_tag_kind("places")
     assert page.shownKind == "places"
-    assert [m["text"] for m in page.actions.placeMenu()][:2] == ["Nouveau lieu…", "Chercher le lieu en ligne…"]
+    page.setTab("photos")
+    page.grid.mark(0)
+    menu = say.menu()
+    assert [m["text"] for m in menu] == ["1 photo cochée", "Qui  ▸", "Où  ▸", "À quelle occasion  ▸", "Ce qu'on y voit  ▸"]
+    where = page.menus.open(menu[2]["id"])
+    assert [m["text"] for m in where] == ["1 photo cochée · Où", "‹  Revenir", "Un autre lieu…"]
+    assert [m["text"] for m in page.menus.open(where[1]["id"])] == [m["text"] for m in menu]
 
 
 def test_an_event_proposes_its_outing_and_the_person_says_yes_or_no(page):
@@ -1934,7 +1938,7 @@ def test_the_page_shows_its_view_as_grid_large_or_map(page):
     from photospaces.core.online import OnlineServices, OpenStreetMapTiles
     page.online.services = OnlineServices([OpenStreetMapTiles()])
     d = page.display
-    assert [k["label"] for k in d.kinds] == ["Grille", "En grand", "Carte", "Retouche"] and d.kind == "grid"
+    assert [k["label"] for k in d.kinds] == ["Grille", "En grand", "Carte"] and d.kind == "grid"
     page.grid.set_current(2)
     chosen = page.grid.elements[2]
     d.setKind("large")
@@ -1953,13 +1957,15 @@ def test_the_page_shows_its_view_as_grid_large_or_map(page):
 
 
 def test_see_offers_the_presentations_on_the_checked_or_the_view(page):
-    items = page.actions.seeMenu()
-    assert [i["text"] for i in items] == ["Diaporama", "Livre"]
-    page.menus.run(items[0]["id"])
+    items = page.bar.verb("look").menu()
+    assert [i["text"] for i in items] == ["Les 8 photos affichées", "En grand", "Diaporama", "Livre", "Sur la carte"]
+    page.menus.run(items[2]["id"])
     assert page.slideshow.shown
     page.slideshow.close()
     page.open_large(page.grid.elements[3].path)  # Seen large: from the current photo.
-    page.menus.run(page.actions.seeMenu()[0]["id"])
+    items = page.bar.verb("look").menu()
+    assert [i["text"] for i in items][:2] == ["La photo affichée", "Diaporama, à partir de cette photo"]
+    page.menus.run(items[1]["id"])
     assert page.slideshow.show.page().elements[0].path == page.grid.elements[3].path
 
 
@@ -2122,7 +2128,7 @@ def test_a_version_is_saved_in_sorties_unless_beside_is_allowed(page, tmp_path):
     assert page.asked[-1][2] == "Enregistrer comme version"  # Not edited: nothing written.
     page.show_as("retouch")
     page.retouch.turn(1)
-    page.retouch.saveVersion()
+    page.actions.item("save_version").trigger()  # The photo on the screen.
     page.versions.wait()
     for _ in range(5):
         QCoreApplication.instance().processEvents()
@@ -2500,3 +2506,128 @@ def test_an_album_shown_is_presented_as_itself_and_the_checks_do_not_reach_the_t
     target = page.actions.target(slideshow)  # What the trash shows, not the three checked elsewhere.
     assert isinstance(target, Shown) and len(target.paths) == 1
     assert isinstance(page.actions.target(core_find("empty_trash")), Subject)
+
+
+def menu_line(menu, text):
+    return next(i for i in menu if i["text"].startswith(text))
+
+
+def test_the_verbs_shown_follow_what_is_designated(page):
+    shown = lambda: [v.key for v in page.bar.verbs if v.shown]  # noqa: E731
+    page.actions.ensure()
+    assert shown() == ["look", "share"] and page.bar.hint.startswith("Cochez des photos")
+    page.grid.mark(0)
+    page.actions.ensure()
+    assert shown() == ["look", "share", "tidy", "say", "edit"] and page.bar.hint == ""
+    page.undo()
+    page.open_large(page.grid.elements[2].path)  # Alone on the screen: designated.
+    page.actions.ensure()
+    assert shown() == ["look", "share", "tidy", "say", "edit"] and page.checks.text == "La photo affichée"
+    page.menus.run(menu_line(page.bar.verb("tidy").menu(), "3 étoiles")["id"])
+    assert page.library.stars(page.viewer.presentation.current_element().path) == 3
+    page.actions.item("trash").trigger()
+    assert page.library.trash_count() == 1
+    page.viewer.close()
+    page.column.choose("trash")
+    page.actions.ensure()
+    assert shown() == [] and page.bar.hint == ""
+
+
+def test_someone_is_said_to_be_on_the_checked_photos_without_a_face(page):
+    page.grid.mark(0)
+    page.grid.mark(1)
+    say = page.bar.verb("say")
+    who = page.menus.open(menu_line(say.menu(), "Qui")["id"])
+    page.menus.run(menu_line(who, "Quelqu'un d'autre")["id"])
+    page.controller.set_selection(frozenset(), "Rien")  # Meanwhile: the target is settled.
+    page.questions.answer(page.asked[-1][0], True, "Lucie")
+    lucie = page.library.people.find("Lucie")
+    assert len(page.library.people.tags(lucie.id)) == 2
+    page.grid.mark(3)
+    who = page.menus.open(menu_line(say.menu(), "Qui")["id"])
+    page.menus.run(menu_line(who, "Lucie")["id"])
+    assert len(page.library.people.tags(lucie.id)) == 3
+    page.undo()
+    assert len(page.library.people.tags(lucie.id)) == 2
+
+
+def test_the_checked_photos_are_retouched_one_after_the_other_then_back_to_the_grid(page):
+    for i in (1, 3):
+        page.grid.mark(i)
+    paths = [page.grid.elements[i].path for i in (1, 3)]
+    page.menus.run(menu_line(page.bar.verb("edit").menu(), "Recadrer")["id"])
+    assert page.retouch.shown and [e.path for e in page.viewer.presentation.elements] == paths
+    page.retouch.leave()
+    assert page.display_kind == "grid"
+
+
+def test_faces_checked_are_looked_at_and_shared_by_their_photos_never_trashed(face_page):
+    page = face_page
+    found_faces(page)
+    page.checks.toggleDay(0)
+    page.actions.ensure()
+    assert [v.key for v in page.bar.verbs if v.shown] == ["look", "share", "tidy", "say"]
+    assert not page.actions.item("trash").shown
+    n = len({m.element.path for m in page.view.source.checked(page.library, page.selection)})
+    menu = page.bar.verb("tidy").menu()
+    assert menu[0]["text"] == f"{n} photos, des visages cochés"
+    page.menus.run(menu_line(menu, "2 étoiles")["id"])
+    assert sum(page.library.stars(e.path) == 2 for e in page.library.elements()) == n
+
+
+def typed(page, text):
+    page.actions.typed(text, False)
+    return [(s.text, s.detail) for s in page.suggestions.items if s.enabled]
+
+
+def test_a_name_is_typed_on_the_checked_photos_or_on_the_current_one(page):
+    """« nommer Marie », « c'est Marie », her name alone: on what is checked, else on
+    the current photo; each line says on what (asked 2026-12-30)."""
+    tags = lambda: len(page.library.people.tags(page.library.people.find("Marie").id))  # noqa: E731
+    page.grid.set_current(2)
+    assert typed(page, "nommer Marie") == [("Nouvelle personne « Marie »", "cette photo")]
+    page.suggestions.choose(0)
+    marie = page.library.people.find("Marie")
+    assert [t.element for t in page.library.people.tags(marie.id)] == [page.grid.elements[2].id]
+    page.grid.mark(0)
+    page.grid.mark(1)
+    for text in ("nommer mar", "c'est mar", "c’est mar", "mar"):
+        assert typed(page, text)[0] == ("Nommer : Marie", "2 photos cochées"), text
+    page.suggestions.choose(0)
+    assert tags() == 3
+    page.undo()
+    assert tags() == 1
+    assert ("Diaporama", "2 photos cochées") in typed(page, "diaporama")
+    page.actions.item("clear").trigger()
+    assert ("Diaporama", "les 8 photos affichées") in typed(page, "diaporama")  # The view, not the current one.
+    assert typed(page, "décocher") == []  # Nothing to uncheck.
+    page.column.choose("trash")
+    assert not any("Nommer" in text for text, _ in typed(page, "nommer mar"))
+
+
+def test_a_name_is_typed_on_the_current_face(face_page):
+    page = face_page
+    found_faces(page)
+    page.grid.set_current(0)
+    key = page.grid.elements[0].key
+    assert typed(page, "c'est Mamie") == [("Nouvelle personne « Mamie »", "ce visage")]
+    page.suggestions.choose(0)
+    (face,) = page.library.faces.of_keys(page.library, [key])
+    assert face.person.name == "Mamie"
+
+
+def test_a_document_checked_with_photos_is_neither_named_nor_dated(page, root):
+    """An action acts on what carries its trait: « Qui » is not offered on a document
+    alone, and leaves it out among photos."""
+    (root / "Vacances" / "programme.pdf").write_bytes(b"%PDF-1.4")
+    page.library.refresh(page.library.roots[0])
+    page.refresh()
+    paper = next(e for e in page.library.elements() if e.name == "programme.pdf")
+    page.selection.check_all([paper.path])
+    page.actions.ensure()
+    assert [v.key for v in page.bar.verbs if v.shown] == ["look", "share", "tidy"]
+    photo = page.library.elements_of([e.id for e in page.library.elements() if e.name == "v0.jpg"])[0]
+    page.selection.check_all([paper.path, photo.path])
+    page.actions.run(Invocation("person_on_new", "Lucie", ""))
+    lucie = page.library.people.find("Lucie")
+    assert [t.element for t in page.library.people.tags(lucie.id)] == [photo.id]

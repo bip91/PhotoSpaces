@@ -1,6 +1,6 @@
 # Actions, cibles et gestes (à valider)
 
-Ouvert le 29/12/2026, revue d'ergonomie : l'outil est devenu moins simple pour son public. Ce document pose le modèle des actions avant la maquette. Construit : les cibles et les verbes dans `core` (`core/targets.py`, `core/actions.py`), rien encore à l'écran. Maquette : [Actions.html](maquette/Actions.html). Inventaire : [07](07-inventaire-des-actions.md). Vocabulaire : [glossaire](00-glossaire.md) ; règles d'ergonomie : [02](02-lot0-ergonomie.md).
+Ouvert le 29/12/2026, revue d'ergonomie : l'outil est devenu moins simple pour son public. Ce document pose le modèle des actions avant la maquette. Construit : les cibles et les verbes dans `core` (`core/targets.py`, `core/actions.py`), et la barre du bas (`quick/bar.py`). Maquette : [Actions.html](maquette/Actions.html). Inventaire : [07](07-inventaire-des-actions.md). Vocabulaire : [glossaire](00-glossaire.md) ; règles d'ergonomie : [02](02-lot0-ergonomie.md).
 
 ## Principe
 
@@ -27,7 +27,7 @@ Règles proposées :
 
 1. **La cible est toujours dite**, avec son nombre, là où l'action se lance et dans le texte d'Annuler.
 2. **La vue ne sert de cible par défaut qu'à ce qui ne change rien** (regarder, imprimer, PDF). Ce qui modifie ou met à la corbeille demande des coches ou un objet désigné.
-3. **Dans la grille, la barre du bas n'agit jamais sur la photo courante** : ce serait deviner. En grand, sans coche, la photo affichée est seule à l'écran : c'est elle la cible, et la barre le dit.
+3. **Dans la grille, la barre du bas n'agit jamais sur la photo courante** : ce serait deviner. **Sauf dans la ligne de saisie** (demandé le 30/12/2026) : sans coche, elle agit sur la photo ou le visage courant, et chaque proposition dit sur quoi (« Nommer : Marie · cette photo »). En grand, sans coche, la photo affichée est seule à l'écran : c'est elle la cible, et la barre le dit.
 4. **Les coches hors de la vue comptent, et se disent** (« dont 3 hors de cette vue »).
 5. **La cible est figée au lancement** : une question ou une analyse en cours ne la fait pas changer.
 6. **Un objet n'est pas ses photos** : « Supprimer l'album » porte sur l'album, « Imprimer l'album » sur ses photos. C'est le verbe qui déclare ce qu'il accepte.

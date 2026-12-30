@@ -59,6 +59,8 @@ class BaseSource:
     offers_people = False  # Its verbs choose among the people (faces: « Nommer »).
     kind_words = ("photo", "photos")  # What its members are called.
     feminine = True  # « cochées » or « cochés ».
+    # Said in the bar while nothing is checked: what checking is for.
+    checking_hint = "Cochez des photos pour les ranger, dire qui est dessus, les retoucher ou les jeter."
     container = "Everything"  # The type of the container it shows (engine/photos.py).
     by_episodes = True  # Its photos can show a cell per episode (the mosaic; not the trash).
     # What it shows of each kind of tag, if it shows one (its own sources say).

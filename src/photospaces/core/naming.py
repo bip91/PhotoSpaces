@@ -424,6 +424,7 @@ class FacesSource(BaseSource):
     members = True
     offers_people = True
     kind_words = ("visage", "visages")
+    checking_hint = "Cochez des visages pour dire qui c'est."
     feminine = False
     # The groups to name as set when the view was opened, and for which grouping: they do not
     # move while the person names them; the view chosen again sets them again.

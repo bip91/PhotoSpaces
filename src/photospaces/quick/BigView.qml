@@ -72,19 +72,19 @@ Rectangle {
                 }
                 Btn {
                     visible: page.retouch.shown
-                    text: "Enregistrer comme version"
-                    small: true
-                    enabled: page.retouch.values.edited
-                    tip: "La photo telle que retouchée, en une image à part ; l'original n'est pas modifié"
-                    onClicked: page.retouch.saveVersion()
-                }
-                Btn {
-                    visible: page.retouch.shown
                     text: "Revenir à l'original"
                     small: true
                     enabled: page.retouch.values.edited
                     tip: "Retirer toutes les retouches de cette photo (« Annuler » les remet)"
                     onClicked: page.retouch.original()
+                }
+                Btn {
+                    visible: page.retouch.shown
+                    text: "Terminé"
+                    small: true
+                    primary: true
+                    tip: "Revenir où vous étiez ; les retouches sont gardées (Échap)"
+                    onClicked: page.retouch.leave()
                 }
             }
         }

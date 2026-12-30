@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
 from .cameras import say_offset
+from .topics import WHOSE
 from .views import BaseSource
 
 if TYPE_CHECKING:
@@ -122,6 +123,7 @@ class CamerasSource(BaseSource):
     members = True  # Its members are not photos: checked and found their own way.
     offers_people = True  # Its verbs choose among the people (« Propriétaire »).
     kind_words = ("appareil", "appareils")
+    checking_hint = "Cochez un appareil pour dire à qui il est, ou corriger son heure."
     feminine = False
 
     def tag(self, library: Library) -> str | None:
@@ -169,6 +171,7 @@ class Records:
     ``column``), for objects that are not tags."""
 
     key = "data"
+    topic = WHOSE
     label = "Autres données"
     opens_by_click = False
 

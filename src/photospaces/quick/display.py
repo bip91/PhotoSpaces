@@ -157,7 +157,7 @@ class Display(QObject):
         greyed, with its reason."""
         displays = self.page.displays
         kinds = []
-        for d in displays.all:
+        for d in (d for d in displays.all if d.offered):
             reason = displays.refused(d)
             kinds.append({"key": d.key, "label": d.label, "enabled": not reason, "tip": reason})
         return kinds

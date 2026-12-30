@@ -18,6 +18,7 @@ from pathlib import Path
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
 from photospaces.core.actions import Invocation
+from photospaces.core.topics import ALBUMS, OCCASION, STARS, WHERE
 from photospaces.core.targets import One, Words
 from photospaces.core.attributes import day_title
 from photospaces.core.elements import Kind
@@ -28,6 +29,8 @@ from photospaces.quick.fileinfo import describe_file
 
 # Shown at first: in the big view yes, in the grid no (decided 2026-12-20).
 SHOWN_AT_FIRST = {"grid": False, "large": True}
+
+TOPICS = {"where": WHERE, "events": OCCASION, "albums": ALBUMS}  # What each section's « Ajouter… » says.
 
 
 class Sheet(QObject):
@@ -296,7 +299,7 @@ class Sheet(QObject):
         items.append(menus.heading("C'est…"))
         items += [menus.item(c_.name, say(c_.key), c_.key not in said, indent=True)
                   for c_ in sorted(categories.roots(), key=lambda c_: c_.name.casefold())]
-        items.append(menus.item("Autre catégorie…", lambda: self._choose_thing(paths)))
+        items.append(menus.item("Autre catégorie…", lambda: self.choose_thing(paths)))
         if work is not None:
             items.append(menus.heading("Reconnaissance"))
             seen = work.offered and work.recogniser.cache.seen(element)
@@ -305,7 +308,7 @@ class Sheet(QObject):
                                     (lambda: work.look_at([element])) if not seen else None))
         return items
 
-    def _choose_thing(self, paths: list) -> None:
+    def choose_thing(self, paths: list) -> None:
         """Any category of the tree, by its name (its parents said, to tell apart)."""
         categories = self.library.things.categories
         every = sorted(categories, key=lambda c_: c_.name.casefold())
@@ -399,12 +402,8 @@ class Sheet(QObject):
         target, actions = self._target(), self.page.actions
         if target is None:
             return []
-        if key == "where":
-            return actions.place_menu(target)
-        if key == "events":
-            return actions.event_menu(target)
-        if key == "albums":
-            return actions.album_menu(target)
+        if key in TOPICS:
+            return actions.topics_menu([TOPICS[key]], target)
         if key == "things":
             return self._things_menu(self.element())
         return []
@@ -460,13 +459,4 @@ class Sheet(QObject):
     @Slot(result="QVariantList")
     def writeMenu(self):
         """« Écrire sur les 6… »: the bar's menus, on the checked photos."""
-        actions, menus = self.page.actions, self.page.menus
-        menus.start()
-        items = []
-        for heading, made in (("Localiser", actions.place_menu), ("Événement", actions.event_menu),
-                              ("Album", actions.album_menu)):
-            items += [menus.heading(heading)] + [i for i in made(fresh=False) if not i["heading"]][:6]
-        items.append(menus.heading("Noter"))
-        items += [menus.item(word, lambda n=n: actions.run(Invocation("rate", str(n), word)))
-                  for n, word in ((1, "★"), (2, "★★"), (3, "★★★"), (0, "Retirer la note"))]
-        return items
+        return self.page.actions.topics_menu((WHERE, OCCASION, ALBUMS, STARS))

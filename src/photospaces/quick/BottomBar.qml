@@ -1,6 +1,7 @@
-// The bar across the bottom: the checks and their tools on the left; on the
-// right « Que faire ? » and « Répéter », then the verbs (an icon, a word);
-// the trash always on the right.
+// The bar across the bottom (docs/06): what is checked on the left; on the
+// right « Que faire ? » and « Répéter », then the verbs, always in the same
+// order (quick/bar.py: each opens a menu headed by what it acts on); the
+// trash always on the right. Its height never changes.
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -10,7 +11,6 @@ Rectangle {
     property SuggestionList suggestions
     property alias actionInput: what
     readonly property bool listShown: page.suggestions.mode === "action"
-    readonly property bool some: page.checks.count > 0
 
     color: colours.panel
     implicitHeight: content.implicitHeight + 22
@@ -44,15 +44,17 @@ Rectangle {
                                 onClicked: page.showChecked() }
                 }
             }
-            // The tools of the checks, where photos are checkable; in the
-            // trash, putting everything back (each action knows where it is).
             RowLayout {
-                spacing: 2
-                ActionTool { verb: page.actions.item("check_all") }
-                ActionTool { verb: page.actions.item("invert") }
-                ActionTool { verb: page.actions.item("clear") }
-                ActionTool { verb: page.actions.item("restore_all") }
+                spacing: 16
+                LinkText { verb: page.actions.item("check_all") }
+                LinkText {  // Its place kept while nothing is checked: the verbs do not move.
+                    readonly property bool useful: page.checks.count > 0
+                    verb: page.actions.item("clear")
+                    opacity: useful ? 1 : 0
+                    enabled: useful
+                }
             }
+            Item { Layout.fillHeight: true }
         }
         Rectangle { Layout.fillHeight: true; Layout.preferredWidth: 1; color: colours.border }
 
@@ -129,80 +131,34 @@ Rectangle {
             }
             RowLayout {
                 spacing: 2
-                Tool {
-                    id: nameTool
-                    // The faces checked (tab « Étiquettes »): who they are.
-                    visible: page.actions.item("name_new").shown; enabled: bar.some
-                    text: "Nommer ▾"; glyph: "person"
-                    tip: "Dire qui est sur les visages cochés : une personne déjà nommée, ou une nouvelle"
-                    onClicked: nameMenu.show(page.actions.nameMenu(), nameTool, true)
-                    MenuPopup { id: nameMenu }
+                Repeater {
+                    model: page.bar.verbs
+                    Tool {
+                        id: verbTool
+                        required property var modelData
+                        visible: modelData.shown
+                        implicitWidth: Math.max(104, contentItem.implicitWidth + 20)
+                        text: modelData.word + " ▾"; glyph: modelData.icon
+                        down: verbMenu.opened
+                        onClicked: verbMenu.show(modelData.menu(), verbTool, true)
+                        MenuPopup { id: verbMenu; menuWidth: 340 }
+                    }
                 }
-                Tool {
-                    id: thingTool
-                    // The photos checked (tab « Étiquettes », « Objets »): what they show.
-                    visible: page.actions.item("confirm_thing").shown; enabled: bar.some
-                    text: "C'est ▾"; glyph: "check"
-                    tip: "Les photos cochées montrent bien ce qui est proposé, ou autre chose"
-                    onClicked: thingMenu.show(page.actions.thingMenu(), thingTool, true)
-                    MenuPopup { id: thingMenu; menuWidth: 300 }
-                }
-                Tool {
-                    id: placeTool
-                    // The photos checked (tab « Étiquettes », « Lieux »): where they were taken.
-                    visible: page.shownKind === "places"; enabled: bar.some
-                    text: "Localiser ▾"; glyph: "place"
-                    tip: "Dire où les photos cochées ont été prises : un lieu connu, ou un nouveau"
-                    onClicked: placeMenu.show(page.actions.placeMenu(), placeTool, true)
-                    MenuPopup { id: placeMenu; menuWidth: 320 }
-                }
-                ActionTool { verb: page.actions.item("locate_proposed"); visible: page.shownKind === "places" && verb.shown }
-                ActionTool { verb: page.actions.item("unlocate"); visible: page.shownKind === "places" && verb.shown }
-                Tool {
-                    id: eventTool
-                    // The photos checked (tab « Étiquettes », « Événements »): the moment they show.
-                    visible: page.shownKind === "events"; enabled: bar.some
-                    text: "Événement ▾"; glyph: "calendar"
-                    tip: "Mettre les photos cochées dans un événement, ou en créer un"
-                    onClicked: eventMenu.show(page.actions.eventMenu(), eventTool, true)
-                    MenuPopup { id: eventMenu; menuWidth: 320 }
-                }
-                ActionTool { verb: page.actions.item("event_proposed"); visible: page.shownKind === "events" && verb.shown }
-                ActionTool { verb: page.actions.item("event_refuse"); visible: page.shownKind === "events" && verb.shown }
-                ActionTool { verb: page.actions.item("event_remove"); visible: page.shownKind === "events" && verb.shown }
-                ActionTool { verb: page.actions.item("refuse_thing") }
-                ActionTool { verb: page.actions.item("confirm_person") }
-                ActionTool { verb: page.actions.item("not_person") }
-                ActionTool { verb: page.actions.item("unidentify") }
-                ActionTool { verb: page.actions.item("face_photo") }
-                Tool {
-                    id: seeTool
-                    // The presentations: the photos checked, or else those of the view.
-                    visible: page.actions.item("slideshow").shown
-                    text: "Voir ▾"; glyph: "large"
-                    tip: "Présenter les photos cochées, ou toutes celles de la vue : diaporama, livre"
-                    onClicked: seeMenu.show(page.actions.seeMenu(), seeTool, true)
-                    MenuPopup { id: seeMenu }
-                }
-                ActionTool { verb: page.actions.item("rate") }
-                Tool {
-                    id: albumTool
-                    // Offered where its photos can join an album (trait Member).
-                    visible: page.actions.item("album_new").shown; enabled: bar.some
-                    text: "Album ▾"; glyph: "album"
-                    tip: "Ajouter les photos cochées à un album, ou en créer un"
-                    onClicked: albumMenu.show(page.actions.albumMenu(), albumTool, true)
-                    MenuPopup { id: albumMenu }
-                }
-                ActionTool { verb: page.actions.item("album_remove") }
-                Tool {
-                    id: moreTool
-                    text: "Autres ▾"; glyph: "dots"; tip: "Toutes les actions, par thème"
-                    onClicked: moreMenu.show(page.actions.allMenu(), moreTool, true)
-                    MenuPopup { id: moreMenu; menuWidth: 400 }
+                ActionTool { verb: page.actions.item("restore_all") }
+                Txt {
+                    visible: text !== ""
+                    text: page.bar.hint
+                    color: colours.muted
+                    font.pixelSize: page.display.fontSize - 2
+                    wrapMode: Text.WordWrap
+                    Layout.leftMargin: 14
+                    Layout.maximumWidth: page.display.fontSize * 28
+                    Layout.preferredHeight: hintHeight.implicitHeight
+                    verticalAlignment: Text.AlignVCenter
+                    Tool { id: hintHeight; visible: false; text: " " }  // As high as the verbs: the bar does not move.
                 }
                 Item { Layout.fillWidth: true }
-                ActionTool { verb: page.actions.item("trash"); tint: colours.trash_dark }
+                ActionTool { verb: page.actions.item("trash"); tint: colours.trash_dark; visible: page.bar.some && verb.shown }
                 ActionTool { verb: page.actions.item("empty_trash"); tint: colours.trash_dark }
             }
         }

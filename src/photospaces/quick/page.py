@@ -144,6 +144,11 @@ class MainPage(QObject):
         for shown in (self._viewer.shownChanged, self._map.shownChanged, self._retouch.shownChanged,
                       self.viewChanged):
             shown.connect(self._display.changed)
+        # Seen large with nothing checked, the bar acts on the photo on the screen.
+        self._viewer.changed.connect(lambda: self._checks.count or self._actions.refresh())
+        self._viewer.shownChanged.connect(self._actions.refresh)
+        self._viewer.changed.connect(self._checks.soon)
+        self._viewer.shownChanged.connect(self._checks.soon)
         for moved in (self._display.changed, self._viewer.changed, self.grid.currentRowChanged,
                       self.stateChanged, self.viewChanged):
             moved.connect(self._sheet.refresh)
@@ -248,6 +253,11 @@ class MainPage(QObject):
         return self.tag_kind if self.tab == "tags" else ""
 
     @property
+    def topic(self):
+        """What the kind of tag worked on lets one say (core/topics), or None on « Photos »."""
+        return self.kind.topic if self.tab == "tags" else None
+
+    @property
     def recognising(self) -> Recognising | None:
         """What recognises the kind of tag shown, if anything."""
         return next((w for w in self.recognisers.values() if w.recogniser.proposes_to == self.tag_kind), None)
@@ -327,6 +337,7 @@ class MainPage(QObject):
     search = Property(QObject, lambda self: self._search, constant=True)
     checks = Property(QObject, lambda self: self._checks, constant=True)
     actions = Property(QObject, lambda self: self._actions, constant=True)
+    bar = Property(QObject, lambda self: self._actions.bar_zone, constant=True)
     questions = Property(QObject, lambda self: self._questions, constant=True)
     menus = Property(QObject, lambda self: self._menus, constant=True)
     suggestions = Property(QObject, lambda self: self._suggestions, constant=True)

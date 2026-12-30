@@ -18,6 +18,7 @@ from dataclasses import dataclass
 
 from .collections import Change
 from .tags import TAGGED, TagKind
+from .topics import WHO
 # « Non identifié » (decided 2026-12-20): a face the person does not want to
 # name, a stranger in the background. A link from the photo to the node
 # « Personnes », with the face's region: the person's work, so in the
@@ -61,6 +62,7 @@ class PeopleStore(TagKind):
     """People: a photo is linked to a person with where the face is."""
 
     key = "people"
+    topic = WHO
     label = "Personnes"
     role = ROLE
     root_name = ROOT

@@ -7,6 +7,8 @@ from collections.abc import Callable
 
 from PySide6.QtCore import QObject, Slot
 
+from photospaces.core.menus import Menu, Open
+
 
 class Menus(QObject):
     def __init__(self, parent=None) -> None:
@@ -18,19 +20,52 @@ class Menus(QObject):
         self._deeds.clear()
 
     def item(self, text: str, do: Callable[[], None] | None, enabled: bool = True,
-             indent: bool = False, icon: str = "", tint: str = "") -> dict:
+             indent: bool = False, icon: str = "", tint: str = "", more: bool = False) -> dict:
         """``icon``: drawn before the text (quick/icons.py), in ``tint`` (a colour of
-        the charter) if given."""
+        the charter) if given. ``more``: its deed returns another menu, shown in
+        place of this one (``open``)."""
         key = len(self._deeds) + 1
         if do is not None:
             self._deeds[key] = do
         return {"id": key, "text": text, "enabled": enabled and do is not None, "heading": False,
-                "indent": indent, "icon": icon, "tint": tint}
+                "indent": indent, "icon": icon, "tint": tint, "more": more, "target": False}
 
     @staticmethod
     def heading(text: str) -> dict:
         return {"id": -1, "text": text, "enabled": False, "heading": True, "indent": False,
-                "icon": "", "tint": ""}
+                "icon": "", "tint": "", "more": False, "target": False}
+
+    @classmethod
+    def target(cls, text: str) -> dict:
+        """The head of a menu: what its lines act on."""
+        return {**cls.heading(text), "heading": False, "target": True}
+
+    def draw(self, menu: Menu, run: Callable, back: Menu | None = None) -> list[dict]:
+        """A menu of the core (core/menus) as lines: headed by its target, with the way
+        ``back`` to the one that opened it; ``run(invocation, target)`` does an action."""
+        self.start()
+        head = f"{menu.target.text} · {menu.title}" if menu.title else menu.target.text
+        lines = [self.target(head)]
+        if back is not None:
+            lines.append(self.item("‹  Revenir", lambda: self.draw(back, run), more=True))
+        for section in menu.sections:
+            if section.title:
+                lines.append(self.heading(section.title))
+            for line in section.lines:
+                if isinstance(line, Open):
+                    lines.append(self.item(f"{line.text}  ▸", lambda o=line: self.draw(o.menu(), run, menu), more=True))
+                else:
+                    lines.append(self.item(
+                        f"{line.text}  ({line.reason})" if line.reason else line.text,
+                        None if line.invocation is None else lambda a=line: run(a.invocation, menu.target),
+                        icon=line.icon, tint=line.tint))
+        return lines
+
+    @Slot(int, result="QVariantList")
+    def open(self, key: int) -> list[dict]:
+        """The menu a line opens (``more``)."""
+        do = self._deeds.get(key)
+        return do() if do is not None else []
 
     @Slot(int)
     def run(self, key: int) -> None:

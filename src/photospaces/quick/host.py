@@ -66,11 +66,26 @@ class PageHost:
     def empty_trash(self) -> None:
         self.controller.empty_trash()
 
-    def show_large(self, paths: Sequence[Path], one: bool) -> None:
-        if one:
-            self.page.open_large(paths[0])
-        elif paths:
-            self.page.viewer.open(list(paths), None, "Photos cochées")
+    def show_large(self, target: Target) -> None:
+        if target.whole_view:  # The page's display « En grand ».
+            self.page.show_as("large")
+        elif target.one:
+            self.page.open_large(target.paths[0])
+        elif target.paths:
+            self.page.viewer.open(list(target.paths), None, target.title)
+
+    def retouch(self, target: Target) -> None:
+        self.page.retouch.on_photos(list(target.paths), target.title, target.one)
+
+    def person_on(self, paths: Sequence[Path], person: str, new: bool = False) -> None:
+        """Someone on these photos, without saying where: a face named later places her."""
+        from photospaces.core.people import Tag
+        name = person if new else getattr(self.page.library.people.get(person), "name", "")
+        if paths and name.strip():
+            self.controller.name_faces(name, [Tag(i) for i in self.page.library.ids_of(paths)])
+
+    def choose_thing(self, paths: Sequence[Path]) -> None:
+        self.page.sheet.choose_thing(list(paths))
 
     def write_sidecars_now(self) -> None:
         """« Écrire les retouches à côté des photos »: what waits, whatever the disk's pace."""
@@ -85,6 +100,9 @@ class PageHost:
         self.page.outputs.start(output, list(target.paths), target.title, target.collection_id)
 
     def present(self, presentation: str, target: Target) -> None:
+        if presentation == "slideshow" and target.one and self.page.viewer.shown:
+            self.page.viewer.slideshow()  # Seen large: the same photos, from this one.
+            return
         self.page.presenters[presentation].open(list(target.paths), None, target.title,
                                                 target.collection_id)
 

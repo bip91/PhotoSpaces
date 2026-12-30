@@ -1,5 +1,6 @@
 // A menu built by Python (page.*Menu()): headings, greyed lines with their
-// reason, indented lines. A click runs page.menus.run(id).
+// reason, indented lines, at its head what it acts on. A click runs
+// page.menus.run(id), or shows the menu the line opens in place of this one.
 import QtQuick
 import QtQuick.Controls
 
@@ -15,7 +16,7 @@ Popup {
         above = !!upwards
         parent = anchor
         x = alignRight ? anchor.width - implicitWidth : 0
-        y = above ? -implicitHeight - 6 : anchor.height + 6
+        y = Qt.binding(() => above ? -implicitHeight - 6 : anchor.height + 6)  // Another menu in its place, another height.
         open()
     }
 
@@ -34,9 +35,9 @@ Popup {
         ScrollBar.vertical: ScrollBar {}
         delegate: Rectangle {
             width: ListView.view.width
-            height: modelData.heading ? 32 : 38
+            height: modelData.heading ? 32 : modelData.target ? 42 : 38
             radius: 6
-            color: area.containsMouse && modelData.enabled ? colours.accent_light : "transparent"
+            color: modelData.target ? colours.background : area.containsMouse && modelData.enabled ? colours.accent_light : "transparent"
             Image {  // Its icon, if it has one (the stars of a rating).
                 id: glyph
                 visible: !!modelData.icon
@@ -53,9 +54,9 @@ Popup {
                 anchors.rightMargin: 12
                 text: modelData.text
                 font.pixelSize: modelData.heading ? page.display.fontSize - 4 : page.display.fontSize - 1
-                font.weight: modelData.heading ? Font.Bold : Font.Normal
+                font.weight: modelData.heading || modelData.target ? Font.Bold : Font.Normal
                 font.capitalization: modelData.heading ? Font.AllUppercase : Font.MixedCase
-                color: modelData.heading || !modelData.enabled ? colours.muted
+                color: modelData.target ? colours.text : modelData.heading || !modelData.enabled ? colours.muted
                        : (area.containsMouse ? colours.accent_dark : colours.text)
             }
             MouseArea {
@@ -64,7 +65,10 @@ Popup {
                 hoverEnabled: true
                 enabled: modelData.enabled
                 cursorShape: modelData.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                onClicked: { menu.close(); page.menus.run(modelData.id) }
+                onClicked: {
+                    if (modelData.more) menu.show(page.menus.open(modelData.id), menu.parent, menu.above)
+                    else { const id = modelData.id; menu.close(); page.menus.run(id) }
+                }
             }
         }
     }

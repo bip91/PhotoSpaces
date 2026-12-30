@@ -37,6 +37,7 @@ from .proposals import Proposal
 from .search import fold
 from .elements import SHOT
 from .tags import TAGGED, Subject, TagKind
+from .topics import OCCASION
 from .views import BaseSource
 from .vocabulary import Entry, Vocabulary
 
@@ -158,6 +159,7 @@ class EventStore(TagKind):
     and as the universe holds them once used, and the person's events."""
 
     key = "events"
+    topic = OCCASION
     label = "Événements"
     role = "Événement"
     root_name = "Événements"
@@ -207,6 +209,19 @@ class EventStore(TagKind):
         if category is None or event.category or fold(category.name) in fold(event.name):
             return event.name
         return f"{event.name} ({category.name})"
+
+    def known(self, library: Library) -> tuple[tuple[str, str], ...]:
+        """The person's events (not the categories), the one of the latest photo first."""
+        events = self.events()
+        if not events:
+            return ()
+        latest: dict[str, float] = {}
+        when = {e.id: e.sort_key[0] for e in library.elements_of(list(self.said()))}
+        for element, nodes in self.said().items():
+            for node in nodes if element in when else ():
+                latest[node] = max(latest.get(node, 0.0), when[element])
+        return tuple((e.id, self.title(e.id))
+                     for e in sorted(events, key=lambda e: (-latest.get(e.id, 0.0), e.name.casefold())))
 
     def said(self) -> dict[str, set[str]]:
         """Every photo put in an event: element → its events (kept until links change)."""

@@ -1,6 +1,9 @@
+from pathlib import Path
+
 from photospaces.core.actions import (
-    ACTIONS, ActionContext, ActionSpec, ActionSuggester, Invocation, remember,
+    ACTIONS, ActionContext, ActionSpec, ActionSuggester, Invocation, SHARE, TIDY, remember,
 )
+from photospaces.core.targets import Checked
 
 ALBUMS = (("a1", "Pour Mamie"), ("a2", "Été 2019"))
 # What is in play (core/traits.in_play): photos shown, or the trash shown
@@ -69,9 +72,45 @@ def test_history_keeps_each_once_most_recent_first():
 
 
 def test_a_new_action_appears_by_itself(monkeypatch):
-    spec = ActionSpec("print_proof", "Tirage d'épreuve", "Sortir", ("epreuve",))
+    spec = ActionSpec("print_proof", "Tirage d'épreuve", ("epreuve",), verb=SHARE)
     monkeypatch.setattr("photospaces.core.actions.ACTIONS", ACTIONS + [spec])
     assert first("epreu", checked=1).text == "Tirage d'épreuve"
+    one = Checked((Path("a.jpg"),))
+    assert spec in ActionSuggester(ActionContext(checked=1)).of_verb(SHARE, one)[None]  # In its verb's menu too.
+
+
+def test_every_action_of_a_verb_is_in_its_menu_under_its_topic():
+    """Whatever has a verb and a line somewhere is reached by its menu: nothing is
+    listed elsewhere (2026-12-30)."""
+    some = (("x", "X"),)
+    context = ActionContext(checked=1, albums=some, current_album=some[0], people=some, everyone=some,
+                            current_person=some[0], things=some, things_near=some, places=some, in_place=True,
+                            places_proposed=frozenset({"X"}), places_said=frozenset({"X"}), events=some,
+                            current_event=some[0], events_proposed=frozenset({"X"}))
+    suggester, one = ActionSuggester(context), Checked((Path("a.jpg"),))
+    for spec in ACTIONS:
+        if spec.verb is not None and "line" in spec.menus and spec.takes(one):
+            assert spec in suggester.of_verb(spec.verb, one)[spec.topic], spec.id
+    names = suggester.of_verb(TIDY, one)
+    assert [t.title for t in names] == ["Dans un album", "Étoiles"]
+
+
+def test_no_menu_names_an_action():
+    """The menus and the bar say what the registry says: an action named there
+    would be a second list, to keep up by hand."""
+    import photospaces
+    for name in ("core/menus.py", "quick/bar.py", "quick/menus.py"):
+        source = (Path(photospaces.__file__).parent / name).read_text(encoding="utf-8")
+        assert [a.id for a in ACTIONS if f'"{a.id}"' in source] == [], name
+
+
+def test_each_trait_of_an_action_is_one_of_the_schema():
+    from photospaces.core.traits import APPLICATION
+    from photospaces.engine.photos import photo_schema
+    known = set(photo_schema().traits) | {APPLICATION}
+    assert {a.id: a.trait for a in ACTIONS if a.trait not in known} == {}
+    program = {a.id for a in ACTIONS if a.trait == APPLICATION and a.targets}  # On members, by no trait: named here.
+    assert program == {"open_with", "show_folder", "info"}
 
 
 class FakeHost:
@@ -126,7 +165,7 @@ def test_each_verb_holds_its_actions_and_only_what_changes_nothing_takes_the_vie
     from photospaces.core.targets import Shown
     assert {a.verb for a in ACTIONS} - {None} == set(VERBS)
     of_the_view = {a.id for a in ACTIONS if Shown in a.targets}
-    assert of_the_view == {"slideshow", "book", "map", "pdf", "print", "web", "check_all", "invert"}
+    assert of_the_view == {"large", "slideshow", "book", "map", "pdf", "print", "web", "check_all", "invert"}
     assert {a.verb for a in ACTIONS if a.id in of_the_view} == {LOOK, SHARE, None}
 
 

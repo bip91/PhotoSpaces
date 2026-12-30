@@ -43,6 +43,7 @@ LABELS = {
     "Datable": "Date de prise de vue",
     "Rateable": "Note (étoiles)",
     "Locatable": "Lieu",
+    "Picturing": "Personnes et objets",
     "Editable": "Retouches",
     "Previewable": "Voir en grand",
     "Trashable": "Corbeille",
@@ -66,6 +67,11 @@ def kind_traits(library: Library, kind: Kind) -> frozenset[str]:
     """The traits of an element of this kind: its type's, and its file's."""
     schema = library.engine.schema
     return frozenset(schema.type_traits(TYPE_FOR_KIND[kind.value])) | frozenset(schema.type_traits("File"))
+
+
+def carriers(library: Library, trait: str) -> frozenset[Kind]:
+    """The kinds of element that carry the trait by their type."""
+    return frozenset(k for k in Kind if trait in kind_traits(library, k))
 
 
 def in_play(library: Library, elements: Iterable[Element] = (),
@@ -146,4 +152,4 @@ def _via(via: str) -> str:
     return via
 
 
-__all__ = ["APPLICATION", "IN_TRASH", "LABELS", "element_traits", "in_play", "kind_traits", "label", "provenance"]
+__all__ = ["APPLICATION", "IN_TRASH", "LABELS", "carriers", "element_traits", "in_play", "kind_traits", "label", "provenance"]

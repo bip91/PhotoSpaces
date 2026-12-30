@@ -12,7 +12,7 @@ No Qt here.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import NamedTuple
 
 
@@ -53,6 +53,10 @@ class Target:
     one = False  # A single member, chosen by its own button.
     whole_view = False  # Nothing was designated: all that the view shows.
     collection_id = None  # The collection it is, if it is one: shown and put out as it was kept.
+
+    def only(self, keep) -> Target:
+        """The same, with only the members ``keep`` accepts."""
+        return replace(self, paths=tuple(p for p in self.paths if keep(p)))
 
     @property
     def text(self) -> str:
@@ -111,12 +115,21 @@ class One(Target):
 
 
 @dataclass(frozen=True)
+class Current(One):
+    """The current one of the grid (its frame, its bar), for the action line
+    alone, where what a line acts on is written beside it (docs/06, rule 3)."""
+
+
+@dataclass(frozen=True)
 class OnScreen(One):
-    """Seen large with nothing checked: the photo on the screen."""
+    """Seen large with nothing checked: the photo on the screen; ``among``
+    several, the one with the ring."""
+
+    among: int = 1
 
     @property
     def text(self) -> str:
-        return f"{self.words.the} {self.words.agreed('affiché', 1)}"
+        return f"{self.words.the} {self.words.agreed('entouré' if self.among > 1 else 'affiché', 1)}"
 
 
 @dataclass(frozen=True)
@@ -137,6 +150,32 @@ class Shown(Target):
     @property
     def title(self) -> str:
         return self.name
+
+
+@dataclass(frozen=True)
+class CheckedBehind(Checked):
+    """The photos of what is checked (faces): « 3 photos, des visages cochés »."""
+
+    behind: Words = Words()
+
+    @property
+    def text(self) -> str:
+        return f"{self.words.counted(len(self.paths))}, des {self.behind.many} {self.behind.agreed('coché', 2)}"
+
+    @property
+    def title(self) -> str:
+        return f"Photos des {self.behind.many} {self.behind.agreed('coché', 2)}"
+
+
+@dataclass(frozen=True)
+class ShownBehind(Shown):
+    """The photos of what the view shows (faces)."""
+
+    behind: Words = Words()
+
+    @property
+    def text(self) -> str:
+        return f"{self.words.counted(len(self.paths))}, des {self.behind.many} {self.behind.agreed('affiché', 2)}"
 
 
 @dataclass(frozen=True)

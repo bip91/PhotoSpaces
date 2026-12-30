@@ -1,6 +1,7 @@
 """The page's displays (decided 2026-12-20, docs/maquette/VueEnGrand.html):
-« Grille | En grand | Carte | Retouche », the same view, the column and the
-search kept, one display at a time.
+« Grille | En grand | Carte », the same view, the column and the
+search kept, one display at a time; « Retouche », opened by the verb
+« Retoucher », is one too.
 
 Each display is an object: whether it is the one showing, why it cannot show
 now, how it opens from the one showing, how it follows another view or
@@ -18,6 +19,7 @@ class PageDisplay:
     ``page.retouch``)."""
 
     key = ""
+    offered = True  # In the switch at the top.
     no_current = ""  # Why it has no current photo (the map), if so: retouching needs one.
 
     def __init__(self, page) -> None:
@@ -96,6 +98,7 @@ class RetouchDisplay(LargeDisplay):
     right; « En grand » from it closes the tools only."""
 
     key = "retouch"
+    offered = False  # Something one does, not a way to show: the verb « Retoucher » (2026-12-29).
 
     def showing(self) -> bool:
         return self.page.viewer.shown and self.page.retouch.on

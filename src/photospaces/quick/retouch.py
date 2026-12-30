@@ -96,6 +96,24 @@ class Retouch(QObject):
         page.viewer.setTemplate("one")
         self._set(True)
 
+    def on_photos(self, paths: list[Path], title: str, one: bool) -> None:
+        """« Retoucher » in the bar: this photo, among those it is shown with;
+        or those checked, one after the other (the arrows). Échap goes back
+        where one was."""
+        page = self.page
+        if not paths:
+            return
+        back = page.displays.shown.key
+        if not one:
+            page.viewer.open(paths, None, title)
+        elif page.viewer.shown:
+            page.viewer.presentation.choose(paths[0])
+        else:
+            page.open_large(paths[0])
+        self.open()
+        if back != "retouch":
+            self._back = back
+
     def close(self) -> None:
         """Back to the big view (« En grand »), as it was; the viewer closed: off too."""
         self._set(False)
@@ -116,13 +134,6 @@ class Retouch(QObject):
         self.shownChanged.emit()
         self.page.sheet.refresh()
         self.page.viewer.marks_changed()  # The frame: uncropped while retouching.
-
-    @Slot()
-    def saveVersion(self) -> None:
-        """« Enregistrer comme version », in the head: this photo as edited."""
-        path = self.path() if self.shown else None
-        if path is not None:
-            self.page.versions.save([path])
 
     def frame_recipe(self, path: Path, recipe: Recipe) -> tuple[Recipe, dict | None]:
         """What the frame of ``path`` shows while retouching: the photo uncropped

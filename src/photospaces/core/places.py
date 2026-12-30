@@ -30,6 +30,7 @@ from .people import REJECTED
 from .proposals import Proposal
 from .elements import SHOT
 from .tags import TAGGED, Subject, TagKind
+from .topics import WHERE
 from .views import BaseSource
 
 if TYPE_CHECKING:
@@ -50,6 +51,7 @@ class PlaceStore(TagKind):
     """The subtree « Lieux »: the places, as the universe holds them."""
 
     key = "places"
+    topic = WHERE
     label = "Lieux"
     role = "Lieu"
     root_name = "Lieux"
@@ -92,6 +94,11 @@ class PlaceStore(TagKind):
             return ""
         above = self.get(place.parent) if place.parent else None
         return f"{place.name} ({above.name})" if above is not None else place.name
+
+    def names_said(self, elements: set[str]) -> frozenset[str]:
+        """The places these photos are said to be at."""
+        located = self.located()
+        return frozenset(map(self.title, {located[i] for i in elements & located.keys()}))
 
     def located(self) -> dict[str, str]:
         """Every photo located: element → its place (kept until links change)."""

@@ -138,5 +138,6 @@ En quatre questions (A17) : l'**univers** dit à qui, l'**espace** pour faire qu
 | --- | --- | --- | --- | --- |
 | Action | `ActionSpec` | verbe | son nom | un verbe, une cible, un complément ; inscrite au registre, atteinte par la barre, un raccourci ou la saisie (docs/06) |
 | Verbe | `Verb` | — | « Regarder », « Partager », « Ranger », « Qui, où, quoi », « Retoucher », « Corbeille » | un des six mots de la barre, toujours au même endroit ; tient les actions de même intention |
+| Rubrique | `Topic` | — | « Où », « Dans un album », « Étoiles » | ce sur quoi porte une ligne du menu d'un verbe ; celle d'un type d'étiquette est la question à laquelle il répond |
 | Cible | `Target` | — | « 3 photos cochées », « Cette photo », « Les 23 photos affichées » | ce sur quoi porte une action, choisi avant elle, figé à son lancement, toujours dit. Sortes : `Checked`, `Band`, `One`, `OnScreen`, `Shown`, `Subject`. À ne pas confondre avec la portée (ce qui sort par une frontière) |
 | Complément | `argument` | — | — | ce que l'action demande en plus : un album, un nom, une valeur |

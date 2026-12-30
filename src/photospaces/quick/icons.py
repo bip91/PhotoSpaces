@@ -375,3 +375,43 @@ def make_icon(draw, colour: str, size: int = 20):
     draw(painter, QRectF(1, 1, size - 2, size - 2), QColor(colour))
     painter.end()
     return QIcon(pixmap)
+
+
+def _square(painter: QPainter, rect: QRectF, colour: QColor) -> tuple[float, float, float]:
+    """The pen ready, saved: the square to draw in."""
+    s = min(rect.width(), rect.height())
+    painter.save()
+    painter.setPen(_pen(colour, max(1.5, s / 12), round_join=True))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    return rect.center().x() - s / 2, rect.center().y() - s / 2, s
+
+
+def eye(painter: QPainter, rect: QRectF, colour: QColor) -> None:
+    """« Regarder »."""
+    x, y, s = _square(painter, rect, colour)
+    path = QPainterPath(QPointF(x + s * 0.06, y + s * 0.5))
+    path.quadTo(x + s * 0.5, y - s * 0.02, x + s * 0.94, y + s * 0.5)
+    path.quadTo(x + s * 0.5, y + s * 1.02, x + s * 0.06, y + s * 0.5)
+    painter.drawPath(path)
+    painter.drawEllipse(QPointF(x + s * 0.5, y + s * 0.5), s * 0.13, s * 0.13)
+    painter.restore()
+
+
+def share(painter: QPainter, rect: QRectF, colour: QColor) -> None:
+    """« Partager »: out of the box."""
+    x, y, s = _square(painter, rect, colour)
+    painter.drawPolyline(QPolygonF([QPointF(x + s * 0.18, y + s * 0.52), QPointF(x + s * 0.18, y + s * 0.92),
+                                    QPointF(x + s * 0.82, y + s * 0.92), QPointF(x + s * 0.82, y + s * 0.52)]))
+    painter.drawLine(QPointF(x + s * 0.5, y + s * 0.66), QPointF(x + s * 0.5, y + s * 0.1))
+    painter.drawPolyline(QPolygonF([QPointF(x + s * 0.3, y + s * 0.3), QPointF(x + s * 0.5, y + s * 0.1),
+                                    QPointF(x + s * 0.7, y + s * 0.3)]))
+    painter.restore()
+
+
+def pencil(painter: QPainter, rect: QRectF, colour: QColor) -> None:
+    """« Retoucher »."""
+    x, y, s = _square(painter, rect, colour)
+    painter.drawPolygon(QPolygonF([QPointF(x + s * a, y + s * b) for a, b in (
+        (0.1, 0.9), (0.16, 0.66), (0.7, 0.12), (0.88, 0.3), (0.34, 0.84))]))
+    painter.drawLine(QPointF(x + s * 0.58, y + s * 0.24), QPointF(x + s * 0.76, y + s * 0.42))
+    painter.restore()

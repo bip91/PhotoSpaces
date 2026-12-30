@@ -56,6 +56,9 @@ def photo_schema() -> Schema:
                                 words=("personne", "personnes", "qui", "visage", "visages"),
                                 stored=False),),
               verbs=("Âge sur la photo", "Qui d'autre ?")),
+        # It shows people and things: one can say who and what (« Depicts » and « Shows » are then
+        # given by the links). A photo, a video; not a document.
+        Trait("Picturing", verbs=("Dire qui est dessus", "Dire ce qu'on y voit")),
         # A thing or a scene (core/things). ``recognised``: the first version's key (« boat »),
         # read only to be turned into a reference (``refs``) once (core/tags.Tags.tidy).
         Trait("Thing", (Field("recognised"),), verbs=("Toutes ses photos",)),
@@ -127,7 +130,7 @@ def photo_schema() -> Schema:
               verbs=("Diaporama", "Livre")),
         # Types.
         ObjectType("Element", None, ("Previewable", "Trashable", "Member", "Checkable")),
-        ObjectType("Media", "Element", ("Datable", "Rateable", "Locatable", "Captured")),
+        ObjectType("Media", "Element", ("Datable", "Rateable", "Locatable", "Captured", "Picturing")),
         ObjectType("Photo", "Media", ("Editable",)),
         ObjectType("Video", "Media"),
         ObjectType("Document", "Element"),

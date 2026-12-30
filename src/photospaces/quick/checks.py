@@ -26,6 +26,9 @@ class Checks(QObject):
         page.stateChanged.connect(self._soon.start)
         page.viewChanged.connect(self._soon.start)
 
+    def soon(self) -> None:
+        self._soon.start()
+
     def _checked(self) -> list:
         return self.page.view.source.checked(self.library, self.page.selection)  # Those still there.
 
@@ -37,7 +40,10 @@ class Checks(QObject):
     def text(self) -> str:
         if self.page.trash_mode:
             return plural(self.library.trash_count(), "élément") + " dans la corbeille"
-        return Checked(tuple(self._checked()), self.page.actions.words()).text
+        checked, actions = tuple(self._checked()), self.page.actions
+        if checked:
+            return Checked(checked, actions.words()).text
+        return actions.bar_target().text if actions.on_screen() is not None else "Rien de coché"
 
     @Property(str, notify=changed)
     def outsideText(self) -> str:

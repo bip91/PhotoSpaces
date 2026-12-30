@@ -25,6 +25,7 @@ from .categories import Categories
 from .collections import Change
 from .people import REJECTED
 from .tags import TAGGED, TagKind
+from .topics import WHAT
 
 
 # The things of the first version (2026-12-20), before the tree: what the
@@ -36,11 +37,15 @@ LEGACY = {"sea": "shore.n.01", "mountain": "natural_elevation.n.01", "lake": "sh
           "meal": "food.n.02", "snow": "geological_formation.n.01", "music": "musical_instrument.n.01"}
 
 
+NEAR = 12  # So many categories near the one shown, at most.
+
+
 class ThingStore(TagKind):
     """The subtree « Objets »: its categories, as the vocabulary has them
     (core/categories) and as the universe holds them once used."""
 
     key = "things"
+    topic = WHAT
     label = "Objets"
     role = "Objet"
     root_name = "Objets"
@@ -105,6 +110,20 @@ class ThingStore(TagKind):
 
     def refused(self, thing_id: str) -> list[str]:
         return [link.source for link in self.engine.links(REJECTED, target=thing_id)]
+
+    def known(self, library) -> tuple[tuple[str, str], ...]:
+        """Every category, by name: the vocabulary's, used yet or not."""
+        return tuple(sorted(((c.key, c.name) for c in self.categories), key=lambda c: c[1].casefold()))
+
+    def near(self, shown: str | None, proposed: Iterable[str]) -> tuple[tuple[str, str], ...]:
+        """The categories likely to be said: around the one ``shown`` (the finer ones, it,
+        its parents), else those ``proposed``, each with its parents."""
+        categories = self.categories
+        if shown in categories:
+            keys = [c.key for c in categories.children(shown)] + [shown] + list(categories.get(shown).parents)
+        else:
+            keys = [k for p in proposed if p in categories for k in (p, *categories.get(p).parents)]
+        return tuple((k, categories.get(k).name) for k in list(dict.fromkeys(keys))[:NEAR])
 
     def said(self) -> tuple[dict[str, set[str]], dict[str, set[str]]]:
         """What the person said, by element: the categories confirmed, the

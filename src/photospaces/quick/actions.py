@@ -20,17 +20,33 @@ import json
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
-from photospaces.core import CheckedSource, View, traits
+from photospaces.core import CheckedSource, Kind, View, traits
 from photospaces.core import actions as core
+from photospaces.core import menus as core_menus
 from photospaces.core.actions import (ACTIONS, ActionContext, ActionSpec, ActionSuggester,
                                       AskConfirm, AskName, Invocation, find, remember)
-from photospaces.core.targets import Checked, Chosen, One, Shown, Subject, Target, Words
+from photospaces.core.targets import (Checked, CheckedBehind, Current, One, OnScreen, Shown, ShownBehind,
+                                      Subject, Target, Words)
 
+from .bar import Bar
 from .host import PageHost
 
 BAR_BUTTON = 36  # A button of a photo's bar: its square.
 BAR_MARGIN = 2  # At each end of the bar.
 BAR_GAP = 24  # At least this much free between the trash and the other buttons.
+
+
+@dataclasses.dataclass(frozen=True)
+class LineSuggestion:
+    """A line of « Que faire ? », with what it acts on (None: it needs nothing)."""
+
+    suggestion: core.ActionSuggestion
+    target: Target | None = None
+
+    text = property(lambda self: self.suggestion.text)
+    detail = property(lambda self: self.suggestion.detail)
+    enabled = property(lambda self: self.suggestion.enabled)
+    invocation = property(lambda self: self.suggestion.invocation)
 
 
 class ActionItem(QObject):
@@ -42,11 +58,10 @@ class ActionItem(QObject):
         self.spec = spec
         self._shown = True
         self._reason = ""
-        self._choices = 0
 
-    def set_state(self, shown: bool, reason: str, choices: int) -> None:
-        if (shown, reason, choices) != (self._shown, self._reason, self._choices):
-            self._shown, self._reason, self._choices = shown, reason, choices
+    def set_state(self, shown: bool, reason: str) -> None:
+        if (shown, reason) != (self._shown, self._reason):
+            self._shown, self._reason = shown, reason
             self.changed.emit()
 
     @Property(str, constant=True)
@@ -82,17 +97,6 @@ class ActionItem(QObject):
         tip = self.spec.tip or self.spec.name
         return f"{tip} : {self._reason}" if self._reason else tip
 
-    @Property(bool, notify=changed)
-    def choices(self) -> bool:
-        """More than one choice here (« Noter » : 3, 2, 1 étoiles, aucune): a
-        button opens them; with one (the album shown), it runs it."""
-        return self._choices > 1
-
-    @Slot(result="QVariantList")
-    def menu(self):
-        """Its choices, as a menu, on the checked photos."""
-        return self._actions.choices_menu(self.spec)
-
     @Slot()
     def trigger(self) -> None:
         """On the checked photos; refused when it cannot be done now."""
@@ -123,6 +127,7 @@ class Actions(QObject):
         self.settings = page.settings
         self.host = PageHost(page)
         self.history = self._load_history()
+        self.bar_zone = Bar(self.page)
         self._items = {spec.id: ActionItem(self, spec) for spec in ACTIONS}
         # A gesture sends several signals (the view, the checks, the column): the
         # actions are worked out again once, at the next turn of the event loop, or
@@ -153,16 +158,35 @@ class Actions(QObject):
         suggester = self.suggester()
         for item in self._items.values():
             shown = suggester.relevant(item.spec) or suggester.relevant(item.spec, "photo")
-            values = item.spec.values
-            choices = len(values(suggester.context)) if values is not None and shown else 0
-            item.set_state(shown, suggester.blocked(item.spec) if shown else "", choices)
+            item.set_state(shown, suggester.blocked(item.spec) if shown else "")
+        self.bar_zone.update(suggester, self._of_photos(suggester))
         self.changed.emit()
 
-    def suggester(self) -> ActionSuggester:
+    def on_screen(self):
+        """The photo the bar acts on while nothing is checked: seen large, the
+        one on the screen (docs/06, rule 3); else None."""
+        viewer = self.page.viewer
+        return viewer.presentation.current_element() if viewer.shown else None
+
+    def _of_photos(self, suggester: ActionSuggester) -> ActionSuggester:
+        """On the faces' page, what can be done with their photos."""
+        if not self.page.shows_faces:
+            return suggester
+        photo = traits.kind_traits(self.page.library, Kind.PHOTO) | {traits.APPLICATION}
+        return ActionSuggester(dataclasses.replace(suggester.context, traits=photo), self.history)
+
+    def suggester(self, photos: bool = False) -> ActionSuggester:
+        """What can be done on what the bar acts on (``bar_target``)."""
+        found = self._bar_suggester()
+        return self._of_photos(found) if photos else found
+
+    def _bar_suggester(self) -> ActionSuggester:
         page, library = self.page, self.page.library
         checked = page.view.source.checked(library, page.selection)  # Photos, faces, cameras.
         if page.trash_mode:  # The checks do not reach into the trash.
             checked = []
+        elif not checked and (seen := self.on_screen()) is not None:
+            return self._suggester([seen], 1, True)
         return self._suggester(checked or page.grid.members, len(checked), not page.trash_mode)
 
     def photo_suggester(self, element) -> ActionSuggester:
@@ -185,13 +209,13 @@ class Actions(QObject):
             sidecars_waiting=page.beside.waiting(),
             faces=page.controller.offered("faces"),
             people=self.people() if page.view.source.offers_people else (),
+            everyone=library.people.known(library),
             current_person=(person.id, person.name) if person is not None and page.shows_faces else None,
-            things=self._things(),
-            current_thing=self._current_thing(),
-            places=self._places(),
-            events=self._events(),
+            places=library.places.known(library),
+            in_place=page.view.source.place is not None,
+            events=library.events.known(library),
             current_event=self._current_event(),
-            **self._place_state(in_play if checked else ()),
+            **self._said(in_play if checked else ()),
             traits=traits.in_play(library, in_play, page.view.source),
             unplugged=self._unplugged(in_play),
         )
@@ -210,10 +234,10 @@ class Actions(QObject):
     def invocation(self, spec: ActionSpec) -> Invocation:
         """What a button invokes: the action, with its only choice if it has one
         (« Retirer de l'album » means from the album shown)."""
-        if spec.values is not None:
-            choices = spec.values(self.suggester().context)
+        if spec.choices is not None:
+            choices = spec.choices.all(self.suggester().context)
             if len(choices) == 1:
-                return Invocation(spec.id, *choices[0])
+                return Invocation(spec.id, choices[0].argument, choices[0].label)
         return Invocation(spec.id, "", spec.name)
 
     # -- running ----------------------------------------------------------------------
@@ -225,36 +249,22 @@ class Actions(QObject):
         people = sorted(library.people, key=lambda p: (-counted.get(p.id, 0), p.name.casefold()))
         return tuple((p.id, p.name) for p in people)
 
-    def _place_state(self, checked) -> dict:
-        """Whether the photos checked have a place proposed, or one at all."""
-        checked = [e for e in checked if e.is_element]
-        if not checked:
-            return {}
-        library = self.page.library
-        proposed, located = library.places.proposals(library), library.places.located()
-        has_proposal = any(e.id in proposed for e in checked)
-        state = {"place_proposed": has_proposal, "place_said": has_proposal or any(e.id in located for e in checked)}
-        if self.page.tab == "tags" and self.page.tag_kind == "events":  # Worked out only where offered.
-            events = library.events.proposals(library)
-            state["event_proposed"] = any(e.id in events for e in checked)
-        return state
-
-    def _events(self) -> tuple[tuple[str, str], ...]:
-        """The person's events, the latest first (« Événement… » offers them)."""
-        library = self.page.library
-        events = library.events
-        known = events.events()
-        if not known:
-            return ()
-        latest: dict[str, float] = {}
-        by_id = {e.id: e for e in library.elements_of(list(events.said()))}
-        for element, nodes in events.said().items():
-            e = by_id.get(element)
-            if e is not None:
-                for node in nodes:
-                    latest[node] = max(latest.get(node, 0.0), e.sort_key[0])
-        known = sorted(known, key=lambda e: (-latest.get(e.id, 0.0), e.name.casefold()))
-        return tuple((e.id, events.title(e.id)) for e in known)
+    def _said(self, designated) -> dict:
+        """What the kinds of tags have to say of these photos, or in the view shown:
+        each kind answers (core/tags.TagKind), here is only which are asked."""
+        page, library = self.page, self.page.library
+        ids = {e.id for e in designated if e.is_element}
+        source, found = page.view.source, {}
+        if ids:
+            found = {"places_proposed": library.places.names_proposed(library, ids),
+                     "places_said": library.places.names_said(ids)}
+        if ids and page.topic is library.events.topic:  # Worked out only where offered.
+            found["events_proposed"] = library.events.names_proposed(library, ids)
+        if page.topic is library.things.topic:
+            checked = [e for e in page.grid.members if e.path in page.selection]
+            found["things"] = library.things.known(library)
+            found["things_near"] = library.things.near(source.thing, filter(None, map(source.proposed_of, checked)))
+        return found
 
     def _current_event(self) -> tuple[str, str] | None:
         event = self.page.view.source.event
@@ -262,84 +272,6 @@ class Actions(QObject):
             return None
         found = self.page.library.events.get(event)
         return (found.id, found.name) if found is not None else None
-
-    def _places(self) -> tuple[tuple[str, str], ...]:
-        """The places known, most photos first (« Localiser » offers them)."""
-        places = self.page.library.places
-        counted: dict[str, int] = {}
-        for place in places.located().values():
-            counted[place] = counted.get(place, 0) + 1
-        known = sorted(places, key=lambda p: (-counted.get(p.id, 0), p.name.casefold()))
-        return tuple((p.id, places.title(p.id)) for p in known)
-
-    def _things(self) -> tuple[tuple[str, str], ...]:
-        """Every category, those near what is shown first (``_near_things``)."""
-        page = self.page
-        if page.tab != "tags" or page.kind is not page.library.things:
-            return ()
-        categories = page.library.things.categories
-        near = self._near_things()
-        rest = sorted((c for c in categories if c.key not in near), key=lambda c: c.name.casefold())
-        return tuple((k, categories.get(k).name) for k in near) + tuple((c.key, c.name) for c in rest)
-
-    def _near_things(self) -> list[str]:
-        """The categories « C'est ▾ » offers first: under the one shown, the
-        finer ones, then it, then its parents; under « À confirmer », those
-        proposed for the photos checked, and theirs."""
-        page = self.page
-        categories = page.library.things.categories
-        source = page.view.source
-        shown = source.thing
-        if shown in categories:
-            keys = [c.key for c in categories.children(shown)] + [shown] + list(categories.get(shown).parents)
-        else:
-            keys = []
-            for element in page.grid.members:
-                if element.path in page.selection:
-                    key = source.proposed_of(element)
-                    if key in categories:
-                        keys += [key] + list(categories.get(key).parents)
-        return list(dict.fromkeys(keys))[:12]
-
-    def _current_thing(self) -> tuple[str, str] | None:
-        source = self.page.view.source
-        thing = source.thing
-        if not self._things() or not thing:
-            return None
-        return thing, source.label
-
-    @Slot(result="QVariantList")
-    def thingMenu(self):
-        """« C'est ▾ »: what each photo is shown under, the categories near,
-        then « Autre catégorie… » (a name to type)."""
-        spec = find("confirm_thing")
-        near = set(self._near_things())
-        items = [i for i, (arg, _) in zip(self.choices_menu(spec), spec.values(self.suggester().context))
-                 if not arg or arg in near]
-        menus = self.page.menus
-        items.append(menus.item("Autre catégorie…", self._other_thing, bool(self._checked_paths())))
-        return items
-
-    def _other_thing(self) -> None:
-        """A category by its name: the one so named, or the only one whose name holds it."""
-        categories = self.page.library.things.categories
-        questions = self.page.questions
-
-        def chosen(text: str) -> None:
-            from photospaces.core.folding import fold
-            typed = fold(text.strip())
-            if not typed:
-                return
-            exact = [c for c in categories if fold(c.name) == typed]
-            found = exact or [c for c in categories if typed in fold(c.name)]
-            if len(found) == 1:
-                self.run(Invocation("confirm_thing", found[0].key, f"C'est : {found[0].name}"))
-            elif not found:
-                questions.tell("Autre catégorie", f"Aucune catégorie « {text.strip()} ».")
-            else:
-                questions.tell("Autre catégorie", f"Plusieurs catégories contiennent « {text.strip()} » :",
-                               ", ".join(c.name for c in found[:12]))
-        questions.name("C'est…", "Nom de la catégorie :", "", "Choisir", chosen)
 
     def _checked_paths(self) -> list:
         """What the checks hold, for an action: photos' paths, or faces' keys."""
@@ -355,23 +287,41 @@ class Actions(QObject):
         source = self.page.view.source
         return Words(*source.kind_words, source.feminine)
 
-    def target(self, spec: ActionSpec) -> Target:
-        """What the bar gives ``spec`` to act on: what is checked; else the view,
-        or the container shown, if it takes them. Settled now: a question asked
-        or a view that changes meanwhile does not change it."""
+    def bar_target(self, photos: bool = False) -> Target:
+        """What the bar acts on now: what is checked; seen large, the photo on
+        the screen; else the view. ``photos``: on the faces' page, their photos."""
         page = self.page
-        view, words = page.view, self.words()
+        view, words, behind = page.view, self.words(), photos and page.shows_faces
         # The checks do not reach into the trash.
         checked = () if page.trash_mode else tuple(self._checked_paths())
-        if not checked or Chosen not in spec.targets:
-            if Shown in spec.targets:
-                collection = page.collection_of(view)
-                return Shown(tuple(e.key for e in page.grid.members), words,
-                             collection.name if collection is not None else view.label,
-                             collection.id if collection is not None else None)
-            if Subject in spec.targets:
-                return Subject(id=view.source.key, name=view.label)
-        return Checked(checked, words)
+        if checked and behind:
+            faces = view.source.checked(page.library, page.selection)
+            return CheckedBehind(tuple(e.path for e in view.source.photos_of(faces)), behind=words)
+        if checked:
+            return Checked(checked, words)
+        seen = self.on_screen()
+        if seen is not None:
+            return OnScreen((seen.path,), among=len(page.viewer.presentation.page().elements))
+        if behind:
+            return ShownBehind(tuple(page.view_photos()), name=view.label, behind=words)
+        collection = page.collection_of(view)
+        return Shown(tuple(e.key for e in page.grid.members), words,
+                     collection.name if collection is not None else view.label,
+                     collection.id if collection is not None else None)
+
+    def target(self, spec: ActionSpec) -> Target:
+        """What the bar gives ``spec``: what it acts on now, if the action takes
+        it; else the view or the container shown, if it takes one. Settled now:
+        a question asked or a view that changes meanwhile does not change it."""
+        target = self.bar_target()
+        if spec.takes(target):
+            return target
+        page = self.page
+        if Shown in spec.targets:  # « Tout cocher », whatever is checked.
+            return Shown(tuple(e.key for e in page.grid.members), self.words(), page.view.label)
+        if Subject in spec.targets:
+            return Subject(id=page.view.source.key, name=page.view.label)
+        return Checked((), self.words())
 
     def run(self, invocation: Invocation, target: Target | None = None) -> None:
         """Run what the action line, a menu or a button chose: on
@@ -384,11 +334,12 @@ class Actions(QObject):
             target = self.target(spec)
         if not spec.takes(target):
             return
+        target = self._carriers(spec, target)
         ask, questions = core.question(spec, invocation), self.page.questions
         if isinstance(ask, AskName):
             known = None
             if ask.known is not None:  # The people named, wherever the faces are named from (the sheet).
-                known = ask.known(dataclasses.replace(self.suggester().context, people=self.people()))
+                known = ask.known(self.suggester().context)
             questions.name(ask.title, ask.label(target), "", ask.yes,
                            lambda name: self._run(core.answered(invocation, name), target), known)
         elif isinstance(ask, AskConfirm):
@@ -396,6 +347,15 @@ class Actions(QObject):
                               ask.yes, ask.no, lambda: self._run(invocation, target))
         else:
             self._run(invocation, target)
+
+    def _carriers(self, spec: ActionSpec, target: Target) -> Target:
+        """Among the target, what carries the action's trait: a document checked with
+        photos is not named, nor dated. (A trait no type of element has is not one to sort by.)"""
+        library = self.page.library
+        kinds = traits.carriers(library, spec.trait)
+        if not kinds or len(kinds) == len(Kind):
+            return target
+        return target.only(lambda key: (e := library.get(key)) is None or e.kind in kinds)
 
     def _run(self, invocation: Invocation, target: Target) -> None:
         kept = core.run(invocation, self.host, target)
@@ -420,13 +380,45 @@ class Actions(QObject):
         if not (text.strip() or force):
             suggestions.hide()
             return
-        suggestions.show("action", self.suggester().suggest(text), self._choose)
+        found = [self._with_target(s) for s in self._line_suggester().suggest(text)]
+        suggestions.show("action", found, self._choose)
+
+    def _current(self):
+        """The grid's current photo or face, while nothing is checked nor seen
+        large: the action line acts on it, and says so."""
+        page = self.page
+        if self.on_screen() is not None or page.checks.count or not page.grid.checking:
+            return None
+        return page.grid.element(page.grid.current)
+
+    def _line_suggester(self) -> ActionSuggester:
+        current = self._current()
+        return self.suggester() if current is None else self._suggester([current], 1, True)
+
+    def _line_target(self, spec: ActionSpec) -> Target:
+        """The bar's target; what needs one designated: the current one."""
+        target, current = self.target(spec), self._current()
+        if current is not None and not target.paths and One in spec.targets:
+            return Current((current.key,), self.words())
+        return target
+
+    def _with_target(self, suggestion):
+        """A line of the action line, settled on its target, which it says."""
+        spec = find(suggestion.spec_id)
+        if not suggestion.enabled or not spec.targets:
+            return LineSuggestion(suggestion)
+        target = self._line_target(spec)
+        if spec.needs_checked and not target.paths:  # « Tout décocher », nothing checked.
+            return LineSuggestion(dataclasses.replace(suggestion, invocation=None, detail="rien n'est coché"))
+        said = target.text[0].lower() + target.text[1:]
+        detail = f"{suggestion.detail} · {said}" if suggestion.detail else said
+        return LineSuggestion(dataclasses.replace(suggestion, detail=detail), target)
 
     def _choose(self, suggestion) -> str:
         if not suggestion.enabled:
             return ""  # Greyed: its reason is written beside it.
         self.page.suggestions.hide()
-        self.run(suggestion.invocation)
+        self.run(suggestion.invocation, suggestion.target)
         return ""
 
     def _last(self):
@@ -461,6 +453,7 @@ class Actions(QObject):
     # -- menus of actions ------------------------------------------------------------------
 
     def _line(self, suggestion, indent: bool = False, target: Target | None = None) -> dict:
+        """A line of a menu that runs it, on ``target`` or on what the bar acts on."""
         text = suggestion.text if suggestion.enabled else f"{suggestion.text}  ({suggestion.detail})"
         invocation = suggestion.invocation
         spec = core.find(suggestion.spec_id)
@@ -469,15 +462,6 @@ class Actions(QObject):
             text, (lambda: self.run(invocation, target)) if invocation else None,
             suggestion.enabled, indent, icon, spec.tint if icon else "")
 
-    def choices_menu(self, spec: ActionSpec) -> list[dict]:
-        self.page.menus.start()
-        suggester = self.suggester()
-        reason = suggester.blocked(spec)
-        return [self.page.menus.item(label, lambda inv=Invocation(spec.id, arg, label): self.run(inv),
-                                     not reason, icon=spec.icon_of(arg),
-                                     tint=spec.tint if spec.value_icon else "")
-                for arg, label in spec.values(suggester.context)]
-
     @Slot(result="QVariantList")
     def repeatMenu(self):
         menus = self.page.menus
@@ -485,121 +469,15 @@ class Actions(QObject):
         return [menus.heading("Répéter, avec les photos cochées :")] + \
             [self._line(s) for s in self.suggester().recent(8)]
 
-    @Slot(result="QVariantList")
-    def allMenu(self):
-        """« Autres » : every action, by theme."""
-        menus = self.page.menus
-        menus.start()
-        items, group, in_albums = [], None, False
-        for suggestion in self.suggester().all():
-            spec = find(suggestion.spec_id)
-            if spec.group != group:
-                group, in_albums = spec.group, False
-                items.append(menus.heading(group))
-            if spec.values is not None and spec.id == "album_add":  # A long list: indented.
-                if not in_albums:
-                    items.append(menus.item(spec.name, None, False))
-                    in_albums = True
-                items.append(self._line(suggestion, indent=True))
-            else:
-                items.append(self._line(suggestion))
-        return items
-
-    @Slot(result="QVariantList")
-    def nameMenu(self):
-        """« Nommer ▾ »: the people named, the most faces first, then a new one."""
-        menus = self.page.menus
-        menus.start()
-        some = bool(self._checked_paths())
-        items = [menus.item("Nouvelle personne…",
-                            lambda: self.run(Invocation("name_new", "", "Nouvelle personne")), some)]
-        people = self.suggester().context.people
-        if people:
-            items.append(menus.heading("C'est…"))
-            items += [menus.item(name, lambda i=person_id, n=name: self.run(
-                Invocation("name_person", i, f"Nommer : {n}")), some) for person_id, name in people]
-        return items
-
-    @Slot(result="QVariantList")
-    def albumMenu(self):
-        return self.album_menu()
-
-    def album_menu(self, target: Target | None = None, fresh: bool = True) -> list[dict]:
-        """« Album ▾ »: on the checked photos, or on ``target`` (the sheet's photo)."""
-        menus = self.page.menus
-        if fresh:  # Else after another menu's items (the sheet's « Écrire sur les 6… »).
-            menus.start()
-        some = target is not None or bool(self._checked_paths())
-        items = [menus.item("Nouvel album avec ces photos…",
-                            lambda: self.run(Invocation("album_new", "", "Nouvel album"), target))]
-        albums = self.page.library.collections.albums()
-        if albums:
-            items.append(menus.heading("Ajouter à un album"))
-            items += [menus.item(f"Ajouter à « {a.name} »",
-                                 lambda a=a: self.run(Invocation("album_add", a.id,
-                                                                 f"Ajouter à « {a.name} »"), target),
-                                 some)
-                      for a in albums]
-        return items
-
-    @Slot(result="QVariantList")
-    def eventMenu(self):
-        return self.event_menu()
-
-    def event_menu(self, target: Target | None = None, fresh: bool = True) -> list[dict]:
-        """« Événement ▾ »: a new event, or one known (the latest first); on the
-        checked photos, or on ``target`` (the sheet's photo)."""
-        menus = self.page.menus
-        if fresh:  # Else after another menu's items (the sheet's « Écrire sur les 6… »).
-            menus.start()
-        some = target is not None or bool(self._checked_paths())
-        items = [menus.item("Nouvel événement avec ces photos…",
-                            lambda: self.run(Invocation("event_new", "", "Nouvel événement"), target), some)]
-        events = self._events()
-        if events:
-            items.append(menus.heading("Mettre dans"))
-            items += [menus.item(f"« {title} »", lambda i=i, t=title: self.run(Invocation("event", i, t), target),
-                                 some)
-                      for i, title in events[:12]]
-        return items
-
-    @Slot(result="QVariantList")
-    def placeMenu(self):
-        return self.place_menu()
-
-    def place_menu(self, target: Target | None = None, fresh: bool = True) -> list[dict]:
-        """« Localiser ▾ »: a new place, or one known (the most photos first); on
-        the checked photos, or on ``target`` (the sheet's photo)."""
-        menus = self.page.menus
-        if fresh:  # Else after another menu's items (the sheet's « Écrire sur les 6… »).
-            menus.start()
-        some = target is not None or bool(self._checked_paths())
-        items = [menus.item("Nouveau lieu…",
-                            lambda: self.run(Invocation("locate_new", "", "Nouveau lieu"), target), some),
-                 menus.item("Chercher le lieu en ligne…",
-                            lambda: self.run(Invocation("locate_online", "", "Chercher en ligne"), target), some)]
-        places = self._places()
-        if places:
-            items.append(menus.heading("Localiser à"))
-            items += [menus.item(title, lambda i=i, t=title: self.run(Invocation("locate", i, t), target), some)
-                      for i, title in places[:12]]
-        return items
-
-    @Slot(result="QVariantList")
-    def seeMenu(self):
-        """« Voir ▾ »: the presentations, on the photos checked or else the view
-        (seen large: the slideshow from the current photo)."""
-        menus = self.page.menus
-        menus.start()
-        verbs = [v for v in (self.item(k) for k in ("slideshow", "book")) if v is not None and v.shown]
-
-        def run(key, name):
-            viewer = self.page.viewer
-            if key == "slideshow" and viewer.shown and not self._checked_paths():
-                viewer.slideshow()  # Seen large: from the current photo.
-            else:
-                self.run(Invocation(key, "", name))
-        return [menus.item(v.name, lambda k=v.key, n=v.name: run(k, n), v.enabled) for v in verbs]
+    def topics_menu(self, topics, target: Target | None = None) -> list[dict]:
+        """What one can say on these topics (core/topics), of the photos checked, or of
+        ``target`` alone (the sheet's): the same lines as the bar's menus."""
+        if target is None:
+            target, suggester = self.bar_target(), self.suggester()
+        else:
+            members = [e for e in map(self.page.library.get, target.paths) if e is not None]
+            suggester = self._suggester(members, len(members), True)
+        return self.page.menus.draw(core_menus.topics_menu(topics, suggester, target), self.run)
 
     @Slot(int, result="QVariantList")
     def photoMenu(self, i: int):

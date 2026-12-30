@@ -22,6 +22,7 @@ from photospaces.engine import Engine, current_author
 from photospaces.engine.engine import HOLDS
 
 from .collections import Change
+from .topics import Topic
 
 TAGGED = "tagged"
 ROOT = "Étiquettes"
@@ -42,6 +43,7 @@ class TagKind:
 
     key = ""  # Its name in the application (« people », « things »).
     label = ""  # Its name for the person (« Personnes »): the kinds of the tab « Étiquettes ».
+    topic: Topic | None = None  # What one says with it, in the menus (« Où » for the places).
     role = ""  # The role of its node (engine/photos.py).
     root_name = ""
     opens_by_click = False  # Its column a tree that a click opens (docs/05, A16).
@@ -67,6 +69,33 @@ class TagKind:
                       if self.role in node.attributes.get("roles", [])), None)
         self._found_root = (self.engine.changes, found)
         return found
+
+    _used: tuple = (None, {})
+
+    def by_use(self) -> list:
+        """Its subjects, those linked to the most photos first: as a menu offers them."""
+        if self._used[0] != self.engine.link_changes:
+            self._used = (self.engine.link_changes, self.engine.counted(TAGGED, side="target"))
+        used = self._used[1]
+        return sorted(self, key=lambda s: (-used.get(s.id, 0), s.name.casefold()))
+
+    def title(self, subject_id: str) -> str:
+        """Its name where it is offered alone, in a menu, a suggestion."""
+        subject = self.get(subject_id)
+        return subject.name if subject is not None else ""
+
+    def known(self, library) -> tuple[tuple[str, str], ...]:
+        """What one can say of a photo with it: (identity, title), the likeliest first."""
+        return tuple((s.id, self.title(s.id)) for s in self.by_use())
+
+    def proposals(self, library) -> dict:
+        """What is proposed for the photos not said yet (core/proposals), by element."""
+        return {}
+
+    def names_proposed(self, library, elements: set[str]) -> frozenset[str]:
+        """The names proposed for these."""
+        proposed = self.proposals(library)
+        return frozenset(proposed[i].name for i in elements & proposed.keys())
 
     def made_root(self) -> str:
         """The node, made at the first subject (in the operation), under « Étiquettes »."""
