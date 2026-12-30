@@ -29,7 +29,6 @@ from .episodes import Episodes
 from .cameras import Cameras
 from .events import EventStore
 from .places import PlaceStore
-from .records import Records
 from .things import ThingStore
 from .people import PeopleStore
 from .collections import CollectionKind, CollectionStore, read_poc_collections
@@ -74,7 +73,6 @@ class TrashResult:
 class RestoreResult:
     paths: list[Path] = field(default_factory=list)
     operation: int | None = None
-
 
 
 def _has_entries(folder: Path) -> bool:
@@ -195,7 +193,6 @@ class Library:
         self.replicas = Replicas(self)  # Several files, one photo (core/replicas).
         self.best = Best(self)  # The best photo of a period, « Les meilleures » (core/best).
         self.episodes = Episodes(self)  # A trip, a party, a day at the sea (core/episodes).
-        self.records = Records()  # « Autres données »: the small objects (core/records).
         self.tags.tidy()
         # Edit recipes, in the universe (step 4); the originals are never modified.
         self.edits = EditStore(self)

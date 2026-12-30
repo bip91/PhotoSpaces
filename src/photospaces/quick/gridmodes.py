@@ -22,11 +22,12 @@ from dataclasses import dataclass, field
 
 from photospaces.core import previews
 from photospaces.core.attributes import Group
-from photospaces.core.displays import MAX_PROPORTIONS, MIN_PROPORTIONS, justify_rows, tile_proportions
+from photospaces.presentation.bands import offers
+from photospaces.presentation.displays import MAX_PROPORTIONS, MIN_PROPORTIONS, justify_rows, tile_proportions
 from photospaces.core.edits import edited_proportions
 from photospaces.core.elements import Element, Kind
 from photospaces.core.episodes import Episodes
-from photospaces.core.originals import RAW_UNDER, UNDER
+from photospaces.presentation.originals import RAW_UNDER, UNDER
 from photospaces.quick.text import number, plural
 
 GAP = 12  # Between tiles and between rows, as in the mockup.
@@ -114,7 +115,7 @@ class GridMode:
         raise NotImplementedError
 
     def verbs(self, day: Day) -> list:
-        """What a band's header offers to say of all of it (BaseSource.band_verbs)."""
+        """What a band's header offers to say of all of it (presentation/bands)."""
         return []
 
     def tile(self, i: int, w: int, h: int) -> dict:
@@ -223,8 +224,8 @@ class Photos(GridMode):
                 "checked": e.key in grid.selection(), "checkable": grid.checks,
                 "stars": grid.stars(e.path) if photo else 0,
                 "caption": e.caption,  # A card's (a camera): what it says under its name.
-                "version": grid.versions.get(e.id, "") if photo else "",  # Its badge (core/originals).
-                "copies": grid.copies.get(e.path, "") if photo else "",  # « ×2 ▸ » (core/originals).
+                "version": grid.versions.get(e.id, "") if photo else "",  # Its badge (presentation/originals).
+                "copies": grid.copies.get(e.path, "") if photo else "",  # « ×2 ▸ » (presentation/originals).
                 "video": photo and e.kind is Kind.VIDEO,
                 "away": bool(e.element is not None and grid.away is not None and grid.away(e.element)),  # Its disk unplugged.
                 "current": i == grid.current}
@@ -249,7 +250,7 @@ class OwnGroups(Photos):
         return self.grid.own_groups
 
     def verbs(self, day):
-        return self.grid.own_groups.band_verbs(self.grid.elements[day.first:day.last])
+        return offers(self.grid.own_groups, self.grid.elements[day.first:day.last])
 
 
 class EpisodesMode(GridMode):

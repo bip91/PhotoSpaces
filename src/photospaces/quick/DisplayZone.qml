@@ -1,6 +1,6 @@
 // « Affichage »: the size of the text, the size of the photos, how they are
 // grouped, and the kind of display (shown only when there is more than one:
-// core/displays).
+// presentation/displays).
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts

@@ -69,12 +69,12 @@ def palette():
     return p
 
 
-FONTS_DIR = Path(__file__).parent.parent / "core" / "data" / "fonts"
+FONTS_DIR = Path(__file__).parent.parent / "presentation" / "data" / "fonts"
 
 
 def load_bundled_fonts() -> None:
     """Inter, the mockup's font, shipped with the application (SIL Open
-    Font License, core/data/fonts/Inter-OFL.txt): the same letters on every system."""
+    Font License, presentation/data/fonts/Inter-OFL.txt): the same letters on every system."""
     from PySide6.QtGui import QFontDatabase
 
     for path in sorted(FONTS_DIR.glob("*.ttf")):

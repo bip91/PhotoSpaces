@@ -11,9 +11,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from .search import Query
-from .selection import Selection
-from .views import View
+from photospaces.core.search import Query
+from photospaces.core.selection import Selection
+from photospaces.core.views import View
 
 
 @dataclass(eq=False)

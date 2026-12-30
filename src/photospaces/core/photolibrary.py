@@ -105,13 +105,13 @@ def photo_schema() -> Schema:
         Trait("Mounted", (Field("fs"), Field("writing"))),
         Trait("Collecting"),
         # The views of a collection kept (docs/05 A15): one per presentation
-        # (core/viewers: « slideshow », « book »), each with its settings
+        # (presentation/viewers: « slideshow », « book »), each with its settings
         # (seconds a photo, the grouping that cuts it into chapters, the
         # template). A slideshow kept is an album, and an album can have
         # several views: decided 2026-12-19. (« presentation », « seconds »,
         # « grouping »: the single view of the first days, still read.)
         # A page of the person's own (docs/05 A15, V4c): the choices it is
-        # made of (core/viewers.PageLayout), not its frames.
+        # made of (presentation/viewers.PageLayout), not its frames.
         Trait("Laid", (Field("pattern"), Field("captions", "bool"), Field("titles", "bool"),
                        Field("margin"), Field("spacing"), Field("fill", "bool"))),
         Trait("Presented", (Field("views", "list"), Field("presentation"), Field("seconds", "int"),
@@ -130,13 +130,13 @@ def photo_schema() -> Schema:
         ObjectType("Container", ROOT, ("Named",)),
         ObjectType("Album", "Container", ("Presented",)),
         ObjectType("SavedSearch", "Container", ("Searching", "Presented")),
-        ObjectType("Trash", "Container", ("Bin",)),
+        ObjectType("Trash", "Container", ("Bin",), {"name": "Corbeille"}),
         ObjectType("PageTemplate", ROOT, ("Named", "Laid")),
         ObjectType("Camera", ROOT, ("Named", "Clocked")),  # Held by the universe: the person's.  # « Gabarit »: held by the space.
         # The space's standard containers (step 6): what the left column lists.
-        ObjectType("Everything", "Container"),
-        ObjectType("Selection", "Container", ("Checklist",)),
-        ObjectType("Recent", "Container", ("Recency",)),
+        ObjectType("Everything", "Container", (), {"name": "Toutes les photos"}),
+        ObjectType("Selection", "Container", ("Checklist",), {"name": "Photos cochées"}),
+        ObjectType("Recent", "Container", ("Recency",), {"name": "Derniers ajouts", "days": 30}),
         # The universe is the person's, the same from all their devices; it
         # holds the spaces, each oriented to an activity (docs/05, A11).
         ObjectType("Universe", ROOT, ("Named",)),

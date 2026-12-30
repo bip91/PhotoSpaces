@@ -4,7 +4,7 @@ recogniser's proposals (core/objects), the person's confirmations
 
 from photospaces.core import AllSource, Library, Query, View
 from photospaces.core.categories import Categories, Category
-from photospaces.core.containers import things_column
+from photospaces.presentation.kinds import ThingsShown
 from photospaces.core.objects import PROPOSE, ObjectCache, ObjectRecogniser
 from photospaces.core.search import ThingCriterion
 from photospaces.core.things import ThingsSource
@@ -96,7 +96,7 @@ def test_the_column_is_the_tree_with_the_photos_of_each_branch(photos):
     recogniser.cache.put([(elements[0], [(dog, 0.9)]),
                           (elements[1], of(recogniser, "vessel.n.02", 0.7))])
     PICTURING.show(library, [elements[2].id], "vessel.n.02")
-    (_, top), (_, roots) = things_column(library)
+    (_, top), (_, roots) = ThingsShown(library).column()
     assert [(e.label, e.count) for e in top] == [("À confirmer", 2)]
     assert [(e.label, e.count) for e in roots] == [("Transports", 2), ("Animaux", 1)]
     animals = roots[1]

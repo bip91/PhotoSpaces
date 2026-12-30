@@ -19,8 +19,8 @@ from photospaces.core.located import LOCATABLE
 from photospaces.core import Library, ThumbnailCache  # noqa: E402
 from photospaces.quick.page import MainPage  # noqa: E402
 from photospaces.core.depicted import Tag  # noqa: E402
-from photospaces.core.actions import Invocation, find as core_find  # noqa: E402
-from photospaces.core.targets import One  # noqa: E402
+from photospaces.presentation.actions import Invocation, find as core_find  # noqa: E402
+from photospaces.presentation.targets import One  # noqa: E402
 
 from conftest import make_photo, snapshot_tree  # noqa: E402
 
@@ -1037,7 +1037,7 @@ def test_a_caption_is_written_in_the_big_view_and_said_in_the_slideshow(page):
 
 def test_the_book_lays_out_the_view_and_is_kept_as_a_view_of_its_album(page):
     from photospaces.core.attributes import grouping
-    from photospaces.core.viewers import PageLayout
+    from photospaces.presentation.viewers import PageLayout
     lib, book = page.library, page.book
     page.actions.item("book").trigger()  # Nothing checked: the whole view, two photos a page.
     assert book.shown and book.template == "book-two"
@@ -1188,7 +1188,7 @@ def test_the_person_makes_a_page_of_their_own_keeps_it_and_finds_it_again(page):
 
 
 def test_a_page_of_the_book_is_laid_out_on_its_own_and_its_photos_moved(page):
-    from photospaces.core.viewers import PageLayout
+    from photospaces.presentation.viewers import PageLayout
     lib, book = page.library, page.book
     paths = [e.path for e in page.grid.elements]
     album = page.controller.create_album("Été", paths)
@@ -1567,7 +1567,7 @@ def test_things_are_settled_as_shown_in_one_step_and_nothing_is_said_of_a_photo_
 
 
 def test_each_kind_of_tag_is_found_again_as_it_was_left(face_page):
-    """A perspective per tab and kind of tag (core/perspectives): view, search, checks."""
+    """A perspective per tab and kind of tag (presentation/perspectives): view, search, checks."""
     page, lib = face_page, face_page.library
     objects = page.recognisers["objects"].recogniser
     photos = sorted((e for e in lib.elements() if e.kind.value == "photo"), key=lambda e: e.name)[:2]
@@ -1589,7 +1589,7 @@ def test_each_kind_of_tag_is_found_again_as_it_was_left(face_page):
 
 def test_other_data_shows_the_cameras_with_their_own_verbs(page):
     """« Autres données » (core/records): cameras as cards, filtered, with their own verbs."""
-    from photospaces.core.actions import Invocation
+    from photospaces.presentation.actions import Invocation
     from photospaces.core.search import Query
     from photospaces.core.attributes import parse_term
     lib = page.library
@@ -1623,7 +1623,7 @@ def test_other_data_shows_the_cameras_with_their_own_verbs(page):
 
 def test_places_are_said_by_outing_and_found_by_their_branch(page):
     """« Lieux » (core/places): À localiser by outing; « Localiser… » makes or finds a place."""
-    from photospaces.core.actions import Invocation
+    from photospaces.presentation.actions import Invocation
     from photospaces.core.search import Query, TagCriterion
     lib = page.library
     page.set_tag_kind("places")
@@ -1654,7 +1654,7 @@ def test_places_are_said_by_outing_and_found_by_their_branch(page):
 
 def test_a_located_photo_proposes_its_place_to_its_outing(page):
     """A photo located proposes its place to the rest of its outing (core/places.proposals)."""
-    from photospaces.core.actions import Invocation
+    from photospaces.presentation.actions import Invocation
     lib = page.library
     page.set_tag_kind("places")
     page.setTab("tags")
@@ -1688,7 +1688,7 @@ def test_a_located_photo_proposes_its_place_to_its_outing(page):
 def test_a_place_is_searched_online_only_after_a_warning(page):
     """« Chercher le lieu en ligne… » (quick/online.py): warned, chosen, put in its place; never online here."""
     import json
-    from photospaces.core.actions import Invocation
+    from photospaces.presentation.actions import Invocation
     from photospaces.core.online import Nominatim, OnlineServices
     sent = []
     cancale = {"name": "Cancale", "addresstype": "town", "lat": "48.676", "lon": "-1.852",
@@ -1725,7 +1725,7 @@ def test_a_place_is_searched_online_only_after_a_warning(page):
 def test_a_new_place_typed_asks_whether_to_look_it_up_online(page):
     """« Nouveau lieu… » with a service: looked up online to be ranked, or kept as one's own."""
     import json
-    from photospaces.core.actions import Invocation
+    from photospaces.presentation.actions import Invocation
     from photospaces.core.online import Nominatim, OnlineServices
     fougeres = {"name": "Fougères", "addresstype": "town", "lat": "48.35", "lon": "-1.2",
                 "osm_type": "relation", "osm_id": 1, "extratags": {},
@@ -1749,7 +1749,7 @@ def test_a_new_place_typed_asks_whether_to_look_it_up_online(page):
 
 
 def test_a_place_line_has_its_own_menu(page):
-    """« … » on a place's line (core/places.row_verbs): Wikipédia and the map in the browser,
+    """« … » on a place's line (presentation/kinds): Wikipédia and the map in the browser,
     warned first; « Chercher en ligne pour le ranger… » puts a place named by hand in the base."""
     import json
     from photospaces.core.online import Nominatim, OnlineServices, OpenStreetMapMap, Wikipedia
@@ -1797,7 +1797,7 @@ def test_a_place_line_has_its_own_menu(page):
 def test_events_new_known_removed_and_found_by_the_filter(page):
     """« Nouvel événement… » asks its category (the one its name says first), « Événement… »
     adds to one known, « Retirer de l'événement » in the event shown; « Événement : … » filters."""
-    from photospaces.core.actions import Invocation
+    from photospaces.presentation.actions import Invocation
     lib = page.library
     elements = lib.elements()
     page.set_tag_kind("events")
@@ -1898,7 +1898,7 @@ def test_a_person_line_says_her_birth_and_an_event_line_its_dates_and_people(pag
     elements = lib.elements()
     DEPICTIVE.identify_new(lib, [Tag(elements[0].id)], "Lucie")
     lucie = lib.people.find("Lucie").id
-    page.tag_kinds = [(k, label, ready or k == "people") for k, label, ready in page.tag_kinds]  # As with faces.
+    page.kinds["people"].ready_alone = True  # As with faces.
     page.set_tag_kind("people")
     page.setTab("tags")
     page.column.rebuild()
@@ -1933,7 +1933,7 @@ def test_a_person_line_says_her_birth_and_an_event_line_its_dates_and_people(pag
 def test_the_map_shows_the_checked_photos_by_place_warned_first(page):
     """« Carte »: warned first (the map's images come from the network), then one point
     per place; a click on a point shows its photos on « Photos », by « Lieu : … »."""
-    from photospaces.core.actions import Invocation
+    from photospaces.presentation.actions import Invocation
     from photospaces.core.online import Candidate, OnlineServices, OpenStreetMapTiles
     page.online.services = OnlineServices([OpenStreetMapTiles()])
     lib = page.library
@@ -2195,7 +2195,7 @@ def test_a_version_is_marked_on_its_tile_and_tied_to_its_original_on_the_sheet(p
 
 
 def test_an_original_under_its_version_its_badge_shows_it(page, root):
-    """Originals under their version (core/originals): hidden from the view by
+    """Originals under their version (presentation/originals): hidden from the view by
     default, counted in the band's title; the version's badge shows it beside
     it and hides it again; « Montrer » shows them all, kept."""
     from dataclasses import replace
@@ -2499,7 +2499,7 @@ def test_a_shot_written_twice_is_looked_at_once(face_page, root):
     assert jpeg.path.with_suffix(".NEF").name not in looked
 
 
-# -- the targets of the bar (core/targets, docs/06) ----------------------------------------
+# -- the targets of the bar (presentation/targets, docs/06) ----------------------------------------
 
 def test_the_bar_acts_on_the_checks_else_on_the_view_only_for_what_changes_nothing(page):
     pdf, trash = core_find("pdf"), core_find("trash")
@@ -2517,7 +2517,7 @@ def test_the_bar_acts_on_the_checks_else_on_the_view_only_for_what_changes_nothi
 
 def test_an_album_shown_is_presented_as_itself_and_the_checks_do_not_reach_the_trash(page):
     from photospaces.core import CollectionSource, TrashSource, View
-    from photospaces.core.targets import Shown, Subject
+    from photospaces.presentation.targets import Shown, Subject
     lib, slideshow = page.library, core_find("slideshow")
     paths = [e.path for e in page.grid.members]
     album = page.controller.create_album("Noël", paths[:2])

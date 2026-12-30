@@ -13,7 +13,7 @@ from photospaces.core.depicted import DEPICTIVE
 from photospaces.core.shown import PICTURING
 from photospaces.core.happened import DATABLE
 from photospaces.core.located import LOCATABLE
-from photospaces.core.targets import Target
+from photospaces.presentation.targets import Target
 
 from photospaces.quick.text import number, plural, short_date
 

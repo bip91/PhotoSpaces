@@ -71,18 +71,20 @@ class BaseSource:
     @property
     def subject(self) -> str | None:
         """The subject its line stands for (a person, a place, an event: its « … »
-        menu, TagKind.row_verbs); None: none."""
+        menu: presentation/kinds); None: none."""
         return None
 
     def proposed_of(self, member) -> str | None:
         """The category a member is shown under (ThingsSource); None: none."""
         return None
 
-    def band_verbs(self, members: list) -> list:
-        """What can be said of a whole band of these members from its header
-        (« C'est Lucie » on « Peut-être Lucie »): core/actions.Invocation, each
-        with its words."""
-        return []
+    def to_name(self, members: list) -> bool:
+        """These members, a band, are faces alike to name together."""
+        return False
+
+    def likely_person(self, members: list) -> tuple[str, str] | None:
+        """The one person (identity, name) proposed for all of them, or whom they look like."""
+        return None
 
     def shows(self, library: Library) -> str:
         """The type of the container shown: its traits are in play (core/traits)."""
@@ -109,7 +111,7 @@ class BaseSource:
         « checked ») and its criteria; None when it cannot be a rule."""
         return "all", query
 
-    stacked = True  # Copies, originals, raw files go under the photo shown (core/originals).
+    stacked = True  # Copies, originals, raw files go under the photo shown (presentation/originals).
 
     def found(self, members: list, matches) -> list:
         """Its members a search finds (``matches``: a test of a photo)."""

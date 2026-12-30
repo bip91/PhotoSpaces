@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
-from photospaces.core.targets import Band, Checked
+from photospaces.presentation.targets import Band, Checked
 from photospaces.quick.text import number, plural
 
 

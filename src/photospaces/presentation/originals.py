@@ -27,7 +27,7 @@ from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
 
-from .elements import RAW_EXTENSIONS, Element
+from photospaces.core.elements import RAW_EXTENSIONS, Element
 
 UNDER = "under"  # A version whose original is hidden: « Version ▸ ».
 BESIDE = "beside"  # A version whose original was shown by its badge: « Version ◂ ».

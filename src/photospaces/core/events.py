@@ -35,7 +35,6 @@ from .search import fold
 from .elements import SHOT
 from .happened import DATABLE
 from .tags import TAGGED, Subject, TagKind
-from .topics import OCCASION
 from .views import BaseSource
 from .vocabulary import Entry, Vocabulary
 
@@ -133,13 +132,10 @@ class EventStore(TagKind):
     and as the universe holds them once used, and the person's events."""
 
     key = "events"
-    topic = OCCASION
     relatable = DATABLE
     label = "Événements"
     role = "Événement"
     root_name = "Événements"
-    opens_by_click = True
-    ready_alone = True  # Offered in the tab without a recogniser: the person says.
 
     def __init__(self, engine, author: str | None = None, kinds: EventKinds | None = None) -> None:
         super().__init__(engine, author)
@@ -152,12 +148,6 @@ class EventStore(TagKind):
         key = self._key(attributes)
         return Event(node_id, attributes.get("name", ""), key, parent if parent != self.root() else None,
                      bool(key), attributes.get("start") or "", attributes.get("end") or "")
-
-    def first_source(self):
-        return EventsSource(None, "À classer")
-
-    def column(self, library: Library) -> list:
-        return events_column(library)
 
     def children(self, event_id: str | None) -> list[Event]:
         return [e for e in self if e.parent == event_id]
@@ -240,13 +230,6 @@ class EventStore(TagKind):
             if period is not None and (period[1] - period[0]).days <= LONGEST:
                 found.append(((period[1] - period[0]).days, period, event.id))
         return found
-
-    def row_verbs(self, subject_id: str) -> list[tuple[str, str, bool]]:
-        event = self.get(subject_id)
-        if event is None or event.category:
-            return [("rename", "Renommer…", True)]
-        return [("dates", "Dates…", True), ("person", "Ajouter une personne…", True),
-                ("rename", "Renommer…", True)]
 
     # -- its people: the start of the genealogy ---------------------------------------------
 
@@ -402,33 +385,3 @@ class EventsSource(BaseSource):
 
     def groups(self, members: list) -> list[Group]:
         return outing_groups(self.memo, members)
-
-
-def events_column(library: Library) -> list:
-    """The column of the page « Étiquettes », type « Événements »: the photos
-    in no event, then the tree of categories and events, each with the photos
-    of its branch."""
-    from .containers import Entry as Line, Section
-    events = library.events
-    counted: dict[str, set] = {}
-    for element, nodes in events.said().items():
-        for node in nodes:
-            event = events.get(node)
-            while event is not None:
-                counted.setdefault(event.id, set()).add(element)
-                event = events.get(event.parent) if event.parent else None
-
-    def line(event: Event) -> Line:
-        children = sorted((line(c) for c in events.children(event.id) if counted.get(c.id)),
-                          key=lambda e: (-e.count, e.sort))
-        return Line(f"event:{event.id}", event.name, EventsSource(event.id, event.name),
-                    len(counted[event.id]), sort=event.name.casefold(), icon="calendar",
-                    tooltip=f"Les photos de « {event.name} »", children=tuple(children), menu=True)
-    roots = sorted((line(e) for e in events.children(None) if counted.get(e.id)),
-                   key=lambda e: (-e.count, e.sort))
-    unsaid = EventsSource(None, "À classer")
-    top = [Line("events:unsaid", "À classer", unsaid, len(unsaid.unsaid(library)), icon="calendar",
-                tooltip="Les photos qui ne sont encore dans aucun événement, par sortie")]
-    return [(Section("events-top", ""), top),
-            (Section("events", "Événements",
-                     "Cochez les photos d'un moment, puis « Événement… » : il vient ici."), roots)]

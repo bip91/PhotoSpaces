@@ -11,7 +11,7 @@ What the user ran is an ``Invocation`` (action + argument), kept in a short
 history: the most recent come first in the list and as quick buttons.
 
 Each action also does what it says: ``ActionSpec.run`` acts on a ``Target``
-(core/targets: the checked photos, one photo, the view) through a ``Host``, the program's verbs as
+(presentation/targets: the checked photos, one photo, the view) through a ``Host``, the program's verbs as
 the interface provides them. What an action needs from the person (a name, a
 confirmation) is declared (``asks``) and asked by the interface before
 ``run``, which stays synchronous. No Qt here: a button, a menu, the action
@@ -28,12 +28,12 @@ from typing import NamedTuple, Protocol
 
 from photospaces.engine.model import BoundVerb
 
-from .happened import DATABLE, HAPPENED
-from .located import LOCATABLE
-from .search import _fold
+from photospaces.core.happened import DATABLE, HAPPENED
+from photospaces.core.located import LOCATABLE
+from photospaces.core.search import _fold
 from .targets import Chosen, One, OnScreen, Shown, Subject, Target
 from .topics import ALBUMS, OCCASION, STARS, WHAT, WHERE, WHO, WHOSE, Topic
-from .traits import APPLICATION
+from photospaces.core.traits import APPLICATION
 
 
 @dataclass(frozen=True)
@@ -176,7 +176,7 @@ EDIT = Verb("edit", "Retoucher", behind=False)
 TRASH = Verb("trash", "Corbeille")
 VERBS = (LOOK, SHARE, TIDY, SAY, EDIT, TRASH)  # In the bar's order.
 
-# The targets an action takes (core/targets).
+# The targets an action takes (presentation/targets).
 CHOSEN = (Chosen, One)  # Designated by the person: whatever changes the photos.
 ANY = (Chosen, One, Shown)  # The view too, nothing checked: only what changes nothing.
 
@@ -272,7 +272,7 @@ class ActionSpec:
     name: str  # As in the menu: « Ajouter à un album… »
     words: tuple[str, ...] = ()  # Other words that find it (folded).
     verb: Verb | None = None  # Whose menu holds it; None: elsewhere (docs/07).
-    topic: Topic | None = None  # What it is about, in that menu (core/topics).
+    topic: Topic | None = None  # What it is about, in that menu (presentation/topics).
     # Its line there, if not its name: under its topic, on this target; empty: only by typing.
     line: str | Callable[[ActionContext, Target], str] | None = None
     # The targets it takes; (): it acts on no member, whatever the target.
@@ -385,7 +385,7 @@ ACTIONS: list[ActionSpec] = [
                verb=EDIT,
                run=lambda h, t, a: h.retouch(t),
                tip="Les outils de retouche ; l'original n'est jamais modifié"),
-    # Outputs (core/outputs): through the output layer, into « Sorties ». They read the
+    # Outputs (presentation/outputs): through the output layer, into « Sorties ». They read the
     # files, but are not ``needs_file``: photos whose disk is away, the output itself
     # asks for it, or goes out without them (quick/outputs, decided 2026-12-28).
     ActionSpec("save_version", "Enregistrer comme version",

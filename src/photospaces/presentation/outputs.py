@@ -22,7 +22,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .elements import Element, is_decodable
+from photospaces.core.elements import Element, is_decodable
 from .viewers import Book, Composition, Page, PreviewFrame, TextFrame
 
 FONTS = Path(__file__).parent / "data" / "fonts"  # Inter (OFL): the same letters as on screen.
@@ -109,7 +109,7 @@ class Output(Composition):
         the frame's foot (their caption just under them), the words."""
         from PIL import Image, ImageOps
 
-        from .edits import render
+        from photospaces.core.edits import render
 
         width, height = self.pixels()
         sheet = Image.new("RGB", (width, height), "white")
@@ -186,7 +186,7 @@ class WebOutput(Output):
     action = "web"
 
     def write(self, folder, name, recipe_of, progress=None) -> Path:
-        from .edits import render
+        from photospaces.core.edits import render
 
         target = free_name(folder, name, "")
         partial = target.with_name(target.name + ".partiel")

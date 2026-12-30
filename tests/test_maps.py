@@ -1,9 +1,9 @@
-"""The map view (core/maps): one point per place with coordinates, a place by hand
+"""The map view (presentation/maps): one point per place with coordinates, a place by hand
 over its parent's area, the rest counted; where to look."""
 
 from photospaces.core.located import LOCATABLE
 from photospaces.core import Library
-from photospaces.core.maps import map_points
+from photospaces.presentation.maps import map_points
 from photospaces.core.online import Candidate
 
 

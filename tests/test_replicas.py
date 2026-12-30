@@ -15,9 +15,9 @@ QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 from conftest import make_photo, snapshot_tree  # noqa: E402
 from photospaces.core.depicted import DEPICTIVE
 from photospaces.core import Library, Recipe  # noqa: E402
-from photospaces.core.containers import column  # noqa: E402
+from photospaces.presentation.column import column  # noqa: E402
 from photospaces.core.edits import Resize  # noqa: E402
-from photospaces.core.originals import Originals  # noqa: E402
+from photospaces.presentation.originals import Originals  # noqa: E402
 from photospaces.core.depicted import Tag  # noqa: E402
 from photospaces.core.replicas import Fingerprinter, SparesSource  # noqa: E402
 from photospaces.core.photolibrary import open_universe  # noqa: E402
@@ -272,4 +272,5 @@ def test_the_page_shows_the_spares_as_they_are(folder, monkeypatch):
 def test_every_source_answers_for_its_bands():
     from photospaces.core.places import PlacesSource
     from photospaces.core.things import ThingsSource
-    assert SparesSource().band_verbs([]) == PlacesSource().band_verbs([]) == ThingsSource().band_verbs([]) == []
+    from photospaces.presentation.bands import offers
+    assert offers(SparesSource(), []) == offers(PlacesSource(), []) == offers(ThingsSource(), []) == []

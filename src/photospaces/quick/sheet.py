@@ -17,9 +17,9 @@ from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
-from photospaces.core.actions import Invocation
-from photospaces.core.topics import ALBUMS, OCCASION, STARS, WHERE
-from photospaces.core.targets import One, Words
+from photospaces.presentation.actions import Invocation
+from photospaces.presentation.topics import ALBUMS, OCCASION, STARS, WHERE
+from photospaces.presentation.targets import One, Words
 from photospaces.core.attributes import day_title
 from photospaces.core.elements import Kind
 from photospaces.core.depicted import DEPICTS

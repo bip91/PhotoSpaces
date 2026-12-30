@@ -97,7 +97,7 @@ class Element:
     extension: str = field(init=False, repr=False, compare=False)  # Of ``name``, lower case, with its dot.
     folder_text: str = field(init=False, repr=False, compare=False)  # ``str(folder)``.
     # Its tile's width / height, worked out when first asked by a display
-    # (core/displays.tile_proportions: the decoders live there).
+    # (presentation/displays.tile_proportions: the decoders live there).
     tile_proportions: float | None = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:

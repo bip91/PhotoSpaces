@@ -1,5 +1,5 @@
 """« Carte » in the QML page (docs/05, « La vue carte »): the photos checked,
-or those of the view, as points on a map, one per place (core/maps), drawn
+or those of the view, as points on a map, one per place (presentation/maps), drawn
 like the big view in the same window over the grid, but in the page's own
 charter. The map's images come from OpenStreetMap (Qt Location's plugin),
 an online service like the others: warned first. All the deciding is here,
@@ -13,7 +13,7 @@ from pathlib import Path
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from photospaces.core import AllSource, View
-from photospaces.core.maps import MapPoints, map_points
+from photospaces.presentation.maps import MapPoints, map_points
 from photospaces.core.search import Query, TagCriterion
 from photospaces.quick.text import number, plural
 

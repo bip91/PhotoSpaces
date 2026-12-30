@@ -1,10 +1,11 @@
-"""The person's page templates (core/layouts.py, core/viewers.PageLayout,
+"""The person's page templates (core/layouts.py, presentation/viewers.PageLayout,
 docs/05 A15 V4c): a few choices make a page; kept in the universe."""
 
 import itertools
 
 from photospaces.core import Library
-from photospaces.core.viewers import PATTERNS, TEMPLATES, PageLayout, PreviewFrame, TextFrame
+from photospaces.presentation.layouts import PageTemplates
+from photospaces.presentation.viewers import PATTERNS, TEMPLATES, PageLayout, PreviewFrame, TextFrame
 
 
 def test_every_choice_makes_a_page_that_holds_its_photos_inside_it():
@@ -36,13 +37,13 @@ def test_the_books_templates_are_made_the_same_way():
 
 def test_a_template_of_the_person_is_kept_renamed_deleted_and_undone():
     library = Library()
-    store = library.layouts
-    made = store.create(" Mes vacances ", PageLayout("1|2", captions=False, margin="wide", fill=True))
-    own = store.get(made.id)
+    store, templates = library.layouts, PageTemplates(library.layouts)
+    made = store.create(" Mes vacances ", PageLayout("1|2", captions=False, margin="wide", fill=True).to_dict())
+    own = templates.get(made.id)
     assert own.name == "Mes vacances" and own.layout == PageLayout("1|2", False, True, "wide", "fine", True)
-    template = store.template(made.id)
+    template = templates.template(made.id)
     assert template.label == "Mes vacances" and template.per_page == 3
-    assert store.template("book-two") is TEMPLATES["book-two"] and store.template("nothing") is None
+    assert templates.template("book-two") is TEMPLATES["book-two"] and templates.template("nothing") is None
     store.rename(made.id, "Vacances")
     assert [t.name for t in store] == ["Vacances"]
     gone = store.delete(made.id)
@@ -52,7 +53,7 @@ def test_a_template_of_the_person_is_kept_renamed_deleted_and_undone():
 
 
 def test_a_page_of_the_book_takes_a_template_of_its_own(photos):
-    from photospaces.core.viewers import Book
+    from photospaces.presentation.viewers import Book
     library = Library()
     library.open_folder(photos)
     elements = sorted(library.elements(), key=lambda e: e.name)[:6]
@@ -67,7 +68,7 @@ def test_a_page_of_the_book_takes_a_template_of_its_own(photos):
 
 
 def test_the_person_changes_the_order_of_the_photos(photos):
-    from photospaces.core.viewers import Book
+    from photospaces.presentation.viewers import Book
     library = Library()
     library.open_folder(photos)
     elements = sorted(library.elements(), key=lambda e: e.name)[:4]

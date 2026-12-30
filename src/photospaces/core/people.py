@@ -19,7 +19,6 @@ from dataclasses import dataclass
 from .collections import Change
 from .depicted import DEPICTIVE, UNIDENTIFIED, Region, Tag, region_of
 from .tags import REJECTED, TAGGED, Subject, TagKind
-from .topics import WHO
 
 ROLE = "Personne"
 ROOT = "Personnes"
@@ -34,7 +33,6 @@ class PeopleStore(TagKind):
     """People: a photo is linked to a person with where the face is."""
 
     key = "people"
-    topic = WHO
     relatable = DEPICTIVE
     label = "Personnes"
     role = ROLE
@@ -42,18 +40,6 @@ class PeopleStore(TagKind):
 
     def _subject(self, node_id: str, attributes: dict) -> Person:
         return Person(node_id, attributes.get("name", ""))
-
-    def row_verbs(self, subject_id: str) -> list[tuple[str, str, bool]]:
-        """Her line's « … »: her birth is an event (core/events), its date said here."""
-        return [("born", "Date de naissance…", True), ("rename", "Renommer…", True), ("delete", "Supprimer…", True)]
-
-    def first_source(self):
-        from .naming import FacesSource
-        return FacesSource("unnamed")
-
-    def column(self, library) -> list:
-        from .containers import tags_column
-        return tags_column(library)
 
     def tags(self, person_id: str) -> list[Tag]:
         return [Tag(link.source, region_of(link))

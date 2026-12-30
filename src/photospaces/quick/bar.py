@@ -1,7 +1,7 @@
 """The bottom bar (docs/06, docs/07, docs/maquette/Actions.html): six verbs,
 always in the same order, each a menu headed by what it acts on.
 
-Only the drawing is here: what a menu holds is made by core/menus from the
+Only the drawing is here: what a menu holds is made by presentation/menus from the
 registry, so that another presentation (the Web, a phone) has the same. This
 one chooses its icons, and that « Qui, où, quoi » is asked question by
 question. The target is settled when the menu opens.
@@ -11,9 +11,9 @@ from __future__ import annotations
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
-from photospaces.core.actions import EDIT, LOOK, SAY, SHARE, TIDY, ActionSuggester, Verb
-from photospaces.core.menus import QuestionsMenu, VerbMenu
-from photospaces.core.targets import Chosen, Shown
+from photospaces.presentation.actions import EDIT, LOOK, SAY, SHARE, TIDY, ActionSuggester, Verb
+from photospaces.presentation.menus import QuestionsMenu, VerbMenu
+from photospaces.presentation.targets import Chosen, Shown
 
 
 class VerbButton(QObject):

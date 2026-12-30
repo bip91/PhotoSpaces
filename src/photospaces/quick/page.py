@@ -22,14 +22,16 @@ from photospaces.core import (
     AllSource, CheckedSource, CollectionSource, Library,
     Query, View,
 )
-from photospaces.core.actions import Invocation
-from photospaces.core.targets import One
+from photospaces.presentation.actions import Invocation
+from photospaces.presentation.targets import One
 from photospaces.core.naming import FaceIndex, FacesSource
-from photospaces.core.perspectives import Perspective, key_of
+from photospaces.presentation.perspectives import Perspective, key_of
 from photospaces.quick.online import Online
 from photospaces.core.selection import Selection
 from photospaces.quick.controller import Controller
 from photospaces.quick.grouping import FaceGrouping
+
+from photospaces.presentation.kinds import the_kinds
 
 from .actions import Actions
 from .checks import Checks
@@ -88,7 +90,7 @@ class MainPage(QObject):
             library.faces = FaceIndex(faces.cache, faces.provenance)  # The faces found, as members of views (core/naming).
         self._grouping = FaceGrouping(library.faces, self) if faces is not None else None
         # Two tabs (decided 2026-12-20): « Photos », and « Étiquettes ». What one
-        # works in is a perspective (core/perspectives): a view, its query, its
+        # works in is a perspective (presentation/perspectives): a view, its query, its
         # checks; one per tab and per kind of tag, kept as left; one undo stack.
         self.tab = "photos"
         self.perspective = Perspective("photos", View(AllSource()), Query(), library.selection)
@@ -97,10 +99,8 @@ class MainPage(QObject):
         # something proposes to them; the other data (core/records); then all the tags (to come).
         for r in recognition or ():
             library.tags.get(r.proposes_to).recogniser = r
-        self._kinds = {k.key: k for k in (*library.tags, library.records)}
-        self.tag_kinds = [(k.key, k.label, k.recogniser is not None or k.ready_alone) for k in library.tags] \
-            + [("all", "Toutes les étiquettes", False), (library.records.key, library.records.label, True)]
-        self.tag_kind = next((key for key, _, ready in self.tag_kinds if ready), self.tag_kinds[0][0])
+        self.kinds = {k.key: k for k in the_kinds(library)}
+        self.tag_kind = next(k.key for k in self.kinds.values() if k.ready)
         self.keys = keys or ThumbKeys()
         self.keys.recipe_of = library.edits.shown  # The thumbnails as edited.
         self.keys.stamp_of = library.stamp  # Kept ones, for a disk unplugged.
@@ -153,7 +153,7 @@ class MainPage(QObject):
                       self.stateChanged, self.viewChanged):
             moved.connect(self._sheet.refresh)
             moved.connect(self._retouch.refresh)
-        # Each presentation one can open on the page's photos (core/viewers.VIEWERS).
+        # Each presentation one can open on the page's photos (presentation/viewers.VIEWERS).
         self.presenters = {"slideshow": self._slideshow, "book": self._book}
         self._outputs = OutputsView(self, outputs)
         self.versions = Versions(self)  # « Enregistrer comme version » (core/versions.py).
@@ -254,7 +254,7 @@ class MainPage(QObject):
 
     @property
     def topic(self):
-        """What the kind of tag worked on lets one say (core/topics), or None on « Photos »."""
+        """What the kind of tag worked on lets one say (presentation/topics), or None on « Photos »."""
         return self.kind.topic if self.tab == "tags" else None
 
     @property
@@ -264,8 +264,8 @@ class MainPage(QObject):
 
     @property
     def kind(self):
-        """What takes care of the kind of tag shown (core/tags.TagKind)."""
-        return self._kinds.get(self.tag_kind)
+        """What takes care of the kind of tag shown (presentation/kinds)."""
+        return self.kinds.get(self.tag_kind)
 
     @Slot(str)
     def setTab(self, tab: str) -> None:
@@ -280,10 +280,10 @@ class MainPage(QObject):
 
     def tag_view(self, kind: str) -> View:
         """What a kind of tag shows first (its ``first_source``: faces to name, things to confirm)."""
-        return View(self._kinds[kind].first_source())
+        return View(self.kinds[kind].first_source())
 
     def set_tag_kind(self, kind: str) -> None:
-        if kind == self.tag_kind or kind not in {key for key, _, ready in self.tag_kinds if ready}:
+        if kind == self.tag_kind or kind not in {k.key for k in self.kinds.values() if k.ready}:
             return
         self.tag_kind = kind
         self._column.entries = {}

@@ -34,7 +34,6 @@ from .tags import TAGGED
 from .views import BaseSource
 
 if TYPE_CHECKING:
-    from .actions import Invocation
     from .attributes import Group
     from .elements import Element
     from .library import Library
@@ -433,7 +432,7 @@ class FacesSource(BaseSource):
 
     @property
     def subject(self) -> str | None:
-        """The person its line stands for (its « … » menu: core/people.PeopleStore.row_verbs)."""
+        """The person its line stands for (its « … » menu: presentation/kinds)."""
         return self.person_id
 
     @property
@@ -498,19 +497,14 @@ class FacesSource(BaseSource):
         self._beside["names"] = {p.id: p.name for p in library.people}
         return self._beside["order"]
 
-    def band_verbs(self, members: list[FaceMember]) -> list[Invocation]:
-        """On faces alike not named yet: « C'est Lucie » if she is proposed for all
-        of them, or they look like her (asked 2026-12-29), « Non identifiés » (« Pas Lucie » beside it said it twice: decided 2026-12-29)."""
-        from .actions import Invocation
-        if any(m.state != "unnamed" or m.likeness < 0 for m in members):
-            return []  # Alike to none, or not grouped yet: nothing to say of all at once.
-        verbs = [Invocation("unidentify", "", "Non identifiés")]
+    def to_name(self, members: list[FaceMember]) -> bool:
+        """Not those alike to none, or not grouped yet: nothing to say of all at once."""
+        return all(m.state == "unnamed" and m.likeness >= 0 for m in members)
+
+    def likely_person(self, members: list[FaceMember]) -> tuple[str, str] | None:
         said = {(m.proposal.subject, m.proposal.name) if m.proposal is not None else self._likely(m.likeness)
                 for m in members}
-        if len(said) == 1 and None not in said:
-            person, name = said.pop()
-            verbs.insert(0, Invocation("confirm_person", person, f"C'est {name}"))
-        return verbs
+        return said.pop() if len(said) == 1 else None
 
     def _likely(self, likeness: int) -> tuple[str, str] | None:
         """The person (identity, name) a group of faces to name looks like."""

@@ -1,4 +1,4 @@
-"""Presentations (core/viewers.py, docs/05 A15): a sequence, a template, and
+"""Presentations (presentation/viewers.py, docs/05 A15): a sequence, a template, and
 the way one moves through the pages; the big view derives from the
 generic one and redefines only what changes."""
 
@@ -7,7 +7,7 @@ from pathlib import Path
 
 from photospaces.core.attributes import by_day
 from photospaces.core.elements import Element, Kind
-from photospaces.core.viewers import (
+from photospaces.presentation.viewers import (
     TEMPLATES, VIEWERS, BigView, Presentation, PreviewFrame, Template, offered,
 )
 
@@ -102,7 +102,7 @@ def test_each_presentation_is_offered_where_its_trait_is_in_play():
 
 
 def test_the_slideshow_moves_on_and_opens_each_chapter_with_its_title():
-    from photospaces.core.viewers import Slideshow
+    from photospaces.presentation.viewers import Slideshow
     show = Slideshow(SEQUENCE, grouping=by_day(), seconds=8)
     assert show.seconds == 8 and VIEWERS["slideshow"] is Slideshow
 
@@ -130,7 +130,7 @@ def test_the_slideshow_moves_on_and_opens_each_chapter_with_its_title():
 
 def test_a_text_frame_says_the_caption_of_its_element():
     from dataclasses import replace
-    from photospaces.core.viewers import Slideshow, TextFrame
+    from photospaces.presentation.viewers import Slideshow, TextFrame
     elements = [replace(e, id=f"id{i}") for i, e in enumerate(SEQUENCE[:3])]
     show = Slideshow(elements, grouping=None)
     show.captions = {"id1": "À la plage"}
@@ -144,7 +144,7 @@ def test_a_text_frame_says_the_caption_of_its_element():
 
 
 def test_a_book_turns_its_pages_two_by_two_a_chapter_on_a_new_page():
-    from photospaces.core.viewers import Book, TextFrame
+    from photospaces.presentation.viewers import Book, TextFrame
     book = Book(SEQUENCE, grouping=by_day())  # Two photos a page: 5 photos, then 3.
     assert [names(p) for p in book.pages()] == [
         ["p00.jpg", "p01.jpg"], ["p02.jpg", "p03.jpg"], ["p04.jpg"], ["p05.jpg", "p06.jpg"], ["p07.jpg"]]
@@ -170,7 +170,7 @@ def test_a_book_turns_its_pages_two_by_two_a_chapter_on_a_new_page():
 def test_changing_the_template_keeps_the_photo_chosen(photos):
     """From 4 to 1, the photo chosen on the page stays, not the first of the four (reported 2026-12-20)."""
     from photospaces.core import Library
-    from photospaces.core.viewers import BigView
+    from photospaces.presentation.viewers import BigView
     library = Library()
     library.open_folder(photos)
     elements = sorted(library.elements(), key=lambda e: e.name)

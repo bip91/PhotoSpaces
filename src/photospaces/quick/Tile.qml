@@ -108,7 +108,7 @@ Item {
         }
     }
 
-    // What stands for others not shown (core/originals), above the bar if current.
+    // What stands for others not shown (presentation/originals), above the bar if current.
     component Badge: Rectangle {
         property string word
         property bool door: true  // A click does something.

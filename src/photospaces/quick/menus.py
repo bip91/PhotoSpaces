@@ -7,7 +7,7 @@ from collections.abc import Callable
 
 from PySide6.QtCore import QObject, Slot
 
-from photospaces.core.menus import Menu, Open
+from photospaces.presentation.menus import Menu, Open
 
 
 class Menus(QObject):
@@ -41,7 +41,7 @@ class Menus(QObject):
         return {**cls.heading(text), "heading": False, "target": True}
 
     def draw(self, menu: Menu, run: Callable, back: Menu | None = None) -> list[dict]:
-        """A menu of the core (core/menus) as lines: headed by its target, with the way
+        """A menu of the core (presentation/menus) as lines: headed by its target, with the way
         ``back`` to the one that opened it; ``run(invocation, target)`` does an action."""
         self.start()
         head = f"{menu.target.text} · {menu.title}" if menu.title else menu.target.text

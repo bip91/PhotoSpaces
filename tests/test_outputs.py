@@ -1,4 +1,4 @@
-"""Outputs (core/outputs.py, docs/05 A15 V5): a Composition written as a
+"""Outputs (presentation/outputs.py, docs/05 A15 V5): a Composition written as a
 PDF or a Web page, through the output layer; only into the folder given,
 never next to the photos, never over a file."""
 
@@ -9,7 +9,7 @@ from PIL import Image
 from photospaces.core import Library
 from photospaces.core.attributes import by_day
 from photospaces.core.edits import Recipe
-from photospaces.core.outputs import OUTPUTS, SHARING, OutputLayer, PdfOutput, WebOutput, free_name
+from photospaces.presentation.outputs import OUTPUTS, SHARING, OutputLayer, PdfOutput, WebOutput, free_name
 from photospaces.core.search import KindCriterion
 from photospaces.core.elements import Kind
 
@@ -64,7 +64,7 @@ def test_a_page_says_only_what_the_layer_lets_out(photos):
     pdf = PdfOutput(shown, "book-one", grouping=by_day(), layer=silent)
     pdf.captions = {shown[0].id: "Le premier matin"}
     page = pdf.page()
-    from photospaces.core.viewers import TextFrame
+    from photospaces.presentation.viewers import TextFrame
     assert [pdf.text(f, e, page) for f, e in page.frames if isinstance(f, TextFrame)] == ["", ""]
     sheet = pdf.render_page(page, no_recipe)
     assert sheet.size == pdf.pixels() == (1240, 1754)
@@ -93,7 +93,7 @@ def test_names_and_registry(tmp_path):
 
 
 def test_a_photo_that_fills_its_cell_covers_it(photos):
-    from photospaces.core.viewers import PageLayout
+    from photospaces.presentation.viewers import PageLayout
     _, shown = elements(photos)
     layout = PageLayout("1", captions=False, titles=False, margin="narrow", spacing="none", fill=True)
     pdf = PdfOutput(shown, layout.template("mine", "Mine"))
@@ -106,7 +106,7 @@ def test_a_photo_that_fills_its_cell_covers_it(photos):
 
 
 def test_an_output_lays_out_the_pages_of_their_own(photos):
-    from photospaces.core.viewers import PageLayout
+    from photospaces.presentation.viewers import PageLayout
     _, shown = elements(photos)
     pdf = PdfOutput(shown[:4], "book-two")
     pdf.page_templates = {0: PageLayout("1").template("mine", "Ma page")}

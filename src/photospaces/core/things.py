@@ -22,7 +22,6 @@ from dataclasses import dataclass
 from .categories import Categories
 from .shown import PICTURING
 from .tags import REJECTED, TAGGED, TagKind
-from .topics import WHAT
 
 
 # The things of the first version (2026-12-20), before the tree: what the
@@ -42,12 +41,10 @@ class ThingStore(TagKind):
     (core/categories) and as the universe holds them once used."""
 
     key = "things"
-    topic = WHAT
     relatable = PICTURING
     label = "Objets"
     role = "Objet"
     root_name = "Objets"
-    opens_by_click = True
 
     def __init__(self, engine, author: str | None = None, categories: Categories | None = None) -> None:
         super().__init__(engine, author)
@@ -62,13 +59,6 @@ class ThingStore(TagKind):
     @property
     def vocabulary(self) -> Categories:
         return self.categories
-
-    def first_source(self):
-        return ThingsSource()
-
-    def column(self, library) -> list:
-        from .containers import things_column
-        return things_column(library)
 
     def legacy_refs(self, attributes: dict) -> dict | None:
         """The first version kept the recogniser's key (« bird ») in ``recognised``."""

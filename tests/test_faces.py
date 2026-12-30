@@ -9,6 +9,7 @@ import pytest
 np = pytest.importorskip("numpy")
 
 from photospaces.core.depicted import DEPICTIVE, DEPICTS
+from photospaces.presentation.bands import offers
 from photospaces.core import Library  # noqa: E402
 from photospaces.core import faces as F  # noqa: E402
 from photospaces.core import recognition as R  # noqa: E402
@@ -407,7 +408,7 @@ def test_groups_likely_of_one_person_are_side_by_side(photos):
         return [(g.value[0], g.title, len(g.elements)) for g in source.groups(source.elements(library))]
     near = "Visages semblables · ressemblent à Marion"
     assert shown(opened) == [(2, near, 2), (3, near, 2), (0, "Visages semblables", 3)]
-    said = [[(v.action, v.argument, v.label) for v in opened.band_verbs(g.elements)]
+    said = [[(v.action, v.argument, v.label) for v in offers(opened, g.elements)]
             for g in opened.groups(opened.elements(library))]
     aside = ("unidentify", "", "Non identifiés")
     assert said == [[("confirm_person", lucie.id, "C'est Marion"), aside]] * 2 + [[aside]]

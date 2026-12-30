@@ -16,7 +16,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
 from .cameras import say_offset
-from .topics import WHOSE
 from .views import BaseSource
 
 if TYPE_CHECKING:
@@ -163,23 +162,3 @@ class CamerasSource(BaseSource):
             if m is not None:
                 run.append(m)
         return found
-
-
-class Records:
-    """What takes care of « Autres données » in the tab « Étiquettes »: the
-    same face as a kind of tag (``key``, ``label``, ``first_source``,
-    ``column``), for objects that are not tags."""
-
-    key = "data"
-    topic = WHOSE
-    label = "Autres données"
-    opens_by_click = False
-
-    def first_source(self):
-        return CamerasSource()
-
-    def column(self, library: Library) -> list:
-        from .containers import Entry, Section
-        entry = Entry("data:cameras", "Appareils", CamerasSource(), len(cameras(library)), icon="camera",
-                      tooltip="Les appareils qui ont pris les photos : à qui, leur horloge")
-        return [(Section("data", "Données"), [entry])]

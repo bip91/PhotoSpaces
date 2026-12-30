@@ -11,6 +11,7 @@ from photospaces.core.shown import PICTURING
 from photospaces.core.tags import ROOT, Tags, TagKind
 from photospaces.core.things import ThingStore
 from photospaces.engine.engine import HOLDS
+from photospaces.presentation.kinds import KindShown
 
 
 def library_with(photos):
@@ -69,7 +70,7 @@ def test_each_node_is_taken_care_of_by_the_kind_of_its_role(photos):
         beach = engine.create("Subject", {"name": "Plage"}, parent=tags.root())
     plain = tags.kind_of(beach)
     assert type(plain) is TagKind  # No role: the base, classification only.
-    assert plain.column(library) == [] and plain.first_source() is None
+    assert KindShown(library).column() == [] and KindShown(library).first_source() is None
 
 
 def test_what_is_classed_also_in_a_node_is_found_under_it(photos):

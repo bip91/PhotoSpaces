@@ -146,7 +146,7 @@ def test_an_output_leaves_out_the_photos_whose_disk_is_away_each_with_its_disk(t
 
     from conftest import make_photo
     from photospaces.core.elements import make_element
-    from photospaces.core.outputs import PdfOutput
+    from photospaces.presentation.outputs import PdfOutput
     here = make_element(make_photo(tmp_path / "a.jpg", datetime(2026, 1, 1)) or tmp_path / "a.jpg", tmp_path)
     there = make_element(make_photo(tmp_path / "b.jpg", datetime(2026, 1, 2)) or tmp_path / "b.jpg", tmp_path)
     output = PdfOutput([here, there], away=lambda e: "Disque USB" if e is there else "")

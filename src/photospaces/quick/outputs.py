@@ -1,5 +1,5 @@
 """« PDF », « Imprimer », « Page Web » in the QML page (docs/05 A15, step
-V5): core/outputs written from the book shown, or from the checked photos
+V5): presentation/outputs written from the book shown, or from the checked photos
 or the view. Before anything is written, the output layer says what goes
 out and what stays; the writing runs in a worker thread, its progress in
 the band; at the end, the file is offered to open. Writes only into the
@@ -14,7 +14,8 @@ from pathlib import Path
 from PySide6.QtCore import Property, QObject, QRunnable, QThreadPool, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices
 
-from photospaces.core.outputs import OUTPUTS, SHARING, Output, Stopped
+from photospaces.presentation.layouts import PageTemplates
+from photospaces.presentation.outputs import OUTPUTS, SHARING, Output, Stopped
 from photospaces.quick.text import plural
 
 WHAT = {"pdf": "le PDF", "print": "l'impression", "web": "la page Web"}
@@ -54,6 +55,7 @@ class OutputsView(QObject):
         super().__init__(page)
         self.page = page
         self.library = page.library
+        self.layouts = PageTemplates(page.library.layouts)
         self._folder = folder
         self._job: _Job | None = None
         self._stop = threading.Event()
@@ -88,9 +90,9 @@ class OutputsView(QObject):
         if template is None:  # The album's kept book, else the last page chosen.
             source = kept or {"template": self.page.settings.value("book/template", "book-two"),
                               "layout": self.page.settings.value("book/layout")}
-            template = self.library.layouts.template(str(source.get("template") or ""))
+            template = self.layouts.template(str(source.get("template") or ""))
             if template is None and isinstance(source.get("layout"), dict):
-                from photospaces.core.viewers import PageLayout
+                from photospaces.presentation.viewers import PageLayout
                 template = PageLayout.from_dict(source["layout"]).template("mine", "Ma page")
             template = template or "book-two"
         if grouping is ...:  # Not given (None: no chapters).
@@ -104,7 +106,7 @@ class OutputsView(QObject):
         output: Output = OUTPUTS[key](elements, template, grouping=grouping, layer=SHARING, title=title,
                                       away=away)
         if pages is None and kept:  # The pages of their own of the album's kept book.
-            pages = self.library.layouts.page_templates(kept.get("pages") or {})
+            pages = self.layouts.of_pages(kept.get("pages") or {})
         output.page_templates = dict(pages or {})
         if collection is not None and collection.is_album:
             output.captions = self.library.collections.captions(collection.id)

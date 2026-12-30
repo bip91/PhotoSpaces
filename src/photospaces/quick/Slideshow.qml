@@ -63,7 +63,7 @@ Window {
         }
 
         // The page's words (its caption in the album), over the photo's foot:
-        // the text frame of the template « captioned » (core/viewers).
+        // the text frame of the template « captioned » (presentation/viewers).
         Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
             // Over the photo's foot; above the commands while they show.

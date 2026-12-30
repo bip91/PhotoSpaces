@@ -1,4 +1,4 @@
-"""« Diaporama » in the QML page (docs/05 A15, step V3): core/viewers.Slideshow
+"""« Diaporama » in the QML page (docs/05 A15, step V3): presentation/viewers.Slideshow
 shown full screen, moving on with time. The deciding is here (which photo,
 which card, when to move on, when it ends); Slideshow.qml draws it.
 """
@@ -11,7 +11,7 @@ from PySide6.QtCore import Property, QObject, QSettings, QTimer, Signal, Slot
 
 from photospaces.core.attributes import grouping_of
 from photospaces.core.elements import is_decodable
-from photospaces.core.viewers import Slideshow, TextFrame
+from photospaces.presentation.viewers import Slideshow, TextFrame
 from photospaces.quick.text import number, plural
 
 CARD_SECONDS = 3  # A chapter's title card: long enough to read it.

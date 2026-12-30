@@ -22,7 +22,6 @@ from photospaces.engine import Engine, current_author
 from photospaces.engine.engine import HOLDS
 
 from .collections import Change
-from .topics import Topic
 
 TAGGED = "tagged"
 REJECTED = "rejected"  # « Pas Lucie », « Pas ici »: never proposed again.
@@ -44,12 +43,9 @@ class TagKind:
 
     key = ""  # Its name in the application (« people », « things »).
     label = ""  # Its name for the person (« Personnes »): the kinds of the tab « Étiquettes ».
-    topic: Topic | None = None  # What one says with it, in the menus (« Où » for the places).
     role = ""  # The role of its node (core/photolibrary.py).
     root_name = ""
-    opens_by_click = False  # Its column a tree that a click opens (docs/05, A16).
     vocabulary = None  # The reference it consults (core/vocabulary.Vocabulary), if any.
-    ready_alone = False  # Offered in the tab without a recogniser proposing to it (places).
 
     def __init__(self, engine: Engine, author: str | None = None) -> None:
         self.engine = engine
@@ -216,20 +212,6 @@ class TagKind:
         with self.engine.operation(f"Renommer « {name} »", self.author) as op:
             self.engine.update(subject_id, {"name": name}, expected_rev=obj.rev)
         return Change(subject_id, op)
-
-    def row_verbs(self, subject_id: str) -> list[tuple[str, str, bool]]:
-        """The verbs of a subject's line in the column (its « … » menu): (key, text, possible now)."""
-        return [("rename", "Renommer…", True)]
-
-    # -- what the tab « Étiquettes » shows of it (redefined by each kind) ---------------
-
-    def first_source(self):
-        """What the tab shows first of this kind (None: nothing yet)."""
-        return None
-
-    def column(self, library) -> list:
-        """The column of the tab for this kind: sections of entries (core/containers)."""
-        return []
 
 
 class Tags:

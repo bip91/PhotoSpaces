@@ -1,4 +1,4 @@
-"""The column of views: its lines (core/containers.column), the branches
+"""The column of views: its lines (presentation/column, presentation/kinds), the branches
 opened or closed, choosing a view, and the verbs of the chosen entry
 (remove a folder from the list, rename or delete a collection)."""
 
@@ -11,10 +11,10 @@ from pathlib import Path
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from photospaces.core import AllSource, View
-from photospaces.core.actions import Invocation
-from photospaces.core.containers import column
+from photospaces.presentation.actions import Invocation
+from photospaces.presentation.column import column
 from photospaces.core.sidecar import POLICIES
-from photospaces.core.viewers import VIEWERS
+from photospaces.presentation.viewers import VIEWERS
 from photospaces.quick.text import number, plural
 
 
@@ -62,8 +62,8 @@ class Column(QObject):
         page = self.page
         if page.tab != "tags":
             sections = column(page.library)
-        else:  # Each kind its own column (core/tags.TagKind.column).
-            sections = page.kind.column(page.library)
+        else:  # Each kind its own column (presentation/kinds).
+            sections = page.kind.column()
         for section, section_entries in sections:
             target = end if section.key == "end" else lines
             if section.label and (section_entries or section.empty_hint):
@@ -120,7 +120,7 @@ class Column(QObject):
         entry = self.chosen()
         return entry is not None and "delete" in entry.verbs
 
-    # -- a line's own « … » menu (a place's: core/places.PlaceStore.row_verbs) ------------------
+    # -- a line's own « … » menu (a place's: presentation/kinds.KindShown.row_verbs) ------------------
 
     def _menu_tip(self, entry) -> str:
         """What its « … » holds, said on hover: the verbs of what the line stands for."""
@@ -148,7 +148,7 @@ class Column(QObject):
         deeds = {"wikipedia": lambda: page.online.wikipedia(subject),
                  "map": lambda: page.online.map(subject),
                  "rank": lambda: page.online.rank(subject),
-                 "rename": lambda: self._rename(kind, subject),
+                 "rename": lambda: self._rename(kind.tags, subject),
                  "dates": lambda: self._event_dates(subject),
                  "person": lambda: self._event_person(subject),
                  "born": lambda: self._born(subject),
@@ -246,17 +246,17 @@ class Column(QObject):
 
     @Property(str, notify=changed)
     def tagKind(self) -> str:
-        return next(label for key, label, _ in self.page.tag_kinds if key == self.page.tag_kind)
+        return self.page.kind.label
 
     @Slot(result="QVariantList")
     def tagKindMenu(self):
         """The kinds of tag, a list (there may be many); those to come greyed."""
         menus = self.page.menus
         menus.start()
-        return [menus.item(("✓ " if key == self.page.tag_kind else "") + label
-                           + ("" if ready else "  (bientôt)"),
-                           lambda key=key: self.page.set_tag_kind(key), ready)
-                for key, label, ready in self.page.tag_kinds]
+        return [menus.item(("✓ " if k.key == self.page.tag_kind else "") + k.label
+                           + ("" if k.ready else "  (bientôt)"),
+                           lambda key=k.key: self.page.set_tag_kind(key), k.ready)
+                for k in self.page.kinds.values()]
 
     @Property(bool, notify=changed)
     def personChosen(self) -> bool:

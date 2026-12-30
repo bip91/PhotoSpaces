@@ -27,8 +27,8 @@ from photospaces.core import (
     FolderCriterion, FolderSource, Kind, KindCriterion, Library, NameCriterion, Not,
     Query, View, traits,
 )
-from photospaces.core.containers import column
-from photospaces.core.displays import justify, tile_proportions
+from photospaces.presentation.column import column
+from photospaces.presentation.displays import justify, tile_proportions
 from photospaces.core.suggest import Suggester
 from photospaces.core.attributes import by_day as day_grouping
 from photospaces.core.search import RatingCriterion

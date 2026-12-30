@@ -11,7 +11,7 @@ more class, without a branch in the page.
 
 from __future__ import annotations
 
-from photospaces.core.displays import DISPLAYS
+from photospaces.presentation.displays import DISPLAYS
 
 
 class PageDisplay:

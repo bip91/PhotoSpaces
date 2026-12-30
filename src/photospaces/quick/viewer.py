@@ -1,5 +1,5 @@
 """« En grand », a display of the page (docs/05 A15, « Accès aux vues »): a
-presentation of core/viewers (BigView) in the grid's place, in the page's
+presentation of presentation/viewers (BigView) in the grid's place, in the page's
 charter. Two levels only, as in the grid: each photo has the grid's marks
 and its translucent bar (its own verbs, by its traits), nothing under it
 but its caption; the checked photos are the bottom bar's. A strip below
@@ -15,7 +15,7 @@ from pathlib import Path
 from PySide6.QtCore import Property, QObject, QSettings, Signal, Slot
 
 from photospaces.core.elements import is_decodable
-from photospaces.core.viewers import TEMPLATES, BigView
+from photospaces.presentation.viewers import TEMPLATES, BigView
 from photospaces.quick.text import number, short_date
 
 from .strip import StripModel

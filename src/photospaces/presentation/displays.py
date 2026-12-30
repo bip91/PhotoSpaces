@@ -16,8 +16,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from . import previews
-from .elements import Element
+from photospaces.core import previews
+from photospaces.core.elements import Element
 
 # A very tall or very wide picture still gets a usable tile (the whole
 # picture is drawn inside it, never cropped).

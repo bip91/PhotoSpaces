@@ -1,4 +1,4 @@
-"""Originals under their version (core/originals): hidden by default when
+"""Originals under their version (presentation/originals): hidden by default when
 the version is in the view, shown one by one by its badge or all of them;
 the badges said."""
 
@@ -6,7 +6,7 @@ from dataclasses import replace
 from datetime import datetime
 
 from photospaces.core import Library
-from photospaces.core.originals import BESIDE, ORIGINAL, UNDER, VERSION, Originals
+from photospaces.presentation.originals import BESIDE, ORIGINAL, UNDER, VERSION, Originals
 
 from conftest import make_photo
 
@@ -89,7 +89,7 @@ def test_the_copies_of_a_file_are_known(tmp_path):
 
 
 def test_copies_are_shown_once_and_their_badge_shows_the_others(tmp_path):
-    from photospaces.core.originals import COPY
+    from photospaces.presentation.originals import COPY
     library, p = library_with_copies(tmp_path)
     originals = Originals(library)
     view = library.in_date_order(library.elements())

@@ -22,9 +22,10 @@ from pathlib import Path
 from photospaces.core.happened import DATABLE
 from photospaces.core.located import LOCATABLE
 from photospaces.core import Library
-from photospaces.core.events import EventsSource, events_column
+from photospaces.core.events import EventsSource
 from photospaces.core.tags import TAGGED
-from photospaces.core.places import PlacesSource, places_column
+from photospaces.core.places import PlacesSource
+from photospaces.presentation.kinds import EventsShown, PlacesShown
 
 from bench_search import BUDGET, timed  # noqa: F401  (same marks, same budget)
 
@@ -107,14 +108,14 @@ def main() -> None:
     members = timed("Lieux : « À localiser », éléments", fresh(lambda: source.elements(library)))
     timed("Lieux : « À localiser », groupes", lambda: source.groups(members))
     timed("Lieux : un lieu, éléments", fresh(lambda: PlacesSource(a_place, "Lieu 0").elements(library)))
-    timed("Lieux : colonne", fresh(lambda: places_column(library)))
+    timed("Lieux : colonne", fresh(lambda: PlacesShown(library).column()))
     timed("Événements : propositions", fresh(lambda: library.events.proposals(library)))
     source = EventsSource(None)
     members = timed("Événements : « À classer », éléments", fresh(lambda: source.elements(library)))
     timed("Événements : « À classer », groupes", lambda: source.groups(members))
     timed("Événements : un événement, éléments",
           fresh(lambda: EventsSource(an_event, "Événement 0").elements(library)))
-    timed("Événements : colonne", fresh(lambda: events_column(library)))
+    timed("Événements : colonne", fresh(lambda: EventsShown(library).column()))
 
     library.set_stars([e.path for e in elements[::30]], 2)  # One photo in thirty starred.
     library.set_stars([e.path for e in elements[::300]], 3)
@@ -138,10 +139,10 @@ def main() -> None:
     timed("versions d'une photo (fiche)", lambda: library.versions_of(original))
     timed("débranché ? (toute la grille, rien de débranché)",
           lambda: [library.is_unplugged(e) for e in elements])
-    library.unplugged.add(root)
+    library.accesses[root].away = True
     timed("débranché ? (toute la grille, un disque débranché)",
           lambda: [library.is_unplugged(e) for e in elements])
-    library.unplugged.discard(root)
+    library.accesses[root].away = False
 
 
 if __name__ == "__main__":

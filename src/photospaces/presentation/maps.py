@@ -18,8 +18,8 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from .elements import Element
-    from .library import Library
+    from photospaces.core.elements import Element
+    from photospaces.core.library import Library
 
 
 @dataclass

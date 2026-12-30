@@ -10,7 +10,7 @@ from photospaces.core import Library, ThumbnailCache
 from photospaces.core.exif import read_header
 from photospaces.core.imaging import load_preview, opened
 from photospaces.core.metadata import read_info
-from photospaces.core.originals import RAW, RAW_BESIDE, RAW_UNDER, Originals
+from photospaces.presentation.originals import RAW, RAW_BESIDE, RAW_UNDER, Originals
 
 from conftest import make_photo, make_raw, snapshot_tree
 

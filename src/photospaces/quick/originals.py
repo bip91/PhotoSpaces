@@ -1,4 +1,4 @@
-"""Originals under their version, for the page (core/originals): the
+"""Originals under their version, for the page (presentation/originals): the
 version's badge on a tile shows or hides its original, « Montrer » shows
 them all (kept in the settings); the page shows the view again when it
 changes (``changed``)."""
@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import Property, QObject, QSettings, Signal, Slot
 
-from photospaces.core.originals import Originals
+from photospaces.presentation.originals import Originals
 
 SETTING = "display/originals"
 COPIES = "display/copies"

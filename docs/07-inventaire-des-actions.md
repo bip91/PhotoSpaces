@@ -88,7 +88,7 @@ Toutes restent atteignables en les tapant dans le champ du haut, sauf `info`.
 - `thing_on` (Ce qu'on y voit) : choisir une catégorie, hors de l'onglet « Étiquettes ».
 - `say_thing` (C'est : une catégorie), séparée de « C'est bien cela ».
 - `large` accepte la vue.
-- Le menu d'un verbe se fait depuis le registre, par rubrique (`core/topics`, `core/menus`, sans Qt) ; la fiche prend le même, sur sa photo. Restent faits à la main dans la fiche : le menu d'un visage et celui des objets (étape 5).
+- Le menu d'un verbe se fait depuis le registre, par rubrique (`presentation/topics`, `presentation/menus`, sans Qt) ; la fiche prend le même, sur sa photo. Restent faits à la main dans la fiche : le menu d'un visage et celui des objets (étape 5).
 - Les quatre actions des appareils sont dans « Qui, où, quoi » quand on en coche, et non dans le « … » de leur carte : plusieurs appareils se disent ainsi d'un coup.
 
 ## Ce qui agit sans être au registre
@@ -129,7 +129,7 @@ Les réglages du diaporama et du livre (durée, mise en page, ordre) restent che
 
 ## Ordre de construction proposé
 
-1. `core/actions` : chaque action dit son verbe et ses cibles ; `Target` dit sa sorte et son nom. Sans rien changer à l'écran. **Fait le 29/12/2026.**
+1. `presentation/actions` : chaque action dit son verbe et ses cibles ; `Target` dit sa sorte et son nom. Sans rien changer à l'écran. **Fait le 29/12/2026.**
 2. La barre du bas : les six verbes, la cible en tête de leurs menus. **Fait le 29/12/2026.** « Que faire ? » et « Répéter » restent jusqu'à l'étape 4.
 3. « Corriger automatiquement », « Revenir à l'original » et les effets au registre, sur plusieurs photos.
 4. Le champ du haut cherche et agit ; « Que faire ? » et « Répéter » partent.

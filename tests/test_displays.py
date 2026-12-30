@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from photospaces.core import Element, Kind
-from photospaces.core.displays import (
+from photospaces.presentation.displays import (
     MAX_PROPORTIONS, MIN_PROPORTIONS, justify, tile_proportions,
 )
 
@@ -67,7 +67,7 @@ def test_tile_proportions():
 
 def test_a_day_that_fits_on_one_row_is_laid_out_at_once_as_the_walk_would():
     import random
-    from photospaces.core.displays import _walk, justify_rows
+    from photospaces.presentation.displays import _walk, justify_rows
     rng = random.Random(7)
     for _ in range(3000):
         proportions = [rng.choice([4 / 3, 3 / 4, 3 / 2, 1.0, 16 / 9, 0.5]) for _ in range(rng.randint(1, 12))]

@@ -2,7 +2,7 @@
 
 A ``Topic`` is an object, given to the actions that belong to it
 (``ActionSpec.topic``); a kind of tag has the one that asks for it
-(``TagKind.topic``: « Où » for the places). The bar and the sheet put the
+(``KindShown.topic``: « Où » for the places). The bar and the sheet put the
 actions of a topic together and never name one: an action added to the
 registry is in its menu by itself. No Qt here.
 """

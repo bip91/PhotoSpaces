@@ -270,7 +270,7 @@ class Controller(QObject):
     # -- the person's page templates (core/layouts) ------------------------------
 
     def create_layout(self, name: str, layout) -> str:
-        change = self.library.layouts.create(name, layout)
+        change = self.library.layouts.create(name, layout.to_dict())
         self._change(self.layouts_changed, change, f"Nouveau gabarit « {name.strip()} »")
         return change.id
 

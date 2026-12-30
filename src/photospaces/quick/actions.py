@@ -21,11 +21,12 @@ import json
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
 from photospaces.core import CheckedSource, Kind, View, traits
-from photospaces.core import actions as core
-from photospaces.core import menus as core_menus
-from photospaces.core.actions import (ACTIONS, ActionContext, ActionSpec, ActionSuggester,
+from photospaces.presentation import actions as core
+from photospaces.presentation import menus as core_menus
+from photospaces.presentation.topics import OCCASION, WHAT
+from photospaces.presentation.actions import (ACTIONS, ActionContext, ActionSpec, ActionSuggester,
                                       AskConfirm, AskName, Invocation, find, remember)
-from photospaces.core.targets import (Checked, CheckedBehind, Current, One, OnScreen, Shown, ShownBehind,
+from photospaces.presentation.targets import (Checked, CheckedBehind, Current, One, OnScreen, Shown, ShownBehind,
                                       Subject, Target, Words)
 
 from .bar import Bar
@@ -258,9 +259,9 @@ class Actions(QObject):
         if ids:
             found = {"places_proposed": library.places.names_proposed(library, ids),
                      "places_said": library.places.names_said(ids)}
-        if ids and page.topic is library.events.topic:  # Worked out only where offered.
+        if ids and page.topic is OCCASION:  # Worked out only where offered.
             found["events_proposed"] = library.events.names_proposed(library, ids)
-        if page.topic is library.things.topic:
+        if page.topic is WHAT:
             checked = [e for e in page.grid.members if e.path in page.selection]
             found["things"] = library.things.known(library)
             found["things_near"] = library.things.near(source.thing, filter(None, map(source.proposed_of, checked)))
@@ -470,7 +471,7 @@ class Actions(QObject):
             [self._line(s) for s in self.suggester().recent(8)]
 
     def topics_menu(self, topics, target: Target | None = None) -> list[dict]:
-        """What one can say on these topics (core/topics), of the photos checked, or of
+        """What one can say on these topics (presentation/topics), of the photos checked, or of
         ``target`` alone (the sheet's): the same lines as the bar's menus."""
         if target is None:
             target, suggester = self.bar_target(), self.suggester()

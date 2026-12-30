@@ -1,9 +1,9 @@
 from pathlib import Path
 
-from photospaces.core.actions import (
+from photospaces.presentation.actions import (
     ACTIONS, ActionContext, ActionSpec, ActionSuggester, Invocation, SHARE, TIDY, remember,
 )
-from photospaces.core.targets import Checked
+from photospaces.presentation.targets import Checked
 
 ALBUMS = (("a1", "Pour Mamie"), ("a2", "Été 2019"))
 # What is in play (core/traits.in_play): photos shown, or the trash shown
@@ -73,7 +73,7 @@ def test_history_keeps_each_once_most_recent_first():
 
 def test_a_new_action_appears_by_itself(monkeypatch):
     spec = ActionSpec("print_proof", "Tirage d'épreuve", ("epreuve",), verb=SHARE)
-    monkeypatch.setattr("photospaces.core.actions.ACTIONS", ACTIONS + [spec])
+    monkeypatch.setattr("photospaces.presentation.actions.ACTIONS", ACTIONS + [spec])
     assert first("epreu", checked=1).text == "Tirage d'épreuve"
     one = Checked((Path("a.jpg"),))
     assert spec in ActionSuggester(ActionContext(checked=1)).of_verb(SHARE, one)[None]  # In its verb's menu too.
@@ -99,7 +99,7 @@ def test_no_menu_names_an_action():
     """The menus and the bar say what the registry says: an action named there
     would be a second list, to keep up by hand."""
     import photospaces
-    for name in ("core/menus.py", "quick/bar.py", "quick/menus.py"):
+    for name in ("presentation/menus.py", "quick/bar.py", "quick/menus.py"):
         source = (Path(photospaces.__file__).parent / name).read_text(encoding="utf-8")
         assert [a.id for a in ACTIONS if f'"{a.id}"' in source] == [], name
 
@@ -128,8 +128,8 @@ class FakeHost:
 
 def test_an_action_does_what_it_says_on_its_target():
     from pathlib import Path
-    from photospaces.core.actions import run
-    from photospaces.core.targets import Checked
+    from photospaces.presentation.actions import run
+    from photospaces.presentation.targets import Checked
     host, target = FakeHost(), Checked((Path("a.jpg"), Path("b.jpg")))
     assert run(Invocation("rate", "2"), host, target) == Invocation("rate", "2")
     assert run(Invocation("album_add", "a2"), host, target).argument == "a2"
@@ -139,8 +139,8 @@ def test_an_action_does_what_it_says_on_its_target():
 
 def test_a_new_album_asks_its_name_then_is_repeated_as_adding_to_it():
     from pathlib import Path
-    from photospaces.core.actions import AskName, answered, find, question, run
-    from photospaces.core.targets import Checked
+    from photospaces.presentation.actions import AskName, answered, find, question, run
+    from photospaces.presentation.targets import Checked
     spec, target = find("album_new"), Checked((Path("a.jpg"),))
     asked = question(spec, Invocation("album_new"))
     assert isinstance(asked, AskName) and "1 photo" in asked.label(target)
@@ -151,7 +151,7 @@ def test_a_new_album_asks_its_name_then_is_repeated_as_adding_to_it():
 
 
 def test_emptying_the_trash_asks_first_and_says_when_there_is_nothing():
-    from photospaces.core.actions import AskConfirm, find, question
+    from photospaces.presentation.actions import AskConfirm, find, question
     asked = question(find("empty_trash"), Invocation("empty_trash"))
     assert isinstance(asked, AskConfirm)
     assert "3 éléments" in asked.text(ActionContext(trash_count=3))
@@ -161,8 +161,8 @@ def test_emptying_the_trash_asks_first_and_says_when_there_is_nothing():
 
 
 def test_each_verb_holds_its_actions_and_only_what_changes_nothing_takes_the_view():
-    from photospaces.core.actions import LOOK, SHARE, VERBS
-    from photospaces.core.targets import Shown
+    from photospaces.presentation.actions import LOOK, SHARE, VERBS
+    from photospaces.presentation.targets import Shown
     assert {a.verb for a in ACTIONS} - {None} == set(VERBS)
     of_the_view = {a.id for a in ACTIONS if Shown in a.targets}
     assert of_the_view == {"large", "slideshow", "book", "map", "pdf", "print", "web", "check_all", "invert"}
@@ -171,8 +171,8 @@ def test_each_verb_holds_its_actions_and_only_what_changes_nothing_takes_the_vie
 
 def test_an_action_refuses_a_target_it_does_not_take():
     from pathlib import Path
-    from photospaces.core.actions import run
-    from photospaces.core.targets import One, Shown
+    from photospaces.presentation.actions import run
+    from photospaces.presentation.targets import One, Shown
     host, view = FakeHost(), Shown((Path("a.jpg"), Path("b.jpg")))
     assert run(Invocation("trash"), host, view) is None and host.calls == []
     run(Invocation("trash"), host, One((Path("a.jpg"),)))
@@ -180,7 +180,7 @@ def test_an_action_refuses_a_target_it_does_not_take():
 
 
 def test_a_target_says_itself():
-    from photospaces.core.targets import Band, Checked, One, OnScreen, Shown, Subject, Words
+    from photospaces.presentation.targets import Band, Checked, One, OnScreen, Shown, Subject, Words
     face, camera = Words("visage", "visages", False), Words("appareil", "appareils", False)
     assert Checked((1, 2, 3)).text == "3 photos cochées" and Checked((1,), face).text == "1 visage coché"
     assert Checked((1, 2), face).title == "Visages cochés"

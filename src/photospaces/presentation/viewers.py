@@ -24,7 +24,7 @@ from collections.abc import Iterable, Sequence as Seq
 from dataclasses import dataclass
 from pathlib import Path
 
-from .elements import Element
+from photospaces.core.elements import Element
 
 # -- templates --------------------------------------------------------------------
 
@@ -222,7 +222,7 @@ class Presentation:
     trait = "Previewable"  # What it asks of the elements: offered where it is in play.
     templates: tuple[str, ...] = ("one",)  # Those it offers, the first by default.
     breaks_at_chapters = False
-    action = ""  # The verb that opens it (core/actions): pointless on its own pages.
+    action = ""  # The verb that opens it (presentation/actions): pointless on its own pages.
 
     def __init_subclass__(cls, **kwargs) -> None:
         super().__init_subclass__(**kwargs)

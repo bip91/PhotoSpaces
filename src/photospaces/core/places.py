@@ -28,7 +28,6 @@ from .outings import among
 from .elements import SHOT
 from .located import LOCATABLE
 from .tags import REJECTED, TAGGED, Subject, TagKind
-from .topics import WHERE
 from .views import BaseSource
 
 if TYPE_CHECKING:
@@ -49,13 +48,10 @@ class PlaceStore(TagKind):
     """The subtree « Lieux »: the places, as the universe holds them."""
 
     key = "places"
-    topic = WHERE
     relatable = LOCATABLE
     label = "Lieux"
     role = "Lieu"
     root_name = "Lieux"
-    opens_by_click = True
-    ready_alone = True  # Offered in the tab without a recogniser: the person locates.
 
     def __init__(self, engine, author: str | None = None) -> None:
         super().__init__(engine, author)
@@ -65,12 +61,6 @@ class PlaceStore(TagKind):
         parent = self.engine.subjects[node_id].parent
         return Place(node_id, attributes.get("name", ""), self._key(attributes),
                      parent if parent != self.root() else None, attributes.get("level", ""))
-
-    def first_source(self):
-        return PlacesSource(None, "À localiser")
-
-    def column(self, library: Library) -> list:
-        return places_column(library)
 
     def children(self, place_id: str | None) -> list[Place]:
         """The places right in a place (None: at the top)."""
@@ -126,19 +116,10 @@ class PlaceStore(TagKind):
                 return place
         return None
 
-    def row_verbs(self, place_id: str) -> list[tuple[str, str, bool]]:
-        """The verbs of a place's line in the column (its « … » menu):
-        (key, text, possible now)."""
-        place = self.get(place_id)
-        if place is None:
-            return []
+    def on_a_map(self, place_id: str) -> bool:
+        """It has coordinates of its own."""
         attributes = self.engine.subjects[place_id].attributes
-        has_map = attributes.get("latitude") is not None and attributes.get("longitude") is not None
-        return [("wikipedia", "Voir sur Wikipédia", True),
-                ("map", "Voir sur la carte", has_map),
-                ("rank", "Chercher en ligne pour le ranger…" if not place.level else "Chercher de nouveau en ligne…",
-                 True),
-                ("rename", "Renommer…", True)]
+        return attributes.get("latitude") is not None and attributes.get("longitude") is not None
 
     def refs_of(self, place_id: str) -> dict:
         node = self.engine.subjects.get(place_id)
@@ -221,7 +202,7 @@ class PlacesSource(BaseSource):
 
     @property
     def subject(self) -> str | None:
-        """The subject its line stands for (its « … » menu: core/tags.TagKind.row_verbs)."""
+        """The subject its line stands for (its « … » menu: presentation/kinds)."""
         return self.place
 
     def tag(self, library: Library) -> str | None:
@@ -289,28 +270,3 @@ def outing_groups(memo: dict, members: list) -> list[Group]:
         run = list(run)
         found.append(Group((outing, is_maybe, run), run, say))
     return found
-
-
-def places_column(library: Library) -> list:
-    """The column of the page « Étiquettes », type « Lieux »: the photos to
-    locate, then the tree of places, each with the photos of its branch."""
-    from .containers import Entry, Section
-    places = library.places
-    counted: dict[str, set] = {}
-    for element, place in places.located().items():
-        for p in places.chain(place):
-            counted.setdefault(p.id, set()).add(element)
-
-    def entry(place: Place) -> Entry:
-        children = sorted((entry(c) for c in places.children(place.id) if counted.get(c.id)),
-                          key=lambda e: (-e.count, e.sort))
-        return Entry(f"place:{place.id}", place.name, PlacesSource(place.id, place.name),
-                     len(counted[place.id]), sort=place.name.casefold(), icon="place",
-                     tooltip=f"Les photos prises à {place.name}", children=tuple(children), menu=True)
-    roots = sorted((entry(p) for p in places.children(None) if counted.get(p.id)),
-                   key=lambda e: (-e.count, e.sort))
-    unlocated = PlacesSource(None, "À localiser")
-    top = [Entry("places:unlocated", "À localiser", unlocated, len(unlocated.unlocated(library)), icon="place",
-                 tooltip="Les photos dont on n'a pas encore dit où elles ont été prises, par sortie")]
-    return [(Section("places-top", ""), top),
-            (Section("places", "Lieux", "Cochez des photos, puis « Localiser… » : le lieu vient ici."), roots)]

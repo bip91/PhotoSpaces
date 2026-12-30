@@ -1,12 +1,12 @@
 # Actions, cibles et gestes (à valider)
 
-Ouvert le 29/12/2026, revue d'ergonomie : l'outil est devenu moins simple pour son public. Ce document pose le modèle des actions avant la maquette. Construit : les cibles et les verbes dans `core` (`core/targets.py`, `core/actions.py`), et la barre du bas (`quick/bar.py`). Maquette : [Actions.html](maquette/Actions.html). Inventaire : [07](07-inventaire-des-actions.md). Vocabulaire : [glossaire](00-glossaire.md) ; règles d'ergonomie : [02](02-lot0-ergonomie.md).
+Ouvert le 29/12/2026, revue d'ergonomie : l'outil est devenu moins simple pour son public. Ce document pose le modèle des actions avant la maquette. Construit : les cibles et les verbes dans `core` (`presentation/targets.py`, `presentation/actions.py`), et la barre du bas (`quick/bar.py`). Maquette : [Actions.html](maquette/Actions.html). Inventaire : [07](07-inventaire-des-actions.md). Vocabulaire : [glossaire](00-glossaire.md) ; règles d'ergonomie : [02](02-lot0-ergonomie.md).
 
 ## Principe
 
 **Une action = un verbe + une cible + un complément.** « Ajouter (verbe) les 12 photos cochées (cible) à l'album Bretagne (complément) ».
 
-- Toute action est au registre (`core/actions.ACTIONS`) et s'atteint depuis la barre d'actions.
+- Toute action est au registre (`presentation/actions.ACTIONS`) et s'atteint depuis la barre d'actions.
 - Tout autre bouton est un raccourci : le même verbe, la cible déjà choisie.
 - Atteindre n'est pas afficher : peu de verbes visibles, le reste dans leurs menus ou en le tapant.
 

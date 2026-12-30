@@ -77,7 +77,7 @@ class GridModel(QAbstractListModel):
         self.recipes: dict = {}  # Read once for the view.
         self.copies: dict[str, str] = {}  # « ×2 ▸ »: the badge of a photo here several times, by id.
         self.under: dict[str, int] = {}  # How many of its copies are hidden under it.
-        self.versions: dict[str, str] = {}  # The badge of a version or original, by id (core/originals).
+        self.versions: dict[str, str] = {}  # The badge of a version or original, by id (presentation/originals).
         self.seen_by = None  # addresses -> None: told the thumbnails on screen (quick/providers.ThumbMaker.seen)
         self.next_by = None  # addresses -> None: told the faces that come next (quick/providers.FaceImages.ahead)
         self._seen_rows = (-1, -1)
@@ -347,7 +347,7 @@ class GridModel(QAbstractListModel):
         return [e.key for e in self.elements[day.first:day.last]]
 
     def day_verbs(self, row: int) -> list:
-        """What the header of a band offers to say of all of it (core/actions.Invocation)."""
+        """What the header of a band offers to say of all of it (presentation/actions.Invocation)."""
         return self.mode.verbs(self.days[self.rows[row].day])
 
     def set_current_in(self, row: int) -> None:

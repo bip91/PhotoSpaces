@@ -152,7 +152,7 @@ class Display(QObject):
 
     @Property("QVariantList", notify=changed)
     def kinds(self):
-        """The kinds of display there are (core/displays.DISPLAYS): the choice
+        """The kinds of display there are (presentation/displays.DISPLAYS): the choice
         shows only when there is more than one; one that cannot show now is
         greyed, with its reason."""
         displays = self.page.displays

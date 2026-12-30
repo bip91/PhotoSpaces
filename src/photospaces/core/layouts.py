@@ -1,8 +1,8 @@
 """The person's own page templates (docs/05 A15, step V4c): a name and
-the choices a book's page is made of (core/viewers.PageLayout), objects of
-the universe held by the space, like the collections. The frames are
-worked out again from the choices: a later version may draw them better.
-Each change is one operation, undone by ``engine.undo``.
+the choices a book's page is made of, objects of the universe held by the
+space, like the collections. What the choices draw is presentation/layouts: a
+later version may draw them better. Each change is one operation, undone by
+``engine.undo``.
 """
 
 from __future__ import annotations
@@ -13,7 +13,6 @@ from photospaces.engine import Engine, current_author
 from photospaces.engine.engine import HOLDS
 
 from .collections import Change
-from .viewers import BOOK_LAYOUTS, TEMPLATES, PageLayout, Template
 
 TYPE = "PageTemplate"
 
@@ -24,10 +23,7 @@ class OwnTemplate:
 
     id: str
     name: str
-    layout: PageLayout
-
-    def template(self) -> Template:
-        return self.layout.template(self.id, self.name)
+    choices: dict
 
 
 class LayoutStore:
@@ -40,40 +36,17 @@ class LayoutStore:
         for link in self.engine.links(HOLDS, source=self.engine.space):
             obj = self.engine.get(link.target)
             if obj is not None and obj.type == TYPE:
-                found.append(OwnTemplate(obj.id, obj.attributes.get("name", ""),
-                                         PageLayout.from_dict(obj.attributes)))
+                choices = dict(obj.attributes)
+                found.append(OwnTemplate(obj.id, choices.pop("name", ""), choices))
         return iter(sorted(found, key=lambda t: t.name.casefold()))
 
     def get(self, template_id: str) -> OwnTemplate | None:
         return next((t for t in self if t.id == template_id), None)
 
-    def layout(self, key: str) -> PageLayout | None:
-        """The choices of a template: one of the book's, or the person's."""
-        if key in BOOK_LAYOUTS:
-            return BOOK_LAYOUTS[key][1]
-        own = self.get(key)
-        return own.layout if own is not None else None
-
-    def template(self, key: str) -> Template | None:
-        """A template by its key: one of the application's, or the person's."""
-        if key in TEMPLATES:
-            return TEMPLATES[key]
-        own = self.get(key)
-        return own.template() if own is not None else None
-
-    def page_templates(self, kept: dict) -> dict[int, Template]:
-        """A kept book's pages of their own ({"3": {template, layout}}) as templates."""
-        found = {}
-        for number, page in kept.items():
-            own = self.get(page.get("template", ""))
-            found[int(number)] = PageLayout.from_dict(page.get("layout") or {}).template(
-                page.get("template") or "mine", own.name if own is not None else "Ma page")
-        return found
-
-    def create(self, name: str, layout: PageLayout) -> Change:
+    def create(self, name: str, choices: dict) -> Change:
         name = name.strip()
         with self.engine.operation(f"Nouveau gabarit « {name} »", self.author) as op:
-            made = self.engine.create(TYPE, {"name": name, **layout.to_dict()})
+            made = self.engine.create(TYPE, {**choices, "name": name})
             self.engine.link(HOLDS, self.engine.space, made)
         return Change(made, op)
 

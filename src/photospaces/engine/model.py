@@ -131,6 +131,7 @@ class ObjectType:
     name: str
     parent: str | None = ROOT  # None: the root's own.
     traits: tuple[str, ...] = ()
+    standard: dict | None = field(default=None, hash=False)  # Its attributes, if every space holds one from the start.
 
 
 @dataclass(frozen=True)
