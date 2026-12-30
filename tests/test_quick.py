@@ -1,5 +1,6 @@
 """The QML main page: its logic (quick/page.py, quick/grid.py), and the QML loads clean."""
 
+import json
 import os
 import tempfile
 from datetime import datetime
@@ -2910,3 +2911,26 @@ def test_a_request_on_the_checked_photos_and_what_is_not_understood(page):
     page.actions.typed("! abracadabra", False)
     assert [l["enabled"] for l in page.suggestions.lines] == [False, False]
     assert page.suggestions.lines[1]["text"] == "Pas compris : « abracadabra »"
+
+
+def test_an_outside_assistant_is_allowed_by_the_person(app, root, tmp_path):
+    from photospaces.core.photolibrary import open_universe
+    from photospaces.mcp.session import FOLDERS
+    engine = open_universe(tmp_path / "data", tmp_path / "cache")
+    settings = QSettings(str(tmp_path / "s.ini"), QSettings.Format.IniFormat)
+    page = MainPage(Library(engine=engine), settings=settings, outputs=tmp_path / "Sorties")
+    asked = []
+    page.questions.ask.connect(lambda *args: asked.append(args))
+    page.folders.open(root)
+    assert json.loads(engine.meta(FOLDERS)) == [str(root)]
+    page.actions.run(Invocation("outside_assistant"))
+    assert asked[-1][1] == "choose" and "(choix actuel)" in asked[-1][-1].split("\n")[0]
+    page.questions.answer(asked[-1][0], True, "1")
+    assert engine.meta("mcp/permission") == "count"
+    started = json.loads(page.outside.configuration())["mcpServers"]["photospaces"]
+    assert started["args"][-1] == str(tmp_path / "data")
+    page.actions.run(Invocation("outside_assistant"))
+    page.questions.answer(asked[-1][0], True, "0")
+    assert engine.meta("mcp/permission") == "none"
+    page.stop()
+    engine.close()

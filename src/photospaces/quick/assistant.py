@@ -11,9 +11,8 @@ import dataclasses
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from photospaces.core import AllSource, Kind, Query, View, traits
-from photospaces.core.suggest import folder_criteria, known_criteria
 from photospaces.presentation.actions import ActionSuggester, find
-from photospaces.presentation.requests import Dates, Kinds, Names, Ratings, Request, Requests
+from photospaces.presentation.requests import Request, Requests, readers
 from photospaces.presentation.targets import Asked
 
 from .text import plural
@@ -71,7 +70,7 @@ class Assistant(QObject):
         here = actions.line_suggester()
         photo = traits.kind_traits(self.page.library, Kind.PHOTO) | {traits.APPLICATION}
         photos = ActionSuggester(dataclasses.replace(here.context, traits=photo, checks=True))
-        request = Requests(self._readers(), here.context,
+        request = Requests(readers(self.page.library), here.context,
                            lambda spec, described: (photos if described else here).relevant(spec)).read(text)
         if request.refused:
             return [RequestLine(request.refused)]
@@ -88,14 +87,6 @@ class Assistant(QObject):
         else:
             found.append(RequestLine("Je n'ai pas compris quelles photos, ni quoi en faire."))
         return found + [RequestLine(said) for said in _not_read(request)]
-
-    def _readers(self) -> list:
-        library = self.page.library
-        known = known_criteria(library)
-        used = {name for name, _ in known["Shows.things"]}
-        return [Names([c for found in known.values() for c in found] + folder_criteria(library),
-                      [c.name for c in library.things.categories if c.name not in used]),
-                Dates(), Kinds(), Ratings()]
 
     # -- the card ------------------------------------------------------------------------
 

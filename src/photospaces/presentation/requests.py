@@ -24,6 +24,7 @@ from typing import NamedTuple
 from photospaces.core.elements import Kind
 from photospaces.core.folding import fold
 from photospaces.core.search import MONTHS_FR, All, DateCriterion, Expression, KindCriterion, Not, RatingCriterion
+from photospaces.core.suggest import folder_criteria, known_criteria
 
 from .actions import ACTIONS, SAY, ActionContext, ActionSpec, Invocation
 
@@ -309,6 +310,15 @@ class Ratings(Reader):
         return [RatingCriterion(1)] if sentence.take(r"\b(?:favori(?:te)?s?|etoilees?)\b") else []
 
 
+def readers(library) -> list[Reader]:
+    """Those that know what this library knows."""
+    known = known_criteria(library)
+    used = {name for name, _ in known["Shows.things"]}
+    return [Names([c for found in known.values() for c in found] + folder_criteria(library),
+                  [c.name for c in library.things.categories if c.name not in used]),
+            Dates(), Kinds(), Ratings()]
+
+
 # -- what to do ----------------------------------------------------------------------------
 
 SHOWN = r"\b(?:montre\w*|cherche\w*|(?:re)?trouve\w*|(?:re)?voir|affiche\w*|ou sont|y a[- ]t[- ]il|combien)\b"
@@ -353,6 +363,14 @@ class Requests:
             pass
         return replace(self._request(sentence, notes), count=count)
 
+    def photos(self, text: str) -> Request:
+        """Which photos it names, whatever is asked of them."""
+        sentence = Sentence(text)
+        for pattern in (COUNTED, SHOWN):
+            while sentence.take(pattern):
+                pass
+        return self._request(sentence)
+
     def _asked(self, folded: str) -> list[ActionSpec]:
         """The actions whose own words are in it, the first written first; what says something
         of the photos is not meant where they are looked for (« montre celles où on était en Italie »)."""
@@ -396,4 +414,4 @@ class Requests:
         return Request(sentence.text, tuple(dict.fromkeys(criteria)), unread=tuple(sentence.left()), notes=tuple(notes))
 
 
-__all__ = ["Dates", "Kinds", "Names", "Ratings", "Reader", "Request", "Requests", "Sentence"]
+__all__ = ["Dates", "Kinds", "Names", "Ratings", "Reader", "Request", "Requests", "Sentence", "readers"]

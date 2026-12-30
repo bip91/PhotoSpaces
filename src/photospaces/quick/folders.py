@@ -4,12 +4,14 @@ again and what was found said."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QUrl, Signal, Slot
 
 from photospaces.core import View
 from photospaces.core.views import FolderSource
+from photospaces.mcp.session import FOLDERS
 from photospaces.quick.text import plural
 
 
@@ -54,11 +56,19 @@ class Folders(QObject):
             folders = [folders]
         for folder in folders:
             page.controller.open_folder(Path(folder), shown=False)
+        self._note()
         page.set_view(page.view)
         page.column.rebuild()  # Shown once, not once a folder.
 
     def save(self) -> None:
         self.page.settings.setValue("folders", [str(r) for r in self.page.library.roots])
+        self._note()
+
+    def _note(self) -> None:
+        """In the universe too, for what reads it without these settings (photospaces.mcp)."""
+        engine, opened = self.page.library.engine, json.dumps([str(r) for r in self.page.library.roots])
+        if engine.meta(FOLDERS) != opened:
+            engine.set_meta(FOLDERS, opened)
 
     def _reread(self, root: Path, moved: int, differing: list) -> None:
         """A folder read again (« Relire le dossier »): what was found, said."""

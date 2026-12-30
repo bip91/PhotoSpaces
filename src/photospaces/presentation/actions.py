@@ -184,6 +184,7 @@ class Host(Protocol):
     def confirm_thing(self, paths: Sequence[Path], key: str) -> None: ...  # « C'est : Bateau ».
     def refuse_thing(self, paths: Sequence[Path], key: str) -> None: ...  # « Pas : Bateau ».
     def choose_folder(self) -> None: ...
+    def ask_outside_assistant(self) -> None: ...  # How much it may know (photospaces.mcp).
     def change_font_size(self, step: int) -> None: ...
     def undo(self) -> None: ...
 
@@ -919,6 +920,11 @@ ACTIONS: list[ActionSpec] = [
                ("ajouter", "importer", "dossier"), trait="Volumes",
                targets=(),
                run=lambda h, t, a: h.choose_folder()),
+    ActionSpec("outside_assistant", "Assistant extérieur…",
+               ("mcp", "assistant", "claude", "ia", "intelligence", "artificielle", "acces"),
+               targets=(), remembered=False,
+               run=lambda h, t, a: h.ask_outside_assistant(),
+               tip="Permettre ou non à un assistant, comme Claude, d'interroger la photothèque (MCP), sans rien changer"),
     ActionSpec("undo", "Annuler la dernière action", ("defaire", "retour", "oups"),
                available=lambda c: c.can_undo,
                targets=(),

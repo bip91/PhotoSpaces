@@ -256,6 +256,9 @@ class PageHost:
         """A gesture of the core on objects themselves (an album, a person)."""
         return self.controller.do_on(verb, ids, *args)
 
+    def ask_outside_assistant(self) -> None:
+        self.page.outside.ask()
+
     def show_photos_of(self, person_id: str) -> None:
         self.page.show_person_photos(person_id)
 

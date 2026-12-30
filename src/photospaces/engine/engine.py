@@ -234,7 +234,8 @@ def _raw(object_id: str) -> bytes:
 
 
 class Engine:
-    def __init__(self, universe: Path, cache: Path, schema: Schema) -> None:
+    def __init__(self, universe: Path, cache: Path, schema: Schema, db: sqlite3.Connection | None = None) -> None:
+        """``db``: its content already read (``snapshot``), instead of the file."""
         schema.check()
         self.schema = schema
         # Events written in this session: what reads facts can tell they changed.
@@ -243,7 +244,7 @@ class Engine:
         # what is read from the links is kept across other changes (a star, a recipe).
         self.link_changes = 0
         self.universe_path = Path(universe)
-        self.db = sqlite3.connect(universe, isolation_level=None)
+        self.db = db if db is not None else sqlite3.connect(universe, isolation_level=None)
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.execute("PRAGMA synchronous=NORMAL")
         self._check_version()

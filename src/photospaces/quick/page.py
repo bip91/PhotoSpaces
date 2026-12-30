@@ -42,6 +42,7 @@ from .drill import Drill
 from .originals import OriginalsShown
 from .episodes import EpisodeMenu
 from .assistant import Assistant
+from .outside import OutsideAssistant
 from .beside import Beside
 from .folders import Folders
 from .grid import GridModel
@@ -119,6 +120,7 @@ class MainPage(QObject):
         # Services the zones use.
         self._questions = Questions(self)
         self.online = Online(self, online)  # « Chercher le lieu en ligne… » (quick/online.py).
+        self.outside = OutsideAssistant(self)  # What it may know (quick/outside.py).
         self._menus = Menus(self)
         self._suggestions = Suggestions(self)
         self._progress = Progress(self, lambda: self.controller.recognising() or self.correcting.running)

@@ -148,13 +148,33 @@ Il est distinct de la légende, propre à la place d'une photo dans un album. Ma
 « Que faire ? » reste une complétion exacte. Une demande qui commence par « ! » s'adresse à un assistant : un mode avancé, que l'on ne rencontre pas par hasard. Dans l'ordre :
 
 1. **Le catalogue** : chaque geste du cœur dit son nom, ce qu'il prend, sur quoi il agit, sans rien de l'écran. **Fait le 30/12/2026** (`core/catalogue`) pour les photos : note, albums, lieu, événement, personnes, objets, retouche. Un argument faux ne fait rien et dit pourquoi. Restent hors du catalogue : la corbeille, les visages (désignés à l'écran), les appareils.
-2. **MCP**, sur ce catalogue : d'abord la lecture seule (chercher, compter, décrire), puis les gestes annulables, auteur `agent`. Jamais « Vider la corbeille ». Désactivé par défaut.
+2. **MCP**, sur ce catalogue : d'abord la lecture seule (chercher, compter, décrire), puis les gestes annulables, auteur `agent`. Jamais « Vider la corbeille ». Désactivé par défaut. **Lecture seule faite le 30/12/2026.**
 3. **Un modèle local extrêmement petit**, derrière « ! », pour aider la personne. À mesurer sur le PC de développement, la plus ancienne machine visée, avant de promettre quoi que ce soit : temps de réponse, mémoire, part de demandes comprises.
 
 Deux règles :
 
 - **L'assistant prépare, la personne valide** : les étiquettes se posent en haut, l'action attend un bouton qui dit sur combien de photos.
 - **Le moins de données possible sort** : la recherche s'exécute ici, et l'assistant reçoit d'abord un nombre et une poignée de résultat (« 34 photos, r1 »), sur laquelle il peut continuer (« r1, à Granville », « r1 dans un album »). Les noms, lieux, dates, chemins ne sont donnés que si la demande les exige et que la personne l'a permis ; les images, jamais sans accord. À noter : les mots de la demande elle-même (« Lucie », « Granville ») partent avec elle vers un modèle en ligne ; seul le modèle local n'envoie rien.
+
+### MCP, en lecture seule (fait le 30/12/2026)
+
+Un assistant installé sur l'ordinateur (Claude Desktop, ou tout client MCP) peut interroger la photothèque, l'application ouverte ou non. Il ne peut rien y changer : il travaille sur une copie de l'univers, en mémoire.
+
+**Désactivé par défaut.** « Que faire ? », puis « Assistant extérieur… », propose trois accords, relus à chaque question : le retirer vaut aussitôt.
+
+| Accord | Ce qui sort |
+| --- | --- |
+| Aucun accès (par défaut) | Rien |
+| Compter seulement | Des nombres, les types de fichiers, les étoiles |
+| Compter et lire | Aussi les noms, lieux, dates, événements, commentaires, noms de fichiers. Jamais les images, ni les dossiers |
+
+Quatre outils : `chercher` (les mêmes mots que « ! » ; répond « 34 photos, résultat r1 », et ce qui n'est pas compris), `repartir` (un résultat par année, personne, lieu…), `decrire` (50 photos au plus), `noms`.
+
+À savoir :
+
+- « Compter seulement » ne donne aucun nom, mais répond à « combien de photos de Lucie ? » : celui qui connaît un nom peut le vérifier.
+- Pour une personne, seules comptent les photos où elle a été nommée, pas celles où l'application la reconnaît d'office : le nombre peut être plus petit qu'à l'écran.
+- Ensuite : les gestes annulables, auteur `agent`, par le catalogue ; un journal de ce qui a été demandé.
 
 ### Première version, par des règles (faite le 30/12/2026)
 

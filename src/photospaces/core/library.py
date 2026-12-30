@@ -230,10 +230,7 @@ class Library:
             return None
         for inner in [r for r in self.roots if r.is_relative_to(root)]:
             self.close_folder(inner)
-        self.roots.append(root)
-        self._trashes[root] = Trash(root)
-        self.accesses[root] = FolderAccess(root)
-        self._settle(root)
+        self._place(root)
         self._take_up_index(root)
         self._load(root)
         if not self.reachable(root):
@@ -241,6 +238,19 @@ class Library:
             return root
         self._arrived(root)
         return root
+
+    def _place(self, root: Path) -> None:
+        self.roots.append(root)
+        self._trashes[root] = Trash(root)
+        self.accesses[root] = FolderAccess(root)
+        self._settle(root)
+
+    def show_known(self, folder: Path) -> None:
+        """The folder's photos as the universe knows them, its disk as if it were away:
+        nothing is read there nor moved (a copy of the universe: photospaces.mcp)."""
+        self._place(Path(folder))
+        self._load(Path(folder))
+        self.accesses[Path(folder)].away = True
 
     def take_up_sidecars(self, found: Iterable[tuple[Path, dict]]):
         """Our part read in the sidecars beside photos (core/sidecar.ours_beside):

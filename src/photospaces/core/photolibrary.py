@@ -172,6 +172,11 @@ def open_universe(data_dir: Path, cache_dir: Path, schema: Schema | None = None)
     return engine.open_universe(data_dir, cache_dir, schema or photo_schema())
 
 
+def snapshot(universe: Path) -> Engine:
+    """A copy of a photo library's universe, in memory (engine.snapshot)."""
+    return engine.snapshot(universe, photo_schema())
+
+
 def memory_universe(schema: Schema | None = None) -> Engine:
     """The same in memory only: tests and trials."""
     return engine.memory_universe(schema or photo_schema())
