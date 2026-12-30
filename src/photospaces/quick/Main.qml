@@ -35,6 +35,7 @@ ApplicationWindow {
                 SearchBar {
                     id: search
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 270
                     suggestions: searchList
                 }
                 Btn {
@@ -46,6 +47,11 @@ ApplicationWindow {
                 }
                 DisplayZone { Layout.leftMargin: 6 }
             }
+        }
+
+        SearchTags {  // What is shown, tag by tag; nothing when it is everything.
+            Layout.fillWidth: true
+            onCleared: search.input.text = ""
         }
 
         // -- a wait that lasts: what is going on, in plain words ---------------

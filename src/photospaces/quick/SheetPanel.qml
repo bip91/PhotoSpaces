@@ -30,7 +30,7 @@ Rectangle {
                 spacing: 10
                 Txt { text: page.retouch.shown ? "Retouche" : "Fiche"
                       font.pixelSize: page.display.fontSize + 1; font.weight: Font.Bold }
-                Txt { text: page.retouch.shown ? page.retouch.title : page.sheet.title; color: colours.muted; elide: Text.ElideMiddle; Layout.fillWidth: true }
+                Told { text: page.retouch.shown ? page.retouch.title : page.sheet.title; color: colours.muted; elide: Text.ElideMiddle; Layout.fillWidth: true }
                 Link { visible: !page.retouch.shown; text: "Masquer ›"; onClicked: page.sheet.toggle() }
             }
             Rectangle {
@@ -147,7 +147,7 @@ Rectangle {
                                         id: chipRow
                                         anchors.centerIn: parent
                                         spacing: 6
-                                        Txt { text: modelData.text; color: colours.accent_dark; font.weight: Font.Medium
+                                        Told { text: modelData.text; color: colours.accent_dark; font.weight: Font.Medium
                                               font.pixelSize: page.display.fontSize - 2
                                               width: Math.min(implicitWidth, panel.inner - 52) }
                                         Txt {
@@ -179,13 +179,16 @@ Rectangle {
                                 radius: 8
                                 color: "transparent"
                                 border.color: colours.border_strong
-                                RowLayout {
+                                GridLayout {  // With big letters, its buttons under its name.
                                     id: maybeRow
+                                    readonly property bool narrow: page.display.fontSize > 18
+                                    columns: narrow ? 2 : 3
                                     anchors.fill: parent
                                     anchors.leftMargin: 10; anchors.rightMargin: 6
-                                    spacing: 6
-                                    Txt { Layout.fillWidth: true; text: "<i>Peut-être :</i> " + modelData.text
-                                          textFormat: Text.StyledText; font.pixelSize: page.display.fontSize - 2 }
+                                    columnSpacing: 6; rowSpacing: 4
+                                    // Its name whole, on more lines if it must; cut only beyond.
+                                    Told { Layout.fillWidth: true; Layout.columnSpan: maybeRow.narrow ? 2 : 1; text: "Peut-être : " + modelData.text
+                                          wrapMode: Text.Wrap; maximumLineCount: 3; font.pixelSize: page.display.fontSize - 2 }
                                     Btn { small: true; text: "C'est cela"; onClicked: page.sheet.settle(modelData.id, true) }
                                     Btn { small: true; text: "Pas cela"; onClicked: page.sheet.settle(modelData.id, false) }
                                 }
@@ -227,7 +230,7 @@ Rectangle {
                                             onClicked: menu.show(page.sheet.faceMenu(modelData.id), faceArea, false)
                                         }
                                     }
-                                    Txt {
+                                    Told {
                                         anchors.horizontalCenter: parent.horizontalCenter
                                         text: modelData.name; width: Math.min(implicitWidth, 76)
                                         font.pixelSize: page.display.fontSize - 3

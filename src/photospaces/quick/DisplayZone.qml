@@ -70,7 +70,8 @@ RowLayout {
     }
     Slider {
         id: size
-        Layout.preferredWidth: 120
+        Layout.preferredWidth: 120; Layout.maximumWidth: 120; Layout.minimumWidth: 40
+        Layout.fillWidth: true  // Shorter before the search is.
         from: onMap ? 2 : page.display.photoSizeMin
         to: onMap ? 18 : page.display.photoSizeMax
         stepSize: onMap ? 0.5 : 20
