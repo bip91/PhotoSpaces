@@ -149,6 +149,11 @@ class CollectionStore:
     def albums(self) -> list[Collection]:
         return [c for c in self if c.is_album]
 
+    def latest_albums(self) -> list[Collection]:
+        """The last one put photos into first, then by name."""
+        latest = self.engine.latest(CONTAINS, "source")
+        return sorted(self.albums(), key=lambda a: (-latest.get(a.id, 0), a.name.casefold()))
+
     # -- changes ------------------------------------------------------------
     # One operation each, by the person; ``Change.operation`` is undone by
     # ``engine.undo``.

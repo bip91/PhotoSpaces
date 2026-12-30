@@ -422,7 +422,6 @@ class FacesSource(BaseSource):
     keeps_order = True  # Its own order: by group of faces alike.
     shows_faces = True
     members = True
-    offers_people = True
     kind_words = ("visage", "visages")
     checking_hint = "Cochez des visages pour dire qui c'est."
     feminine = False

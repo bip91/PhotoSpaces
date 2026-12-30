@@ -560,6 +560,21 @@ class Engine:
             f"WHERE l.nature = ? GROUP BY l.{column}", (nature,))
         return dict(rows.fetchall())
 
+    _latest: tuple = (None, {})
+
+    def latest(self, nature: str, side: str = "target") -> dict[str, int]:
+        """When each object was last linked by ``nature``, toward it (or from it): the
+        higher, the later (no date); kept until links change."""
+        if self._latest[0] != self.link_changes:
+            self._latest = (self.link_changes, {})
+        kept = self._latest[1]
+        if (nature, side) not in kept:
+            column = {"source": "source", "target": "target"}[side]
+            kept[nature, side] = dict(self.db.execute(
+                f"SELECT lower(hex(o.id)), m.n FROM (SELECT {column} AS o, max(n) AS n FROM link WHERE nature = ? "
+                f"GROUP BY {column}) m JOIN object o ON o.n = m.o", (nature,)).fetchall())
+        return kept[nature, side]
+
     # -- the subject tree (prototypes) ----------------------------------------------
     # The tree is small (hundreds, a few thousand nodes) and every role and
     # delegated attribute is resolved along it: it is kept in memory.

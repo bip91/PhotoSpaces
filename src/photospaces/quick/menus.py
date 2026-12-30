@@ -3,11 +3,12 @@ deed kept here until a click (``run``) or the next menu."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 
 from PySide6.QtCore import QObject, Slot
 
-from photospaces.presentation.menus import Menu, Open
+from photospaces.presentation.menus import Find, Menu, Open, Section
+from photospaces.presentation.targets import Target
 
 
 class Menus(QObject):
@@ -28,12 +29,12 @@ class Menus(QObject):
         if do is not None:
             self._deeds[key] = do
         return {"id": key, "text": text, "enabled": enabled and do is not None, "heading": False,
-                "indent": indent, "icon": icon, "tint": tint, "more": more, "target": False}
+                "indent": indent, "icon": icon, "tint": tint, "more": more, "target": False, "find": False}
 
     @staticmethod
     def heading(text: str) -> dict:
         return {"id": -1, "text": text, "enabled": False, "heading": True, "indent": False,
-                "icon": "", "tint": "", "more": False, "target": False}
+                "icon": "", "tint": "", "more": False, "target": False, "find": False}
 
     @classmethod
     def target(cls, text: str) -> dict:
@@ -46,9 +47,22 @@ class Menus(QObject):
         self.start()
         head = f"{menu.target.text} · {menu.title}" if menu.title else menu.target.text
         lines = [self.target(head)]
+        if menu.find is not None:
+            lines.append(self.field(menu.find, run, menu.target))
         if back is not None:
             lines.append(self.item("‹  Revenir", lambda: self.draw(back, run), more=True))
-        for section in menu.sections:
+        return lines + self.lines(menu.sections, run, menu)
+
+    def field(self, find: Find, run: Callable, target: Target) -> dict:
+        """The field at the head of a menu: ``find(id, text)`` gives the lines to show under it."""
+        there = Menu(target, ())
+        line = self.item(find.prompt, lambda text: self.lines(find.found(text), run, there))
+        return {**line, "find": True}
+
+    def lines(self, sections: Iterable[Section], run: Callable, menu: Menu) -> list[dict]:
+        """``menu``: where they are, for the way back and the target."""
+        lines = []
+        for section in sections:
             if section.title:
                 lines.append(self.heading(section.title))
             for line in section.lines:
@@ -66,6 +80,12 @@ class Menus(QObject):
         """The menu a line opens (``more``)."""
         do = self._deeds.get(key)
         return do() if do is not None else []
+
+    @Slot(int, str, result="QVariantList")
+    def find(self, key: int, text: str) -> list[dict]:
+        """What ``text`` finds, typed in the field ``key``."""
+        do = self._deeds.get(key)
+        return do(text) if do is not None else []
 
     @Slot(int)
     def run(self, key: int) -> None:

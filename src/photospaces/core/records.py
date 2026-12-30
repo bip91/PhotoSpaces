@@ -120,7 +120,6 @@ class CamerasSource(BaseSource):
     container = "Everything"
     keeps_order = True
     members = True  # Its members are not photos: checked and found their own way.
-    offers_people = True  # Its verbs choose among the people (« Propriétaire »).
     kind_words = ("appareil", "appareils")
     checking_hint = "Cochez un appareil pour dire à qui il est, ou corriger son heure."
     feminine = False

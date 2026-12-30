@@ -17,7 +17,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
-from photospaces.presentation.actions import Invocation
+from photospaces.presentation.actions import KNOWN, Invocation
 from photospaces.presentation.topics import ALBUMS, OCCASION, STARS, WHERE
 from photospaces.presentation.targets import One, Words
 from photospaces.core.attributes import day_title
@@ -253,11 +253,11 @@ class Sheet(QObject):
             items.append(menus.item(f"Pas {member.person.name}",
                                     run("not_person", member.person.id, member.person.name)))
         items.append(menus.item("Nommer…", run("name_new", "", "Nommer")))  # Completes the people named.
-        people = [(p, n) for p, n in actions.people()
+        people = [(p, n) for p, n in actions.suggester().context.everyone
                   if member.person is None or p != member.person.id]
         if people:
             items.append(menus.heading("C'est…"))
-            items += [menus.item(n, run("name_person", p, f"Nommer : {n}"), indent=True) for p, n in people[:12]]
+            items += [menus.item(n, run("name_person", p, f"Nommer : {n}"), indent=True) for p, n in people[:KNOWN]]
         if member.state in ("unnamed", "recognised"):
             items.append(menus.item("Non identifié", run("unidentify")))
         return items

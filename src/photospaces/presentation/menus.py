@@ -12,9 +12,11 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
-from .actions import VERBS, ActionSpec, ActionSuggester, Invocation, Verb
+from .actions import VERBS, ActionSuggester, ActionSuggestion, Invocation, Verb, find
 from .targets import Target
 from .topics import Topic
+
+FOUND = 8  # So many names found shown for a topic; more letters find fewer.
 
 
 @dataclass(frozen=True)
@@ -43,10 +45,20 @@ class Section:
 
 
 @dataclass(frozen=True)
+class Find:
+    """A field at the head of a menu: what is typed takes the place of its
+    lines by what it finds, or makes new."""
+
+    prompt: str
+    found: Callable[[str], tuple[Section, ...]]
+
+
+@dataclass(frozen=True)
 class Menu:
     target: Target
     sections: tuple[Section, ...]
     title: str = ""  # What part of the verb it is, opened from its menu (« Où »).
+    find: Find | None = None
 
 
 class VerbMenu:
@@ -59,24 +71,46 @@ class VerbMenu:
 
     def menu(self, worked_on: Topic | None = None) -> Menu:
         """``worked_on``: the topic of what the person is doing, if one."""
-        return Menu(self.target, tuple(map(self.section, self.topics)))
+        return Menu(self.target, tuple(map(self.section, self.topics)), find=self.find(self.topics))
 
     def section(self, topic: Topic | None) -> Section:
-        lines: list[Act | Open] = []
-        for spec in self.topics[topic]:
-            lines += self._acts(spec)
-            if self.suggester.has_more(spec):
-                lines.append(Open(spec.choices.every, lambda s=spec: self._every(s)))
+        lines = [act for spec in self.topics[topic] for act in self._acts(self.suggester.lines(spec, self.target))]
         return Section(topic.title if topic is not None else "", tuple(lines))
 
-    def _acts(self, spec: ActionSpec, every: bool = False) -> list[Act]:
-        return [Act(s.text, s.invocation, "" if s.enabled else s.detail, icon := spec.icon_of(argument),
-                    spec.tint if icon else "")
-                for s in self.suggester.lines(spec, self.target, every)
-                for argument in [s.invocation.argument if s.invocation is not None else ""]]
+    def find(self, topics: Iterable[Topic | None]) -> Find | None:
+        """The field that looks for what these topics know, if they have more than their lines."""
+        topics = [t for t in topics if any(map(self.suggester.finds, self.topics[t]))]
+        specs = [s for t in topics for s in self.topics[t] if self.suggester.finds(s)]
+        nouns = list(dict.fromkeys(s.choices.noun for s in specs if s.choices is not None))
+        if not nouns:
+            return None
+        if len(nouns) == 1:
+            prompt = f"{'Chercher ou ajouter' if any(s.field_of for s in specs) else 'Chercher'} {nouns[0]}…"
+        else:
+            prompt = f"Chercher {', '.join(nouns[:2])}…"
+        return Find(prompt, lambda text: self._found(topics, text))
 
-    def _every(self, spec: ActionSpec) -> Menu:
-        return Menu(self.target, (Section("", tuple(self._acts(spec, every=True))),), spec.choices.every)
+    def _found(self, topics: list[Topic | None], text: str) -> tuple[Section, ...]:
+        """What is known, topic by topic, then what would be new."""
+        several, sections, new = len(topics) > 1, [], []
+        for topic in topics:
+            known = []
+            for spec in filter(self.suggester.finds, self.topics[topic]):
+                (new if spec.field_of else known).extend(self._acts(self.suggester.found(spec, text)))
+            if known:
+                sections.append(Section(topic.title if several and topic else "", tuple(known[:FOUND])))
+        if new:
+            sections.append(Section("Ajouter", tuple(new)))
+        return tuple(sections) or (Section("", (Act("Rien de ce nom", None),)),)
+
+    @staticmethod
+    def _acts(suggestions: Iterable[ActionSuggestion]) -> list[Act]:
+        found = []
+        for s in suggestions:
+            spec = find(s.spec_id)
+            icon = spec.icon_of(s.invocation.argument) if spec is not None and s.invocation is not None else ""
+            found.append(Act(s.text, s.invocation, "" if s.enabled else s.detail, icon, spec.tint if icon else ""))
+        return found
 
 
 class QuestionsMenu(VerbMenu):
@@ -88,16 +122,26 @@ class QuestionsMenu(VerbMenu):
             return super().menu()
         opened = [self.section(worked_on)] if worked_on in self.topics else []
         others = tuple(Open(t.title, lambda t=t: self._question(t)) for t in self.topics if t != worked_on)
-        return Menu(self.target, (*opened, Section("Aussi" if opened else "", others)))
+        return Menu(self.target, (*opened, Section("Aussi" if opened else "", others)),
+                    find=self.find([worked_on] if opened else self.topics))
 
     def _question(self, topic: Topic) -> Menu:
-        return Menu(self.target, (Section("", self.section(topic).lines),), topic.title)
+        return Menu(self.target, (Section("", self.section(topic).lines),), topic.title, self.find([topic]))
+
+
+class TopicsMenu(VerbMenu):
+    """These topics, of whatever verbs."""
+
+    def __init__(self, topics: Iterable[Topic], suggester: ActionSuggester, target: Target) -> None:
+        self.suggester = suggester
+        self.target = target
+        by_verb = [suggester.of_verb(verb, target) for verb in VERBS]
+        self.topics = {t: found[t] for t in topics for found in by_verb if t in found}
 
 
 def topics_menu(topics: Iterable[Topic], suggester: ActionSuggester, target: Target) -> Menu:
     """What can be said on these topics, whatever the verb (the sheet of a photo)."""
-    by_verb = [VerbMenu(verb, suggester, target) for verb in VERBS]
-    return Menu(target, tuple(m.section(t) for t in topics for m in by_verb if t in m.topics))
+    return TopicsMenu(topics, suggester, target).menu()
 
 
-__all__ = ["Act", "Menu", "Open", "QuestionsMenu", "Section", "VerbMenu", "topics_menu"]
+__all__ = ["Act", "Find", "Menu", "Open", "QuestionsMenu", "Section", "VerbMenu", "topics_menu"]

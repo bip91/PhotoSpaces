@@ -67,23 +67,20 @@ class TagKind:
         self._found_root = (self.engine.changes, found)
         return found
 
-    _used: tuple = (None, {})
-
-    def by_use(self) -> list:
-        """Its subjects, those linked to the most photos first: as a menu offers them."""
-        if self._used[0] != self.engine.link_changes:
-            self._used = (self.engine.link_changes, self.engine.counted(TAGGED, side="target"))
-        used = self._used[1]
-        return sorted(self, key=lambda s: (-used.get(s.id, 0), s.name.casefold()))
-
     def title(self, subject_id: str) -> str:
         """Its name where it is offered alone, in a menu, a suggestion."""
         subject = self.get(subject_id)
         return subject.name if subject is not None else ""
 
+    def sayable(self) -> list:
+        """Those one says of a photo."""
+        return list(self)
+
     def known(self, library) -> tuple[tuple[str, str], ...]:
-        """What one can say of a photo with it: (identity, title), the likeliest first."""
-        return tuple((s.id, self.title(s.id)) for s in self.by_use())
+        """What one can say of a photo with it: (identity, title), the last said first, then by name."""
+        latest = self.engine.latest(TAGGED)
+        return tuple((s.id, self.title(s.id))
+                     for s in sorted(self.sayable(), key=lambda s: (-latest.get(s.id, 0), s.name.casefold())))
 
     relatable = None  # The trait of what may be linked to its subjects (core/related.Relatable).
     recogniser = None  # What looks at the photos for it (core/recognition), if the application has one.

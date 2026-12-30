@@ -49,20 +49,21 @@ class ActionContext:
     can_save_search: bool = False
     can_undo: bool = False
     trash_count: int = 0
-    faces: bool = False  # Faces can be looked for (the models, OpenCV).
-    people: tuple[tuple[str, str], ...] = ()  # (id, name): the people named, the most faces first.
-    everyone: tuple[tuple[str, str], ...] = ()  # (id, name): all the people named, on the most photos first.
+    # What can be looked for on the photos: a recogniser's key, what it proposes
+    # (« Personnes »), its verb (« Reconnaître les visages »).
+    recognisers: tuple[tuple[str, str, str], ...] = ()
+    # What is known, (id, name), the last said first (core/tags.TagKind.known).
+    everyone: tuple[tuple[str, str], ...] = ()  # The people named.
     current_person: tuple[str, str] | None = None  # The person whose faces are shown, if any.
-    # Tab « Étiquettes », « Objets »: the categories one can say (key, name), and those
-    # near the one shown or proposed (``things_near``), which its menu shows.
-    things: tuple[tuple[str, str], ...] = ()
+    things: tuple[tuple[str, str], ...] = ()  # Every category one can say (key, name).
+    # Those near the one shown or proposed (tab « Étiquettes », « Objets »): its menu shows them first.
     things_near: tuple[tuple[str, str], ...] = ()
-    places: tuple[tuple[str, str], ...] = ()  # (id, « Cancale (Bretagne) »): the places known, most photos first.
+    places: tuple[tuple[str, str], ...] = ()  # (id, « Cancale (Bretagne) »): the places known.
     # The names of the places proposed for the photos in play (by their outing), and of those they are said to be at.
     places_proposed: frozenset[str] = frozenset()
     places_said: frozenset[str] = frozenset()
     in_place: bool = False  # A place is shown: a new one is made in it.
-    events: tuple[tuple[str, str], ...] = ()  # (id, « Anniversaire de Lucie »): the person's events, latest first.
+    events: tuple[tuple[str, str], ...] = ()  # (id, « Anniversaire de Lucie »): the person's events.
     current_event: tuple[str, str] | None = None  # The event (or category) shown, if any.
     events_proposed: frozenset[str] = frozenset()  # Names: proposed for the photos in play (outing, dates, holiday).
     # The traits of the objects in play (traits.in_play); None: all of them.
@@ -129,7 +130,6 @@ class Host(Protocol):
     def show_large(self, target: Target) -> None: ...  # One: among its view.
     def retouch(self, target: Target) -> None: ...  # The tools, on it, or on each in turn.
     def person_on(self, paths: Sequence[Path], person: str, new: bool = False) -> None: ...  # Wherever her face is.
-    def choose_thing(self, paths: Sequence[Path]) -> None: ...  # « Ce qu'on y voit »: any category.
     def output(self, output: str, target: Target) -> None: ...  # « pdf », « print », « web ».
     def present(self, presentation: str, target: Target) -> None: ...  # « slideshow », « book ».
     def open_externally(self, path: Path) -> None: ...  # With the system's usual application.
@@ -138,7 +138,7 @@ class Host(Protocol):
     def show_info(self, path: Path) -> None: ...
     def show_checked(self) -> None: ...
     def save_search(self) -> None: ...
-    def find_faces(self) -> None: ...  # Look for faces (asks first for the models).
+    def recognise(self, recogniser: str) -> None: ...  # On every photo (asks first for the models).
     def name_faces(self, keys: Sequence, person: str, new: bool = False) -> None: ...
     def not_person(self, keys: Sequence, person_id: str) -> None: ...  # « Pas Lucie ».
     def unidentify(self, keys: Sequence) -> None: ...  # « Non identifié ».
@@ -186,7 +186,7 @@ ANY = (Chosen, One, Shown)  # The view too, nothing checked: only what changes n
 Run = Callable[[Host, Target, str], "Invocation | None"]
 
 
-KNOWN = 8  # So many names already known in a menu; the others by typing, or by « Tous… ».
+KNOWN = 5  # So many names already known in a menu, the last used; the others by its field (asked 2026-12-30).
 
 
 class Choice(NamedTuple):
@@ -200,7 +200,7 @@ class Choice(NamedTuple):
 class Choices:
     """The values an action offers for its argument."""
 
-    every = ""  # The line that opens them all, when its menu shows only some.
+    noun = ""  # What its menu's field looks for (« un lieu »); none: all are shown.
 
     def all(self, c: ActionContext) -> list[Choice]:
         raise NotImplementedError
@@ -220,8 +220,8 @@ class Choices:
 class Known(Choices):
     """The objects already known, by their names: ``of(context)`` gives (id, name)."""
 
-    def __init__(self, of: Callable[[ActionContext], Sequence[tuple[str, str]]], label: str, every: str = "") -> None:
-        self.of, self.words, self.every = of, label, every
+    def __init__(self, of: Callable[[ActionContext], Sequence[tuple[str, str]]], label: str, noun: str) -> None:
+        self.of, self.words, self.noun = of, label, noun
 
     def all(self, c: ActionContext) -> list[Choice]:
         return [Choice(key, name, self.words.format(name)) for key, name in self.of(c)]
@@ -256,13 +256,22 @@ class Owners(Known):
         return super().all(c) + [self.NOBODY]
 
     def shown(self, c: ActionContext) -> list[Choice]:
-        return super().all(c)[:KNOWN] + [self.NOBODY]
+        return super().shown(c)[:KNOWN] + [self.NOBODY]
+
+
+class Recognisers(Choices):
+    """What the application can recognise on the photos, by the verb of each."""
+
+    def all(self, c: ActionContext) -> list[Choice]:
+        return [Choice(key, name, f"{verb}…") for key, name, verb in c.recognisers]
 
 
 class Categories(Known):
-    """Every category can be typed; the menu shows those near what is shown."""
+    """The menu shows those near what is shown, if there are, else the last said."""
 
     def shown(self, c: ActionContext) -> list[Choice]:
+        if not c.things_near:
+            return super().shown(c)
         return [Choice(key, name, self.words.format(name)) for key, name in c.things_near[:KNOWN]]
 
 
@@ -281,6 +290,9 @@ class ActionSpec:
     choices: Choices | None = None  # The values of its argument, if it has some.
     # A free argument: what the typed words become (« Nouvel album « Été » »).
     free: Callable[[str], str] | None = None
+    # The action whose menu field its words are typed in, under what is known (« Cancale »,
+    # else « Nouveau lieu « Cancale » »): it has no line of its own there.
+    field_of: str = ""
     available: Callable[[ActionContext], bool] = lambda c: True
     trait: str = APPLICATION  # The trait that declares it.
     run: Run = lambda host, target, argument: None
@@ -411,13 +423,13 @@ ACTIONS: list[ActionSpec] = [
                tip="Les photos cochées, ou celles de la vue, avec leurs légendes, en une page "
                    "qui s'ouvre dans tout navigateur"),
     ActionSpec("album_add", "Ajouter à un album…", ("mettre", "ranger", "album"),
-               choices=Known(lambda c: c.albums, "Ajouter à « {} »", every="Tous les albums"), available=lambda c: bool(c.albums), trait="Member",
+               choices=Known(lambda c: c.albums, "Ajouter à « {} »", "un album"), trait="Member",
                verb=TIDY, topic=ALBUMS,
                run=lambda h, t, a: h.add_to_album(a, t.paths)),
     ActionSpec("album_new", "Nouvel album avec ces photos…",
                ("nouveau", "creer", "album"), free=lambda name: f"Nouvel album « {name} »",
                trait="Member",
-               verb=TIDY, topic=ALBUMS, line="Nouvel album…",
+               verb=TIDY, topic=ALBUMS, field_of="album_add",
                run=_new_album, remembered=False,
                asks=AskName("Nouvel album",
                             lambda t: f"Nom de l'album ({_plural(len(t.paths), 'photo')}) :",
@@ -448,13 +460,12 @@ ACTIONS: list[ActionSpec] = [
                available=lambda c: c.can_save_search, trait="Collecting",
                targets=(),
                run=lambda h, t, a: h.save_search()),
-    # Faces (lot 4): looked for on demand, named on a card (quick/faces.py).
-    ActionSpec("find_faces", "Reconnaître les visages…",
-               ("visage", "visages", "personne", "personnes", "reconnaissance", "qui", "nommer"),
-               available=lambda c: c.faces, remembered=False,
+    # What a recogniser proposes, looked for on demand on every photo (quick/recognising).
+    ActionSpec("recognise", "Reconnaître…", ("reconnaissance", "chercher", "detecter", "analyser"),
+               choices=Recognisers(), available=lambda c: bool(c.recognisers), remembered=False,
                targets=(),
-               run=lambda h, t, a: h.find_faces(),
-               tip="Chercher les visages sur toutes les photos, pour nommer les personnes"),
+               run=lambda h, t, a: h.recognise(a),
+               tip="Regarder toutes les photos, pour proposer qui et quoi s'y trouve"),
     # The faces checked, on the page « Étiquettes » (trait Face, docs/05 A16).
     ActionSpec("confirm_person", "C'est bien cette personne", ("oui", "confirmer", "cest"),
                choices=OfShown(lambda c: c.current_person, "C'est {}"), available=lambda c: c.current_person is not None,
@@ -470,13 +481,13 @@ ACTIONS: list[ActionSpec] = [
                word="Pas elle", icon="album_remove",
                tip="Les visages cochés ne sont pas cette personne : ils ne lui seront plus proposés"),
     ActionSpec("name_person", "Nommer…", ("nommer", "qui", "personne", "cest", "identifier"),
-               choices=Known(lambda c: c.people, "Nommer : {}"), available=lambda c: bool(c.people), trait="Face", remembered=False,
+               choices=Known(lambda c: c.everyone, "Nommer : {}", "une personne"), trait="Face", remembered=False,
                verb=SAY, topic=WHO,
                run=lambda h, t, a: h.name_faces(t.paths, a),
                word="Nommer", icon="person", tip="Dire qui est sur les visages cochés"),
     ActionSpec("name_new", "Nouvelle personne…", ("nommer", "nouvelle", "personne", "qui", "cest"),
                free=lambda name: f"Nouvelle personne « {name} »", trait="Face", remembered=False,
-               verb=SAY, topic=WHO, line="Quelqu'un d'autre…",
+               verb=SAY, topic=WHO, field_of="name_person",
                run=lambda h, t, a: h.name_faces(t.paths, a, new=True),
                asks=AskName("Nommer",
                             lambda t: f"Qui est-ce ({_plural(len(t.paths), 'visage')}) ? "
@@ -490,13 +501,12 @@ ACTIONS: list[ActionSpec] = [
                tip="Personne à nommer : ces visages vont dans « Non identifiés », on pourra les nommer plus tard"),
     # Who is on the photos checked, and what they show, without a face or a proposal.
     ActionSpec("person_on", "Nommer…", ("qui", "personne", "avec", "dessus", "cest", "identifier"),
-               choices=Known(lambda c: c.everyone, "Nommer : {}"),
-               available=lambda c: bool(c.everyone), trait="Depictive", remembered=False,
+               choices=Known(lambda c: c.everyone, "Nommer : {}", "une personne"), trait="Depictive", remembered=False,
                verb=SAY, topic=WHO,
                run=lambda h, t, a: h.person_on(t.paths, a)),
     ActionSpec("person_on_new", "Nouvelle personne…", ("nommer", "qui", "dessus", "cest"),
                free=lambda name: f"Nouvelle personne « {name} »", trait="Depictive", remembered=False,
-               verb=SAY, topic=WHO, line="Quelqu'un d'autre…",
+               verb=SAY, topic=WHO, field_of="person_on",
                run=lambda h, t, a: h.person_on(t.paths, a, new=True),
                asks=AskName("Qui est dessus",
                             lambda t: f"Qui est sur {'ces ' + _plural(len(t.paths), 'photo') if len(t.paths) > 1 else 'cette photo'} ?",
@@ -514,13 +524,13 @@ ACTIONS: list[ActionSpec] = [
                word="Pas ici", icon="album_remove",
                tip="Les photos cochées n'ont pas été prises là : le lieu est retiré, ou plus jamais proposé"),
     ActionSpec("locate", "Localiser…", ("localiser", "lieu", "ou", "endroit", "ville", "pays"),
-               choices=Known(lambda c: c.places, "Localiser : {}"), available=lambda c: bool(c.places), trait="Locatable", remembered=False,
+               choices=Known(lambda c: c.places, "Localiser : {}", "un lieu"), trait="Locatable", remembered=False,
                verb=SAY, topic=WHERE,
                run=lambda h, t, a: h.locate(t.paths, a),
                word="Localiser", icon="place", tip="Dire où les photos cochées ont été prises"),
     ActionSpec("locate_new", "Nouveau lieu…", ("localiser", "lieu", "nouveau", "ou", "endroit"),
-               free=lambda name: f"Localiser : « {name} »", trait="Locatable", remembered=False,
-               verb=SAY, topic=WHERE, line="Un autre lieu…",
+               free=lambda name: f"Nouveau lieu « {name} »", trait="Locatable", remembered=False,
+               verb=SAY, topic=WHERE, field_of="locate",
                run=lambda h, t, a: h.locate(t.paths, a, new=True),
                asks=AskName("Localiser", lambda t: f"Où ont été prises ces {_plural(len(t.paths), 'photo')} ?\n"
                                                    "Le nom du lieu (« Cancale », « chez Mamie ») :", "Localiser"),
@@ -528,7 +538,7 @@ ACTIONS: list[ActionSpec] = [
     ActionSpec("locate_online", "Chercher le lieu en ligne…",
                ("localiser", "lieu", "chercher", "en ligne", "internet", "carte", "ou"),
                free=lambda name: f"Chercher « {name} » en ligne", trait="Locatable", remembered=False,
-               verb=SAY, topic=WHERE, line=lambda c, t: "Chercher le lieu en ligne…" if c.in_place else "",
+               verb=SAY, topic=WHERE, field_of="locate",
                run=lambda h, t, a: h.locate_online(t.paths, a),
                asks=AskName("Chercher le lieu en ligne",
                             lambda t: "Le nom du lieu (« Cancale », « Mont-Saint-Michel ») :\n"
@@ -554,14 +564,14 @@ ACTIONS: list[ActionSpec] = [
                word="Retirer", icon="album_remove",
                tip="Les photos cochées ne sont pas de cet événement : elles en sont retirées"),
     ActionSpec("event", "Événement…", ("evenement", "occasion", "fete", "anniversaire", "vacances"),
-               choices=Known(lambda c: c.events, "Événement : {}"), available=lambda c: bool(c.events), trait="Datable", remembered=False,
+               choices=Known(lambda c: c.events, "Événement : {}", "un événement"), trait="Datable", remembered=False,
                verb=SAY, topic=OCCASION,
                run=lambda h, t, a: h.add_to_event(t.paths, a),
                word="Événement", icon="calendar", tip="Mettre les photos cochées dans un événement"),
     ActionSpec("event_new", "Nouvel événement…",
                ("evenement", "nouveau", "occasion", "fete", "anniversaire", "mariage", "vacances"),
-               free=lambda name: f"Nouvel événement : « {name} »", trait="Datable", remembered=False,
-               verb=SAY, topic=OCCASION, line="Une autre occasion…",
+               free=lambda name: f"Nouvel événement « {name} »", trait="Datable", remembered=False,
+               verb=SAY, topic=OCCASION, field_of="event",
                run=lambda h, t, a: h.add_to_event(t.paths, a, new=True),
                asks=AskName("Nouvel événement",
                             lambda t: f"Quel moment montrent ces {_plural(len(t.paths), 'photo')} ?\n"
@@ -570,14 +580,14 @@ ACTIONS: list[ActionSpec] = [
                word="Nouvel événement", icon="calendar"),
     # The cameras checked, « Autres données » (trait Clocked, core/records).
     ActionSpec("camera_owner", "Propriétaire…", ("proprietaire", "a qui", "appareil", "photographe"),
-               choices=Owners(lambda c: c.people, "De {}"), trait="Clocked", remembered=False,
+               choices=Owners(lambda c: c.everyone, "De {}", "une personne"), trait="Clocked", remembered=False,
                verb=SAY, topic=WHOSE,
                run=lambda h, t, a: h.set_camera_owner(t.paths, a),
                word="À qui", icon="person", tip="Dire à qui sont les appareils cochés"),
     ActionSpec("camera_owner_new", "Propriétaire : nouvelle personne…",
                ("proprietaire", "nouvelle", "personne", "appareil"),
                free=lambda name: f"Propriétaire : « {name} »", trait="Clocked", remembered=False,
-               verb=SAY, topic=WHOSE, line="Quelqu'un d'autre…",
+               verb=SAY, topic=WHOSE, field_of="camera_owner",
                run=lambda h, t, a: h.set_camera_owner(t.paths, a, new=True),
                asks=AskName("Propriétaire", lambda t: "Nom de la personne :", "Choisir")),
     ActionSpec("camera_clock", "Corriger l'horloge…", ("horloge", "heure", "decalage", "fuseau", "date"),
@@ -610,15 +620,11 @@ ACTIONS: list[ActionSpec] = [
                run=lambda h, t, a: h.refuse_thing(t.paths, a),
                word="Pas cela", icon="album_remove",
                tip="Les photos cochées ne montrent pas ce qui est proposé : plus proposé sur elles"),
-    ActionSpec("say_thing", "C'est…", ("cest", "objet", "categorie"),
-               choices=Categories(lambda c: c.things, "C'est : {}"), available=lambda c: bool(c.things),
+    ActionSpec("say_thing", "C'est…", ("cest", "objet", "categorie", "animal", "voir"),
+               choices=Categories(lambda c: c.things, "C'est : {}", "une catégorie"), available=lambda c: bool(c.things),
                trait="Picturing", remembered=False,
                verb=SAY, topic=WHAT,
                run=lambda h, t, a: h.confirm_thing(t.paths, a)),
-    ActionSpec("thing_on", "Ce qu'on y voit…", ("objet", "categorie", "animal", "voir"),
-               trait="Picturing", remembered=False,
-               verb=SAY, topic=WHAT, line="Choisir…",
-               run=lambda h, t, a: h.choose_thing(t.paths)),
     ActionSpec("face_photo", "Voir la photo", ("photo", "grand", "voir"), trait="Face",
                menus=("line", "photo"), bar="right", bar_icon="expand", bar_order=2, remembered=False,
                verb=LOOK,
@@ -708,9 +714,13 @@ _STOP_WORDS = {"a", "au", "aux", "avec", "ce", "ces", "d", "dans", "de", "des", 
                "l", "la", "le", "les", "sur", "un", "une"}
 
 
+def _words(text: str) -> list[str]:
+    return [t for t in re.split(r"[^\w]+", _fold(text)) if t]
+
+
 def _tokens(text: str) -> list[str]:
-    folded = re.sub(r"\bc['’]est\b", "cest", _fold(text))  # « C'est Marie »: a word, not « c » and « est ».
-    return [t for t in re.split(r"[^\w]+", folded) if t and t not in _STOP_WORDS]
+    """What counts in a sentence: « C'est Marie » is a word, not « c » and « est », and her name."""
+    return [t for t in _words(re.sub(r"\b([cC])['’]est\b", r"\1est", text)) if t not in _STOP_WORDS]
 
 
 def find(action_id: str) -> ActionSpec | None:
@@ -827,22 +837,42 @@ class ActionSuggester:
         """The actions of ``verb`` on ``target``, by topic, in the registry's order."""
         found: dict[Topic | None, list[ActionSpec]] = {}
         for spec in ACTIONS:
-            if spec.verb is verb and spec.takes(target) and self.relevant(spec) and self.lines(spec, target):
+            if spec.verb is verb and spec.takes(target) and self.relevant(spec) \
+                    and (self.finds(spec) or self.lines(spec, target)):
                 found.setdefault(spec.topic, []).append(spec)
         return found
 
-    def lines(self, spec: ActionSpec, target: Target, every: bool = False) -> list[ActionSuggestion]:
-        """Its lines in a menu: one, or one for each value (those shown first, or ``every`` one)."""
+    def lines(self, spec: ActionSpec, target: Target) -> list[ActionSuggestion]:
+        """Its lines in a menu: one, or one for each value shown first."""
+        if spec.field_of:
+            return []
         if spec.choices is None:
             text = spec.line_on(self.context, target)
             return [replace(self._suggestion(spec), text=text)] if text else []
-        choices = spec.choices.all if every else spec.choices.shown
-        return [replace(self._suggestion(spec, v.argument, v.label), text=v.name) for v in choices(self.context)]
+        return [self._value(spec, v) for v in spec.choices.shown(self.context)]
 
-    def has_more(self, spec: ActionSpec) -> bool:
-        """Its menu leaves some of its values out, and can open them all."""
-        return bool(spec.choices is not None and spec.choices.every
-                    and len(spec.choices.all(self.context)) > len(spec.choices.shown(self.context)))
+    def _value(self, spec: ActionSpec, value: Choice) -> ActionSuggestion:
+        return replace(self._suggestion(spec, value.argument, value.label), text=value.name)
+
+    @staticmethod
+    def finds(spec: ActionSpec) -> bool:
+        """Its values are looked for in a field (or new ones typed there: ``field_of``)."""
+        return bool(spec.field_of or (spec.choices is not None and spec.choices.noun))
+
+    def found(self, spec: ActionSpec, text: str) -> list[ActionSuggestion]:
+        """What ``text``, typed in its menu's field, finds: the values known, those that
+        begin so first; for a new one, what it makes of it, unless it is known."""
+        text = text.strip()
+        typed = _words(text)  # A name being typed, every letter counts: « d », « la ».
+        if not typed:
+            return []
+        if spec.choices is None:
+            known = find(spec.field_of).choices.all(self.context)
+            return [] if any(_fold(v.name) == _fold(text) for v in known) else \
+                [self._suggestion(spec, text, spec.free(text))]
+        values = [v for v in spec.choices.all(self.context)
+                  if all(any(w.startswith(t) for w in _words(v.name)) for t in typed)]
+        return [self._value(spec, v) for v in sorted(values, key=lambda v: not _fold(v.name).startswith(_fold(text)))]
 
     def suggest(self, text: str) -> list[ActionSuggestion]:
         typed = _tokens(text)
@@ -860,8 +890,8 @@ class ActionSuggester:
             matched = [t for t in typed if any(w.startswith(t) for w in vocabulary)]
             rest = [t for t in typed if t not in matched]
             if spec.choices is not None:
-                for argument, _, label in spec.choices.all(self.context):
-                    value_words = _tokens(label)
+                for argument, name, label in spec.choices.all(self.context):
+                    value_words = _tokens(f"{label} {name}")
                     if all(any(w.startswith(t) for w in value_words) for t in rest) \
                             and (matched or rest):
                         scored.append((len(matched) + 2 * len(rest), order,

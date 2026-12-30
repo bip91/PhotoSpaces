@@ -221,9 +221,7 @@ def test_a_person_named_is_found_on_the_main_page_by_the_filter_and_undone_in_on
 def test_a_new_album_asks_its_name_and_repeat_adds_to_it(page):
     page.grid.mark(0)
     items = page.bar.verb("tidy").menu()
-    page.menus.run(next(i for i in items if i["text"] == "Nouvel album…")["id"])
-    token = page.asked[-1][0]
-    page.questions.answer(token, True, "Été")
+    page.menus.run(menu_line(find_in(page, items, "Été"), "Nouvel album « Été »")["id"])
     album = page.library.collections.albums()[0]
     assert album.name == "Été" and len(album.members) == 1
     assert page.actions.repeatText == "Répéter : Ajouter à « Été »"
@@ -1314,8 +1312,9 @@ def test_naming_the_faces_checked_new_then_by_completion(face_page):
     page.suggestions.hide()
     page.checks.toggleDay(0)  # The other two: Mamie too, by the menu.
     menu = page.bar.verb("say").menu()
-    assert [i["text"] for i in menu] == ["2 visages cochés", "Qui", "Mamie", "Quelqu'un d'autre…", "Non identifié"]
-    page.menus.run(menu[2]["id"])
+    assert [i["text"] for i in menu] == ["2 visages cochés", "Chercher ou ajouter une personne…", "Qui", "Mamie",
+                                         "Non identifié"]
+    page.menus.run(menu_line(menu, "Mamie")["id"])
     assert page.grid.elements == [] and len(list(lib.people)) == 1
     page.undo()
     assert len(page.grid.elements) == 2
@@ -1517,8 +1516,8 @@ def test_things_proposed_are_confirmed_from_the_tab_and_found_on_the_photos(face
     page.checks.toggleDay(0)
     assert page.checks.count == 3 and len(lib.selection) == 0  # The tab's own checks.
     menu = [i["text"] for i in page.bar.verb("say").menu()]
-    assert menu[:7] == ["3 photos cochées", "Ce qu'on y voit", "C'est bien cela", "Pas cela", "Passereaux", "Oiseaux",
-                        "Choisir…"]
+    assert menu[:8] == ["3 photos cochées", "Chercher une catégorie…", "Ce qu'on y voit", "C'est bien cela", "Pas cela", "Passereaux", "Oiseaux",
+                        "Aussi"]
     assert menu[7:] == ["Aussi", "Qui  ▸", "Où  ▸", "À quelle occasion  ▸"]
     page.actions.run(Invocation("confirm_thing", "", "C'est bien cela"))
     assert page.grid.elements == [] and page.checks.count == 0
@@ -1849,7 +1848,7 @@ def test_the_bar_offers_events_and_places_on_their_kind(page):
     assert page.shownKind == "events"
     page.selection.check_all([e.path for e in page.grid.elements[:2]])
     say = page.bar.verb("say")
-    assert [m["text"] for m in say.menu()][:2] == ["2 photos cochées", "À quelle occasion"]
+    assert [m["text"] for m in say.menu()][:2] == ["2 photos cochées", "Chercher ou ajouter un événement…"]
     DATABLE.put_in_new(page.library, [page.library.elements()[-1].id], "Noël 2023", "christmas")
     page.actions.refresh()
     assert "Noël 2023" in [m["text"] for m in say.menu()]
@@ -1858,10 +1857,10 @@ def test_the_bar_offers_events_and_places_on_their_kind(page):
     page.setTab("photos")
     page.grid.mark(0)
     menu = say.menu()
-    assert [m["text"] for m in menu] == ["1 photo cochée", "Qui  ▸", "Où  ▸", "À quelle occasion  ▸", "Ce qu'on y voit  ▸"]
-    where = page.menus.open(menu[2]["id"])
-    assert [m["text"] for m in where] == ["1 photo cochée · Où", "‹  Revenir", "Un autre lieu…"]
-    assert [m["text"] for m in page.menus.open(where[1]["id"])] == [m["text"] for m in menu]
+    assert [m["text"] for m in menu] == ["1 photo cochée", "Chercher une personne, un lieu…", "Qui  ▸", "Où  ▸", "À quelle occasion  ▸", "Ce qu'on y voit  ▸"]
+    where = page.menus.open(menu[3]["id"])
+    assert [m["text"] for m in where] == ["1 photo cochée · Où", "Chercher ou ajouter un lieu…", "‹  Revenir"]
+    assert [m["text"] for m in page.menus.open(where[2]["id"])] == [m["text"] for m in menu]
 
 
 def test_an_event_proposes_its_outing_and_the_person_says_yes_or_no(page):
@@ -2536,6 +2535,48 @@ def menu_line(menu, text):
     return next(i for i in menu if i["text"].startswith(text))
 
 
+def find_in(page, menu, text):
+    """What ``text`` finds, typed in the menu's field."""
+    return page.menus.find(next(i for i in menu if i["find"])["id"], text)
+
+
+def test_a_menu_shows_the_last_used_and_its_field_finds_the_others_or_makes_new(page):
+    """Two photos checked, the menu was overfull (2026-12-30): five names, the last said
+    first; the field finds any other, whatever its topic, or makes a new one."""
+    elements = page.library.elements()
+    for name in ("Brest", "Cancale", "Dinan", "Étretat", "Fougères", "Granville", "Honfleur", "Brest"):
+        place = page.library.places.find(name)
+        verb = (lambda: LOCATABLE.locate(page.library, [elements[0].id], place.id)) if place is not None else \
+            (lambda: LOCATABLE.locate_new(page.library, [elements[0].id], name))
+        verb()
+    page.grid.mark(0)
+    page.grid.mark(1)
+    texts = lambda lines: [i["text"] for i in lines]  # noqa: E731
+    menu = page.bar.verb("say").menu()
+    found = find_in(page, menu, "etre")  # From any question, accents aside.
+    assert texts(found)[:2] == ["Où", "Étretat"]
+    where = page.menus.open(menu_line(menu, "Où")["id"])
+    names = [t for t in texts(where) if t[0] in "BCDÉFGH" and "Chercher" not in t]
+    assert names[0] == "Brest" and len(names) == 5
+    assert texts(find_in(page, where, "d")) == ["Dinan", "Ajouter", "Nouveau lieu « d »", "Chercher « d » en ligne"]
+    assert texts(find_in(page, where, "dinan")) == ["Dinan"]  # Known: not made twice.
+    page.menus.run(find_in(page, where, "dinan")[0]["id"])
+    dinan = page.library.places.find("Dinan").id
+    assert len(page.library.places.tagged(dinan)) == 2
+
+
+def test_what_is_recognised_is_typed_whatever_the_recogniser(face_page):
+    """« reconnaître les objets » was not known to « Que faire ? » (2026-12-30)."""
+    page = face_page
+    verbs = lambda text: [t for t, _ in typed(page, text) if t.startswith("Reconnaître")]  # noqa: E731
+    assert verbs("reconnaitre") == ["Reconnaître les visages…", "Reconnaître les objets et les lieux…"]
+    assert verbs("reconnaitre les objets") == ["Reconnaître les objets et les lieux…"]
+    assert verbs("reconnaitre personnes") == ["Reconnaître les visages…"]
+    typed(page, "reconnaitre les objets")
+    page.suggestions.choose(0)
+    assert page.tab == "tags" and page.kind.tags is page.library.things
+
+
 def test_the_verbs_shown_follow_what_is_designated(page):
     shown = lambda: [v.key for v in page.bar.verbs if v.shown]  # noqa: E731
     page.actions.ensure()
@@ -2562,9 +2603,9 @@ def test_someone_is_said_to_be_on_the_checked_photos_without_a_face(page):
     page.grid.mark(1)
     say = page.bar.verb("say")
     who = page.menus.open(menu_line(say.menu(), "Qui")["id"])
-    page.menus.run(menu_line(who, "Quelqu'un d'autre")["id"])
+    new = menu_line(find_in(page, who, "Lucie"), "Nouvelle personne « Lucie »")
     page.controller.set_selection(frozenset(), "Rien")  # Meanwhile: the target is settled.
-    page.questions.answer(page.asked[-1][0], True, "Lucie")
+    page.menus.run(new["id"])
     lucie = page.library.people.find("Lucie")
     assert len(page.library.people.tags(lucie.id)) == 2
     page.grid.mark(3)

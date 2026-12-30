@@ -201,17 +201,18 @@ class Actions(QObject):
         context = ActionContext(
             checked=checked,
             checks=checks,
-            albums=tuple((a.id, a.name) for a in library.collections.albums()),
+            albums=tuple((a.id, a.name) for a in library.collections.latest_albums()),
             current_album=(current.id, current.name) if current is not None and current.is_album
             else None,
             can_save_search=page.search.canSave,
             can_undo=page.controller.undo_stack.canUndo(),
             trash_count=library.trash_count(),
             sidecars_waiting=page.beside.waiting(),
-            faces=page.controller.offered("faces"),
-            people=self.people() if page.view.source.offers_people else (),
+            recognisers=tuple((r.key, r.recogniser.label, r.recogniser.verb)
+                              for r in page.recognisers.values() if r.offered),
             everyone=library.people.known(library),
             current_person=(person.id, person.name) if person is not None and page.shows_faces else None,
+            things=library.things.known(library),
             places=library.places.known(library),
             in_place=page.view.source.place is not None,
             events=library.events.known(library),
@@ -243,13 +244,6 @@ class Actions(QObject):
 
     # -- running ----------------------------------------------------------------------
 
-    def people(self) -> tuple[tuple[str, str], ...]:
-        """The people named, the most faces first (« Nommer » offers them)."""
-        library = self.page.library
-        counted = library.faces.counts(library) if hasattr(library, "faces") else {}
-        people = sorted(library.people, key=lambda p: (-counted.get(p.id, 0), p.name.casefold()))
-        return tuple((p.id, p.name) for p in people)
-
     def _said(self, designated) -> dict:
         """What the kinds of tags have to say of these photos, or in the view shown:
         each kind answers (core/tags.TagKind), here is only which are asked."""
@@ -263,7 +257,6 @@ class Actions(QObject):
             found["events_proposed"] = library.events.names_proposed(library, ids)
         if page.topic is WHAT:
             checked = [e for e in page.grid.members if e.path in page.selection]
-            found["things"] = library.things.known(library)
             found["things_near"] = library.things.near(source.thing, filter(None, map(source.proposed_of, checked)))
         return found
 

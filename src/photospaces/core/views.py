@@ -56,7 +56,6 @@ class BaseSource:
     keeps_order = False  # Its members come in their own order (by group), not by date.
     shows_faces = False  # Its members are faces (core/naming), not photos.
     members = False  # Its members are not photos (faces, cameras): checked and found their own way.
-    offers_people = False  # Its verbs choose among the people (faces: « Nommer »).
     kind_words = ("photo", "photos")  # What its members are called.
     feminine = True  # « cochées » or « cochés ».
     # Said in the bar while nothing is checked: what checking is for.

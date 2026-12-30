@@ -86,9 +86,6 @@ class PageHost:
         if person.strip():
             self.controller.do(DEPICTIVE.identify_new if new else DEPICTIVE.identify, paths, person)
 
-    def choose_thing(self, paths: Sequence[Path]) -> None:
-        self.page.sheet.choose_thing(list(paths))
-
     def write_sidecars_now(self) -> None:
         """« Écrire les retouches à côté des photos »: what waits, whatever the disk's pace."""
         written = self.page.beside.write(("now", "batch", "manual"))
@@ -144,12 +141,11 @@ class PageHost:
     def save_search(self) -> None:
         self.page.search.save()
 
-    def find_faces(self) -> None:
-        self.page.setTab("tags")
-        self.page.set_tag_kind("people")
-        self.page.recognisers["faces"].start()
-
-    # The faces checked (the tab « Étiquettes »): ``keys`` are their keys (core/naming.FaceKey).
+    def recognise(self, recogniser: str) -> None:
+        work = self.page.recognisers[recogniser]
+        self.page.setTab("tags")  # Where what it finds is shown.
+        self.page.set_tag_kind(work.recogniser.proposes_to)
+        work.start()
 
     def _faces(self, keys):
         library = self.page.library
@@ -186,8 +182,9 @@ class PageHost:
         ids = list(said) if isinstance(said, dict) else self.page.library.ids_of(paths)
         with self.page.grid.acting_on(paths):
             self.controller.do_on(verb, ids, said)
-        self.page.selection.uncheck(paths)
-        self.controller.selection_changed.emit()
+        if self.page.tab == "tags":  # Settled there: no check left behind.
+            self.page.selection.uncheck(paths)
+            self.controller.selection_changed.emit()
 
     def _shown_under(self, paths: Sequence) -> dict[str, str]:
         """The category each photo is shown under, said or proposed."""

@@ -173,18 +173,9 @@ class EventStore(TagKind):
             return event.name
         return f"{event.name} ({category.name})"
 
-    def known(self, library: Library) -> tuple[tuple[str, str], ...]:
-        """The person's events (not the categories), the one of the latest photo first."""
-        events = self.events()
-        if not events:
-            return ()
-        latest: dict[str, float] = {}
-        when = {e.id: e.sort_key[0] for e in library.elements_of(list(self.said()))}
-        for element, nodes in self.said().items():
-            for node in nodes if element in when else ():
-                latest[node] = max(latest.get(node, 0.0), when[element])
-        return tuple((e.id, self.title(e.id))
-                     for e in sorted(events, key=lambda e: (-latest.get(e.id, 0.0), e.name.casefold())))
+    def sayable(self) -> list[Event]:
+        """The person's events, not the categories."""
+        return self.events()
 
     def said(self) -> dict[str, set[str]]:
         """Every photo put in an event: element → its events (kept until links change)."""
