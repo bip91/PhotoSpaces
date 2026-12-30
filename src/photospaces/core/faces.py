@@ -16,6 +16,7 @@ to analyse (the optional dependency « faces »).
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -111,6 +112,7 @@ class FaceCache(AnalysisCache):
     def __init__(self, path: Path | None = None) -> None:
         super().__init__(path)
         self._kept: list[str] = []  # The photos whose faces changed in this session.
+        self._paths: dict[str, Path] = {}  # One ``Path`` a photo: made, and hashed, once.
 
     @property
     def generation(self) -> int:
@@ -135,14 +137,25 @@ class FaceCache(AnalysisCache):
 
     def everything(self) -> list[tuple[Path, int, Face]]:
         """Every face found: (photo, its number on the photo, the face)."""
-        return [(Path(p), k, Face((x, y, w, h), s, sig)) for p, k, x, y, w, h, s, sig in self.db.execute(
-            "SELECT path, k, x, y, w, h, score, signature FROM face ORDER BY path, k")]
+        return [face for some in self.reading() for face in some]
+
+    def reading(self, step: int = 1000) -> Iterator[list[tuple[Path, int, Face]]]:
+        """``everything``, some at a time."""
+        rows = self.db.execute("SELECT path, k, x, y, w, h, score, signature FROM face ORDER BY path, k")
+        while some := rows.fetchmany(step):
+            yield [(self._path(p), k, Face((x, y, w, h), s, sig)) for p, k, x, y, w, h, s, sig in some]
+
+    def _path(self, text: str) -> Path:
+        path = self._paths.get(text)
+        if path is None:
+            path = self._paths[text] = Path(text)
+        return path
 
     def likeness(self) -> dict[tuple[Path, int], int] | None:
         """The group of each face alike to others, if kept and still true."""
         if self.db.execute("SELECT same FROM grouped").fetchone() != (GROUP,):
             return None
-        return {(Path(p), k): g for p, k, g in self.db.execute("SELECT path, k, grp FROM likeness")}
+        return {(self._path(p), k): g for p, k, g in self.db.execute("SELECT path, k, grp FROM likeness")}
 
     def keep_likeness(self, likeness: dict[tuple[Path, int], int]) -> None:
         with self.db:

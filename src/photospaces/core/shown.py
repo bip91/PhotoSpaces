@@ -11,12 +11,13 @@ No Qt.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Generator, Iterable, Mapping
 from typing import TYPE_CHECKING
 
 from photospaces.engine import Field
 from photospaces.engine.model import verb
 
+from .ahead import whole
 from .collections import Change
 from .parameters import AName, ASubject
 from .proposals import Proposal
@@ -24,6 +25,9 @@ from .related import Relatable, Related
 
 if TYPE_CHECKING:
     from .library import Library
+
+
+STEP = 500  # So many photos at a time (``Picturing.sighting``).
 
 
 class Shows(Related):
@@ -66,18 +70,24 @@ class Picturing(Relatable):
     # -- what is proposed: by the recogniser of its kind (core/objects), the person's word taken --
 
     def sighted(self, library: Library, objects: Iterable[str] | None = None) -> dict[str, list[Proposal]]:
-        """All that is proposed to these (None: to every photo looked at), the
+        return whole(self.sighting(library, objects))
+
+    def sighting(self, library: Library, objects: Iterable[str] | None = None,
+                 ) -> Generator[None, None, dict[str, list[Proposal]]]:
+        """All that is proposed to these (None: to every photo looked at), in steps: the
         likeliest first: nothing under a category refused, nothing above or at
         one confirmed (something finer may be); of what is left, the finest."""
         things = library.things
         if things.recogniser is None:
             return {}
-        likely, by = things.recogniser.proposed(), things.recogniser.provenance
+        likely, by = (yield from things.recogniser.proposing()), things.recogniser.provenance
         looked_at = map(library.get, likely) if objects is None else \
             (e for e in library.files_of(list(objects)) if e.path in likely)  # Any file of the photo.
         categories, (confirmed, refused) = things.categories, things.said()
         found: dict[str, list[Proposal]] = {}
-        for e in looked_at:
+        for n, e in enumerate(looked_at):
+            if n % STEP == STEP - 1:
+                yield
             if e is None or e.id in found:  # Another file of the same photo.
                 continue
             no = set().union(*(categories.below(k) for k in refused.get(e.id, ())))

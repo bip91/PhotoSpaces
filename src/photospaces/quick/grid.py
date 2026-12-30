@@ -56,6 +56,7 @@ class GridModel(QAbstractListModel):
 
     KIND, TITLE, COUNT, TILES, HEIGHT, DAY_CHECKED, VERBS = range(
         Qt.ItemDataRole.UserRole + 1, Qt.ItemDataRole.UserRole + 8)
+    scrolled = Signal()  # Other rows on screen.
     drilled = Signal(int)  # An episode's cell clicked: its index.
     modeChanged = Signal()  # Another way of showing (quick/gridmodes): it may not be for every display.
 
@@ -326,6 +327,7 @@ class GridModel(QAbstractListModel):
         if (first, last) == self._seen_rows:
             return
         self._seen_rows = (first, last)
+        self.scrolled.emit()
         if self.seen_by is None:
             return
         found = []

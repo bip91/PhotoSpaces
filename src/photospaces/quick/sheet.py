@@ -212,7 +212,8 @@ class Sheet(QObject):
         on that face alone); without faces found, the people said to be on it."""
         page, faces, self._faces = self.page, [], []
         index = getattr(self.library, "faces", None)
-        members = index.on(self.library, element) if index else []
+        # Many faces not sorted out yet (it takes seconds): shown again once they are (quick/preparing).
+        members = index.on(self.library, element) if index and not index.behind(self.library) else []
         shown = {"named", "recognised", "unnamed"}
         for member in members:
             if member.state not in shown:

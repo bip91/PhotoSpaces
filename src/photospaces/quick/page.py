@@ -32,6 +32,7 @@ from photospaces.core.selection import Selection
 from photospaces.core.subjects import about
 from photospaces.quick.controller import Controller
 from photospaces.quick.grouping import FaceGrouping
+from photospaces.quick.preparing import Preparing
 
 from photospaces.presentation.kinds import the_kinds
 
@@ -175,6 +176,11 @@ class MainPage(QObject):
         if self._grouping is not None:
             self._grouping.ready.connect(self._found)
             self._grouping.ready.connect(self._sheet.refresh)
+        self.preparing = Preparing(library, [w for w in (library.faces if faces is not None else None, library.things) if w],
+                                   lambda: any(w.running for w in self.recognisers.values()), self)
+        self.preparing.ready.connect(self._sheet.refresh)
+        for changed in (self.stateChanged, self.controller.progress, self.grid.scrolled):
+            changed.connect(self.preparing.soon)
         self._connect()
         self.set_view(self.view)
 
@@ -657,5 +663,6 @@ class MainPage(QObject):
         self.correcting.close()
         self._outputs.wait()
         self.controller.stop()
+        self.preparing.stop()
         if self._grouping is not None:
             self._grouping.stop()

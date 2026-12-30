@@ -135,7 +135,8 @@ class Originals:
                 continue
             first, shown = group[0].id, these[0]
             if away or any(e.id in signs for e in these):
-                shown = max(these, key=lambda e: (signs.get(e.id, (0, 0)), not self.library.is_unplugged(e)))
+                shown = max(these, key=lambda e: (signs.get(e.id, (0, 0)),
+                                                  not (away and self.library.is_unplugged(e))))
             if self.all_copies or first + COPY in self.shown:
                 self.copies.update((e.path, COPY) for e in these)
                 if not self.all_copies:

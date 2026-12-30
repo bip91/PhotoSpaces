@@ -26,6 +26,7 @@ from dataclasses import dataclass
 
 from photospaces.engine import ALSO_IN
 
+from .ahead import Ahead
 from .categories import Categories, Category
 from .folding import fold
 from .shown import PICTURING
@@ -57,6 +58,7 @@ class ThingStore(TagKind):
     def __init__(self, engine, author: str | None = None, categories: Categories | None = None) -> None:
         super().__init__(engine, author)
         self._categories = categories
+        self._ahead = Ahead()
 
     @property
     def shipped(self) -> Categories:
@@ -181,10 +183,22 @@ class ThingStore(TagKind):
 
     _sighted: tuple = (None, {})
 
+    def behind(self, library) -> bool:
+        """``sighted`` is still to work out."""
+        return self.recogniser is not None and self._sighted[0] != self._state(library)
+
+    def prepare(self, library, seconds: float) -> bool:
+        """Works at it ahead of time, for about so long; True once there is nothing left."""
+        def steps():
+            self._sighted = (state, (yield from self.relatable.sighting(library)))
+        state = self._state(library)
+        return self._ahead.work(state, steps, seconds)
+
     def sighted(self, library) -> dict:
         """All that is proposed to each photo (core/shown), kept as ``proposals`` are."""
         state = self._state(library)
         if self._sighted[0] != state:
+            self._ahead.drop()
             self._sighted = (state, self.relatable.sighted(library))
         return self._sighted[1]
 

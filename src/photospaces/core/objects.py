@@ -17,8 +17,10 @@ What it finds is proposed, never a fact until the person confirms it
 from __future__ import annotations
 
 import json
+from collections.abc import Generator, Iterator
 from pathlib import Path
 
+from .ahead import whole
 from .categories import Categories, Category
 from .recognition import ZOO, AnalysisCache, Model, Recogniser
 
@@ -77,9 +79,11 @@ class ObjectCache(AnalysisCache):
     def _keep(self, path: str, found: list[tuple[int, float]] | None) -> None:
         self.db.execute("INSERT OR REPLACE INTO seen VALUES (?, ?)", (path, json.dumps(found or [])))
 
-    def everything(self) -> dict[Path, list[tuple[int, float]]]:
-        return {Path(p): [tuple(c) for c in json.loads(classes)]
-                for p, classes in self.db.execute("SELECT path, classes FROM seen")}
+    def reading(self, step: int = 1000) -> Iterator[list[tuple[str, list[tuple[int, float]]]]]:
+        """What was found on each photo (its path as text), some at a time."""
+        rows = self.db.execute("SELECT path, classes FROM seen")
+        while some := rows.fetchmany(step):
+            yield [(p, json.loads(classes)) for p, classes in some]
 
 
 class ObjectRecogniser(Recogniser):
@@ -127,18 +131,23 @@ class ObjectRecogniser(Recogniser):
         first (the deepest, then the likeliest); read again when the
         analysis has found more. Which of them to propose depends on what
         the person said (core/shown)."""
-        read = self.__dict__.get("_proposed_read")
-        if read is not None and read[0] == self.cache.changes:
-            return read[1]
-        found = self._proposed()
-        self.__dict__["_proposed_read"] = (self.cache.changes, found)
-        return found
+        return whole(self.proposing())
 
-    def _proposed(self) -> dict[Path, list[tuple[str, float]]]:
-        found, categories = {}, self.categories
-        for path, classes in self.cache.everything().items():
-            likely = [(k, v) for k, v in self.scores(classes).items()
-                      if v >= PROPOSE and categories.get(k).proposed]
-            if likely:
-                found[path] = sorted(likely, key=lambda kv: (-len(categories.ancestors(kv[0])), -kv[1], kv[0]))
+    _likely: tuple = (None, {})
+
+    def proposing(self) -> Generator[None, None, dict[Path, list[tuple[str, float]]]]:
+        """``proposed``, in steps."""
+        if self._likely[0] == self.cache.changes:
+            return self._likely[1]
+        found, categories, state = {}, self.categories, self.cache.changes
+        for some in self.cache.reading():
+            for path, classes in some:
+                if sum(p for _, p in classes) < PROPOSE - 0.001:
+                    continue  # All of it together is not likely enough: half the photos.
+                likely = [(k, v) for k, v in self.scores(classes).items()
+                          if v >= PROPOSE and categories.get(k).proposed]
+                if likely:
+                    found[Path(path)] = sorted(likely, key=lambda kv: (-len(categories.ancestors(kv[0])), -kv[1], kv[0]))
+            yield
+        self._likely = (state, found)
         return found

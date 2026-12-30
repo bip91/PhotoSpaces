@@ -43,7 +43,14 @@ def held(library: Library) -> list[Obj]:
 
 def folder_tree(library: Library) -> tuple[dict[Path, int], dict[Path, set[Path]]]:
     """Elements per folder (subfolders included) and subfolders of each folder,
-    in one pass over the elements: the column is rebuilt often."""
+    in one pass over the elements; kept until they change: the column is rebuilt often."""
+    state = (library.generation, tuple(library.roots))
+    if library.folders_known[0] != state:
+        library.folders_known = (state, _folder_tree(library))
+    return library.folders_known[1]
+
+
+def _folder_tree(library: Library) -> tuple[dict[Path, int], dict[Path, set[Path]]]:
     # By text first (Element.folder_text): one Path per distinct folder, not
     # per element (50 000 elements: 0,6 s → a few ms, tools/bench_search.py).
     by_text = Counter(map(attrgetter("folder_text"), library.elements()))

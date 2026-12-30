@@ -20,11 +20,12 @@ all her photos, recomputed (A16). No Qt; numpy only to group.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Generator, Iterable, Iterator
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
+from .ahead import Ahead, whole
 from .evident import Evident
 from .faces import Face, FaceCache, groups
 from .proposals import Proposal
@@ -39,6 +40,7 @@ if TYPE_CHECKING:
     from .library import Library
 
 AT_ONCE = 2000  # So many faces are grouped at once (~0.1 s); more, later (``FaceIndex.later``).
+STEP = 300  # So many faces are sorted out at a time, when it is done ahead (``FaceIndex.prepare``).
 WAITING = -2  # A face not grouped yet.
 FACE_TRAITS = frozenset({"Face", "Checkable"})  # « Voir la photo » is its own « Voir en grand ».
 
@@ -131,7 +133,9 @@ class FaceIndex:
         self._said_for = None
         self._people: dict[str, Person] = {}
         self._rejected: dict[str, list] = {}  # « Pas Lucie »: (person, region), by element.
-        self._by_file: dict[str, Path] = {}  # The file of each photo whose faces are shown.
+        self._elements: list[Element | None] = []  # The photo of each face found, in ``_found``.
+        self._placed_for = None
+        self._followed = False  # A face is not as it was when they were last sorted out.
         self._places: dict[str, list[int]] = {}  # The faces of each element, in ``_found``.
         self._seq = 0  # Where the journal stood.
         self._read: list[FaceMember] = []
@@ -139,18 +143,59 @@ class FaceIndex:
         self._by_photo: dict[str | None, list[FaceMember]] = {}
         self._sorted: list[FaceMember] = []  # The faces of the library, sorted out, not grouped.
         self._sorted_for = None
+        self._sorting_done = 0  # How many times they were sorted out: what is made of them holds as long.
         self._photos: dict[str, set[str]] = {}  # The photos each person is recognised on.
         self._counted: Counter = Counter()
         self._counted_for = None
+        self._ahead = Ahead()
+        self._ready_for = None  # What it was all worked out for once.
+
+    # -- ahead of time: the first time takes seconds, a little at a time nobody sees it ------
+
+    def behind(self, library: Library) -> bool:
+        """Asked now, the faces would take long: many, and not worked out since the
+        start, or since they were found or grouped."""
+        if self._found_for is None:
+            return self.cache.count()[1] > AT_ONCE
+        return len(self._found) > AT_ONCE and self._ready_for != self._basis(library)
+
+    def prepare(self, library: Library, seconds: float) -> bool:
+        """Works at what ``members`` needs for about so long; True once there is nothing left."""
+        state = (self.cache.generation, library.engine.changes, library.generation, id(library))
+        return self._ahead.work(state, lambda: self._preparing(library), seconds)
+
+    def _preparing(self, library: Library) -> Iterator[None]:
+        yield from self._looking()
+        yield
+        self.regroup()
+        yield
+        yield from self._sorting(library)
+        yield
+        self.members(library)
+
+    def _basis(self, library: Library) -> tuple:
+        """What every face is sorted out again for, when it changes."""
+        return self._whole, self._for, self.waiting, id(library)
 
     def _look(self) -> int:
-        """The faces found; an analysis going on, those of the new photos alone are read."""
+        """The faces found."""
+        if self.cache.generation != self._found_for:
+            self._ahead.drop()  # Done here and now instead.
+            whole(self._looking())
+        return self._found_for
+
+    def _looking(self) -> Iterator[None]:
+        """Reads them; an analysis going on, those of the new photos alone."""
         now = self.cache.generation
         if now == self._found_for:
-            return now
+            return
         changed = self.cache.changed_since(self._found_for) if self._found_for is not None else None
         if changed is None or not {p for p, _, _ in self._found}.isdisjoint(changed):  # Or a photo looked at again.
-            self._found = self.cache.everything()
+            found = []
+            for some in self.cache.reading():
+                found += some
+                yield
+            self._found = found
             self._evident.start([f for _, _, f in self._found])
             self._whole += 1
         else:
@@ -158,7 +203,6 @@ class FaceIndex:
             self._found += more
             self._evident.add([f for _, _, f in more])
         self._found_for = now
-        return now
 
     @property
     def waiting(self) -> bool:
@@ -183,6 +227,7 @@ class FaceIndex:
         """The groups worked out from what was found at ``generation``; other
         faces found since: shown meanwhile, to be grouped again."""
         self._likeness, self._for = likeness, generation
+        self._ahead.drop()
         if generation == self.cache.generation:
             self.cache.keep_likeness(likeness)
 
@@ -190,10 +235,10 @@ class FaceIndex:
         """Every face of a photo of the library, with what the person said of
         it; read again when the faces found, the facts or the library change."""
         self.regroup()
-        state = (self._for, self._found_for, library.engine.changes, library.generation, id(library))
-        if state == self._read_for:
+        found = self._sort_out(library)
+        if self._sorting_done == self._read_for:
             return self._read
-        self._read, self._read_for = _proposed(self._sort_out(library), self._rejected, self.by), state
+        self._read, self._read_for = _proposed(found, self._rejected, self.by), self._sorting_done
         self._by_photo = {}
         for m in self._read:
             self._by_photo.setdefault(m.element.id, []).append(m)
@@ -214,15 +259,27 @@ class FaceIndex:
         someone's, or to name; its group if known, not looked for: it takes seconds."""
         state = (self._look(), self._for, library.engine.changes, library.generation, id(library))
         if state != self._sorted_for:
-            self._follow(library)
-            self._sorted, self._sorted_for = self._recognise(), state
-            self._photos = {}
-            for m in self._sorted:
-                if m.state == "recognised" and m.element.id is not None:
-                    self._photos.setdefault(m.proposal.subject, set()).add(m.element.id)
+            self._ahead.drop()
+            whole(self._sorting(library))
         return self._sorted
 
-    def _recognise(self) -> list[FaceMember]:
+    def _sorting(self, library: Library) -> Iterator[None]:
+        state = (self._found_for, self._for, library.engine.changes, library.generation, id(library))
+        if state == self._sorted_for:
+            return
+        if not (yield from self._follow(library)):  # A star given, a place said: nothing of a face.
+            self._sorted_for = state
+            return
+        self._sorted = yield from self._recognise()
+        self._sorting_done += 1
+        self._followed = False
+        self._sorted_for, self._ready_for = state, self._basis(library)
+        self._photos = {}
+        for m in self._sorted:
+            if m.state == "recognised" and m.element.id is not None:
+                self._photos.setdefault(m.proposal.subject, set()).add(m.element.id)
+
+    def _recognise(self) -> Generator[None, None, list[FaceMember]]:
         """The faces evidently someone's, unless said not to be her, or she is
         already on the photo: nobody is there twice."""
         found = list(self._said)
@@ -232,6 +289,7 @@ class FaceIndex:
             if m is not None and m.person is not None:
                 named.setdefault(m.person.id, []).append(i)
                 on.add((m.element.id, m.person.id))
+        yield from self._evident.following(named)
         for i, person, score in self._evident.among(named):
             m = found[i]
             if m is None or m.state != "unnamed" or (m.element.id, person) in on or _refused(m, person, self._rejected):
@@ -241,34 +299,74 @@ class FaceIndex:
                 m.element, person, self._people[person].name, round(score, 3), self.by, m.face.region))
         return [m for m in found if m is not None]
 
-    def _follow(self, library: Library) -> None:
-        """Each face as the person says now: those of the photos a link of
-        which changed, and those found since; all of them once the library,
-        the groups or a person's name changed."""
+    def _follow(self, library: Library) -> Generator[None, None, bool]:
+        """Each face as the person says now: those of the photos a link of which
+        changed, of a person renamed or gone, of the files that changed; then those
+        not sorted out yet, some at a time (all of them once the groups changed). False: nothing changed."""
         engine, people = library.engine, {p.id: p for p in library.people}
-        whole = (self._whole, self._for, self.waiting, library.generation, id(library))
-        if whole != self._said_for or any(people.get(k, p) != p for k, p in self._people.items()):
-            self._said, self._places, self._rejected, self._said_for = [], {}, {}, whole
-            self._by_file = {}
-            touched = set()
+        basis, touched = self._basis(library), set()
+        if basis != self._said_for:
+            self._said, self._elements, self._places, self._rejected = [], [], {}, {}
+            self._said_for, self._placed_for, self._followed = basis, None, True
         else:
-            touched = engine.linked_since(self._seq) & self._places.keys()
+            touched |= engine.linked_since(self._seq)
             for new in people.keys() - self._people.keys():  # Someone's photos may have been linked before.
-                touched.update(e for e in library.people.tagged(new) if e in self._places)
+                touched.update(library.people.tagged(new))
+            if other := {k for k, p in self._people.items() if people.get(k) != p}:
+                touched |= {m.element.id for m in self._said
+                            if m is not None and m.person is not None and m.person.id in other}
         self._people, self._seq = people, engine.event_seq()
-        elements = {}
-        for i in range(len(self._said), len(self._found)):
-            element = library.get(self._found[i][0])
-            if element is not None and self._by_file.setdefault(element.id, element.path) != element.path:
-                element = None  # Another file of the same photo: the same faces, once.
-            elements[i] = element
-            self._said.append(None)
-            if element is not None:  # Else folder closed, file gone or in the trash.
+        gone = False
+        if self._placed_for != (library.generation, len(self._found)):
+            moved, gone = self._place(library)
+            touched |= moved
+        # What was done of it by work ahead, then dropped, is still to be told.
+        self._followed |= bool(touched & self._places.keys()) or gone or len(self._said) < len(self._found)
+        self._settle(library, touched & self._places.keys())
+        while len(self._said) < len(self._found):
+            start = len(self._said)
+            end = min(start + STEP, len(self._found))
+            while end < len(self._found) and self._found[end][0] == self._found[end - 1][0]:
+                end += 1  # A photo whole.
+            self._said += [None] * (end - start)
+            self._settle(library, {e.id for e in self._elements[start:end] if e is not None})
+            yield
+        return self._followed
+
+    def _place(self, library: Library) -> tuple[set[str], bool]:
+        """The photo of each face found, as the library has it now; None: folder closed, file
+        gone or in the trash. The photos of those sorted out already that are not what they were; whether some are gone."""
+        before, self._elements, self._places = self._elements, [], {}
+        self._placed_for = (library.generation, len(self._found))
+        by_file: dict[str, Path] = {}  # The file of each photo whose faces are shown.
+        path = element = None
+        for i, (file, _, _) in enumerate(self._found):
+            if file is not path:
+                path, element = file, library.get(file)
+                if element is not None and element.id is not None \
+                        and by_file.setdefault(element.id, element.path) != element.path:
+                    element = None  # Another file of the same photo: the same faces, once.
+            self._elements.append(element)
+            if element is not None:
                 self._places.setdefault(element.id, []).append(i)
-                touched.add(element.id)
-        said = library.people.said_on(e for e in touched if e is not None)
-        likeness, alone = self._likeness, WAITING if self.waiting else -1
-        for element_id in touched:
+        for gone in self._rejected.keys() - self._places.keys():
+            del self._rejected[gone]
+        changed, gone = set(), False
+        for i, was in enumerate(before[:len(self._said)]):
+            now = self._elements[i]
+            if now is not was:
+                self._said[i] = None
+                if now is not None:
+                    changed.add(now.id)
+                else:
+                    gone = True
+        return changed, gone
+
+    def _settle(self, library: Library, elements: set[str]) -> None:
+        """The faces of these photos, as the person says."""
+        people, likeness, alone = self._people, self._likeness, WAITING if self.waiting else -1
+        said = library.people.said_on(e for e in elements if e is not None)
+        for element_id in elements:
             named, nobody, rejected = [], [], []
             for nature, target, region in said.get(element_id, ()):
                 if nature == UNIDENTIFIED:
@@ -279,13 +377,13 @@ class FaceIndex:
             if rejected:
                 self._rejected[element_id] = rejected
             for i in self._places[element_id]:
+                if i >= len(self._said):
+                    break  # Not yet its turn.
                 path, k, face = self._found[i]
                 person = next((people[p] for p, region in named if overlap(region, face.region) >= COVERS), None)
                 state = "named" if person is not None else "unidentified" if any(
                     overlap(region, face.region) >= COVERS for region in nobody) else "unnamed"
-                before = self._said[i]
-                self._said[i] = FaceMember(before.element if before is not None else elements[i], k, face, state,
-                                           person, likeness.get((path, k), alone))
+                self._said[i] = FaceMember(self._elements[i], k, face, state, person, likeness.get((path, k), alone))
 
     @property
     def grouping(self) -> int | None:
@@ -333,17 +431,17 @@ class FaceIndex:
         """Faces by state, and by person (her identity: named or recognised;
         « recognised:<identity> »: recognised alone). Never groups
         them: the action bar asks at every start, and grouping many takes seconds."""
-        state = (self._look(), library.engine.changes, library.generation, id(library))
-        if state != self._counted_for:
+        found = self._sort_out(library)
+        if self._sorting_done != self._counted_for:
             counted = Counter()
-            for m in self._sort_out(library):
+            for m in found:
                 counted[m.state] += 1
                 if m.person is not None:
                     counted[m.person.id] += 1
                 elif m.state == "recognised":
                     counted[m.proposal.subject] += 1
                     counted[f"recognised:{m.proposal.subject}"] += 1
-            self._counted, self._counted_for = counted, state
+            self._counted, self._counted_for = counted, self._sorting_done
         return self._counted
 
     def member(self, library: Library, key) -> FaceMember | None:
@@ -373,7 +471,7 @@ def _refused(m: FaceMember, person_id: str, rejected: dict) -> bool:
 def depicting(library: Library, person_id: str) -> set[str]:
     """The photos (their identities) a person is on: said by the person, or
     evidently (core/evident), if faces are looked for."""
-    said = {t.element for t in library.people.tags(person_id)}
+    said = {element for element, _ in library.engine.pairs(TAGGED, (person_id,))}
     faces = getattr(library, "faces", None)
     return said | faces.recognised(library, person_id) if faces is not None else said
 

@@ -114,11 +114,9 @@ def grafted(library: Library, elements: list[Element]) -> set[str]:
     engine, found, ids = library.engine, set(), None
     for nature in {r.nature for r in engine.schema.roles.values() if r.graft_trait}:
         by_target: dict[str, set[str]] = {}
-        for link in engine.links(nature):
-            by_target.setdefault(link.target, set()).add(link.source)
+        for source, target in engine.pairs(nature, engine.subjects):
+            by_target.setdefault(target, set()).add(source)
         for target, sources in by_target.items():
-            if target not in engine.subjects:
-                continue
             if ids is None:
                 ids = {e.id for e in elements}
             if sources.isdisjoint(ids):

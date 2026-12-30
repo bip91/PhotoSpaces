@@ -167,6 +167,7 @@ class Library:
         self._pending_dates: set[Path] = set()
         self._outings: tuple = (None, [])
         self._copies_known: tuple[int, dict] = (-1, {})  # The copies of each file (copies).
+        self.folders_known: tuple = (None, None)  # The folders as a tree (core/containers.folder_tree).
         self._twins_known: tuple[int, dict, dict] = (-1, {}, {})  # Raw and JPEG of one shot (_twins).
         self._versions_known: tuple[int, dict] = (-1, {})  # The original of each version (original_of).
         self.dates_read = 0  # Batches of dates read so far: what is worked out from the dates is kept until the next.
