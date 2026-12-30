@@ -55,6 +55,7 @@ from .slideshow import SlideshowView
 from .mapview import MapView
 from .retouch import Retouch
 from .versions import Versions
+from .correcting import Correcting
 from .sheet import Sheet
 from .viewer import Viewer
 from .questions import Questions
@@ -118,7 +119,7 @@ class MainPage(QObject):
         self.online = Online(self, online)  # « Chercher le lieu en ligne… » (quick/online.py).
         self._menus = Menus(self)
         self._suggestions = Suggestions(self)
-        self._progress = Progress(self, self.controller.recognising)
+        self._progress = Progress(self, lambda: self.controller.recognising() or self.correcting.running)
         # The zones.
         self._originals = OriginalsShown(library, self.settings, self.grid, self)  # Under their version.
         self._originals.changed.connect(self.refresh)
@@ -156,6 +157,7 @@ class MainPage(QObject):
         # Each presentation one can open on the page's photos (presentation/viewers.VIEWERS).
         self.presenters = {"slideshow": self._slideshow, "book": self._book}
         self._outputs = OutputsView(self, outputs)
+        self.correcting = Correcting(self)  # « Corriger automatiquement ».
         self.versions = Versions(self)  # « Enregistrer comme version » (core/versions.py).
         # Looking at the photos, one per recogniser (quick/recognising.py).
         self.recognisers = {r.key: Recognising(self, r) for r in (recognition or ())}
@@ -310,7 +312,8 @@ class MainPage(QObject):
 
     @Slot()
     def stopWork(self) -> None:
-        """« Arrêter » in the band: the recognisers' look (what is found stays)."""
+        """« Arrêter » in the band: the recognisers' look (what is found stays), a correction (nothing done)."""
+        self.correcting.stop()
         for work in self.recognisers.values():
             work.stop()
 
@@ -614,6 +617,7 @@ class MainPage(QObject):
         self.beside.stop()
         self._slideshow.timer.stop()
         self._outputs.stop()
+        self.correcting.close()
         self._outputs.wait()
         self.controller.stop()
         if self._grouping is not None:

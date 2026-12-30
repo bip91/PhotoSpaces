@@ -506,6 +506,21 @@ class Recipe:
     def without(self, kind: str) -> Recipe:
         return Recipe(tuple(op for op in self.operations if op.kind != kind))
 
+    def turned(self, step: int) -> Recipe:
+        """A quarter turn as seen, to the right (1) or the left (-1); the part kept turns with it."""
+        now, crop = self.get("orient") or Orient(), self.get("crop")
+        # The mirror comes after the turns: seen through it, they go the other way.
+        found = self.with_operation(Orient(now.turns + (-step if now.mirror else step), now.mirror))
+        for _ in range(step % 4 if crop else 0):
+            crop = Crop(1 - crop.y - crop.h, crop.x, crop.h, crop.w)
+        return found.with_operation(crop) if crop else found
+
+    def mirrored(self) -> Recipe:
+        """Left and right exchanged; the part kept too."""
+        now, crop = self.get("orient") or Orient(), self.get("crop")
+        found = self.with_operation(Orient(now.turns, not now.mirror))
+        return found.with_operation(Crop(1 - crop.x - crop.w, crop.y, crop.w, crop.h)) if crop else found
+
     def before(self, kind: str) -> Recipe:
         """The operations that apply before one of this kind (``ORDER``)."""
         at = ORDER.index(kind)

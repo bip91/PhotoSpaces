@@ -95,6 +95,9 @@ class PageHost:
     def save_versions(self, paths: Sequence[Path]) -> None:
         self.page.versions.save(list(paths))
 
+    def correct(self, paths: Sequence[Path]) -> None:
+        self.page.correcting.start(paths)
+
     def output(self, output: str, target: Target) -> None:
         self.page.outputs.start(output, list(target.paths), target.title, target.collection_id)
 

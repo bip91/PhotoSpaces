@@ -14,6 +14,7 @@ from photospaces.engine import Engine, Field, LinkType, ObjectType, Role, Schema
 from photospaces.engine.model import ROOT
 
 from .depicted import DEPICTIVE, DEPICTS
+from .editable import EDITABLE
 from .happened import DATABLE, HAPPENED
 from .located import LOCATABLE, LOCATED
 from .shown import PICTURING, SHOWS
@@ -30,8 +31,7 @@ def photo_schema() -> Schema:
         # A saved search: its criteria (as the search bar stores them) and
         # what it searches before them.
         Trait("Searching", (Field("query", "list"), Field("base"))),
-        # An edit recipe: operations applied when shown, never to the original.
-        Trait("Editable", (Field("recipe", "list"),)),
+        EDITABLE,  # Its recipe, never applied to the original (core/editable).
         # « Derniers ajouts »: files copied in the last ``days`` days.
         Trait("Recency", (Field("days", "int"),)),
         # ``path``: relative to the volume's root, POSIX separators.

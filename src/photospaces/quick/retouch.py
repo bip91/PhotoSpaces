@@ -18,7 +18,7 @@ from pathlib import Path
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from photospaces.core.edits import (ADJUSTMENTS, EFFECTS, RESIZE_PRESETS, RETIRED, Adjust, Crop, Effect,
-                                    Orient, Recipe, Resize, Straighten, measure_balance)
+                                    Orient, Recipe, Resize, Straighten)
 from photospaces.quick.text import number
 
 SIZE_NAMES = {0: "Originale", 2048: "Grande", 1600: "Moyenne", 1024: "Pour courriel", 640: "Petite"}
@@ -248,6 +248,19 @@ class Retouch(QObject):
             self._at[path] = len(self._history[path]) - 1
         return self._history[path]
 
+    def _here(self, path: Path) -> list[tuple[str, Recipe]]:
+        """The steps, placed where the photo is now: undone or redone (« Annuler »), or
+        edited from elsewhere (the bar), which is then a step too."""
+        steps, now, at = self._steps(path), self.library.edits.get(path), self._at[path]
+        if steps[at][1] != now:
+            found = next((i for i in range(len(steps) - 1, -1, -1) if steps[i][1] == now), None)
+            if found is None:
+                del steps[at + 1:]
+                steps.append((self.page.controller.undo_stack.undoText() or "Retouche", now))
+                found = len(steps) - 1
+            self._at[path] = found
+        return steps
+
     @Property("QVariantList", notify=changed)
     def history(self):
         """[{label, current, undone}]: the steps of this session; the one the
@@ -255,12 +268,9 @@ class Retouch(QObject):
         path = self.path()
         if path is None or not self.shown:
             return []
-        steps, now = self._steps(path), self.recipe()
+        steps = self._here(path)
         at = self._at[path]
-        if steps[at][1] != now:  # Undone or redone elsewhere (« Annuler »): find where.
-            at = next((i for i in range(len(steps) - 1, -1, -1) if steps[i][1] == now), -1)
-            self._at[path] = max(at, 0) if at >= 0 else self._at[path]
-        return [{"label": label, "current": i == at, "undone": at >= 0 and i > at}
+        return [{"label": label, "current": i == at, "undone": i > at}
                 for i, (label, _) in enumerate(steps)]
 
     @Slot(int)
@@ -282,7 +292,7 @@ class Retouch(QObject):
         path = self.path()
         if path is None:
             return
-        steps = self._steps(path)
+        steps = self._here(path)
         if self.page.controller.edit([path], change, label):
             at = self._at[path]
             del steps[at + 1:]  # A new step after an undone one: those undone go.
@@ -292,20 +302,12 @@ class Retouch(QObject):
 
     @Slot(int)
     def turn(self, step: int) -> None:
-        """↺ (-1), ↻ (+1): a quarter turn; the crop goes (it was on the other way)."""
-        def change(r: Recipe) -> Recipe:
-            o = r.get("orient") or Orient()
-            return r.with_operation(Orient(o.turns + step, o.mirror)).without("crop")
-        self._put(change, "Tourner à gauche" if step < 0 else "Tourner à droite")
+        """↺ (-1), ↻ (+1): a quarter turn."""
+        self._put(lambda r: r.turned(step), "Tourner à gauche" if step < 0 else "Tourner à droite")
 
     @Slot()
     def mirror(self) -> None:
-        def change(r: Recipe) -> Recipe:
-            o = r.get("orient") or Orient()
-            crop = r.get("crop")
-            r = r.with_operation(Orient(o.turns, not o.mirror))
-            return r.with_operation(Crop(1 - crop.x - crop.w, crop.y, crop.w, crop.h)) if crop else r
-        self._put(change, "Miroir")
+        self._put(lambda r: r.mirrored(), "Miroir")
 
     @Slot(float)
     def straighten(self, degrees: float) -> None:
@@ -375,16 +377,10 @@ class Retouch(QObject):
         cast taken away, the tones stretched, measured on this photo now and
         kept as values in its recipe (one step; the sliders go on from there)."""
         path = self.path()
-        if path is None:
-            return
-        found = measure_balance(path, self.recipe())
-        if found is None:
-            self.page.questions.tell("Corriger automatiquement", "Cette photo ne peut pas être lue maintenant.")
-        elif not found:
-            self.page.questions.tell("Corriger automatiquement",
-                                     "Rien à corriger : les couleurs et les tons de cette photo sont déjà justes.")
-        else:
-            self._put(lambda r: r.with_operation(found), "Correction automatique")
+        if path is not None:
+            self._here(path)  # Its history starts before it.
+            self.page.correcting.start([path])
+        self.changed.emit()
 
     @Slot()
     def unbalance(self) -> None:

@@ -131,6 +131,6 @@ Les réglages du diaporama et du livre (durée, mise en page, ordre) restent che
 
 1. `presentation/actions` : chaque action dit son verbe et ses cibles ; `Target` dit sa sorte et son nom. Sans rien changer à l'écran. **Fait le 29/12/2026.**
 2. La barre du bas : les six verbes, la cible en tête de leurs menus. **Fait le 29/12/2026.** « Que faire ? » et « Répéter » restent jusqu'à l'étape 4.
-3. « Corriger automatiquement », « Revenir à l'original » et les effets au registre, sur plusieurs photos.
+3. « Corriger automatiquement », « Revenir à l'original » et les effets au registre, sur plusieurs photos. **Fait le 30/12/2026**, avec « Tourner » et « Miroir » (en le tapant) : verbes du trait `Editable` (`core/editable`), un pas d'annulation pour toutes ; chaque photo est mesurée pour elle-même, en arrière-plan (`quick/correcting`, « Arrêter » ne change rien).
 4. Le champ du haut cherche et agit ; « Que faire ? » et « Répéter » partent.
 5. Les « … » de la colonne, puis la fiche, par le registre.

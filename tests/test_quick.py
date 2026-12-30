@@ -11,7 +11,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp(prefix="photospaces-test-config-")
 QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 
-from PySide6.QtCore import QSettings, Qt  # noqa: E402
+from PySide6.QtCore import QCoreApplication, QSettings, Qt  # noqa: E402
 
 from photospaces.core.depicted import DEPICTIVE
 from photospaces.core.happened import DATABLE
@@ -2695,3 +2695,53 @@ def test_a_document_checked_with_photos_is_neither_named_nor_dated(page, root):
     page.actions.run(Invocation("person_on_new", "Lucie", ""))
     lucie = page.library.people.find("Lucie")
     assert [t.element for t in page.library.people.tags(lucie.id)] == [photo.id]
+
+
+def test_the_checked_photos_are_turned_corrected_given_an_effect_in_one_step(page):
+    """« Retoucher » acts on all that is checked, without opening the tools (docs/07, step 3)."""
+    from PIL import Image, ImageDraw
+    lib, edits = page.library, page.library.edits
+    paths = [page.grid.elements[i].path for i in (0, 1, 2)]
+    for path in paths[:2]:  # Two under a lamp, one already right.
+        image = Image.new("RGB", (400, 300), (136, 128, 115))
+        ImageDraw.Draw(image).rectangle((0, 0, 130, 300), fill=(249, 235, 212))
+        image.save(path, quality=95)
+    Image.linear_gradient("L").resize((400, 300)).convert("RGB").save(paths[2])
+    for i in (0, 1, 2):
+        page.grid.mark(i)
+    edit = page.bar.verb("edit")
+    texts = [i["text"] for i in edit.menu()]
+    assert texts[-1] == "Effet  ▸" and "Revenir à l'original" not in texts and len(texts) <= 8
+    page.menus.run(menu_line(edit.menu(), "Corriger automatiquement")["id"])
+    assert page.correcting.running and page.progress.stoppable
+    page.correcting.pool.waitForDone()
+    QCoreApplication.processEvents()  # What was measured comes back.
+    assert not page.correcting.running
+    assert [edits.get(p).get("balance") is not None for p in paths] == [True, True, False]
+    page.menus.run(menu_line(edit.menu(), "Tourner à droite")["id"])
+    page.menus.run(menu_line(page.menus.open(menu_line(edit.menu(), "Effet")["id"]), "Noir et blanc")["id"])
+    assert all(edits.get(p).get("effect").name == "bw" and edits.get(p).get("orient").turns == 1 for p in paths)
+    assert page.checks.count == 3  # Still checked: one goes on.
+    page.menus.run(menu_line(edit.menu(), "Revenir à l'original")["id"])
+    assert not any(edits.get(p) for p in paths)
+    page.undo()  # One step, for all.
+    assert all(edits.get(p).get("effect") for p in paths)
+    page.undo()
+    page.undo()
+    page.undo()
+    assert not any(edits.get(p) for p in paths)
+    page.correcting.start(paths)
+    page.stopWork()  # « Arrêter »: nothing is changed.
+    page.correcting.pool.waitForDone()
+    QCoreApplication.processEvents()
+    assert not any(edits.get(p) for p in paths) and not page.correcting.running
+
+
+def test_what_the_bar_does_to_the_photo_retouched_is_in_its_history(page):
+    page.grid.set_current(2)
+    path = page.grid.elements[2].path
+    page.display.setKind("retouch")
+    page.retouch.turn(1)
+    page.actions.run(Invocation("effect", "vivid", ""), One((path,)))
+    page.retouch.adjust("light", 5)
+    assert [h["label"] for h in page.retouch.history] == ["Original", "Tourner à droite", "Éclatant", "Lumière +5"]

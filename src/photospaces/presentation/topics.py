@@ -24,6 +24,7 @@ WHO = Topic("who", "Qui")
 WHERE = Topic("where", "Où")
 OCCASION = Topic("occasion", "À quelle occasion")
 WHAT = Topic("what", "Ce qu'on y voit")
+EFFECT = Topic("effect", "Effet")
 WHOSE = Topic("whose", "À qui, à quelle heure")  # Cameras.
 
 QUESTIONS = frozenset({WHO, WHERE, OCCASION, WHAT})  # What one asks of a photo.

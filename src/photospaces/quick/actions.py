@@ -272,7 +272,8 @@ class Actions(QObject):
         source, found = page.view.source, {}
         if ids:
             found = {"places_proposed": library.places.names_proposed(library, ids),
-                     "places_said": library.places.names_said(ids)}
+                     "places_said": library.places.names_said(ids),
+                     "edited": not ids.isdisjoint(library.edits.recipes())}
         if ids and OCCASION in topics:  # Worked out only where offered.
             found["events_proposed"] = library.events.names_proposed(library, ids)
         if ids and WHAT in topics:

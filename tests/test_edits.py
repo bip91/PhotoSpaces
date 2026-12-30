@@ -122,3 +122,19 @@ def test_the_balance_applies_after_the_framing_and_before_the_sliders():
     assert [op.kind for op in recipe.operations] == ["orient", "crop", "balance", "adjust", "effect"]
     assert [op.kind for op in recipe.before("balance").operations] == ["orient", "crop"]
     assert not Balance()  # Nothing changed: no operation.
+
+
+def test_a_turn_and_a_mirror_keep_the_same_part_of_the_photo():
+    """Turned after a crop, or once mirrored: as turning the picture seen."""
+    from PIL import Image, ImageChops
+    from photospaces.core.edits import Crop, Recipe
+    image = Image.effect_noise((80, 40), 90).convert("RGB")
+    right, flip = Image.Transpose.ROTATE_270, Image.Transpose.FLIP_LEFT_RIGHT
+    for recipe in (Recipe().with_operation(Crop(0.1, 0.2, 0.5, 0.6)),
+                   Recipe().with_operation(Crop(0.1, 0.2, 0.5, 0.6)).mirrored(), Recipe().turned(1).mirrored()):
+        seen, _ = recipe.apply(image, image.size)
+        for changed, how in ((recipe.turned(1), right), (recipe.mirrored(), flip)):
+            found, _ = changed.apply(image, image.size)
+            assert found.size == seen.transpose(how).size
+            assert ImageChops.difference(found, seen.transpose(how)).getbbox() is None
+        assert recipe.turned(1).turned(-1) == recipe

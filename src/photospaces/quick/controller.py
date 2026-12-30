@@ -236,7 +236,8 @@ class Controller(QObject):
         one undo step, called as the journal calls it. What it relates them to."""
         change = verb(self.library, objects, *args)
         if change.operation is not None:
-            signal = {"people": self.people_changed, "things": self.things_changed}.get(verb.trait.kind, self.records_changed)
+            signal = {"people": self.people_changed, "things": self.things_changed,
+                      "edits": self.edits_changed}.get(getattr(verb.trait, "kind", ""), self.records_changed)
             self._change(signal, change, self.library.engine.operation_name(change.operation))
         return change.id
 

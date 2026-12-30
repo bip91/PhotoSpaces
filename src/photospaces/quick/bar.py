@@ -69,7 +69,7 @@ class Bar(QObject):
         super().__init__(page)
         self.page = page
         self._verbs = [VerbButton(self, LOOK, "eye"), VerbButton(self, SHARE, "share"), VerbButton(self, TIDY, "album"),
-                       VerbButton(self, SAY, "person", QuestionsMenu), VerbButton(self, EDIT, "pencil")]
+                       VerbButton(self, SAY, "person", QuestionsMenu), VerbButton(self, EDIT, "pencil", QuestionsMenu)]
         # The trash asks nothing: a button of its own (BottomBar.qml).
         self._some = False
 

@@ -84,7 +84,7 @@ def test_every_action_of_a_verb_is_in_its_menu_under_its_topic():
     listed elsewhere (2026-12-30)."""
     some = (("x", "X"),)
     context = ActionContext(checked=1, albums=some, current_album=some[0], everyone=some,
-                            current_person=some[0], things=some, things_near=some, under_things=True, person_to_confirm=True,
+                            current_person=some[0], things=some, things_near=some, under_things=True, edited=True, person_to_confirm=True,
                             unseen=frozenset({"faces", "objects"}), places=some, in_place=True,
                             places_proposed=frozenset({"X"}), places_said=frozenset({"X"}), events=some,
                             current_event=some[0], events_proposed=frozenset({"X"}))

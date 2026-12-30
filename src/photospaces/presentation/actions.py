@@ -29,10 +29,12 @@ from typing import NamedTuple, Protocol
 from photospaces.engine.model import BoundVerb
 
 from photospaces.core.happened import DATABLE, HAPPENED
+from photospaces.core.editable import EDITABLE
+from photospaces.core.edits import EFFECTS, RETIRED
 from photospaces.core.located import LOCATABLE
 from photospaces.core.search import _fold
 from .targets import Chosen, One, OnScreen, Shown, Subject, Target
-from .topics import ALBUMS, OCCASION, STARS, WHAT, WHERE, WHO, WHOSE, Topic
+from .topics import ALBUMS, EFFECT, OCCASION, STARS, WHAT, WHERE, WHO, WHOSE, Topic
 from photospaces.core.traits import APPLICATION
 
 
@@ -68,6 +70,7 @@ class ActionContext:
     places_said: frozenset[str] = frozenset()
     in_place: bool = False  # A place is shown: a new one is made in it.
     events: tuple[tuple[str, str], ...] = ()  # (id, « Anniversaire de Lucie »): the person's events.
+    edited: bool = False  # Some photos in play have a recipe.
     current_event: tuple[str, str] | None = None  # The event (or category) shown, if any.
     events_proposed: frozenset[str] = frozenset()  # Names: proposed for the photos in play (outing, dates, holiday).
     # The traits of the objects in play (traits.in_play); None: all of them.
@@ -134,6 +137,7 @@ class Host(Protocol):
     def show_large(self, target: Target) -> None: ...  # One: among its view.
     def retouch(self, target: Target) -> None: ...  # The tools, on it, or on each in turn.
     def person_on(self, paths: Sequence[Path], person: str, new: bool = False) -> None: ...  # Wherever her face is.
+    def correct(self, paths: Sequence[Path]) -> None: ...  # Each measured, then all in one step.
     def output(self, output: str, target: Target) -> None: ...  # « pdf », « print », « web ».
     def present(self, presentation: str, target: Target) -> None: ...  # « slideshow », « book ».
     def open_externally(self, path: Path) -> None: ...  # With the system's usual application.
@@ -250,6 +254,12 @@ class Stars(Choices):
 
     def icon(self, argument: str) -> str:
         return f"stars_{argument}"
+
+
+class Effects(Choices):
+    def all(self, c: ActionContext) -> list[Choice]:
+        return [Choice(key, name, f"Effet : {name}") for key, (name, _) in EFFECTS.items() if key not in RETIRED] + \
+            ([Choice("", "Aucun effet", "Aucun effet")] if c.edited else [])
 
 
 class Owners(Known):
@@ -414,8 +424,32 @@ ACTIONS: list[ActionSpec] = [
     # Outputs (presentation/outputs): through the output layer, into « Sorties ». They read the
     # files, but are not ``needs_file``: photos whose disk is away, the output itself
     # asks for it, or goes out without them (quick/outputs, decided 2026-12-28).
+    ActionSpec("correct", "Corriger automatiquement",
+               ("auto", "ameliorer", "couleurs", "lumiere", "balance", "chance"),
+               trait="Editable", needs_file=True,
+               verb=EDIT,
+               run=lambda h, t, a: h.correct(t.paths),
+               tip="Chaque photo mesurée pour elle-même : la dominante retirée, les tons étirés"),
+    ActionSpec("turn_left", "Tourner à gauche", ("pivoter", "rotation", "redresser"), trait="Editable",
+               verb=EDIT,
+               run=lambda h, t, a: h.do(EDITABLE.turn, t.paths, -1)),
+    ActionSpec("turn_right", "Tourner à droite", ("pivoter", "rotation", "redresser"), trait="Editable",
+               verb=EDIT,
+               run=lambda h, t, a: h.do(EDITABLE.turn, t.paths, 1)),
+    ActionSpec("mirror", "Miroir", ("retourner", "inverser", "symetrie"), trait="Editable",  # Rare: by typing.
+               run=lambda h, t, a: h.do(EDITABLE.mirror, t.paths)),
+    ActionSpec("effect", "Effet…", ("filtre", "noir", "blanc", "ancien", "style"), trait="Editable",
+               choices=Effects(),
+               verb=EDIT, topic=EFFECT,
+               run=lambda h, t, a: h.do(EDITABLE.effect, t.paths, a)),
+    ActionSpec("original", "Revenir à l'original", ("annuler", "retirer", "effacer", "retouche", "defaire"),
+               available=lambda c: c.edited, trait="Editable", remembered=False,
+               verb=EDIT,
+               run=lambda h, t, a: h.do(EDITABLE.restore, t.paths),
+               tip="Les photos comme elles ont été prises ; « Annuler » rend la retouche"),
     ActionSpec("save_version", "Enregistrer comme version",
                ("version", "enregistrer", "copie", "exporter", "jpeg", "retouchée", "lzn"),
+               available=lambda c: c.edited,
                trait="Editable", needs_file=True,  # In « Que faire ? », « Autres », the retouching's head.
                verb=EDIT,
                run=lambda h, t, a: h.save_versions(t.paths),
