@@ -50,7 +50,7 @@ class Suggestions(QObject):
                 lines.append({"text": s.text, "detail": detail, "count": count, "colour": colour,
                               "bold": facet, "enabled": True})
             else:
-                lines.append({"text": s.text, "detail": s.detail, "count": "", "colour":
+                lines.append({"text": s.text, "detail": s.detail, "count": s.count, "colour":
                               style.TEXT if s.enabled else style.MUTED, "bold": False,
                               "enabled": s.enabled})
         return lines

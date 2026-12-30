@@ -34,6 +34,7 @@ from .search import CollectionCriterion, Not, PersonCriterion, Resolver
 
 MAX_PER_FILTER = 4  # Free text: values shown per filter.
 MAX_VALUES = 50  # One filter chosen: values listed.
+MAX_SHOWN = 6  # Among the actions: values listed.
 
 
 def _value_text(suggestion: Suggestion) -> str:
@@ -131,6 +132,15 @@ class Suggester:
                 for s in found
             ]
         return found
+
+    def values_named(self, text: str, names: bool = False) -> list[Suggestion]:
+        """The values ``text`` names, without the kinds of filters: « Lieu : Granville »;
+        ``names``: also what the files' names contain."""
+        term = text.strip()
+        if not term or term.startswith("-"):
+            return []
+        return [s for s in self._readings(term) if s.criterion is not None and s.count != 0
+                and (names or s.criterion.data != "text")][:MAX_SHOWN]
 
     def _readings(self, term: str) -> list[Suggestion]:
         chosen, rest = _split_filter(term, self.filter_list)

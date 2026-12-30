@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import re
 from collections import Counter
 from collections.abc import Collection
 
@@ -24,6 +25,7 @@ from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 from photospaces.core import CheckedSource, Kind, View, traits
 from photospaces.core.naming import FaceMember
 from photospaces.core.shown import PICTURING
+from photospaces.core.suggest import Suggestion
 from photospaces.presentation import actions as core
 from photospaces.presentation import menus as core_menus
 from photospaces.presentation.topics import OCCASION, WHAT, WHO, Topic
@@ -34,6 +36,7 @@ from photospaces.presentation.targets import (Checked, CheckedBehind, Current, O
 
 from .bar import Bar
 from .host import PageHost
+from .text import number
 
 BAR_BUTTON = 36  # A button of a photo's bar: its square.
 BAR_MARGIN = 2  # At each end of the bar.
@@ -47,10 +50,48 @@ class LineSuggestion:
     suggestion: core.ActionSuggestion
     target: Target | None = None
 
+    count = ""  # What it would show: a filter's.
     text = property(lambda self: self.suggestion.text)
     detail = property(lambda self: self.suggestion.detail)
     enabled = property(lambda self: self.suggestion.enabled)
     invocation = property(lambda self: self.suggestion.invocation)
+
+    def choose(self, page) -> None:
+        page.actions.run(self.invocation, self.target)
+
+
+@dataclasses.dataclass(frozen=True)
+class FilterLine:
+    """« Montrer : Granville »: a filter asked for in « Que faire ? »; it becomes a tag
+    of the search bar, which says what is shown. Changes no photo."""
+
+    suggestion: Suggestion
+    enabled = True
+
+    @property
+    def text(self) -> str:
+        return f"Montrer : {self._said[1]}"
+
+    @property
+    def detail(self) -> str:
+        return " · ".join(filter(None, (self._said[0], self.suggestion.detail)))
+
+    @property
+    def count(self) -> str:
+        return number(self.suggestion.count) if self.suggestion.count is not None else ""
+
+    @property
+    def _said(self) -> tuple[str, str]:
+        """« Lieu : Granville » → its kind, its value."""
+        kind, _, value = self.suggestion.text.rpartition(" : ")
+        return kind, value
+
+    def choose(self, page) -> None:
+        page.search.add(self.suggestion.criterion)
+
+
+# « montrer Granville », « voir 2024 »: a filter is asked for.
+SHOWING = re.compile(r"\s*(?:montrer|voir|filtrer)\s+(?=\S)", re.IGNORECASE)
 
 
 class ActionItem(QObject):
@@ -403,7 +444,19 @@ class Actions(QObject):
             suggestions.hide()
             return
         found = [self._with_target(s) for s in self._line_suggester().suggest(text)]
-        suggestions.show("action", found, self._choose)
+        suggestions.show("action", self._with_filters(text, found), self._choose)
+
+    def _with_filters(self, text: str, found: list[LineSuggestion]) -> list:
+        """The filters ``text`` names, among the actions: first when asked by their verb, or
+        when nothing is designated (Enter on a name alone then changes no photo);
+        else after what can be done."""
+        value = SHOWING.sub("", text, count=1)
+        asked = value != text
+        filters = [FilterLine(s) for s in self.page.search.suggester().values_named(value, asked)]
+        if asked or not isinstance(self.bar_target(), Checked):
+            return filters + found
+        possible = [s for s in found if s.enabled]
+        return possible + filters + [s for s in found if not s.enabled]
 
     def _current(self):
         """The grid's current photo or face, while nothing is checked nor seen
@@ -440,11 +493,11 @@ class Actions(QObject):
         if not suggestion.enabled:
             return ""  # Greyed: its reason is written beside it.
         self.page.suggestions.hide()
-        self.run(suggestion.invocation, suggestion.target)
+        suggestion.choose(self.page)
         return ""
 
     def _last(self):
-        recent = self.suggester().recent(1)
+        recent = self.suggester().recent(1, repeating=True)
         return recent[0] if recent else None
 
     @Property(str, notify=changed)
@@ -489,7 +542,7 @@ class Actions(QObject):
         menus = self.page.menus
         menus.start()
         return [menus.heading("Répéter, avec les photos cochées :")] + \
-            [self._line(s) for s in self.suggester().recent(8)]
+            [self._line(s) for s in self.suggester().recent(8, repeating=True)]
 
     def topics_menu(self, topics, target: Target | None = None, members=None) -> list[dict]:
         """What one can say on these topics (presentation/topics), of the photos checked, or of

@@ -243,6 +243,37 @@ def test_the_action_line_runs_what_is_chosen(page):
     assert page.library.stars(page.grid.elements[0].path) == 3
 
 
+def test_repeat_offers_only_what_was_done_to_photos(page):
+    page.grid.mark(0)
+    page.actions.run(Invocation("rate", "2", ""))
+    page.actions.item("clear").trigger()
+    page.actions.run(Invocation("bigger", "", ""))
+    assert page.actions.repeatText == "Répéter : Noter : 2 étoiles"
+    assert not any("décocher" in i["text"] or "texte" in i["text"] for i in page.actions.repeatMenu())
+
+
+def test_a_filter_asked_for_in_the_action_line_becomes_a_tag(page):
+    """« Montrer : … »: the search bar says what is shown, no photo changes, the checks stay."""
+    before = len(page.grid.elements)
+    page.actions.typed("noël", False)  # Nothing checked: first, Enter changes no photo.
+    line = page.suggestions.lines[0]
+    assert (line["text"], line["detail"].split(" · ")[0]) == ("Montrer : Noël", "Dossier")
+    page.suggestions.choose(0)
+    assert [t["label"] for t in page.search.tags] == ["Dossier : Noël"]
+    assert 0 < len(page.grid.elements) < before and int(line["count"]) == len(page.grid.elements)
+    page.search.clear()
+    page.grid.mark(0)
+    page.library.collections.create_album("Noël en famille", [])
+    page.actions.typed("noël", False)  # Something checked: what can be done with it first.
+    texts = [line["text"] for line in page.suggestions.lines]
+    assert texts.index("Ajouter à « Noël en famille »") < texts.index("Montrer : Noël")
+    page.actions.typed("montrer noël", False)  # Its verb: the filter first.
+    assert page.suggestions.lines[0]["text"] == "Montrer : Noël"
+    page.actions.typed("corbeille", False)
+    assert page.suggestions.lines[0]["text"] == "Mettre à la corbeille"
+    assert page.checks.count == 1
+
+
 def test_emptying_the_trash_asks_first_and_no_keeps_everything(page, root):
     page.actions.item("trash").triggerOn(0)
     before = snapshot_tree(root)

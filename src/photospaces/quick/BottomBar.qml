@@ -79,7 +79,7 @@ Rectangle {
                             Layout.fillWidth: true
                             font.family: "Inter"; font.pixelSize: page.display.fontSize - 1
                             color: colours.text
-                            placeholderText: "Que faire ? Tapez : album, corbeille, grand…"
+                            placeholderText: "Que faire ? Tapez : album, corbeille, montrer 2024…"
                             placeholderTextColor: colours.muted
                             selectByMouse: true
                             background: null

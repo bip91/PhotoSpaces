@@ -79,7 +79,7 @@ Changements : dans chaque rubrique, **un seul « dire »** (les noms connus, pui
 | « … » d'un appareil (**O**) | `camera_owner`, `camera_owner_new`, `camera_clock`, `camera_rename` | portent sur l'appareil, pas sur ses photos. Un seul « Propriétaire… » |
 | Disparaît | `info` | la fiche dit la même chose, et mieux |
 
-Toutes restent atteignables en les tapant dans le champ du haut, sauf `info`.
+Toutes restent atteignables en les tapant dans « Que faire ? », sauf `info`.
 
 ## Ajouté avec la barre (29/12/2026)
 
@@ -130,7 +130,23 @@ Les réglages du diaporama et du livre (durée, mise en page, ordre) restent che
 ## Ordre de construction proposé
 
 1. `presentation/actions` : chaque action dit son verbe et ses cibles ; `Target` dit sa sorte et son nom. Sans rien changer à l'écran. **Fait le 29/12/2026.**
-2. La barre du bas : les six verbes, la cible en tête de leurs menus. **Fait le 29/12/2026.** « Que faire ? » et « Répéter » restent jusqu'à l'étape 4.
+2. La barre du bas : les six verbes, la cible en tête de leurs menus. **Fait le 29/12/2026.** « Que faire ? » et « Répéter » restent (étape 4).
 3. « Corriger automatiquement », « Revenir à l'original » et les effets au registre, sur plusieurs photos. **Fait le 30/12/2026**, avec « Tourner » et « Miroir » (en le tapant) : verbes du trait `Editable` (`core/editable`), un pas d'annulation pour toutes ; chaque photo est mesurée pour elle-même, en arrière-plan (`quick/correcting`, « Arrêter » ne change rien).
-4. Le champ du haut cherche et agit ; « Que faire ? » et « Répéter » partent.
+4. ~~Le champ du haut cherche et agit ; « Que faire ? » et « Répéter » partent.~~ **Abandonné le 30/12/2026** : « Granville » y serait à la fois un filtre et un lieu à donner aux photos cochées ; en haut on cherche, en bas on demande. À la place (fait le 30/12/2026) :
+   - « Répéter » n'offre que ce qui a été fait à des photos désignées (`ActionSpec.repeats`), plus « Tout décocher » ni « Agrandir le texte » ;
+   - « Que faire ? » offre aussi les filtres, « Montrer : Granville », qui deviennent une étiquette du champ du haut. D'abord si rien n'est coché, ou si on les demande (« montrer Granville ») ; sinon après ce qu'on peut faire des photos cochées.
+   - Avant l'étape 5 : séparer le geste (cœur) de son offre (présentation), voir plus bas.
 5. Les « … » de la colonne, puis la fiche, par le registre.
+
+## Demander avec « ! » (décidé le 30/12/2026, à faire)
+
+« Que faire ? » reste une complétion exacte. Une demande qui commence par « ! » s'adresse à un assistant : un mode avancé, que l'on ne rencontre pas par hasard. Dans l'ordre :
+
+1. **Le catalogue** : chaque geste du cœur dit son nom, ce qu'il prend, sur quoi il agit, sans rien de l'écran.
+2. **MCP**, sur ce catalogue : d'abord la lecture seule (chercher, compter, décrire), puis les gestes annulables, auteur `agent`. Jamais « Vider la corbeille ». Désactivé par défaut.
+3. **Un modèle local extrêmement petit**, derrière « ! », pour aider la personne. À mesurer sur le PC de développement, la plus ancienne machine visée, avant de promettre quoi que ce soit : temps de réponse, mémoire, part de demandes comprises.
+
+Deux règles :
+
+- **L'assistant prépare, la personne valide** : les étiquettes se posent en haut, l'action attend un bouton qui dit sur combien de photos.
+- **Le moins de données possible sort** : la recherche s'exécute ici, et l'assistant reçoit d'abord un nombre et une poignée de résultat (« 34 photos, r1 »), sur laquelle il peut continuer (« r1, à Granville », « r1 dans un album »). Les noms, lieux, dates, chemins ne sont donnés que si la demande les exige et que la personne l'a permis ; les images, jamais sans accord. À noter : les mots de la demande elle-même (« Lucie », « Granville ») partent avec elle vers un modèle en ligne ; seul le modèle local n'envoie rien.

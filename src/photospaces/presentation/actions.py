@@ -346,6 +346,11 @@ class ActionSpec:
         return self.line if isinstance(self.line, str) else self.line(context, target)
 
     @property
+    def repeats(self) -> bool:
+        """Worth doing again on other photos: it was done to those designated."""
+        return self.remembered and Chosen in self.targets
+
+    @property
     def needs_checked(self) -> bool:
         """From the bar it needs checks: it takes several members, but not the view."""
         return Chosen in self.targets and Shown not in self.targets
@@ -693,7 +698,7 @@ ACTIONS: list[ActionSpec] = [
                word="Inverser", icon="invert", tip="Cocher celles qui ne le sont pas, décocher les autres"),
     ActionSpec("clear", "Tout décocher", ("deselectionner", "aucune", "rien"),
                trait="Checkable",
-               targets=(Chosen,),
+               targets=(Chosen,), remembered=False,
                run=lambda h, t, a: h.clear_checks(),
                word="Tout décocher", icon="uncheck_all", tip="Ne plus rien cocher, nulle part"),
     ActionSpec("trash", "Mettre à la corbeille",
@@ -832,12 +837,14 @@ class ActionSuggester:
         invocation = None if reason else Invocation(spec.id, argument, label)
         return ActionSuggestion(invocation, label, reason or detail, spec.id)
 
-    def recent(self, limit: int = 5) -> list[ActionSuggestion]:
-        """The history still valid now, most recent first, names brought up to date."""
+    def recent(self, limit: int = 5, repeating: bool = False) -> list[ActionSuggestion]:
+        """The history still valid now, most recent first, names brought up to date;
+        ``repeating``: only what « Répéter » does again."""
         found, seen = [], set()
         for inv in self.history:
             spec = find(inv.action)
-            if spec is None or not self.relevant(spec) or (inv.action, inv.argument) in seen:
+            if spec is None or not self.relevant(spec) or (inv.action, inv.argument) in seen \
+                    or (repeating and not spec.repeats):
                 continue
             label = spec.name
             if spec.choices is not None:
