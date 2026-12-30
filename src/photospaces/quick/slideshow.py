@@ -9,6 +9,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, QSettings, QTimer, Signal, Slot
 
+from photospaces.core.commented import COMMENTABLE
 from photospaces.core.attributes import grouping_of
 from photospaces.core.elements import is_decodable
 from photospaces.presentation.viewers import Slideshow, TextFrame
@@ -213,11 +214,11 @@ class SlideshowView(QObject):
 
     def _read_captions(self) -> None:
         c = self.library.collections.get(self.collection_id) if self.collection_id else None
-        self.show.captions = self.library.collections.captions(c.id) if c is not None and c.is_album else {}
+        self.show.captions = COMMENTABLE.captions(self.library, c.id if c is not None and c.is_album else None)
 
     @Property(str, notify=changed)
     def caption(self) -> str:
-        """What the page's text frames say (the photo's caption in its album)."""
+        """What the page's text frames say (the photo's caption in its album, else its comment)."""
         page = self.show.page() if self.show is not None else None
         if page is None or page.card:
             return ""

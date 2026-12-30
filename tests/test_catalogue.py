@@ -95,6 +95,13 @@ def test_a_birthday_is_said_as_one_writes_it(library):
     assert library.events.born(lucie) == date(2015, 6, 14)
 
 
+def test_a_comment_as_a_caption_keeps_its_words_alone():
+    from photospaces.core.commented import brief
+    assert brief("# Chez **Mamie**\n- la *cabane*, [ici](http://x.fr)\n\nLe reste") == "Chez Mamie la cabane, ici"
+    assert brief("DSC_5704_ok, 2 * 3 * 4") == "DSC_5704_ok, 2 * 3 * 4"
+    assert brief(" \n") == ""
+
+
 def test_a_comment_is_written_found_and_taken_back(library):
     from photospaces.core.commented import COMMENTABLE
     from photospaces.core.search import NameCriterion, Query

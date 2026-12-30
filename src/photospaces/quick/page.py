@@ -18,6 +18,7 @@ from pathlib import Path
 from PySide6.QtCore import Property, QObject, QSettings, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices
 
+from photospaces.core.commented import COMMENTABLE
 from photospaces.core import (
     AllSource, CheckedSource, CollectionSource, Library,
     Query, View,
@@ -338,7 +339,9 @@ class MainPage(QObject):
             return
         before = self.library.collections.captions(album.id).get(element.id, "")
         self.questions.question(
-            "name", "Légende", f"Ce que dit cette photo dans « {album.name} » :", "",
+            "name", "Légende", f"Ce que dit cette photo dans « {album.name} » :",
+            "" if before or not COMMENTABLE.said(self.library, [element.id]) else
+            "Laissez vide pour montrer son commentaire.",
             "Garder", "Ne rien faire", before,
             lambda ok, text: self.controller.set_caption(album.id, element.path, text)
             if ok and text.strip() != before else None)
@@ -547,6 +550,8 @@ class MainPage(QObject):
 
     def _marks_changed(self) -> None:
         self._viewer.marks_changed()
+        self._slideshow.update()  # A comment: its words under the photo.
+        self._book.update()
         if self.query.follows_marks or self.view.source.follows_marks(self.library):
             self.refresh()  # « Note : au moins ★★ »: a photo may come in or go.
         else:

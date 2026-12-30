@@ -82,6 +82,8 @@ Window {
                 text: s.caption
                 color: "white"
                 wrapMode: Text.Wrap
+                maximumLineCount: 3
+                elide: Text.ElideRight
                 horizontalAlignment: Text.AlignHCenter
                 font.family: "Inter"; font.pixelSize: 28
             }

@@ -1046,6 +1046,7 @@ def test_a_slideshow_kept_is_an_album_and_plays_again_as_kept(page):
 
 
 def test_a_caption_is_written_in_the_big_view_and_said_in_the_slideshow(page):
+    from photospaces.core.commented import COMMENTABLE
     lib = page.library
     paths = [e.path for e in page.grid.elements[:3]]
     album = page.controller.create_album("Été", paths)
@@ -1065,6 +1066,10 @@ def test_a_caption_is_written_in_the_big_view_and_said_in_the_slideshow(page):
     assert page.slideshow.caption == "Le phare"
     page.slideshow.next()
     assert page.slideshow.caption == ""
+    COMMENTABLE.comment(lib, lib.ids_of(paths), "Un **beau** jour\n\nEt la suite, plus longue.")
+    page.controller.marks_changed.emit()  # No caption: its comment, its first paragraph.
+    assert page.slideshow.caption == "Un beau jour"
+    assert page.slideshow.show.captions[lib.ids_of([paths[1]])[0]] == "Le phare"  # The album's own words first.
     page.slideshow.close()
     page.viewer.close()
     page.column.choose("all")  # Not an album: no caption to write.

@@ -68,7 +68,7 @@ class OutputLayer:
 
     def says(self) -> str:
         """What leaves with the photos, in words, for the question before writing."""
-        words = {"caption": "les légendes", "chapter": "les titres des chapitres", "name": "les noms des fichiers"}
+        words = {"caption": "les légendes (à défaut, les commentaires)", "chapter": "les titres des chapitres", "name": "les noms des fichiers"}
         going = [words[a] for a in ("caption", "chapter", "name") if a in self.attributes]
         text = " et ".join(going) if going else "rien d'autre que les photos"
         return f"Sortent : {text}. Ne sortent jamais : le lieu (GPS), la note, l'appareil."
@@ -268,7 +268,12 @@ def _write(sheet, box, text: str, bold: bool, size: int, bottom: bool) -> None:
             line = trial
     lines.append(line)
     step = round(size * 1.3)
-    lines = lines[:max(1, box[3] // step)]
+    fits = max(1, box[3] // step)
+    if len(lines) > fits:  # A comment may be long: cut, and it shows.
+        lines = lines[:fits]
+        while lines[-1] and draw.textlength(lines[-1] + "…", font=font) > box[2]:
+            lines[-1] = lines[-1][:-1].rstrip()
+        lines[-1] += "…"
     y = box[1] + (box[3] - step * len(lines) if bottom else round(size * 0.3))
     for line in lines:
         x = box[0] + (box[2] - draw.textlength(line, font=font)) / 2

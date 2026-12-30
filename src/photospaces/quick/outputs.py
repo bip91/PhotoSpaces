@@ -14,6 +14,7 @@ from pathlib import Path
 from PySide6.QtCore import Property, QObject, QRunnable, QThreadPool, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices
 
+from photospaces.core.commented import COMMENTABLE
 from photospaces.presentation.layouts import PageTemplates
 from photospaces.presentation.outputs import OUTPUTS, SHARING, Output, Stopped
 from photospaces.quick.text import plural
@@ -108,8 +109,8 @@ class OutputsView(QObject):
         if pages is None and kept:  # The pages of their own of the album's kept book.
             pages = self.layouts.of_pages(kept.get("pages") or {})
         output.page_templates = dict(pages or {})
-        if collection is not None and collection.is_album:
-            output.captions = self.library.collections.captions(collection.id)
+        output.captions = COMMENTABLE.captions(
+            self.library, collection.id if collection is not None and collection.is_album else None)
         self._ask(key, output, title, again)
 
     def _ask(self, key: str, output: Output, title: str, again=None) -> None:

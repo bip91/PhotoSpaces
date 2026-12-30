@@ -10,6 +10,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, QSettings, Signal, Slot
 
+from photospaces.core.commented import COMMENTABLE
 from photospaces.core.attributes import grouping_of
 from photospaces.core.elements import is_decodable
 from photospaces.presentation.layouts import PageTemplates
@@ -110,7 +111,7 @@ class BookView(QObject):
 
     def _read_captions(self) -> None:
         album = self.album()
-        self.book.captions = self.library.collections.captions(album.id) if album else {}
+        self.book.captions = COMMENTABLE.captions(self.library, album.id if album else None)
 
     # -- what is shown -------------------------------------------------------------
 

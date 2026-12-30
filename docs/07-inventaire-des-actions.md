@@ -141,7 +141,7 @@ Les réglages du diaporama et du livre (durée, mise en page, ordre) restent che
 
 Quelques mots, ou une histoire, sur une photo ou sur toutes les cochées : « Commentaire… » dans « Qui, où, quoi », dans la fiche, ou en tapant « commentaire Chez Mamie ». La mise en forme Markdown est facultative, jamais expliquée à qui ne la connaît pas. Sur plusieurs photos dont les commentaires diffèrent, la fenêtre dit qu'ils seront remplacés. On cherche dedans par « Commentaire : … ».
 
-Il est distinct de la légende, propre à la place d'une photo dans un album. Reste à voir : s'il sert de légende par défaut dans le diaporama et le livre, et s'il s'écrit à côté des photos (`dc:description` du `.xmp`).
+Il est distinct de la légende, propre à la place d'une photo dans un album. Mais il en tient lieu là où il n'y en a pas (décidé et fait le 30/12/2026) : diaporama, livre, PDF, impression et page Web montrent la légende de l'album, sinon le premier paragraphe du commentaire, sans sa mise en forme ; la fenêtre d'avant une sortie le dit. Reste à voir : s'il s'écrit à côté des photos (`dc:description` du `.xmp`).
 
 ## Demander avec « ! » (décidé le 30/12/2026, à faire)
 
