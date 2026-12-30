@@ -173,6 +173,22 @@ class EventStore(TagKind):
             return event.name
         return f"{event.name} ({category.name})"
 
+    def may_move(self, event_id: str) -> bool:
+        """The person's events; not the categories, nor a birth: her date of birth is read there."""
+        birth = self.of("birth")
+        return not self.get(event_id).category and (birth is None or event_id not in self.below(birth.id))
+
+    def may_go(self, library, event_id: str) -> tuple[tuple[str, str], ...]:
+        """In another event (« Le mariage » in « L'été 2024 »), or in a category, used yet or not."""
+        above = self.get(self.above(event_id)) if self.above(event_id) else None
+        there = above.key if above is not None else ""
+        return super().may_go(library, event_id) + tuple(
+            (k.key, k.name) for k in sorted(self.vocabulary, key=lambda k: k.name.casefold())
+            if k.key not in (there, "birth"))
+
+    def put(self, event_id: str, parent: str) -> None:
+        super().put(event_id, self._made(parent) if parent in self.vocabulary else parent)
+
     def sayable(self) -> list[Event]:
         """The person's events, not the categories."""
         return self.events()

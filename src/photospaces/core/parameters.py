@@ -45,6 +45,14 @@ class ASubject(Among):
         return library.tags.get(self.kind).known(library)
 
 
+class Somewhere(Parameter):
+    """Where a subject goes in its tree: another's key, or empty, the top. What it may be
+    depends on the subject (core/tags.TagKind.may_go): the verb refuses what makes no sense."""
+
+    def read(self, value) -> str:
+        return str(value or "")
+
+
 class AnAlbum(Among):
     def values(self, library: Library) -> tuple[tuple[str, str], ...]:
         return tuple((a.id, a.name) for a in library.collections.latest_albums())

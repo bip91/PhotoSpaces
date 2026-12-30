@@ -15,7 +15,7 @@ from photospaces.core.shown import PICTURING
 from photospaces.core.happened import DATABLE
 from photospaces.core.events import ROLES
 from photospaces.core.located import LOCATABLE
-from photospaces.core.subjects import EVENT
+from photospaces.core.subjects import EVENT, MOVABLE
 from photospaces.presentation.targets import Target
 
 from photospaces.quick.text import number, plural, short_date
@@ -201,15 +201,17 @@ class PageHost:
 
     def add_category(self, parent: str, name: str) -> None:
         """Under ``parent``, whose branch opens: it is seen there."""
-        if self.do_on(THING.add, [parent], name.strip()):
-            self.page.column.open_branch(f"thing:{self._category(parent)}")
+        if made := self.do_on(THING.add, [parent], name.strip()):
+            self.page.column.reveal(made)
+
+    def move(self, subject: str, parent: str) -> None:
+        """A place, an event, a category, elsewhere in its tree: seen there."""
+        if moved := self.do_on(MOVABLE.move, [subject], parent):
+            things = self.page.library.things
+            self.page.column.reveal(things.get(moved).key if things.get(moved) is not None else moved)
 
     def show_photos_of_thing(self, category: str) -> None:
         self.page.show_thing_photos(category)
-
-    def _category(self, node: str) -> str:
-        found = self.page.library.things.get(node)
-        return found.key if found is not None else node
 
     def refuse_thing(self, paths: Sequence, key: str) -> None:
         named = dict.fromkeys(self.page.library.ids_of(paths), key) if key else self._shown_under(paths)

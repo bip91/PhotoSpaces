@@ -111,6 +111,32 @@ class ThingStore(TagKind):
         wanted = fold(name.strip())
         return next((c for c in self.categories if fold(c.name) == wanted), None)
 
+    def may_move(self, thing: str) -> bool:
+        return True
+
+    def _parents(self, thing: str) -> tuple[str, ...]:
+        """Of a category, by its key or its node's identity."""
+        node = self.get(thing)
+        return self.categories.get(node.key if node is not None else thing).parents
+
+    def above(self, thing: str) -> str:
+        """The one it is under; one under several is not there alone."""
+        parents = self._parents(thing)
+        return parents[0] if len(parents) == 1 else ""
+
+    def may_go(self, library, thing: str) -> tuple[tuple[str, str], ...]:
+        node = self.get(thing)
+        inside, above = self.categories.below(node.key if node is not None else thing), self.above(thing)
+        return tuple((k, name) for k, name in self.known(library) if k not in inside and k != above)
+
+    def put(self, node_id: str, parent: str) -> None:
+        """There, and nowhere else any more."""
+        for link in self.engine.links(ALSO_IN, source=node_id):
+            self.engine.unlink(link.id)
+        came = self.get(node_id).key in self.shipped
+        super().put(node_id, self.made(parent) if parent else "")
+        self.engine.update(node_id, {"placed": True if came else None}, expected_rev=None)
+
     def path(self, key: str) -> str:
         """« Animaux › Oiseaux › Passereaux »."""
         return " › ".join(c.name for c in self.categories.lineage(key))

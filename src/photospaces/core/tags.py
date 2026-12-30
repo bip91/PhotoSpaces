@@ -196,6 +196,25 @@ class TagKind:
         """A subject under the node (in an operation)."""
         return self.engine.create("Subject", {"name": name, **(attributes or {})}, parent=self.made_root())
 
+    # -- its place in the tree: a kind whose subjects the person arranges says how ----------
+
+    def may_move(self, subject_id: str) -> bool:
+        return False
+
+    def above(self, subject_id: str) -> str:
+        """The key of what it is under; empty: at the top."""
+        parent = self.engine.subjects[subject_id].parent
+        return "" if parent is None or parent == self.root() else parent
+
+    def may_go(self, library, subject_id: str) -> tuple[tuple[str, str], ...]:
+        """What it may be put under, (key, title): not itself, nor what is under it, nor where it is."""
+        inside, above = self.engine.descendants(subject_id), self.above(subject_id)
+        return tuple((k, title) for k, title in self.known(library) if k not in inside and k != above)
+
+    def put(self, subject_id: str, parent: str) -> None:
+        """Under ``parent`` (its key; empty: at the top), with all it holds (in the operation)."""
+        self.engine.move(subject_id, parent or self.made_root())
+
     def tagged(self, subject_id: str) -> list[str]:
         """The elements linked to the subject."""
         return [link.source for link in self.engine.links(TAGGED, target=subject_id)]

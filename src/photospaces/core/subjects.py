@@ -19,7 +19,7 @@ from photospaces.engine import Field, Trait
 from photospaces.engine.model import verb
 
 from .collections import Change
-from .parameters import ADay, AName, APeriod, ASubject, OneOf
+from .parameters import ADay, AName, APeriod, ASubject, OneOf, Refused, Somewhere
 
 if TYPE_CHECKING:
     from .library import Library
@@ -104,6 +104,35 @@ class Removable(OfSubjects):
         return Change("", op)
 
 
+class Movable(OfSubjects):
+    """In a tree the person arranges: a place in a place, an event in an event or under
+    its category, a category under another. Each kind of tag says where (core/tags.TagKind)."""
+
+    def __init__(self) -> None:
+        super().__init__("Movable")
+
+    @verb("Déplacer vers", Somewhere("parent", "où le mettre"))
+    def move(self, library: Library, objects: list[str], parent: str) -> Change:
+        """Under that one, and nowhere else any more; what it holds follows. Empty: at the top."""
+        kinds = {o: library.tags.kind_of(o) for o in objects}
+        for o, kind in kinds.items():
+            if not kind.may_move(o) or (parent and parent != kind.above(o)
+                                        and parent not in dict(kind.may_go(library, o))):
+                raise Refused(f"« {kind.get(o).name} » ne peut pas aller là.")
+        moved = [o for o in objects if library.engine.get(o) and not self._there(library, o, parent)]
+        if not moved:
+            return Change("", None)
+        names = ", ".join(kinds[o].get(o).name for o in moved)
+        with library.engine.operation(f"Déplacer « {names} »", library.author) as op:
+            for o in moved:
+                kinds[o].put(o, parent)
+        return Change(moved[0], op)
+
+    @staticmethod
+    def _there(library: Library, o: str, parent: str) -> bool:
+        return about(library, o).at_top if not parent else library.tags.kind_of(o).above(o) == parent
+
+
 class Person(OfSubjects):
     """``born``, ``died``: no longer written (2026-12-20): a birth is an event (core/events),
     fed and kept up to date by other tools too; read only if a universe had them."""
@@ -145,6 +174,7 @@ class Event(OfSubjects):
 
 NAMED = Named()
 REMOVABLE = Removable()
+MOVABLE = Movable()
 PERSON = Person()
 EVENT = Event()
 
@@ -165,8 +195,23 @@ class About:
     @cached_property
     def traits(self) -> frozenset[str]:
         engine = self.library.engine
-        return frozenset(p.trait for p in engine.traits_of(self.id)
-                         if engine.schema.traits[p.trait].carried(engine, [self.id]))
+        found = frozenset(p.trait for p in engine.traits_of(self.id)
+                          if engine.schema.traits[p.trait].carried(engine, [self.id]))
+        return found if "Movable" not in found or self.kind.may_move(self.id) else found - {"Movable"}
+
+    @property
+    def kind(self):
+        """What takes care of it, if it is a subject (core/tags.TagKind)."""
+        return self.library.tags.kind_of(self.id)
+
+    @cached_property
+    def places(self) -> tuple[tuple[str, str], ...]:
+        """What it may be put under, (key, title)."""
+        return self.kind.may_go(self.library, self.id)
+
+    @property
+    def at_top(self) -> bool:
+        return not self.kind.above(self.id)
 
     @cached_property
     def photos(self) -> int | None:
@@ -242,19 +287,21 @@ class AboutCategory(About):
 
     @cached_property
     def traits(self) -> frozenset[str]:
-        return super().traits if self.id in self.library.engine.subjects else frozenset({"Named", "Thing"})
+        return super().traits if self.id in self.library.engine.subjects else frozenset({"Named", "Movable", "Thing"})
+
+    @property
+    def kind(self):
+        return self.library.things
 
     @cached_property
     def photos(self) -> int | None:
         return super().photos if self.id in self.library.engine.subjects else 0
 
     @cached_property
-    def places(self) -> tuple[tuple[str, str], ...]:
-        """The categories it may go under, (key, name): not itself, nor what is under it."""
-        things = self.library.things
-        inside, parents = things.categories.below(self.key), things.categories.get(self.key).parents
-        return tuple((k, name) for k, name in things.known(self.library)
-                     if k not in inside and k not in parents)
+    def also_places(self) -> tuple[tuple[str, str], ...]:
+        """Those it may go under as well: where it is not."""
+        parents = self.library.things.categories.get(self.key).parents
+        return tuple(p for p in self.places if p[0] not in parents)
 
     @property
     def at_top(self) -> bool:

@@ -185,6 +185,7 @@ class Host(Protocol):
     def confirm_thing(self, paths: Sequence[Path], key: str) -> None: ...  # « C'est : Bateau ».
     def say_new_thing(self, paths: Sequence[Path], name: str) -> None: ...  # Made in the category shown.
     def add_category(self, parent: str, name: str) -> None: ...
+    def move(self, subject: str, parent: str) -> None: ...  # In its tree; empty: at the top.
     def show_photos_of_thing(self, category: str) -> None: ...  # On « Photos », by the filter.
     def refuse_thing(self, paths: Sequence[Path], key: str) -> None: ...  # « Pas : Bateau ».
     def choose_folder(self) -> None: ...
@@ -309,7 +310,7 @@ class Kept(Choices):
 
 
 class Places(Known):
-    """Where a category may go: the top of the tree too, if it is not there."""
+    """Where a subject may go in its tree: the top of the tree too, if it is not there."""
 
     def all(self, c: ActionContext) -> list[Choice]:
         top = [] if c.subject.at_top else [Choice("", "En haut de la liste", self.words.format("En haut de la liste"))]
@@ -542,12 +543,12 @@ OF_SUBJECTS: list[ActionSpec] = [
                asks=AskName("Nouvelle catégorie", lambda t: f"Nom de la catégorie, sous « {t.name} » :", "Créer")),
     _on_itself("thing_not_in", "Ne plus mettre aussi dans…", ("retirer", "categorie", "enlever"), "Thing",
                lambda c: bool(c.subject.also), does=THING.not_also_in, choices=AlsoIn()),
-    _on_itself("thing_move", "Déplacer vers…", ("deplacer", "ranger", "categorie"), "Thing",
-               does=THING.move, topic=MOVED,
-               choices=Places(lambda c: c.subject.places, "Déplacer vers : {}", "une catégorie")),
+    _on_itself("move", "Déplacer vers…", ("deplacer", "ranger", "mettre"), "Movable",
+               run=lambda h, t, a: h.move(t.id, a), topic=MOVED,
+               choices=Places(lambda c: c.subject.places, "Déplacer vers : {}", "dans la liste")),
     _on_itself("thing_also", "Aussi dans…", ("aussi", "ranger", "categorie"), "Thing",
                does=THING.also_in, topic=ALSO,
-               choices=Known(lambda c: c.subject.places, "Aussi dans : {}", "une catégorie")),
+               choices=Known(lambda c: c.subject.also_places, "Aussi dans : {}", "une catégorie")),
     _on_itself("born", "Date de naissance…", ("naissance", "ne", "nee", "anniversaire", "age"), "Person",
                does=PERSON.set_born, free=lambda day: f"Date de naissance : {day}",
                asks=AskName("Date de naissance", lambda t: f"Date de naissance de {t.name}\n"

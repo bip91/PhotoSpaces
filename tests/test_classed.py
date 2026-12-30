@@ -1,15 +1,20 @@
 """The person's own categories, and where she puts them (core/classed), on the
 tree that came with the application (core/things.ThingStore.categories)."""
 
+from datetime import date
+
 import pytest
 
 from photospaces.core import AllSource, Library, Query, View
 from photospaces.core.classed import THING
+from photospaces.core.depicted import DEPICTIVE
+from photospaces.core.happened import DATABLE
+from photospaces.core.located import LOCATABLE
 from photospaces.core.objects import ObjectCache, ObjectRecogniser
 from photospaces.core.parameters import Refused
 from photospaces.core.search import ThingCriterion
 from photospaces.core.shown import PICTURING
-from photospaces.core.subjects import NAMED, REMOVABLE, about
+from photospaces.core.subjects import MOVABLE, NAMED, PERSON, REMOVABLE, about
 from photospaces.core.things import ThingsSource
 from photospaces.presentation.kinds import ThingsShown
 
@@ -65,17 +70,17 @@ def test_a_category_moved_is_there_and_nowhere_else_and_comes_back(library):
     assert len(things.categories.get(DOGS).parents) == 2
     PICTURING.show_new(library, [library.elements()[0].id], "Ma maison")
     home = things.find("Ma maison").key
-    THING.move(library, [node(library, DOGS)], home)
+    MOVABLE.move(library, [node(library, DOGS)], home)
     assert things.path(DOGS) == "Ma maison › Chiens" and things.categories.get(DOGS).parents == (home,)
     assert DOGS not in things.categories.below(ANIMALS)
     with pytest.raises(Refused):
-        THING.move(library, [things.of(home).id], DOGS)  # Under what is under it.
+        MOVABLE.move(library, [things.of(home).id], DOGS)  # Under what is under it.
     THING.also_in(library, [things.of(DOGS).id], ANIMALS)
     assert things.categories.get(DOGS).parents == (home, ANIMALS)
     assert about(library, DOGS).also == ((ANIMALS, "Animaux"),)
     THING.not_also_in(library, [things.of(DOGS).id], ANIMALS)
     assert things.categories.get(DOGS).parents == (home,)
-    THING.move(library, [things.of(DOGS).id], "")
+    MOVABLE.move(library, [things.of(DOGS).id], "")
     assert things.path(DOGS) == "Chiens" and about(library, DOGS).at_top
     # A dog is still what the recogniser says it is: not maybe an animal besides.
     photo = library.elements()[1]
@@ -87,7 +92,7 @@ def test_a_category_moved_is_there_and_nowhere_else_and_comes_back(library):
 
 def test_moving_is_undone(library):
     before = library.things.categories.get(DOGS)
-    done = THING.move(library, [node(library, DOGS)], BIRDS)
+    done = MOVABLE.move(library, [node(library, DOGS)], BIRDS)
     library.undo_operation(done.operation, "Annuler")
     assert library.things.categories.get(DOGS) == before
 
@@ -108,9 +113,53 @@ def test_a_category_is_renamed_everywhere_and_only_ones_own_is_deleted(library):
 
 def test_a_category_not_used_yet_can_be_acted_on(library):
     found = about(library, DOGS)  # No node: known by its key.
-    assert (found.id, found.name, found.photos) == (DOGS, "Chiens", 0) and found.traits == {"Named", "Thing"}
+    assert (found.id, found.name, found.photos) == (DOGS, "Chiens", 0) and found.traits == {"Named", "Movable", "Thing"}
     assert BIRDS in dict(found.places) and DOGS not in dict(found.places)
     before = library.things.categories
     made = library.things.ensured([DOGS, "something else"])
     assert made == [library.things.of(DOGS).id, "something else"] == library.things.ensured([DOGS, "something else"])
     assert library.things.categories.get(DOGS) == before.get(DOGS)  # Nothing one sees changed.
+
+
+def test_a_place_goes_in_another_with_what_it_holds(library):
+    places, (one, two) = library.places, library.elements()[:2]
+    brittany = LOCATABLE.locate_new(library, [one.id], "Bretagne").id
+    mount = LOCATABLE.locate_new(library, [two.id], "Mont-Saint-Michel").id
+    abbey = LOCATABLE.locate_new(library, [two.id], "Abbaye", mount).id
+    assert about(library, mount).places == ((brittany, "Bretagne"),) and about(library, mount).at_top
+    done = MOVABLE.move(library, [mount], brittany)
+    assert [p.name for p in places.chain(abbey)] == ["Bretagne", "Mont-Saint-Michel", "Abbaye"]
+    assert set(places.tagged_below(brittany)) == {one.id, two.id}
+    with pytest.raises(Refused):
+        MOVABLE.move(library, [brittany], abbey)  # In what it holds.
+    MOVABLE.move(library, [abbey], "")
+    other = LOCATABLE.locate_new(library, [one.id], "Abbaye", mount).id
+    with pytest.raises(Refused, match="Il y a déjà un lieu « Abbaye » dans « Mont-Saint-Michel »"):
+        MOVABLE.move(library, [abbey], mount)
+    assert places.get(abbey).parent is None and places.get(other).parent == mount  # Nothing done.
+    assert MOVABLE.move(library, [mount], brittany).operation is None
+    assert done.operation is not None
+
+
+def test_an_event_goes_in_another_or_under_a_category_not_a_birth(library):
+    events, photo = library.events, library.elements()[0]
+    summer = DATABLE.put_in_new(library, [photo.id], "Été 2024").id
+    party = DATABLE.put_in_new(library, [photo.id], "Chez Paul").id
+    MOVABLE.move(library, [party], summer)
+    assert events.get(party).parent == summer
+    key, name = next(p for p in about(library, party).places if p[0] in events.vocabulary)
+    done = MOVABLE.move(library, [party], key)
+    assert events.category_of(party).key == key and events.title(party) == f"Chez Paul ({name})"
+    assert key not in dict(about(library, party).places)
+    category = events.get(party).parent
+    assert "Movable" not in about(library, category).traits  # It came with the application.
+    library.undo_operation(done.operation, "Annuler")
+    assert events.get(party).parent == summer
+    lucie = DEPICTIVE.identify_new(library, [photo.id], "Lucie").id
+    assert "Movable" not in about(library, lucie).traits  # People are not in a tree.
+    PERSON.set_born(library, [lucie], date(1975, 6, 14))
+    birth = events.birth(lucie).id
+    assert "Movable" not in about(library, birth).traits
+    with pytest.raises(Refused):
+        MOVABLE.move(library, [birth], summer)
+    assert events.born(lucie) == date(1975, 6, 14)

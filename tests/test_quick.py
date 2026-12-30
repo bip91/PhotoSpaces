@@ -1631,6 +1631,27 @@ def test_the_person_makes_and_arranges_her_categories(face_page):
     assert page.view.source.key == "things:proposed"  # Gone: what it showed too.
 
 
+def test_a_place_and_an_event_are_put_elsewhere_from_their_line(page):
+    lib, ids = page.library, [e.id for e in page.library.elements()]
+    brittany = LOCATABLE.locate_new(lib, ids[:2], "Bretagne").id
+    mount = LOCATABLE.locate_new(lib, ids[2:4], "Mont-Saint-Michel").id
+    party = DATABLE.put_in_new(lib, ids[:2], "Chez Paul").id
+    page.set_tag_kind("places")
+    page.setTab("tags")
+    page.column.rebuild()
+    assert entries(page)[1:] == [(0, "Bretagne", "2"), (0, "Mont-Saint-Michel", "2")]
+    there = page.menus.open(menu_line(page.column.lineMenu(f"place:{mount}"), "Déplacer vers  ▸")["id"])
+    assert [i["text"] for i in there][1:] == ["Chercher dans la liste…", "‹  Revenir", "Bretagne"]  # At the top already.
+    page.menus.run(menu_line(there, "Bretagne")["id"])
+    assert entries(page)[1:] == [(0, "Bretagne", "4"), (1, "Mont-Saint-Michel", "2")]  # Its branch open.
+    page.undo()
+    assert lib.places.get(mount).parent is None and lib.places.get(brittany) is not None
+    page.set_tag_kind("events")
+    there = page.menus.open(menu_line(page.column.lineMenu(f"event:{party}"), "Déplacer vers  ▸")["id"])
+    page.menus.run(menu_line(find_in(page, there, "voyag"), "Voyages")["id"])
+    assert entries(page)[1:] == [(0, "Voyages", "2"), (1, "Chez Paul", "2")]
+
+
 def test_things_are_settled_as_shown_in_one_step_and_nothing_is_said_of_a_photo_not_shown(face_page):
     page, lib = face_page, face_page.library
     objects = page.recognisers["objects"].recogniser
@@ -1859,7 +1880,7 @@ def test_a_place_line_has_its_own_menu(page):
         return {i["text"]: i for i in page.column.lineMenu(line)}
     unknown = "Voir sur la carte  (on ne sait pas encore où il se trouve)"
     assert list(menu()) == ["Fougères", "Voir sur Wikipédia", unknown, "Chercher en ligne pour le ranger…",
-                            "Renommer…", "Supprimer…"]
+                            "Renommer…", "Supprimer…", "Déplacer vers  ▸"]
     assert not menu()[unknown]["enabled"]
     page.menus.run(menu()["Voir sur Wikipédia"]["id"])
     assert page.asked[-1][1] == "warn" and not opened

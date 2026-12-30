@@ -1,6 +1,6 @@
 """What one does to a category itself: the trait ``Thing``. The person makes her
 own under those that came with the application (« Mésange bleue » under
-« Passereaux »), puts one elsewhere, or in a second place too.
+« Passereaux »), puts one in a second place too (elsewhere: ``Movable``, core/subjects).
 
 The objects are the categories' nodes; where one goes is said by a category's key
 (core/things: its reference in the vocabulary, or, of the person's own, its
@@ -26,13 +26,6 @@ if TYPE_CHECKING:
 NOTHING = Change("", None)
 
 
-class ThePlace(ASubject):
-    """A category to go under, or the top of the tree (empty)."""
-
-    def values(self, library: Library) -> tuple[tuple[str, str], ...]:
-        return ("", "En haut de la liste"), *super().values(library)
-
-
 class Thing(OfSubjects):
     def __init__(self) -> None:
         super().__init__("Thing", (
@@ -53,25 +46,6 @@ class Thing(OfSubjects):
         with library.engine.operation(f"Nouvelle catégorie « {name} »", library.author) as op:
             made = things.made_new(name, things.get(objects[0]).key)
         return Change(made, op)
-
-    @verb("Déplacer vers", ThePlace("parent", "une catégorie", "things"))
-    def move(self, library: Library, objects: list[str], parent: str) -> Change:
-        """Under this one, and nowhere else any more; what is under it follows."""
-        things, engine = library.things, library.engine
-        above = (parent,) if parent else ()
-        moved = [t for t in map(things.get, objects) if things.categories.get(t.key).parents != above]
-        for t in moved:
-            self._refuse_circle(things, t, parent)
-        if not moved:
-            return NOTHING
-        with engine.operation(f"Déplacer « {', '.join(t.name for t in moved)} »", library.author) as op:
-            there = things.made(parent) if parent else things.made_root()
-            for t in moved:
-                for link in engine.links(ALSO_IN, source=t.id):
-                    engine.unlink(link.id)
-                engine.move(t.id, there)
-                engine.update(t.id, {"placed": True if t.key in things.shipped else None}, expected_rev=None)
-        return Change(moved[0].id, op)
 
     @verb("Aussi dans", ASubject("parent", "une catégorie", "things"))
     def also_in(self, library: Library, objects: list[str], parent: str) -> Change:

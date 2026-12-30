@@ -175,10 +175,26 @@ class Column(QObject):
             self._expanded.add(key)
         self.rebuild()
 
-    def open_branch(self, key: str) -> None:
-        """Something came under this line: seen at once."""
-        self._expanded.add(key)
+    def reveal(self, subject: str) -> None:
+        """The branches that hold its line open: made or put there, it is seen at once."""
         self.rebuild()
+
+        def way(entry) -> list[str] | None:
+            if entry.source.subject == subject:
+                return []
+            for child in entry.children:
+                below = way(child)
+                if below is not None:
+                    return [entry.key, *below]
+            return None
+
+        for entry in list(self.entries.values()):
+            found = way(entry)
+            if found is not None:
+                self._expanded.update(found)
+                self._collapsed.difference_update(found)
+                self.rebuild()
+                return
 
     def _folder_menu(self, folder: Path) -> list[dict]:
         """An opened folder's « … » (and right click): read it again; when the

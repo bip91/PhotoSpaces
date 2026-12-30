@@ -21,14 +21,14 @@ from .happened import DATABLE, HAPPENED
 from .located import LOCATABLE, LOCATED
 from .member import MEMBER
 from .rated import RATEABLE
-from .subjects import EVENT, NAMED, PERSON, REMOVABLE
+from .subjects import EVENT, MOVABLE, NAMED, PERSON, REMOVABLE
 from .shown import PICTURING, SHOWS
 
 
 def photo_schema() -> Schema:
     return Schema().add(
         # Traits.
-        NAMED, REMOVABLE,  # Called otherwise, gone: what the person made (core/subjects).
+        NAMED, REMOVABLE, MOVABLE,  # Called otherwise, gone, put elsewhere: what the person made (core/subjects).
         DATABLE,  # When it was taken, and during what (core/happened).
         COMMENTABLE,  # What the person tells of it (core/commented).
         RATEABLE,  # 0 to 3 stars (core/rated).
@@ -119,7 +119,7 @@ def photo_schema() -> Schema:
         # Physical: a file represents an element and is on a volume.
         ObjectType("File", ROOT, ("Stored", "Read")),
         ObjectType("Volume", ROOT, ("Named", "Mounted")),
-        ObjectType("Subject", ROOT, ("Named", "Removable", "Classifying")),
+        ObjectType("Subject", ROOT, ("Named", "Removable", "Movable", "Classifying")),
         ObjectType("Tag", "Subject"),
         ObjectType("Container", ROOT, ("Named",)),
         ObjectType("Album", "Container", ("Removable", "Presented")),

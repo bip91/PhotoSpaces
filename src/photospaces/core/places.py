@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING
 from .attributes import day_title
 from .collections import Change
 from .outings import among
+from .parameters import Refused
 from .elements import SHOT
 from .located import LOCATABLE
 from .tags import REJECTED, TAGGED, Subject, TagKind
@@ -73,6 +74,17 @@ class PlaceStore(TagKind):
             found.insert(0, place)
             place = self.get(place.parent) if place.parent else None
         return found
+
+    def may_move(self, place_id: str) -> bool:
+        return True
+
+    def put(self, place_id: str, parent: str) -> None:
+        """Never beside one of the same name: they could not be told apart (``made``)."""
+        name = self.get(place_id).name
+        if any(p.name.casefold() == name.casefold() for p in self.children(parent or None)):
+            raise Refused(f"Il y a déjà un lieu « {name} » "
+                          + (f"dans « {self.get(parent).name} »." if parent else "en haut de la liste."))
+        super().put(place_id, parent)
 
     def title(self, place_id: str) -> str:
         """« Cancale (Bretagne) »: its name, and the place it is in."""

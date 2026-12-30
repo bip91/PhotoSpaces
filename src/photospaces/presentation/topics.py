@@ -28,7 +28,7 @@ WHAT = Topic("what", "Ce qu'on y voit")
 EFFECT = Topic("effect", "Effet")
 WHOSE = Topic("whose", "À qui, à quelle heure")  # Cameras.
 INVOLVED = Topic("involved", "Qui cela concerne")  # The people of an event.
-MOVED = Topic("moved", "Déplacer vers", apart=True)  # A category, in its tree.
+MOVED = Topic("moved", "Déplacer vers", apart=True)  # A place, an event, a category, in its tree.
 ALSO = Topic("also", "Aussi dans", apart=True)
 KEPT = Topic("kept", "Le montrer comme il a été gardé")  # An album's slideshow, its book.
 

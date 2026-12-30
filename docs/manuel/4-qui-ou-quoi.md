@@ -30,9 +30,13 @@ Pour un inconnu, « Non identifié » le met de côté.
 
 « À localiser » réunit les photos par sortie. Cochez-en une entière, puis indiquez le lieu. « Chercher le lieu en ligne… » le range avec sa région et son pays ; seul le nom tapé est envoyé.
 
+Un lieu peut en contenir d'autres : l'abbaye dans le Mont-Saint-Michel. Dans la colonne de gauche, le « … » du lieu, puis « Déplacer vers », le met dans un autre, avec tout ce qu'il contient.
+
 ### Les événements
 
 Un anniversaire, un voyage, Noël : même façon de faire. L'application propose les jours de fête et les anniversaires dont elle connaît la date.
+
+Le « … » d'un événement, puis « Déplacer vers », le met dans un autre (« Chez Paul » dans « Été 2024 ») ou dans une catégorie (« Voyages »).
 
 ### Les objets
 
