@@ -20,7 +20,9 @@ class Permission(NamedTuple):
 NONE = Permission(0, "none", "Aucun accès")
 COUNT = Permission(1, "count", "Compter seulement : ni noms, ni lieux, ni dates")
 READ = Permission(2, "read", "Compter et lire : noms, lieux, dates, commentaires, jamais les images")
-PERMISSIONS = (NONE, COUNT, READ)
+PROPOSE = Permission(3, "propose", "Compter, lire et proposer de noter, localiser, ranger dans un album : "
+                                   "rien ne se fait sans votre « Oui »")
+PERMISSIONS = (NONE, COUNT, READ, PROPOSE)
 
 
 def permission(key: str | None) -> Permission:
@@ -28,4 +30,4 @@ def permission(key: str | None) -> Permission:
     return next((p for p in PERMISSIONS if p.key == key), NONE)
 
 
-__all__ = ["COUNT", "KEY", "NONE", "PERMISSIONS", "READ", "Permission", "permission"]
+__all__ = ["COUNT", "KEY", "NONE", "PERMISSIONS", "PROPOSE", "READ", "Permission", "permission"]

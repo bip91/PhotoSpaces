@@ -156,25 +156,35 @@ Deux règles :
 - **L'assistant prépare, la personne valide** : les étiquettes se posent en haut, l'action attend un bouton qui dit sur combien de photos.
 - **Le moins de données possible sort** : la recherche s'exécute ici, et l'assistant reçoit d'abord un nombre et une poignée de résultat (« 34 photos, r1 »), sur laquelle il peut continuer (« r1, à Granville », « r1 dans un album »). Les noms, lieux, dates, chemins ne sont donnés que si la demande les exige et que la personne l'a permis ; les images, jamais sans accord. À noter : les mots de la demande elle-même (« Lucie », « Granville ») partent avec elle vers un modèle en ligne ; seul le modèle local n'envoie rien.
 
-### MCP, en lecture seule (fait le 30/12/2026)
+### MCP (fait le 30/12/2026)
 
 Un assistant installé sur l'ordinateur (Claude Desktop, ou tout client MCP) peut interroger la photothèque, l'application ouverte ou non. Il ne peut rien y changer : il travaille sur une copie de l'univers, en mémoire.
 
-**Désactivé par défaut.** « Que faire ? », puis « Assistant extérieur… », propose trois accords, relus à chaque question : le retirer vaut aussitôt.
+**Désactivé par défaut.** « Que faire ? », puis « Assistant extérieur… », propose quatre accords, relus à chaque question : le retirer vaut aussitôt.
 
 | Accord | Ce qui sort |
 | --- | --- |
 | Aucun accès (par défaut) | Rien |
 | Compter seulement | Des nombres, les types de fichiers, les étoiles |
 | Compter et lire | Aussi les noms, lieux, dates, événements, commentaires, noms de fichiers. Jamais les images, ni les dossiers |
+| Compter, lire et proposer | La même chose ; il peut proposer de noter, localiser, ranger dans un album |
 
-Quatre outils : `chercher` (les mêmes mots que « ! » ; répond « 34 photos, résultat r1 », et ce qui n'est pas compris), `repartir` (un résultat par année, personne, lieu…), `decrire` (50 photos au plus), `noms`.
+Six outils : `chercher` (les mêmes mots que « ! » ; répond « 34 photos, résultat r1 », et ce qui n'est pas compris), `repartir` (un résultat par année, personne, lieu…), `decrire` (50 photos au plus), `noms`, `proposer`, `reponse`.
 
 À savoir :
 
 - « Compter seulement » ne donne aucun nom, mais répond à « combien de photos de Lucie ? » : celui qui connaît un nom peut le vérifier.
-- Pour une personne, seules comptent les photos où elle a été nommée, pas celles où l'application la reconnaît d'office : le nombre peut être plus petit qu'à l'écran.
-- Ensuite : les gestes annulables, auteur `agent`, par le catalogue ; un journal de ce qui a été demandé.
+- Pour une personne, le nombre est celui de l'écran : les photos où elle est nommée et celles où l'application la reconnaît, comptées à part (« dont 16 où l'application croit la reconnaître »).
+
+**Proposer un changement.** L'assistant n'écrit jamais dans la photothèque : il dépose sa proposition dans un fichier à part, et l'application ouverte la montre sur une carte.
+
+- La carte dit le geste, le nombre de photos et comment elles ont été trouvées : « Oui, sur ces 5 photos », « Voir ces photos », « Non ».
+- L'application vérifie tout elle-même et écrit la carte avec ses mots, jamais avec ceux de l'assistant.
+- Une seule proposition à la fois. « Oui » fait un seul pas d'« Annuler », noté dans le journal comme fait par un `agent`.
+- Un lieu ou un album qui n'existe pas n'est créé que si l'assistant le demande expressément ; sinon les noms proches lui sont dits.
+- Application fermée, ou accord retiré : rien n'est fait, et l'assistant le sait.
+- Jamais la corbeille, ni un fichier. Les événements, les personnes et les commentaires pourront s'ajouter de la même façon.
+- Ensuite : un journal lisible de ce qui a été demandé.
 
 ### Première version, par des règles (faite le 30/12/2026)
 

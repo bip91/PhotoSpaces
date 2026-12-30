@@ -211,8 +211,18 @@ ApplicationWindow {
         onChosen: (i) => { bottom.actionInput.text = page.suggestions.choose(i) }
     }
 
-    AssistantCard {  // What a request is about to do: waits for a yes.
+    AssistantCard {  // What an outside assistant proposes; above the other one.
         z: 9
+        a: page.proposals
+        x: asked.x
+        y: asked.visible ? asked.y - height - 10 : asked.bottomY - height
+        width: asked.width
+    }
+
+    AssistantCard {  // What a request is about to do: waits for a yes.
+        id: asked
+        z: 9
+        readonly property real bottomY: y + height
         readonly property point at: { bottom.y; bottom.width; win.width; height
                                       return bottom.actionInput.mapToItem(win.contentItem, -30, -height - 14) }
         x: at.x

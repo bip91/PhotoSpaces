@@ -43,6 +43,7 @@ from .originals import OriginalsShown
 from .episodes import EpisodeMenu
 from .assistant import Assistant
 from .outside import OutsideAssistant
+from .proposals import Proposals
 from .beside import Beside
 from .folders import Folders
 from .grid import GridModel
@@ -136,6 +137,7 @@ class MainPage(QObject):
         self._checks = Checks(self)
         self._actions = Actions(self)
         self._assistant = Assistant(self)  # « ! » in the action line (quick/assistant.py).
+        self._proposals = Proposals(self)  # What an outside assistant proposes (quick/proposals.py).
         self._viewer = Viewer(self, self.large_images)
         self._slideshow = SlideshowView(self, self.large_images)
         self._book = BookView(self, self.large_images)
@@ -213,6 +215,7 @@ class MainPage(QObject):
     sheet = Property(QObject, lambda self: self._sheet, constant=True)
     retouch = Property(QObject, lambda self: self._retouch, constant=True)
     outputs = Property(QObject, lambda self: self._outputs, constant=True)
+    proposals = Property(QObject, lambda self: self._proposals, constant=True)
     folders = Property(QObject, lambda self: self._folders, constant=True)
 
     # -- the tabs -------------------------------------------------------------------------
@@ -634,6 +637,7 @@ class MainPage(QObject):
 
     def stop(self) -> None:
         self.beside.stop()
+        self._proposals.stop()
         self._slideshow.timer.stop()
         self._outputs.stop()
         self.correcting.close()

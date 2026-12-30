@@ -143,6 +143,21 @@ class AllSource(BaseSource):
 
 
 @dataclass(frozen=True)
+class GivenSource(BaseSource):
+    """These photos and no others, given by their identities (what an assistant proposes to change)."""
+
+    ids: tuple[str, ...]
+    label: str = "Ces photos"
+    key = "given"
+
+    def as_rule(self, library: Library, query: Query) -> tuple[str, Query] | None:
+        return None
+
+    def elements(self, library: Library) -> Iterable[Element]:
+        return library.elements_of(self.ids)
+
+
+@dataclass(frozen=True)
 class CheckedSource(BaseSource):
     """« Photos cochées »: the selection is a view like any other."""
 

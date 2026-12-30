@@ -1,11 +1,11 @@
-// What a request (« ! », quick/assistant.py) is about to do, on how many photos:
+// What a request (« ! », quick/assistant.py), or an outside assistant (quick/proposals.py), is about to do, on how many photos:
 // nothing is done before « Oui ». Above the action line, over the grid.
 import QtQuick
 import QtQuick.Layouts
 
 Rectangle {
     id: card
-    readonly property var a: page.assistant
+    property var a: page.assistant
     visible: a.shown
     color: colours.panel
     radius: 12
@@ -38,6 +38,7 @@ Rectangle {
             Layout.topMargin: 4
             spacing: 10
             Btn { visible: card.a.yes !== ""; primary: true; text: card.a.yes; onClicked: card.a.accept() }
+            Btn { visible: !!card.a.look_at; text: card.a.look_at || ""; onClicked: card.a.see() }
             Btn { text: card.a.yes !== "" ? "Non" : "Fermer"; onClicked: card.a.dismiss() }
         }
     }

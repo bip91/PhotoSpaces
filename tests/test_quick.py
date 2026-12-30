@@ -2928,9 +2928,63 @@ def test_an_outside_assistant_is_allowed_by_the_person(app, root, tmp_path):
     page.questions.answer(asked[-1][0], True, "1")
     assert engine.meta("mcp/permission") == "count"
     started = json.loads(page.outside.configuration())["mcpServers"]["photospaces"]
-    assert started["args"][-1] == str(tmp_path / "data")
+    assert started["args"][started["args"].index("--data") + 1] == str(tmp_path / "data")
     page.actions.run(Invocation("outside_assistant"))
     page.questions.answer(asked[-1][0], True, "0")
     assert engine.meta("mcp/permission") == "none"
     page.stop()
+    engine.close()
+
+
+def test_what_an_outside_assistant_proposes_waits_for_a_yes(app, root, tmp_path):
+    from photospaces.core.photolibrary import open_universe
+    from photospaces.mcp.mailbox import CLOSED, DONE, FAILED, NOTHING, REFUSED, Mailbox
+    engine = open_universe(tmp_path / "data", tmp_path / "cache")
+    library = Library(engine=engine)
+    library.open_folder(root)
+    library.ensure_identities(e.path for e in library.elements())
+    settings = QSettings(str(tmp_path / "s.ini"), QSettings.Format.IniFormat)
+    engine.set_meta("mcp/permission", "propose")
+    page = MainPage(library, settings=settings, outputs=tmp_path / "Sorties")
+    box, card, photos = Mailbox(tmp_path / "data"), page.proposals, library.elements()[:2]
+    ids = [e.id for e in photos]
+
+    def ask(gesture="Rateable.rate", given=None, objects=ids):
+        asked = box.ask(gesture, {"stars": "2"} if given is None else given, objects, "Granville")
+        card.look()
+        return asked
+
+    first = ask()
+    assert card.shown and "Noter « 2 étoiles »" in card.text and "Sur 2 photos : Granville" in card.detail
+    assert [library.stars(e.path) for e in photos] == [0, 0]  # Nothing yet.
+    card.see()
+    assert {e.id for e in page.grid.members} == set(ids)
+    card.accept()
+    assert not card.shown and box.state(first) == DONE
+    assert [library.stars(e.path) for e in photos] == [2, 2]
+    kind = engine.db.execute("SELECT author_kind FROM operation ORDER BY id DESC LIMIT 1").fetchone()[0]
+    assert kind == "agent"
+    page.controller.undo_stack.undo()  # One step.
+    assert [library.stars(e.path) for e in photos] == [0, 0]
+
+    second = ask()
+    card.dismiss()
+    assert box.state(second) == REFUSED and library.stars(photos[0].path) == 0
+    third = ask(given={"stars": "0"})
+    card.accept()
+    assert box.state(third) == NOTHING
+    # Checked here again, whatever is in the file: neither another gesture, nor another value, nor no photo.
+    for wrong in (dict(gesture="Editable.restore", given={}), dict(gesture="Removable.delete", given={}),
+                  dict(gesture="Locatable.locate", given={"place": "nowhere"}), dict(given={"stars": "x"}),
+                  dict(objects=["nobody"])):
+        assert box.state(ask(**wrong)) == FAILED and not card.shown
+    engine.set_meta("mcp/permission", "read")  # Taken back while it waits.
+    fourth = ask()
+    card.accept()
+    assert library.stars(photos[0].path) == 0
+    card.follow_permission()
+    assert box.state(fourth) == REFUSED and not card.shown
+    fifth = ask()
+    page.stop()
+    assert box.state(fifth) == CLOSED
     engine.close()

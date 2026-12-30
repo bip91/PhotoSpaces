@@ -244,6 +244,7 @@ class Engine:
         # what is read from the links is kept across other changes (a star, a recipe).
         self.link_changes = 0
         self.universe_path = Path(universe)
+        self._acting = "human"  # Who writes, unless said (``on_behalf``).
         self.db = db if db is not None else sqlite3.connect(universe, isolation_level=None)
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.execute("PRAGMA synchronous=NORMAL")
@@ -379,9 +380,10 @@ class Engine:
     # -- operations ---------------------------------------------------------------
 
     @contextmanager
-    def operation(self, name: str, author: str, author_kind: str = "human",
+    def operation(self, name: str, author: str, author_kind: str | None = None,
                   undoes: int | None = None) -> Iterator[int]:
         """Every write happens in one: a transaction, a name, an author."""
+        author_kind = author_kind or self._acting
         if author_kind not in AUTHOR_KINDS:
             raise EngineError(f"unknown author kind {author_kind!r}")
         with self._transaction():
@@ -390,6 +392,16 @@ class Engine:
                 (datetime.now(UTC).isoformat(timespec="seconds"), author, author_kind, name, undoes))
             self._op = cursor.lastrowid
             yield self._op
+
+    @contextmanager
+    def on_behalf(self, author_kind: str) -> Iterator[None]:
+        """What is written meanwhile is by an agent the person agreed with, not by her
+        hand: the journal says it, whatever gesture writes."""
+        before, self._acting = self._acting, author_kind
+        try:
+            yield
+        finally:
+            self._acting = before
 
     @contextmanager
     def _resume(self, op_id: int) -> Iterator[int]:
