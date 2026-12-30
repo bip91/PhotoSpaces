@@ -9,6 +9,7 @@ from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
 
 from photospaces.core.library import STARS
+from photospaces.core.happened import DATABLE
 from photospaces.core.located import LOCATABLE
 from photospaces.core.targets import Target
 
@@ -260,12 +261,12 @@ class PageHost:
             return
         events = self.page.library.events
         if not new:
-            self.controller.add_to_event(paths, event)
+            self.controller.do(DATABLE.put_in, paths, event)
             self._gone(paths)
             return
         name, shown = event.strip(), self.page.view.source.event
         if shown is not None:
-            self.controller.new_event(paths, name, None, shown)
+            self.controller.do(DATABLE.put_in_new, paths, name, None, shown)
             self._gone(paths)
             return
         kinds = events.vocabulary
@@ -274,33 +275,14 @@ class PageHost:
         texts = [" › ".join(k.name for k in kinds.lineage(key)) for key in keys] + ["Sans catégorie"]
 
         def chosen(i: int) -> None:
-            self.controller.new_event(paths, name, keys[i] if i < len(keys) else None)
+            self.controller.do(DATABLE.put_in_new, paths, name, keys[i] if i < len(keys) else None)
             self._gone(paths)
         self.page.questions.choose("Nouvel événement", f"« {name} » : de quelle sorte ?", texts, "Créer", chosen)
 
-    def confirm_events(self, paths: Sequence) -> None:
+    def do(self, verb, paths: Sequence, *args) -> None:
+        """A verb of a trait that needs nothing asked (« C'est bien ici », « Retirer »)."""
         if paths:
-            self.controller.confirm_events(paths)
-            self._gone(paths)
-
-    def refuse_events(self, paths: Sequence) -> None:
-        if paths:
-            self.controller.refuse_events(paths)
-            self._gone(paths)
-
-    def remove_from_event(self, paths: Sequence, event_id: str) -> None:
-        if paths and event_id:
-            self.controller.remove_from_event(paths, event_id)
-            self._gone(paths)
-
-    def unlocate(self, paths: Sequence) -> None:
-        if paths:
-            self.controller.do(LOCATABLE.deny, paths)
-            self._gone(paths)
-
-    def locate_proposed(self, paths: Sequence) -> None:
-        if paths:
-            self.controller.do(LOCATABLE.confirm, paths)
+            self.controller.do(verb, paths, *args)
             self._gone(paths)
 
     def _gone(self, paths: Sequence) -> None:

@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta
 
 import pytest
 
+from photospaces.core.happened import DATABLE
 from photospaces.core.located import LOCATABLE
 from photospaces.core import Library
 from photospaces.core import episodes as episodes_module
@@ -70,9 +71,9 @@ def test_an_event_decides_and_takes_its_neighbours_a_place_does_not_cut_it(tmp_p
     shoot(tmp_path, "c", datetime(2024, 2, 13, 10), 2)  # A monument, a place said.
     shoot(tmp_path, "d", datetime(2024, 2, 14, 10), 2)  # Another event, the next day.
     library, p = open_library(tmp_path)
-    trip = library.events.create([p["b0"].id, p["b1"].id], "Voyage en Espagne").id
+    trip = DATABLE.put_in_new(library, [p["b0"].id, p["b1"].id], "Voyage en Espagne").id
     LOCATABLE.locate_new(library, [p["c0"].id, p["c1"].id], "Batería")
-    library.events.create([p["d0"].id], "Fête")
+    DATABLE.put_in_new(library, [p["d0"].id], "Fête")
     found = cells(library)
     assert [names(c, p) for c in found] == [["a", "b", "c"], ["d"]]
     assert found[0].event == trip
@@ -170,7 +171,7 @@ def test_a_cut_episode_that_was_an_event_keeps_it_for_the_first_part(tmp_path):
     shoot(tmp_path, "a", datetime(2025, 3, 29, 16), 2)
     shoot(tmp_path, "b", datetime(2025, 3, 30, 15), 2)
     library, p = open_library(tmp_path)
-    trip = library.events.create([e.id for e in library.elements()], "Bretagne").id
+    trip = DATABLE.put_in_new(library, [e.id for e in library.elements()], "Bretagne").id
     (both,) = cells(library)
     library.episodes.cut(both, 1, "Quiberon", "Vannes")
     first, second = cells(library)

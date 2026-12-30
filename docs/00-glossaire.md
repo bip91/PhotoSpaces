@@ -33,6 +33,9 @@ En quatre questions (A17) : l'**univers** dit à qui, l'**espace** pour faire qu
 | Identité | `id` (UUID), `n` (clé locale) | identité (UUID) | — | deux identités : l'UUID global, seul exposé par l'API ; la clé entière locale `n`, jamais réutilisée, pour les références internes |
 | Type | `ObjectType` | type | — | attributs par ses traits, parent unique (héritage de type), traits |
 | Trait | `Trait` | trait | — | unité transverse de comportement : des champs (dont les valeurs vivent dans l'objet), des verbes ; projeté dans le cache s'il est indexé |
+| Verbe d'un trait | `Verb` (`@verb`, `engine/model`) | — | (« Localiser ») | méthode d'un trait qui agit sur un ensemble d'objets, en une opération annulable |
+| Relation | `Relatable`, `Related` | — | — | deux traits : ce qui peut être relié à un sujet (par le type), ce qui l'est (greffé par le lien) |
+| Objet racine | `Object` (`ROOT`) | objet | — | au-dessus de tous les types ; ce dont tout descend, quel que soit le thème |
 | Aspect | — (rôle greffé) | aspect | — | trait greffé par une coupe sur des objets qui ne le déclarent pas ; toujours visible depuis l'objet (provenance) |
 | Coupe | — | coupe (`pointcut`) | — | ce qui désigne les objets où un aspect se greffe ; le type est la coupe implicite d'un trait |
 | Rôle | `Role` | — à proposer | « Personne », « Lieu » | aspect porté par un nœud de l'arbre des sujets : ses descendants reçoivent un trait (Person), les éléments liés en reçoivent un autre (Depicts) |

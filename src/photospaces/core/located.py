@@ -14,7 +14,7 @@ from photospaces.engine.model import verb
 
 from .collections import Change
 from .proposals import Proposal
-from .related import NOTHING, Relatable, Related
+from .related import Relatable, Related
 
 if TYPE_CHECKING:
     from .library import Library
@@ -39,6 +39,7 @@ class Located(Related):
 class Locatable(Relatable):
     """Taken somewhere: its coordinates are its own, its place a relation."""
 
+    saying = "Localiser"
     said = "C'est bien ici"
     denied = "Pas ici"
 
@@ -48,32 +49,17 @@ class Locatable(Relatable):
     @verb("Localiser")
     def locate(self, library: Library, objects: list[str], place: str) -> Change:
         """Taken at a place known."""
-        links = self.relation.links(library, objects)
-        if all(any(link.target == place for link in links.get(o, ())) for o in objects):
-            return Change(place, None)
-        with library.engine.operation(f"Localiser : {library.places.get(place).name}", library.author) as op:
-            self.relation.relate(library, objects, place)
-        return Change(place, op)
+        return self._related(library, objects, place)
 
     @verb("Nouveau lieu")
     def locate_new(self, library: Library, objects: list[str], name: str, parent: str | None = None) -> Change:
         """Taken at a place named, made in ``parent`` (else at the top) if it is not there."""
-        if not objects:
-            return NOTHING
-        with library.engine.operation(f"Localiser : {name.strip()}", library.author) as op:
-            place = library.places.made(name, parent)
-            self.relation.relate(library, objects, place)
-        return Change(place, op)
+        return self._related_to_made(library, objects, name, lambda: library.places.made(name, parent))
 
     @verb("Chercher le lieu en ligne")
     def locate_found(self, library: Library, objects: list[str], found: Candidate, by: str | None = None) -> Change:
         """Taken at a place found online, put in its place in the base (core/places)."""
-        if not objects:
-            return NOTHING
-        with library.engine.operation(f"Localiser : {found.name}", library.author) as op:
-            place = library.places.made_found(found)
-            self.relation.relate(library, objects, place, by)
-        return Change(place, op)
+        return self._related_to_made(library, objects, found.name, lambda: library.places.made_found(found), by)
 
     def proposals(self, library: Library) -> dict[str, Proposal]:
         """The place most of its outing's located photos are at, unless said

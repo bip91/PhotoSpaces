@@ -13,6 +13,7 @@ QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 
 from PySide6.QtCore import QSettings, Qt  # noqa: E402
 
+from photospaces.core.happened import DATABLE
 from photospaces.core.located import LOCATABLE
 from photospaces.core import Library, ThumbnailCache  # noqa: E402
 from photospaces.quick.page import MainPage  # noqa: E402
@@ -1829,7 +1830,7 @@ def test_the_bar_offers_events_and_places_on_their_kind(page):
     page.selection.check_all([e.path for e in page.grid.elements[:2]])
     say = page.bar.verb("say")
     assert [m["text"] for m in say.menu()][:2] == ["2 photos cochées", "À quelle occasion"]
-    page.library.events.create([page.library.elements()[-1].id], "Noël 2023", "christmas")
+    DATABLE.put_in_new(page.library, [page.library.elements()[-1].id], "Noël 2023", "christmas")
     page.actions.refresh()
     assert "Noël 2023" in [m["text"] for m in say.menu()]
     page.set_tag_kind("places")
@@ -1848,7 +1849,7 @@ def test_an_event_proposes_its_outing_and_the_person_says_yes_or_no(page):
     in it, « Pas cet événement » leaves them out for good."""
     lib = page.library
     trip = sorted((e for e in lib.elements() if e.path.parent.name == "Vacances"), key=lambda e: e.name)
-    event = lib.events.create([trip[0].id], "Vacances 2019").id  # Without a category.
+    event = DATABLE.put_in_new(lib, [trip[0].id], "Vacances 2019").id  # Without a category.
     page.set_tag_kind("events")
     page.setTab("tags")
     page.column.choose(f"event:{event}")
@@ -1891,7 +1892,7 @@ def test_a_person_line_says_her_birth_and_an_event_line_its_dates_and_people(pag
     assert "14/06/2015" in line["tooltip"]
     page.controller.undo_stack.undo()
     assert lib.events.born(lucie) is None
-    event = lib.events.create([elements[1].id], "Kermesse 2019", "school_fair").id
+    event = DATABLE.put_in_new(lib, [elements[1].id], "Kermesse 2019", "school_fair").id
     page.set_tag_kind("events")
     for node in ("École et travail", "Kermesse"):
         page.column.toggleOpen(f"event:{lib.events.find(node).id}")

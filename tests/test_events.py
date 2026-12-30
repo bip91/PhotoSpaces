@@ -3,6 +3,7 @@ in them, a photo in several, an event in another, their period."""
 
 from datetime import date
 
+from photospaces.core.happened import DATABLE, HAPPENED
 from photospaces.core import Library
 from photospaces.core.events import EventKinds, EventsSource
 
@@ -34,9 +35,9 @@ def test_events_in_categories_in_each_other_and_a_photo_in_several(photos):
     library, elements = library_with(photos)
     events = library.events
     ids = [e.id for e in elements]
-    holidays = events.create(ids[:4], "Vacances en Bretagne 2024", "holidays").id
-    cancale = events.create(ids[1:2], "Journée à Cancale", parent=holidays).id
-    birthday = events.create(ids[2:3], "Anniversaire de Lucie", "birthday").id
+    holidays = DATABLE.put_in_new(library, ids[:4], "Vacances en Bretagne 2024", "holidays").id
+    cancale = DATABLE.put_in_new(library, ids[1:2], "Journée à Cancale", parent=holidays).id
+    birthday = DATABLE.put_in_new(library, ids[2:3], "Anniversaire de Lucie", "birthday").id
     assert events.category_of(holidays).name == "Vacances"
     assert events.get(cancale).parent == holidays
     assert events.said()[ids[2]] == {holidays, birthday}  # In two events.
@@ -52,7 +53,7 @@ def test_events_in_categories_in_each_other_and_a_photo_in_several(photos):
 def test_its_period_is_said_or_read_from_its_photos(photos):
     library, elements = library_with(photos)
     events = library.events
-    event = events.create([e.id for e in elements], "Week-end", "weekend").id
+    event = DATABLE.put_in_new(library, [e.id for e in elements], "Week-end", "weekend").id
     days = sorted(e.taken_at.date() for e in elements if e.taken_at)
     assert events.period(event, library) == (days[0], days[-1])
     with library.engine.operation("dire", "test"):
@@ -64,9 +65,9 @@ def test_removing_and_undoing(photos):
     library, elements = library_with(photos)
     events = library.events
     ids = [e.id for e in elements]
-    holidays = events.create(ids[:3], "Vacances", "holidays").id
-    day = events.create(ids[:1], "Une journée", parent=holidays).id
-    change = events.remove(ids[:1], holidays)  # From the event and those in it.
+    holidays = DATABLE.put_in_new(library, ids[:3], "Vacances", "holidays").id
+    day = DATABLE.put_in_new(library, ids[:1], "Une journée", parent=holidays).id
+    change = HAPPENED.remove(library, ids[:1], holidays)  # From the event and those in it.
     assert ids[0] not in events.tagged(holidays) and ids[0] not in events.tagged(day)
     library.undo_operation(change.operation, "Annuler")
     assert ids[0] in events.tagged(holidays) and ids[0] in events.tagged(day)
@@ -75,7 +76,7 @@ def test_removing_and_undoing(photos):
 
 
 def test_proposals_by_holiday_outing_and_period_then_said_or_refused(photos):
-    from photospaces.core.events import BY_HOLIDAY, BY_OUTING
+    from photospaces.core.happened import BY_HOLIDAY, BY_OUTING
     library, elements = library_with(photos)
     events = library.events
     by_name = {e.name: e for e in elements}
@@ -88,26 +89,26 @@ def test_proposals_by_holiday_outing_and_period_then_said_or_refused(photos):
     assert proposed() == {"IMG_0001.jpg": ("Fête nationale 2024", BY_HOLIDAY),
                           "IMG_0002.jpg": ("Fête nationale 2024", BY_HOLIDAY),
                           "Sapin.jpg": ("Noël 2023", BY_HOLIDAY)}
-    change = events.confirm([events.proposals(library)[tree.id]])  # The event made under « Fêtes › Noël ».
+    change = DATABLE.confirm(library, [tree.id])  # The event made under « Fêtes › Noël ».
     noel = events.get(change.id)
     assert noel.name == "Noël 2023" and events.category_of(noel.id).name == "Noël"
     assert library.engine.links("tagged", source=tree.id, target=noel.id)[0].attributes["by"] == BY_HOLIDAY
     # An event said: its outing proposed first, then its period.
-    holidays = events.create([first.id, third.id], "Vacances", "holidays").id
+    holidays = DATABLE.put_in_new(library, [first.id, third.id], "Vacances", "holidays").id
     assert proposed()["IMG_0002.jpg"] == ("Vacances", BY_OUTING)
-    events.refuse([events.proposals(library)[second.id]])
+    DATABLE.deny(library, [second.id])
     assert proposed()["IMG_0002.jpg"] == ("Fête nationale 2024", BY_HOLIDAY)  # Not Vacances again.
-    events.refuse([events.proposals(library)[second.id]])
+    DATABLE.deny(library, [second.id])
     assert "IMG_0002.jpg" not in proposed()
     assert holidays in events.rejected()[second.id]
 
 
 def test_a_photo_in_the_period_of_an_event_is_proposed(photos):
-    from photospaces.core.events import BY_PERIOD
+    from photospaces.core.happened import BY_PERIOD
     library, elements = library_with(photos)
     events = library.events
     by_name = {e.name: e for e in elements}
-    event = events.create([by_name["IMG_0001.jpg"].id], "Séjour", "holidays").id
+    event = DATABLE.put_in_new(library, [by_name["IMG_0001.jpg"].id], "Séjour", "holidays").id
     with library.engine.operation("dire", "test"):
         library.engine.update(event, {"start": "2024-07-14", "end": "2024-07-16"}, expected_rev=None)
     p = events.proposals(library)[by_name["IMG_0003.jpg"].id]  # The day after, another outing.
@@ -118,7 +119,7 @@ def test_a_long_event_proposes_nothing_by_its_period(photos):
     library, elements = library_with(photos)
     events = library.events
     by_name = {e.name: e for e in elements}
-    event = events.create([by_name["IMG_0001.jpg"].id], "Une année", "holidays").id
+    event = DATABLE.put_in_new(library, [by_name["IMG_0001.jpg"].id], "Une année", "holidays").id
     with library.engine.operation("dire", "test"):
         library.engine.update(event, {"start": "2024-01-01", "end": "2024-12-31"}, expected_rev=None)
     assert by_name["IMG_0003.jpg"].id not in events.proposals(library)  # The day after: not by a year.
@@ -135,7 +136,8 @@ def test_days_as_typed():
 
 
 def test_a_birth_is_an_event_and_a_birthday_is_proposed(photos):
-    from photospaces.core.events import BY_BIRTHDAY, CONCERNS
+    from photospaces.core.happened import BY_BIRTHDAY
+    from photospaces.core.events import CONCERNS
     from photospaces.core.people import Tag
     library, elements = library_with(photos)
     events = library.events
@@ -153,7 +155,7 @@ def test_a_birth_is_an_event_and_a_birthday_is_proposed(photos):
     tree = by_name["Sapin.jpg"]  # 25 December 2023: her birthday before Christmas.
     p = events.proposals(library)[tree.id]
     assert (p.name, p.by, p.about) == ("Anniversaire de Mamie 2023", BY_BIRTHDAY, mamie)
-    made = events.confirm([p]).id
+    made = DATABLE.confirm(library, [tree.id]).id
     assert events.category_of(made).name == "Anniversaire" and events.people_of(made) == [(mamie, "principal")]
     assert library.engine.links(CONCERNS, source=made)[0].attributes["role"] == "principal"
 
@@ -164,7 +166,7 @@ def test_who_an_event_is_about_and_as_what(photos):
     events = library.events
     library.people.name("Paul", [Tag(elements[0].id)])
     paul = library.people.find("Paul").id
-    wedding = events.create([elements[1].id], "Mariage de Paul et Marie", "wedding").id
+    wedding = DATABLE.put_in_new(library, [elements[1].id], "Mariage de Paul et Marie", "wedding").id
     events.involve(wedding, paul, "witness")
     assert events.people_of(wedding) == [(paul, "witness")]
     events.involve(wedding, paul, "husband")  # Changed, not twice.

@@ -89,9 +89,28 @@ class TagKind:
         """What one can say of a photo with it: (identity, title), the likeliest first."""
         return tuple((s.id, self.title(s.id)) for s in self.by_use())
 
+    relatable = None  # The trait of what may be linked to its subjects (core/related.Relatable).
+    _proposed: tuple = (None, {})
+    _rejected: tuple = (None, {})
+
     def proposals(self, library) -> dict:
-        """What is proposed for the photos not said yet (core/proposals), by element."""
-        return {}
+        """What the trait proposes (core/proposals), by element: kept until the
+        universe, the files or their dates change."""
+        if self.relatable is None:
+            return {}
+        state = (self.engine.changes, len(library), library.dates_read, id(library))
+        if self._proposed[0] != state:
+            self._proposed = (state, self.relatable.proposals(library))
+        return self._proposed[1]
+
+    def rejected(self) -> dict[str, set[str]]:
+        """« Pas ici », « Pas cet événement »: element → the subjects it is not of."""
+        if self._rejected[0] != self.engine.changes:
+            root, found = self.root(), {}
+            for source, target in self.engine.pairs(REJECTED, self.engine.descendants(root)) if root else ():
+                found.setdefault(source, set()).add(target)
+            self._rejected = (self.engine.changes, found)
+        return self._rejected[1]
 
     def names_proposed(self, library, elements: set[str]) -> frozenset[str]:
         """The names proposed for these."""

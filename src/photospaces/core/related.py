@@ -18,7 +18,7 @@ No Qt.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from typing import TYPE_CHECKING
 
 from photospaces.engine import Field, Link, Trait
@@ -53,9 +53,14 @@ class Related(Trait):
         return found
 
     def replaced(self, links: list[Link]) -> list[Link]:
-        """The links that go when the object is related to another subject: none,
-        it may be to several."""
+        """The links that another subject said, or this one denied, takes back:
+        none, an object may be related to several."""
         return []
+
+    def links_within(self, library: Library, objects: Iterable[str], subject: str) -> list[Link]:
+        """Their links to the subject, or to one under it."""
+        inside = self.subjects(library).below(subject)
+        return [link for there in self.links(library, objects).values() for link in there if link.target in inside]
 
     # -- in an operation: what the verbs, here and of ``Relatable``, are made of ------------
 
@@ -77,15 +82,17 @@ class Related(Trait):
     # -- verbs ------------------------------------------------------------------------------
 
     @verb("Retirer")
-    def remove(self, library: Library, objects: list[str]) -> Change:
-        """No longer related: what was said is taken back, and may be proposed again."""
-        links = [link for there in self.links(library, objects).values() for link in there]
+    def remove(self, library: Library, objects: list[str], subject: str | None = None) -> Change:
+        """No longer related (to ``subject`` and those under it, else to any):
+        what was said is taken back, and may be proposed again."""
+        links = self.links_within(library, objects, subject) if subject else \
+            [link for there in self.links(library, objects).values() for link in there]
         if not links:
             return NOTHING
-        with library.engine.operation(f"Retirer : {self.names(library, (link.target for link in links))}",
-                                      library.author) as op:
+        names = self.names(library, [subject] if subject else (link.target for link in links))
+        with library.engine.operation(f"Retirer : {names}", library.author) as op:
             self.unlink(library, links)
-        return Change("", op)
+        return Change(subject or "", op)
 
     def names(self, library: Library, subjects: Iterable[str]) -> str:
         kind = self.subjects(library)
@@ -103,10 +110,44 @@ class Relatable(Trait):
         super().__init__(name, fields)
         object.__setattr__(self, "relation", relation)
 
+    # What the journal calls them.
+    saying = "C'est"
+    said = "C'est bien cela"
+    denied = "Pas cela"
+
+    # -- what the verbs of a relation that say it are made of ---------------------------------
+
+    def _related(self, library: Library, objects: list[str], subject: str) -> Change:
+        """All related to a subject known, in one operation (none if they are already)."""
+        links = self.relation.links(library, objects)
+        if all(any(link.target == subject for link in links.get(o, ())) for o in objects):
+            return Change(subject, None)
+        return self._related_to_made(library, objects, self.relation.names(library, [subject]), lambda: subject)
+
+    def _related_to_made(self, library: Library, objects: list[str], name: str, made: Callable[[], str],
+                         by: str | None = None) -> Change:
+        """All related to the subject that ``made`` gives, in the same operation."""
+        if not objects:
+            return NOTHING
+        with library.engine.operation(f"{self.saying} : {name.strip()}", library.author) as op:
+            subject = made()
+            self.relation.relate(library, objects, subject, by)
+        return Change(subject, op)
+
+    # -- what is proposed ---------------------------------------------------------------------
+
     def proposals(self, library: Library) -> dict[str, Proposal]:
-        """What is proposed to the objects not related yet (core/proposals), by object:
-        worked out here, kept by the subjects' kind (``TagKind.proposals``)."""
+        """What is proposed to the objects (core/proposals), by object: worked
+        out here, kept by the subjects' kind (``TagKind.proposals``)."""
         return {}
+
+    def subject_confirmed(self, library: Library, proposal: Proposal) -> str:
+        """The subject a proposal confirmed relates to (in the operation: it may be to make)."""
+        return proposal.subject
+
+    def subject_denied(self, library: Library, proposal: Proposal) -> str:
+        """The subject never proposed again (in the operation)."""
+        return proposal.subject
 
     def _proposed(self, library: Library, objects: Iterable[str]) -> dict[str, Proposal]:
         proposed = self.relation.subjects(library).proposals(library)
@@ -115,32 +156,30 @@ class Relatable(Trait):
     @verb("C'est bien cela")
     def confirm(self, library: Library, objects: list[str]) -> Change:
         """Each to the subject proposed to it, what proposed it kept on the link."""
-        proposed = self._proposed(library, objects)
-        if not proposed:
+        together: dict[tuple, list[tuple[str, Proposal]]] = {}  # The same subject proposed by the same rule.
+        for o, p in self._proposed(library, objects).items():
+            together.setdefault((p.subject, p.name, p.by), []).append((o, p))
+        if not together:
             return NOTHING
-        together: dict[tuple[str, str], list[str]] = {}
-        for o, p in proposed.items():
-            together.setdefault((p.subject, p.by), []).append(o)
-        names = self.relation.names(library, (subject for subject, _ in together))
+        names, first = ", ".join(dict.fromkeys(name for _, name, _ in together)), ""
         with library.engine.operation(f"{self.said} : {names}", library.author) as op:
-            for (subject, by), them in together.items():
-                self.relation.relate(library, them, subject, by)
-        return Change(next(iter(together))[0], op)
+            for (_, _, by), them in together.items():
+                subject = self.subject_confirmed(library, them[0][1])
+                self.relation.relate(library, [o for o, _ in them], subject, by)
+                first = first or subject
+        return Change(first, op)
 
     @verb("Pas cela")
     def deny(self, library: Library, objects: list[str]) -> Change:
-        """What was said is taken back; what was only proposed is refused, never proposed again."""
-        links = self.relation.links(library, objects)
-        refused = self._proposed(library, (o for o in objects if o not in links))
-        if not links and not refused:
+        """What is proposed is refused, never proposed again; what was said is
+        taken back where only one subject may be (``Related.replaced``)."""
+        proposed = self._proposed(library, objects)
+        links = [link for there in self.relation.links(library, objects).values()
+                 for link in self.relation.replaced(there)]
+        if not links and not proposed:
             return NOTHING
         with library.engine.operation(self.denied, library.author) as op:
-            for there in links.values():
-                self.relation.unlink(library, there)
-            for o, p in refused.items():
-                library.engine.link(REJECTED, o, p.subject)
+            self.relation.unlink(library, links)
+            for o, p in proposed.items():
+                library.engine.link(REJECTED, o, self.subject_denied(library, p))
         return Change("", op)
-
-    # What the journal calls them.
-    said = "C'est bien cela"
-    denied = "Pas cela"

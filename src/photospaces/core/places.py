@@ -25,7 +25,6 @@ from typing import TYPE_CHECKING
 from .attributes import day_title
 from .collections import Change
 from .outings import among
-from .proposals import Proposal
 from .elements import SHOT
 from .located import LOCATABLE
 from .tags import REJECTED, TAGGED, Subject, TagKind
@@ -51,6 +50,7 @@ class PlaceStore(TagKind):
 
     key = "places"
     topic = WHERE
+    relatable = LOCATABLE
     label = "Lieux"
     role = "Lieu"
     root_name = "Lieux"
@@ -59,9 +59,7 @@ class PlaceStore(TagKind):
 
     def __init__(self, engine, author: str | None = None) -> None:
         super().__init__(engine, author)
-        self._proposed: tuple = (None, {})
         self._located: tuple = (None, {})  # Kept until links change (read many times a gesture).
-        self._rejected: tuple = (None, {})
 
     def _subject(self, node_id: str, attributes: dict) -> Place:
         parent = self.engine.subjects[node_id].parent
@@ -190,26 +188,6 @@ class PlaceStore(TagKind):
             if not self.children(place_id) and not self.engine.links(REJECTED, target=place_id):
                 self.engine.delete(place_id)
         return Change(known.id, op)
-
-    def rejected(self) -> dict[str, set[str]]:
-        """« Pas ici »: the places said not to be a photo's (element → places)."""
-        if self._rejected[0] == self.engine.changes:
-            return self._rejected[1]
-        root = self.root()
-        found = {}
-        if root is not None:
-            for source, target in self.engine.pairs(REJECTED, self.engine.descendants(root)):
-                found.setdefault(source, set()).add(target)
-        self._rejected = (self.engine.changes, found)
-        return found
-
-    def proposals(self, library: Library) -> dict[str, Proposal]:
-        """What ``Locatable`` proposes, by photo not located: kept until the
-        universe, the files or their dates change."""
-        state = (self.engine.changes, len(library), library.dates_read, id(library))
-        if self._proposed[0] != state:
-            self._proposed = (state, LOCATABLE.proposals(library))
-        return self._proposed[1]
 
 
 def outing_title(outing) -> str:

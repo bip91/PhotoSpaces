@@ -306,27 +306,6 @@ class Controller(QObject):
         """A place's, an event's name (the line's « … » menu)."""
         self._change(self.records_changed, self.library.tags.get(kind).rename(subject_id, name), f"Renommer « {name.strip()} »")
 
-    def add_to_event(self, paths, event_id: str) -> None:
-        change = self.library.events.add(self.library.ids_of(paths), event_id)
-        self._change(self.records_changed, change, f"Événement : {self.library.events.get(event_id).name}")
-
-    def new_event(self, paths, name: str, category: str | None = None, parent: str | None = None) -> None:
-        change = self.library.events.create(self.library.ids_of(paths), name, category, parent)
-        self._change(self.records_changed, change, f"Nouvel événement : {name.strip()}")
-
-    def _proposed_events(self, paths) -> list:
-        events = self.library.events
-        proposed = events.proposals(self.library)
-        return [proposed[i] for i in self.library.ids_of(paths) if i in proposed]
-
-    def confirm_events(self, paths) -> None:
-        """« C'est bien cela »: each photo in the event proposed to it."""
-        self._change(self.records_changed, self.library.events.confirm(self._proposed_events(paths)), "C'est bien cela")
-
-    def refuse_events(self, paths) -> None:
-        """« Pas cet événement »: never proposed again."""
-        self._change(self.records_changed, self.library.events.refuse(self._proposed_events(paths)), "Pas cet événement")
-
     # -- the episodes (core/episodes): each gesture makes or extends an event -------------------
 
     def name_episode(self, episode, name: str) -> None:
@@ -351,10 +330,6 @@ class Controller(QObject):
         """Her birth event's date (core/events): the people's column and the birthdays proposed change."""
         name = self.library.people.get(person_id).name
         self._change(self.records_changed, self.library.events.set_born(person_id, day, name), f"Naissance de {name}")
-
-    def remove_from_event(self, paths, event_id: str) -> None:
-        change = self.library.events.remove(self.library.ids_of(paths), event_id)
-        self._change(self.records_changed, change, f"Retirer de « {self.library.events.get(event_id).name} »")
 
     def set_camera_owner(self, models, person_id: str | None, new_name: str = "") -> None:
         """Whose these cameras are (None, no new name: not identified)."""

@@ -14,6 +14,8 @@ small vocabulary written by hand (``data/events.json``, with the GEDCOM and
 schema.org names as references): a category's node is made under its
 parent's the first time it is used, the person's events go under it.
 
+What puts a photo in an event, or proposes it, is the photo's: core/happened.
+
 One operation each, undone by ``engine.undo``. No Qt.
 """
 
@@ -21,21 +23,19 @@ from __future__ import annotations
 
 import json
 import re
-from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from datetime import date, timedelta
-from functools import lru_cache
+from datetime import date
 from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from .collections import Change
 from .places import by_outings, outing_groups
-from .proposals import Proposal
 from .search import fold
 from .elements import SHOT
-from .tags import REJECTED, TAGGED, Subject, TagKind
+from .happened import DATABLE
+from .tags import TAGGED, Subject, TagKind
 from .topics import OCCASION
 from .views import BaseSource
 from .vocabulary import Entry, Vocabulary
@@ -45,13 +45,6 @@ if TYPE_CHECKING:
     from .library import Library
 
 DATA = Path(__file__).parent / "data" / "events.json"
-COUNTRY = "FR"  # Whose public holidays are proposed (later: the person's settings).
-# What proposes an event (and the version of its rule): the outing a photo is in, the
-# period of an event, a public holiday.
-BY_OUTING, BY_PERIOD, BY_HOLIDAY = "outings:1", "dates:1", "holidays:1"
-BY_BIRTHDAY = "birthdays:2"  # A photo taken within a week of a person's birthday.
-BIRTHDAY_WEEK = 7  # Days before or after (decided 2026-12-20).
-MADE = (BY_HOLIDAY, BY_BIRTHDAY)  # Proposals of an event still to make: their subject is a category's key.
 CONCERNS = "concerns"  # Event → person, with her role.
 # Who an event is about, and as what (GEDCOM's roles), as the person reads it.
 ROLES = {"principal": "La personne principale", "husband": "Époux", "wife": "Épouse",
@@ -59,9 +52,6 @@ ROLES = {"principal": "La personne principale", "husband": "Époux", "wife": "É
 # An event longer than this proposes nothing by its period (a photo put in it by mistake
 # would stretch it over years): by its outings only.
 LONGEST = 31
-# A public holiday's category (by the name the library ``holidays`` gives it in French).
-HOLIDAYS = {"Jour de l'an": "new_year", "Lundi de Pâques": "easter", "Pâques": "easter",
-            "Fête nationale": "national_day", "Noël": "christmas"}
 
 
 def parse_day(text: str) -> date | None:
@@ -94,20 +84,6 @@ def parse_period(text: str) -> tuple[date, date] | None:
 
 def say_day(day: date) -> str:
     return f"{day.day:02d}/{day.month:02d}/{day.year}"
-
-
-def holidays_of(years: Iterable[int], country: str = COUNTRY) -> dict[date, str]:
-    """The public holidays of these years: day → its name (« Fête nationale »).
-    Kept (the same years, a fresh copy each time): 35 ms to work out for twenty years."""
-    return dict(_holidays(tuple(sorted(set(years))), country))
-
-
-@lru_cache(maxsize=8)
-def _holidays(years: tuple[int, ...], country: str) -> tuple:
-    import holidays
-    if not years:
-        return ()
-    return tuple(holidays.country_holidays(country, years=list(years), language="fr").items())
 
 
 @dataclass(frozen=True)
@@ -159,6 +135,7 @@ class EventStore(TagKind):
 
     key = "events"
     topic = OCCASION
+    relatable = DATABLE
     label = "Événements"
     role = "Événement"
     root_name = "Événements"
@@ -169,8 +146,6 @@ class EventStore(TagKind):
         super().__init__(engine, author)
         self.vocabulary = kinds or EventKinds.load()
         self._said: tuple = (None, {})
-        self._proposed: tuple = (None, {})
-        self._rejected: tuple = (None, {})
         self._births: tuple = (None, {})
 
     def _subject(self, node_id: str, attributes: dict) -> Event:
@@ -245,9 +220,10 @@ class EventStore(TagKind):
         days = [e.taken_at.date() for e in library.elements_of(self.tagged_below(event_id)) if e.taken_at]
         return (min(days), max(days)) if days else None
 
-    def _periods(self, library: Library, said: dict) -> list[tuple[int, tuple[date, date], str]]:
+    def periods(self, library: Library) -> list[tuple[int, tuple[date, date], str]]:
         """(days, period, event) of every event of a month at most: ``period``
-        for all at once, the photos of each read from ``said``."""
+        for all at once."""
+        said = self.said()
         days_of: dict[str, list[date]] = {}
         for e in library.elements_of(said):
             if e.taken_at is not None:
@@ -357,227 +333,28 @@ class EventStore(TagKind):
                 self.engine.update(event_id, {"start": day.isoformat(), "end": day.isoformat()}, expected_rev=None)
         return Change(event_id, op)
 
-    # -- proposals: computed, never in the universe ----------------------------------------
+    # -- made by the verbs of ``Datable`` (core/happened), in their operation -------------------
 
-    def rejected(self) -> dict[str, set[str]]:
-        """« Pas cet événement »: element → the nodes (events, categories) it is not of."""
-        if self._rejected[0] == self.engine.changes:
-            return self._rejected[1]
-        root, found = self.root(), {}
-        if root is not None:
-            for source, target in self.engine.pairs(REJECTED, self.engine.descendants(root)):
-                found.setdefault(source, set()).add(target)
-        self._rejected = (self.engine.changes, found)
-        return found
-
-    def proposals(self, library: Library) -> dict[str, Proposal]:
-        """By photo, one event proposed, from what is surest: the event most of
-        its outing's photos are in; else an event whose period it was taken in
-        (the shortest); else, in no event, the public holiday it was taken on
-        (« Fête nationale 2024 »: an event to make, its subject the category's
-        key). Never one it is in, nor one said not to be. Kept until the
-        universe, the files or their dates change."""
-        state = (self.engine.changes, len(library), library.dates_read, id(library))
-        if self._proposed[0] == state:
-            return self._proposed[1]
-        said, rejected = self.said(), self.rejected()
-        # The photos dated (those the outings are made of), by day: periods, birthdays and
-        # public holidays go day by day, then to that day's photos.
-        photos: dict[date, list] = {}
-        for outing in library.outings():
-            for e in outing.elements:
-                photos.setdefault(e.taken_at.date(), []).append(e)
-        found: dict[str, Proposal] = {}
-        titles: dict[str, str] = {}
-
-        def title(event_id: str) -> str:
-            return titles.get(event_id) or titles.setdefault(event_id, self.title(event_id))
-        if said:
-            # The outing: the event most of its photos are in.
-            for outing in library.outings():
-                counts = Counter(n for e in outing.elements for n in said.get(e.id, ()))
-                if not counts:
-                    continue
-                size, ranked = len(outing.elements), counts.most_common()
-                for e in outing.elements:
-                    mine, refused = said.get(e.id), rejected.get(e.id)
-                    if mine or refused:
-                        event, n = next(((ev, n) for ev, n in ranked
-                                         if not (mine and ev in mine) and not (refused and ev in refused)),
-                                        (None, 0))
-                    else:
-                        event, n = ranked[0]
-                    if event is not None:
-                        found[e.id] = Proposal(e, event, title(event), round(n / size, 3), BY_OUTING)
-            # The period of an event: the shortest first; by day, the events whose period holds it.
-            on_day: dict[date, list[str]] = {}
-            for _, (start, end), event in sorted(self._periods(library, said)):
-                for k in range((end - start).days + 1):
-                    on_day.setdefault(start + timedelta(days=k), []).append(event)
-            for day, candidates in on_day.items():
-                for e in photos.get(day, ()):
-                    if e.id in found:
-                        continue
-                    mine, refused = said.get(e.id, ()), rejected.get(e.id, ())
-                    event = next((ev for ev in candidates if ev not in mine and ev not in refused), None)
-                    if event is not None:
-                        found[e.id] = Proposal(e, event, title(event), 0.5, BY_PERIOD)
-        # A person's birthday, for photos in no event (« Anniversaire de Lucie 2024 »): the
-        # nearest within a week before or after (the party is often the weekend around it);
-        # a public holiday wins over a birthday that is not that very day.
-        days = holidays_of(day.year for day in photos)
-        births = self.births()
-        if births:
-            people = {p.id: p.name for p in self.tree.get("people")} if self.tree and self.tree.get("people") else {}
-            by_day: dict[tuple[int, int], list[tuple[str, date]]] = {}
-            for person, born in births.items():
-                if person in people:
-                    by_day.setdefault((born.month, born.day), []).append((person, born))
-            refused_birthdays = {e for e, ns in rejected.items() for n in ns
-                                 if (k := self.get(n)) is not None and k.key == "birthday"}
-            shifts = sorted(range(-BIRTHDAY_WEEK, BIRTHDAY_WEEK + 1), key=lambda k: (abs(k), -k))
-            for day, taken in photos.items():
-                for shift in shifts:
-                    if shift and day in days:
-                        break
-                    birthday = day - timedelta(days=shift)  # The day it falls on, that year.
-                    near = [(p, b) for p, b in by_day.get((birthday.month, birthday.day), ()) if birthday.year > b.year]
-                    if near:
-                        person = near[0][0]
-                        name = f"Anniversaire de {people[person]} {birthday.year}"
-                        score = round(0.4 * (1 - abs(shift) / (BIRTHDAY_WEEK + 1)), 3)
-                        for e in taken:
-                            if e.id not in found and e.id not in said and e.id not in refused_birthdays:
-                                found[e.id] = Proposal(e, "birthday", name, score, BY_BIRTHDAY, about=person)
-                        break
-        # The public holidays, for photos in no event.
-        for day, name in days.items():
-            key = HOLIDAYS.get(name, "public_holiday")
-            for e in photos.get(day, ()):
-                if e.id in found or e.id in said:
-                    continue
-                refused = rejected.get(e.id, set())
-                if refused and key in {self.get(n).key for n in refused if self.get(n)}:
-                    continue
-                found[e.id] = Proposal(e, key, f"{name} {day.year}", 0.4, BY_HOLIDAY)
-        self._proposed = (state, found)
-        return found
-
-    def confirm(self, proposed: Iterable[Proposal]) -> Change:
-        """« C'est bien cela »: each photo in the event proposed to it, what proposed
-        it kept on the link; a public holiday's event made under its category the
-        first time (« Fête nationale 2024 »). One operation."""
-        proposed = list(proposed)
-        if not proposed:
-            return Change("", None)
-        names = ", ".join(dict.fromkeys(p.name for p in proposed))
-        first = ""
-        with self.engine.operation(f"Événement : {names}", self.author) as op:
-            made: dict[tuple[str, str], str] = {}
-            for p in proposed:
-                event_id = p.subject
-                if p.by in MADE:
-                    event_id = made.get((p.subject, p.name))
-                    if event_id is None:
-                        known = next((e for e in self.events() if e.name == p.name), None)
-                        event_id = known.id if known is not None else self.engine.create(
-                            "Subject", {"name": p.name}, parent=self._made(p.subject))
-                        made[(p.subject, p.name)] = event_id
-                        if p.about and not self.engine.links(CONCERNS, source=event_id, target=p.about):
-                            self.engine.link(CONCERNS, event_id, p.about, {"role": "principal"})
-                if not self.engine.links(TAGGED, source=p.element.id, target=event_id):
-                    self.engine.link(TAGGED, p.element.id, event_id, {"by": p.by})
-                first = first or event_id
-        return Change(first, op)
-
-    def refuse(self, proposed: Iterable[Proposal]) -> Change:
-        """« Pas cet événement »: never proposed again (a public holiday: its category,
-        its node made if need be). One operation."""
-        proposed = list(proposed)
-        if not proposed:
-            return Change("", None)
-        with self.engine.operation("Pas cet événement", self.author) as op:
-            for p in proposed:
-                node = self._made(p.subject) if p.by in MADE else p.subject
-                self.engine.link(REJECTED, p.element.id, node)
-        return Change("", op)
-
-    # -- facts, one operation each -------------------------------------------------------
-
-    def add(self, elements: Iterable[str], event_id: str) -> Change:
-        """These photos are in the event (those already there stay)."""
-        there = set(self.tagged(event_id))
-        wanted = [e for e in dict.fromkeys(elements) if e not in there]
-        if not wanted:
-            return Change(event_id, None)
-        with self.engine.operation(f"Événement : {self.get(event_id).name}", self.author) as op:
-            for element in wanted:
-                self.engine.link(TAGGED, element, event_id)
-        return Change(event_id, op)
-
-    def create(self, elements: Iterable[str], name: str, category: str | None = None,
-               parent: str | None = None) -> Change:
+    def made(self, name: str, category: str | None = None, parent: str | None = None) -> str:
         """A new event ``name``, in ``parent`` (an event or a category's node),
         else under its category (``category``: the vocabulary's key, its node
-        made if need be), else right under « Événements »; these photos in it."""
+        made if need be), else right under « Événements »."""
+        if parent is None and category is not None and category in self.vocabulary:
+            parent = self._made(category)
         name = name.strip()
-        with self.engine.operation(f"Nouvel événement : {name}", self.author) as op:
-            if parent is None and category is not None and category in self.vocabulary:
-                parent = self._made(category)
-            event_id = self.engine.create("Subject", {"name": name}, parent=parent) if parent \
-                else self.new_subject(name)
-            for element in dict.fromkeys(elements):
-                self.engine.link(TAGGED, element, event_id)
-        return Change(event_id, op)
+        return self.engine.create("Subject", {"name": name}, parent=parent) if parent else self.new_subject(name)
 
-    def split(self, first: Iterable[str], second: Iterable[str], before: str, after: str,
-              event_id: str | None = None) -> Change:
-        """An episode cut in two (core/episodes): the event it was (``event_id``,
-        renamed ``before``; else a new one) holds the ``first`` photos, the
-        ``second`` leave it for a new event ``after``; categories guessed from
-        the names. One operation."""
-        before, after = before.strip(), after.strip()
-        if not before or not after:
-            raise ValueError("both parts of a cut are named")
-        first, second = list(dict.fromkeys(first)), set(second)
+    def made_once(self, name: str, category: str, about: str | None = None) -> str:
+        """The event of that name (« Fête nationale 2024 »), or a new one; ``about``: its person."""
+        known = next((e for e in self.events() if e.name == name), None)
+        event_id = known.id if known is not None else self.made(name, category)
+        if about and not self.engine.links(CONCERNS, source=event_id, target=about):
+            self.engine.link(CONCERNS, event_id, about, {"role": "principal"})
+        return event_id
 
-        def made(name: str) -> str:
-            category = self.vocabulary.guess(name)
-            return self.engine.create("Subject", {"name": name}, parent=self._made(category)) \
-                if category is not None else self.new_subject(name)
-
-        with self.engine.operation(f"Couper « {before} »", self.author) as op:
-            if event_id is None:
-                event_id = made(before)
-                there: set[str] = set()
-            else:
-                obj = self.engine.get(event_id)
-                if obj.attributes.get("name") != before:
-                    self.engine.update(event_id, {"name": before}, expected_rev=obj.rev)
-                for node in self.below(event_id):
-                    for link in self.engine.links(TAGGED, target=node):
-                        if link.source in second:
-                            self.engine.unlink(link.id)
-                there = set(self.tagged(event_id))
-            for element in first:
-                if element not in there:
-                    self.engine.link(TAGGED, element, event_id)
-            new = made(after)
-            for element in second:
-                self.engine.link(TAGGED, element, new)
-        return Change(new, op)
-
-    def remove(self, elements: Iterable[str], event_id: str) -> Change:
-        """These photos are no longer in the event, nor in any event in it."""
-        nodes, wanted = self.below(event_id), set(elements)
-        links = [link.id for node in nodes for link in self.engine.links(TAGGED, target=node)
-                 if link.source in wanted]
-        if not links:
-            return Change(event_id, None)
-        with self.engine.operation(f"Retirer de « {self.get(event_id).name} »", self.author) as op:
-            for link in links:
-                self.engine.unlink(link)
-        return Change(event_id, op)
+    def made_category(self, key: str) -> str:
+        """The node of a category (« Noël »), made if need be."""
+        return self._made(key)
 
 
 @dataclass(frozen=True)

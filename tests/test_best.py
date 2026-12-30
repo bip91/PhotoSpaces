@@ -5,6 +5,7 @@ the biggest outing."""
 from dataclasses import replace
 from datetime import datetime
 
+from photospaces.core.happened import DATABLE
 from photospaces.core.located import LOCATABLE
 from photospaces.core import Library
 from photospaces.core.collections import CONTAINS
@@ -43,7 +44,7 @@ def test_the_most_tagged_when_as_many_stars(tmp_path):
     LOCATABLE.locate_new(library, [p["b"].id], "Cancale")
     assert library.best.of(in_order(library)) is p["b"]
     library.collections.create_album("Été", [p["a"].id])  # An album counts as a tag.
-    library.events.create([p["a"].id], "Vacances", "holidays")
+    DATABLE.put_in_new(library, [p["a"].id], "Vacances", "holidays")
     assert library.best.of(in_order(library)) is p["a"]  # Two tags against one.
 
 

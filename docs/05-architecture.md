@@ -148,6 +148,21 @@ Premiers traits :
 | `Exportable` | — | exporter, envoyer |
 | `Member` (contenants) | — | ajouter à, retirer de |
 
+### Les traits d'une relation (décidé le 29/12/2026, fait pour les lieux et les événements)
+
+**Un trait tient tout ce qui caractérise l'objet qui le porte** : ses champs, ses verbes, ses règles, ce qu'il propose. C'est une classe (`engine/model.Trait`) ; un verbe est une méthode marquée `@verb("Localiser")`, qui reçoit toujours un ensemble (une photo est un ensemble d'une), ne garde que les objets qui portent le trait et fait une seule opération. Le trait n'a pas d'état : les valeurs sont dans les objets et leurs liens.
+
+**Tout type descend d'`Object`** (`engine/model.ROOT`), au-dessus de l'élément et de la photo. Un trait posé sur un type vaut pour ce qui en descend ; rien n'y suppose une photo (essayé avec une « Lettre », localisée et mise dans un événement sans autre code). Le moteur ne connaît aucun thème : la photothèque est déclarée dans `core/photolibrary.py`.
+
+**Une étiquette est une relation, pas un attribut** : Marie, Cancale, « Noël 2024 » sont des objets, avec leurs attributs. Chaque relation a deux traits (`core/related.py`) :
+
+| | Porté par | Verbes communs | Lieux (`core/located.py`) | Événements (`core/happened.py`) |
+| --- | --- | --- | --- | --- |
+| `Relatable` | le type : peut être relié | confirmer, refuser | `Locatable` : localiser, nouveau lieu, trouvé en ligne | `Datable` : événement, nouvel événement |
+| `Related` | le lien : est relié | retirer | `Located` : un seul lieu, le nouveau remplace l'ancien | `Happened` : plusieurs événements |
+
+Une relation ne dit que ce qui lui est propre : `replaced` (un seul sujet, ou plusieurs), `proposals` (ses règles), `subject_confirmed` et `subject_denied` (un événement proposé peut être encore à faire). Les magasins (`PlaceStore`, `EventStore`) ne tiennent que l'arbre des sujets et ce qui est gardé en mémoire (`TagKind`). L'interface lance tout verbe par un seul chemin, `Controller.do(verbe, chemins, …)`.
+
 ## Affichages et aperçus (A13, à valider)
 
 Deux notions séparées, qui ne relèvent pas du même objet.

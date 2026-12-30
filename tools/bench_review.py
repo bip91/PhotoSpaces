@@ -19,6 +19,7 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from photospaces.core.happened import DATABLE
 from photospaces.core.located import LOCATABLE
 from photospaces.core import Library
 from photospaces.core.events import EventsSource, events_column
@@ -73,7 +74,7 @@ def main() -> None:
     # whole outings' worth at once (a place, an event, per stretch of 40 photos). Linked in one
     # operation, as many gestures would have.
     places = [LOCATABLE.locate_new(library, [elements[0].id], f"Lieu {k}").id for k in range(200)]
-    events = [library.events.create([], f"Événement {k}").id for k in range(300)]
+    events = [DATABLE.put_in_new(library, [elements[0].id], f"Événement {k}").id for k in range(300)]
     engine = library.engine
     with engine.operation("bench", "bench"):
         for start in range(40, len(elements), 40):

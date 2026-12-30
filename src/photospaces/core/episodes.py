@@ -40,7 +40,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
+from .collections import Change
 from .elements import Element
+from .happened import DATABLE, HAPPENED
 from .outings import among
 from .search import MONTHS_FR, DateCriterion
 
@@ -359,7 +361,7 @@ class Episodes:
         events = self.library.events
         if episode.event is not None:
             return events.rename(episode.event, name)
-        return events.create([e.id for e in episode.elements], name, events.vocabulary.guess(name))
+        return DATABLE.put_in_new(self.library, [e.id for e in episode.elements], name, events.vocabulary.guess(name))
 
     def join(self, first: Episode, second: Episode, name: str | None = None):
         """« Rattacher »: the two (in time order) one episode, the event of the
@@ -369,10 +371,10 @@ class Episodes:
         ids = [e.id for e in first.elements + second.elements]
         event = first.event or second.event
         if event is not None:
-            return events.add(ids, event)
+            return DATABLE.put_in(self.library, ids, event)
         if not name:
             raise ValueError("an episode joined to another with no event needs a name")
-        return events.create(ids, name, events.vocabulary.guess(name))
+        return DATABLE.put_in_new(self.library, ids, name, events.vocabulary.guess(name))
 
     def cut(self, episode: Episode, at: int, before: str, after: str):
         """« Couper… »: its runs before ``at`` and from ``at`` two episodes, two
@@ -380,9 +382,21 @@ class Episodes:
         the second part leaves it for a new event ``after``. One operation."""
         if not 0 < at < len(episode.runs):
             raise ValueError("a cut falls between two runs")
-        return self.library.events.split([e.id for r in episode.runs[:at] for e in r.elements],
-                                         [e.id for r in episode.runs[at:] for e in r.elements],
-                                         before, after, episode.event)
+        before, after = before.strip(), after.strip()
+        if not before or not after:
+            raise ValueError("both parts of a cut are named")
+        library, events, event = self.library, self.library.events, episode.event
+        first, second = ([e.id for r in runs for e in r.elements] for runs in (episode.runs[:at], episode.runs[at:]))
+        with library.engine.operation(f"Couper « {before} »", library.author) as op:
+            if event is None:
+                event = events.made(before, events.vocabulary.guess(before))
+            else:
+                library.engine.update(event, {"name": before}, expected_rev=None)
+                HAPPENED.unlink(library, HAPPENED.links_within(library, second, event))
+            HAPPENED.relate(library, first, event)
+            new = events.made(after, events.vocabulary.guess(after))
+            HAPPENED.relate(library, second, new)
+        return Change(new, op)
 
 
 def _one(events: frozenset) -> str | None:

@@ -22,6 +22,7 @@ from photospaces.core.topics import ALBUMS, OCCASION, STARS, WHERE
 from photospaces.core.targets import One, Words
 from photospaces.core.attributes import day_title
 from photospaces.core.elements import Kind
+from photospaces.core.happened import DATABLE, HAPPENED
 from photospaces.core.located import LOCATABLE, LOCATED
 from photospaces.core.metadata import read_info
 from photospaces.core.things import proposals_of as things_proposals_of
@@ -32,6 +33,8 @@ from photospaces.quick.fileinfo import describe_file
 SHOWN_AT_FIRST = {"grid": False, "large": True}
 
 TOPICS = {"where": WHERE, "events": OCCASION, "albums": ALBUMS}  # What each section's « Ajouter… » says.
+RELATED = {"where": LOCATED, "events": HAPPENED}  # What the cross of a section's chip takes back.
+RELATABLE = {"place": LOCATABLE, "event": DATABLE}  # What « C'est cela », « Pas cela » answer.
 
 
 class Sheet(QObject):
@@ -416,10 +419,8 @@ class Sheet(QObject):
         if element is None:
             return
         paths, c = [element.path], self.page.controller
-        if key == "where":
-            c.do(LOCATED.remove, paths)
-        elif key == "events":
-            c.remove_from_event(paths, subject)
+        if key in RELATED:
+            c.do(RELATED[key].remove, paths, subject)
         elif key == "people":  # Said without a face found.
             c.untag_person(subject, paths)
         elif key == "things":
@@ -435,10 +436,8 @@ class Sheet(QObject):
         if element is None:
             return
         paths, c = [element.path], self.page.controller
-        if kind == "place":
-            c.do(LOCATABLE.confirm if yes else LOCATABLE.deny, paths)
-        elif kind == "event":
-            c.confirm_events(paths) if yes else c.refuse_events(paths)
+        if kind in RELATABLE:
+            c.do(RELATABLE[kind].confirm if yes else RELATABLE[kind].deny, paths)
         elif kind.startswith("thing:"):
             key, work = kind.partition(":")[2], self._objects()
             entry = self.library.things.categories.get(key)

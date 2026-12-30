@@ -13,6 +13,7 @@ from photospaces import engine
 from photospaces.engine import Engine, Field, LinkType, ObjectType, Role, Schema, Trait
 from photospaces.engine.model import ROOT
 
+from .happened import DATABLE, HAPPENED
 from .located import LOCATABLE, LOCATED
 
 
@@ -20,9 +21,7 @@ def photo_schema() -> Schema:
     return Schema().add(
         # Traits.
         Trait("Named", (Field("name", "text", indexed=True),)),
-        Trait("Datable", (Field("taken_at", "date", indexed=True, data="date", label="Date",
-                                words=("date", "annee", "annees", "an", "mois", "jour")),
-                          Field("precision"))),
+        DATABLE,  # When it was taken, and during what (core/happened).
         Trait("Rateable", (Field("rating", "int", indexed=True, data="stars", label="Note",
                                  words=("note", "notes", "etoile", "etoiles", "prefere", "preferees",
                                         "favori", "favoris")),)),  # 0 to 3 stars.
@@ -87,10 +86,7 @@ def photo_schema() -> Schema:
         # An event (core/events): its dates, if said (a genealogy imported, an event without
         # a photo); else they are read from its photos.
         Trait("Event", (Field("start", "date"), Field("end", "date"))),
-        # What it was taken during: links (``tagged``) to events, not a stored field.
-        Trait("Happened", (Field("events", "list", data="tag", label="Événement",
-                                 words=("evenement", "evenements", "occasion", "fete", "quand"),
-                                 stored=False),)),
+        HAPPENED,
         # Step 7: what the interface offers is declared by traits (core/traits.py
         # gives each verb, filter and edit operation its trait).
         Trait("Previewable"),

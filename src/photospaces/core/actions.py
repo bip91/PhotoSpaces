@@ -26,6 +26,10 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import NamedTuple, Protocol
 
+from photospaces.engine.model import BoundVerb
+
+from .happened import DATABLE, HAPPENED
+from .located import LOCATABLE
 from .search import _fold
 from .targets import Chosen, One, OnScreen, Shown, Subject, Target
 from .topics import ALBUMS, OCCASION, STARS, WHAT, WHERE, WHO, WHOSE, Topic
@@ -141,14 +145,10 @@ class Host(Protocol):
     def show_face_photo(self, key) -> None: ...  # The photo of a face, seen large.
     def set_camera_owner(self, keys: Sequence, person: str, new: bool = False) -> None: ...  # « »: not identified.
     def locate(self, paths: Sequence[Path], place: str, new: bool = False) -> None: ...  # A place, or a new name.
-    def unlocate(self, paths: Sequence[Path]) -> None: ...  # « Pas ici »: said, or proposed.
-    def locate_proposed(self, paths: Sequence[Path]) -> None: ...  # « C'est bien ici ».
+    def do(self, verb: BoundVerb, paths: Sequence[Path], *args) -> None: ...  # A trait's verb, nothing asked.
     def locate_online(self, paths: Sequence[Path], text: str) -> None: ...  # A name sent, after a warning.
     def add_to_event(self, paths: Sequence[Path], event: str, new: bool = False) -> None: ...  # Or a new name.
-    def remove_from_event(self, paths: Sequence[Path], event_id: str) -> None: ...
     def show_map(self, target: Target) -> None: ...
-    def confirm_events(self, paths: Sequence[Path]) -> None: ...  # « C'est bien cela ».
-    def refuse_events(self, paths: Sequence[Path]) -> None: ...  # « Pas cet événement ».
     def set_camera_clock(self, keys: Sequence, text: str) -> None: ...  # « +1 h ».
     def rename_camera(self, keys: Sequence, name: str) -> None: ...
     def show_camera_photos(self, keys: Sequence) -> None: ...
@@ -505,12 +505,12 @@ ACTIONS: list[ActionSpec] = [
     ActionSpec("locate_proposed", "C'est bien ici", ("oui", "confirmer", "lieu", "ici"),
                available=lambda c: bool(c.places_proposed), trait="Locatable", remembered=False,
                verb=SAY, topic=WHERE, line=lambda c, t: _said("C'est bien ici", c.places_proposed),
-               run=lambda h, t, a: h.locate_proposed(t.paths),
+               run=lambda h, t, a: h.do(LOCATABLE.confirm, t.paths),
                word="C'est ici", icon="check", tip="Les photos cochées ont bien été prises au lieu proposé"),
     ActionSpec("unlocate", "Pas ici", ("lieu", "retirer", "erreur", "pas", "non"),
                available=lambda c: bool(c.places_said | c.places_proposed), trait="Locatable", remembered=False,
                verb=SAY, topic=WHERE, line=lambda c, t: _said("Pas ici", c.places_said | c.places_proposed),
-               run=lambda h, t, a: h.unlocate(t.paths),
+               run=lambda h, t, a: h.do(LOCATABLE.deny, t.paths),
                word="Pas ici", icon="album_remove",
                tip="Les photos cochées n'ont pas été prises là : le lieu est retiré, ou plus jamais proposé"),
     ActionSpec("locate", "Localiser…", ("localiser", "lieu", "ou", "endroit", "ville", "pays"),
@@ -538,19 +538,19 @@ ACTIONS: list[ActionSpec] = [
     ActionSpec("event_proposed", "C'est bien cela", ("oui", "confirmer", "evenement", "cela"),
                available=lambda c: bool(c.events_proposed), trait="Datable", remembered=False,
                verb=SAY, topic=OCCASION, line=lambda c, t: _said("C'est bien cela", c.events_proposed),
-               run=lambda h, t, a: h.confirm_events(t.paths),
+               run=lambda h, t, a: h.do(DATABLE.confirm, t.paths),
                word="C'est cela", icon="check", tip="Les photos cochées sont bien de l'événement proposé"),
     ActionSpec("event_refuse", "Pas cet événement", ("non", "pas", "erreur", "evenement"),
                available=lambda c: bool(c.events_proposed), trait="Datable", remembered=False,
                verb=SAY, topic=OCCASION, line=lambda c, t: _said("Pas cela", c.events_proposed),
-               run=lambda h, t, a: h.refuse_events(t.paths),
+               run=lambda h, t, a: h.do(DATABLE.deny, t.paths),
                word="Pas cela", icon="album_remove",
                tip="Les photos cochées ne sont pas de l'événement proposé : il ne leur sera plus proposé"),
     ActionSpec("event_remove", "Retirer de l'événement", ("evenement", "retirer", "enlever", "erreur"),
                choices=OfShown(lambda c: c.current_event, "Retirer de « {} »"),
                available=lambda c: c.current_event is not None, trait="Datable", remembered=False,
                verb=SAY, topic=OCCASION,
-               run=lambda h, t, a: h.remove_from_event(t.paths, a),
+               run=lambda h, t, a: h.do(HAPPENED.remove, t.paths, a),
                word="Retirer", icon="album_remove",
                tip="Les photos cochées ne sont pas de cet événement : elles en sont retirées"),
     ActionSpec("event", "Événement…", ("evenement", "occasion", "fete", "anniversaire", "vacances"),
