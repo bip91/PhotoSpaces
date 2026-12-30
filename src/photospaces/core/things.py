@@ -85,11 +85,11 @@ class ThingStore(TagKind):
         return self._sighted[1]
 
     def known(self, library) -> tuple[tuple[str, str], ...]:
-        """Every category, the vocabulary's, used yet or not: the last said first, then by name."""
+        """Every category, the vocabulary's, used yet or not: the last said first, then the largest, by name."""
         latest = self.engine.latest(TAGGED)
         said = {t.key: latest.get(t.id, 0) for t in self if t.key}
         return tuple((c.key, c.name) for c in sorted(self.categories,
-                                                     key=lambda c: (-said.get(c.key, 0), c.name.casefold())))
+                                                     key=lambda c: (-said.get(c.key, 0), bool(c.parents), c.name.casefold())))
 
     def near(self, shown: str | None, proposed: Iterable[str]) -> tuple[tuple[str, str], ...]:
         """The categories likely to be said: around the one ``shown`` (the finer ones, it,

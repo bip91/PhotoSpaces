@@ -42,8 +42,11 @@ class Picturing(Relatable):
 
     @verb("C'est")
     def show(self, library: Library, objects: list[str], category: str) -> Change:
-        """A category, by its key."""
+        """A category, by its key; proposed to all of these, it is confirmed: what proposed it is kept."""
         things = library.things
+        sighted = self.sighted(library, objects)
+        if objects and all(any(p.subject == category for p in sighted.get(o, ())) for o in objects):
+            return self.confirm(library, objects, dict.fromkeys(objects, category))
         known = things.of(category)
         if known is not None:
             return self._related(library, objects, known.id)

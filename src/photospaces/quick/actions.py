@@ -15,15 +15,18 @@ The states follow the page's (``stateChanged``, ``viewChanged``): one
 from __future__ import annotations
 
 import dataclasses
-
 import json
+from collections import Counter
+from collections.abc import Collection
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
 from photospaces.core import CheckedSource, Kind, View, traits
+from photospaces.core.naming import FaceMember
+from photospaces.core.shown import PICTURING
 from photospaces.presentation import actions as core
 from photospaces.presentation import menus as core_menus
-from photospaces.presentation.topics import OCCASION, WHAT
+from photospaces.presentation.topics import OCCASION, WHAT, WHO, Topic
 from photospaces.presentation.actions import (ACTIONS, ActionContext, ActionSpec, ActionSuggester,
                                       AskConfirm, AskName, Invocation, find, remember)
 from photospaces.presentation.targets import (Checked, CheckedBehind, Current, One, OnScreen, Shown, ShownBehind,
@@ -176,28 +179,31 @@ class Actions(QObject):
         photo = traits.kind_traits(self.page.library, Kind.PHOTO) | {traits.APPLICATION}
         return ActionSuggester(dataclasses.replace(suggester.context, traits=photo), self.history)
 
-    def suggester(self, photos: bool = False) -> ActionSuggester:
-        """What can be done on what the bar acts on (``bar_target``)."""
-        found = self._bar_suggester()
+    def suggester(self, photos: bool = False, topics: Collection[Topic] | None = None) -> ActionSuggester:
+        """What can be done on what the bar acts on (``bar_target``); ``topics``: see ``_suggester``."""
+        found = self._bar_suggester(topics)
         return self._of_photos(found) if photos else found
 
-    def _bar_suggester(self) -> ActionSuggester:
+    def _bar_suggester(self, topics: Collection[Topic] | None = None) -> ActionSuggester:
         page, library = self.page, self.page.library
         checked = page.view.source.checked(library, page.selection)  # Photos, faces, cameras.
         if page.trash_mode:  # The checks do not reach into the trash.
             checked = []
         elif not checked and (seen := self.on_screen()) is not None:
-            return self._suggester([seen], 1, True)
-        return self._suggester(checked or page.grid.members, len(checked), not page.trash_mode)
+            return self._suggester([seen], 1, True, topics)
+        return self._suggester(checked or page.grid.members, len(checked), not page.trash_mode,
+                               topics)
 
     def photo_suggester(self, element) -> ActionSuggester:
         """For one photo's bar and « … » menu: that photo's traits alone."""
         return self._suggester([element], 0, False)
 
-    def _suggester(self, in_play, checked: int, checks: bool) -> ActionSuggester:
+    def _suggester(self, in_play, checked: int, checks: bool,
+                   topics: Collection[Topic] | None = None) -> ActionSuggester:
+        """``topics``: those a menu is about to ask, what is proposed for them is worked
+        out; by default the one the page works on (at each gesture)."""
         page, library = self.page, self.page.library
         current = page.collection_of(page.view)
-        person = library.people.get(page.view.source.person_id) if page.view.source.person_id else None
         context = ActionContext(
             checked=checked,
             checks=checks,
@@ -211,13 +217,13 @@ class Actions(QObject):
             recognisers=tuple((r.key, r.recogniser.label, r.recogniser.verb)
                               for r in page.recognisers.values() if r.offered),
             everyone=library.people.known(library),
-            current_person=(person.id, person.name) if person is not None and page.shows_faces else None,
             things=library.things.known(library),
             places=library.places.known(library),
             in_place=page.view.source.place is not None,
             events=library.events.known(library),
             current_event=self._current_event(),
-            **self._said(in_play if checked else ()),
+            **self._who([m for m in in_play if isinstance(m, FaceMember)] if checked else ()),
+            **self._said(in_play if checked else (), {page.topic} if topics is None else set(topics)),
             traits=traits.in_play(library, in_play, page.view.source),
             unplugged=self._unplugged(in_play),
         )
@@ -244,7 +250,21 @@ class Actions(QObject):
 
     # -- running ----------------------------------------------------------------------
 
-    def _said(self, designated) -> dict:
+    def _who(self, faces) -> dict:
+        """Who these faces are, or are proposed to be: one person; else the one whose faces are shown."""
+        page = self.page
+        who = {(m.person.id, m.person.name) if m.person is not None
+               else (m.proposal.subject, m.proposal.name) if m.proposal is not None else None for m in faces}
+        shown = self.page.library.people.get(page.view.source.person_id) \
+            if page.view.source.person_id and page.shows_faces else None
+        found = next(iter(who)) if len(who) == 1 else None
+        if found is None and shown is not None:
+            found = (shown.id, shown.name)
+        return {"current_person": found,
+                "person_to_confirm": not faces or any(m.person is None or (m.person.id, m.person.name) != found
+                                                      for m in faces)}
+
+    def _said(self, designated, topics: set[Topic | None]) -> dict:
         """What the kinds of tags have to say of these photos, or in the view shown:
         each kind answers (core/tags.TagKind), here is only which are asked."""
         page, library = self.page, self.page.library
@@ -253,11 +273,18 @@ class Actions(QObject):
         if ids:
             found = {"places_proposed": library.places.names_proposed(library, ids),
                      "places_said": library.places.names_said(ids)}
-        if ids and page.topic is OCCASION:  # Worked out only where offered.
+        if ids and OCCASION in topics:  # Worked out only where offered.
             found["events_proposed"] = library.events.names_proposed(library, ids)
-        if page.topic is WHAT:
-            checked = [e for e in page.grid.members if e.path in page.selection]
-            found["things_near"] = library.things.near(source.thing, filter(None, map(source.proposed_of, checked)))
+        if ids and WHAT in topics:
+            under = [k for k in map(source.proposed_of, designated) if k]
+            likely = under or [k for k, _ in Counter(
+                p.subject for made in PICTURING.sighted(library, ids).values() for p in made).most_common(3)]
+            found["things_near"] = library.things.near(source.thing, likely)
+            found["under_things"] = bool(under)
+        if ids and topics & {WHO, WHAT}:
+            photos = [e for e in designated if e.is_element]
+            found["unseen"] = frozenset(
+                r.key for r in page.recognisers.values() if r.offered and r.unseen(photos))
         return found
 
     def _current_event(self) -> tuple[str, str] | None:
@@ -463,14 +490,15 @@ class Actions(QObject):
         return [menus.heading("Répéter, avec les photos cochées :")] + \
             [self._line(s) for s in self.suggester().recent(8)]
 
-    def topics_menu(self, topics, target: Target | None = None) -> list[dict]:
+    def topics_menu(self, topics, target: Target | None = None, members=None) -> list[dict]:
         """What one can say on these topics (presentation/topics), of the photos checked, or of
-        ``target`` alone (the sheet's): the same lines as the bar's menus."""
+        ``target`` alone (the sheet's; ``members``: what it holds, if not photos): the same lines
+        as the bar's menus."""
         if target is None:
-            target, suggester = self.bar_target(), self.suggester()
+            target, suggester = self.bar_target(), self.suggester(topics=topics)
         else:
-            members = [e for e in map(self.page.library.get, target.paths) if e is not None]
-            suggester = self._suggester(members, len(members), True)
+            members = members or [e for e in map(self.page.library.get, target.paths) if e is not None]
+            suggester = self._suggester(members, len(members), True, topics)
         return self.page.menus.draw(core_menus.topics_menu(topics, suggester, target), self.run)
 
     @Slot(int, result="QVariantList")

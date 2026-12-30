@@ -14,6 +14,7 @@ from PySide6.QtCore import Property, QObject, Signal, Slot
 from photospaces.presentation.actions import EDIT, LOOK, SAY, SHARE, TIDY, ActionSuggester, Verb
 from photospaces.presentation.menus import QuestionsMenu, VerbMenu
 from photospaces.presentation.targets import Chosen, Shown
+from photospaces.presentation.topics import QUESTIONS
 
 
 class VerbButton(QObject):
@@ -55,7 +56,7 @@ class VerbButton(QObject):
     @Slot(result="QVariantList")
     def menu(self) -> list[dict]:
         actions, behind = self.page.actions, self.verb.behind
-        made = self.menu_type(self.verb, actions.suggester(behind), actions.bar_target(behind))
+        made = self.menu_type(self.verb, actions.suggester(behind, QUESTIONS), actions.bar_target(behind))
         return self.page.menus.draw(made.menu(self.page.topic), actions.run)
 
 

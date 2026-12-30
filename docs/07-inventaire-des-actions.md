@@ -88,7 +88,7 @@ Toutes restent atteignables en les tapant dans le champ du haut, sauf `info`.
 - `say_thing` (C'est : une catégorie), séparée de « C'est bien cela » ; aussi hors de l'onglet « Étiquettes » (remplace `thing_on`).
 - Un menu ne montre que les cinq noms dits en dernier (lieux, personnes, événements, objets, albums), et un champ en tête qui filtre tous les autres à la frappe, puis propose d'en ajouter un (« Nouveau lieu « Dinan » », « Chercher « Dinan » en ligne ») (30/12/2026). Il remplace « Un autre lieu… », « Quelqu'un d'autre… », « Nouvel album… », « Choisir… », « Tous les albums ». Sur « Qui, où, quoi », il cherche dans toutes les questions à la fois.
 - `large` accepte la vue.
-- Le menu d'un verbe se fait depuis le registre, par rubrique (`presentation/topics`, `presentation/menus`, sans Qt) ; la fiche prend le même, sur sa photo. Restent faits à la main dans la fiche : le menu d'un visage et celui des objets (étape 5).
+- Le menu d'un verbe se fait depuis le registre, par rubrique (`presentation/topics`, `presentation/menus`, sans Qt) ; la fiche prend le même, sur sa photo. Le menu d'un visage et celui des objets aussi (30/12/2026) ; « Chercher les objets sur ces photos » (`look_objects`, `look_faces`) y est proposé pour celles que la reconnaissance n'a pas vues, une ou plusieurs.
 - Les quatre actions des appareils sont dans « Qui, où, quoi » quand on en coche, et non dans le « … » de leur carte : plusieurs appareils se disent ainsi d'un coup.
 
 ## Ce qui agit sans être au registre

@@ -17,6 +17,7 @@ from __future__ import annotations
 from PySide6.QtCore import QObject, QTimer, Signal
 
 FOUND_DELAY_MS = 1500  # While looking, what is shown is worked out again at most this often.
+MANY = 200  # So many photos are not asked one by one whether they were looked at.
 
 
 class Recognising(QObject):
@@ -73,6 +74,10 @@ class Recognising(QObject):
             return
         self._look()
 
+    def unseen(self, elements: list) -> bool:
+        """Some of these are still to look at (many: supposed so, not read one by one)."""
+        return len(elements) > MANY or not all(map(self.recogniser.cache.seen, elements))
+
     def look_at(self, elements: list) -> None:
         """« Reconnaître … » on these photos alone (the sheet's): the models
         first if they are not there, as ``start``."""
@@ -86,11 +91,12 @@ class Recognising(QObject):
             return
         if self.running:
             self.page.questions.tell(title, "La reconnaissance regarde déjà les photos : "
-                                            "celle-ci viendra à son tour.")
+                                            f"{'celles-ci viendront à leur' if len(elements) > 1 else 'celle-ci viendra à son'} tour.")
             return
         if not self.controller.recognise(self.key, list(elements)):
-            self.page.questions.tell(title, "Cette photo a déjà été regardée.",
-                                     "Ce qui est probable sur elle est proposé dans la fiche.")
+            self.page.questions.tell(title, "Ces photos ont déjà été regardées." if len(elements) > 1
+                                     else "Cette photo a déjà été regardée.",
+                                     "Ce qui y est probable est proposé dans la fiche.")
 
     def _look(self) -> None:
         wanted, self._wanted = self._wanted, None

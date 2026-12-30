@@ -1362,8 +1362,9 @@ def test_the_sheet_says_a_face_recognised_and_lets_it_be_put_right(face_page):
         return next(s for s in page.sheet.sections if s["key"] == "people")["faces"]
     assert [(f["name"], f["recognised"], f["unnamed"]) for f in faces()] == [("Lucie", True, False)]
     menu = page.sheet.faceMenu(0)
-    assert [i["text"] for i in menu][:3] == ["Reconnu automatiquement", "C'est Lucie", "Pas Lucie"]
-    page.menus.run(menu[2]["id"])
+    assert [i["text"] for i in menu][:3] == ["Ce visage", "Chercher ou ajouter une personne…", "Qui"]
+    assert menu_line(menu, "C'est Lucie")
+    page.menus.run(menu_line(menu, "Pas Lucie")["id"])
     assert [(f["name"], f["unnamed"]) for f in faces()] == [("À nommer", True)]
     assert evident.element.id not in lib.faces.recognised(lib, lucie.id)
 
@@ -1528,7 +1529,7 @@ def test_things_proposed_are_confirmed_from_the_tab_and_found_on_the_photos(face
     page.column.choose("thing:animal.n.01")
     page.column.choose("thing:bird.n.01")
     assert entries(page)[1:] == [(0, "Animaux", "3"), (1, "Oiseaux", "3"), (2, "Passereaux", "3")]
-    assert len(page.grid.elements) == 3 and page.actions.item("refuse_thing").shown
+    assert len(page.grid.elements) == 3
     assert page.grid.days[0].title.startswith("Passereaux")  # Confirmed: no « Peut-être ».
     page.controller.set_selection(frozenset({page.grid.elements[0].path}), "Coche", selection=page.selection)
     page.actions.run(page.actions.invocation(core_find("refuse_thing")))  # « Pas cela »: not a passerine.
@@ -2030,16 +2031,15 @@ def test_a_face_on_the_sheet_is_named_by_the_bars_menu_on_it_alone(face_page):
     people = next(s for s in page.sheet.sections if s["key"] == "people")
     assert [(f["name"], f["unnamed"]) for f in people["faces"]] == [("À nommer", True)]
     menu = page.sheet.faceMenu(people["faces"][0]["id"])
-    assert [i["text"] for i in menu] == ["Nommer…", "Non identifié"]
-    page.menus.run(menu[0]["id"])
-    assert page.questions.known == []  # Nobody named yet.
-    page.questions.answer(page.asked[-1][0], True, "Mamie")
+    assert [i["text"] for i in menu][2:] == ["Qui", "Non identifié"]  # Nobody named yet.
+    page.menus.run(menu_line(find_in(page, menu, "Mamie"), "Nouvelle personne « Mamie »")["id"])
     mamie = lib.people.find("Mamie")
     assert [p.id for p, _ in lib.people.on(photo.id)] == [mamie.id]  # That face alone.
     assert page.sheet.title == photo.name
     people = next(s for s in page.sheet.sections if s["key"] == "people")
     assert [f["name"] for f in people["faces"]] == ["Mamie"]
-    assert [i["text"] for i in page.sheet.faceMenu(0)][:2] == ["Pas Mamie", "Nommer…"]
+    texts = [i["text"] for i in page.sheet.faceMenu(0)]
+    assert "Pas Mamie" in texts and "C'est Mamie" not in texts  # Said already.
     other = next(m for m in lib.faces.members(lib) if m.state == "unnamed")  # Another face: Mamie offered.
     page.actions.run(Invocation("name_new", "", "Nommer"), One((other.key,)))
     assert page.questions.known == ["Mamie"]
@@ -2292,9 +2292,12 @@ def test_the_sheet_says_what_a_photo_shows_and_lets_it_be_said_or_recognised(fac
 
     assert section()["add"] == "Ajouter…" and section()["maybe"] == [
         {"id": "thing:passerine.n.01", "text": "Passereaux"}]
-    texts = [i["text"] for i in sheet.addMenu("things")]
-    assert texts[:2] == ["Proposé par la reconnaissance", "C'est : Passereaux"]
-    assert "Animaux" in texts and "Autre catégorie…" in texts and texts[-1] == "Déjà regardée par la reconnaissance"
+    menu = sheet.addMenu("things")  # The bar's « Ce qu'on y voit », on it: what is proposed, and near.
+    assert [i["text"] for i in menu] == ["Cette photo", "Chercher une catégorie…", "Ce qu'on y voit", "Passereaux", "Oiseaux"]
+    page.menus.run(menu_line(menu, "Passereaux")["id"])
+    (link,) = lib.engine.links("tagged", source=photos[0].id)
+    assert link.attributes["by"] == objects.provenance  # Confirmed: what proposed it is kept.
+    page.undo()
     sheet.settle("thing:passerine.n.01", True)  # « C'est cela ».
     sheet.refresh()
     assert section()["chips"] == [{"id": "passerine.n.01", "text": "Passereaux"}] and section()["maybe"] == []
@@ -2302,15 +2305,11 @@ def test_the_sheet_says_what_a_photo_shows_and_lets_it_be_said_or_recognised(fac
     page.grid.set_current(page.grid.index_of(photos[1].path))  # Not looked at yet.
     assert "Pas encore regardée" in section()["sub"] and section()["maybe"] == []
     menu = sheet.addMenu("things")
-    (look,) = [i for i in menu if i["text"] == "Reconnaître les objets de cette photo"]
+    look = menu_line(menu, "Chercher les objets sur cette photo")
     page.menus.run(look["id"])  # The models first: the question of the download.
     assert page.asked[-1][2] == objects.verb and "télécharger" in page.asked[-1][3]
 
-    (other,) = [i for i in sheet.addMenu("things") if i["text"] == "Autre catégorie…"]
-    page.menus.run(other["id"])
-    token, kind, choices = page.asked[-1][0], page.asked[-1][1], page.asked[-1][7].split("\n")
-    assert kind == "choose"
-    page.questions.answer(token, True, str(next(i for i, c in enumerate(choices) if c.startswith("Oiseaux"))))
+    page.menus.run(menu_line(find_in(page, sheet.addMenu("things"), "ois"), "Oiseaux")["id"])
     sheet.refresh()
     assert [c["text"] for c in section()["chips"]] == ["Oiseaux"]
 

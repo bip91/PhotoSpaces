@@ -17,8 +17,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
-from photospaces.presentation.actions import KNOWN, Invocation
-from photospaces.presentation.topics import ALBUMS, OCCASION, STARS, WHERE
+from photospaces.presentation.topics import ALBUMS, OCCASION, STARS, WHAT, WHERE, WHO
 from photospaces.presentation.targets import One, Words
 from photospaces.core.attributes import day_title
 from photospaces.core.elements import Kind
@@ -33,7 +32,7 @@ from photospaces.quick.fileinfo import describe_file
 # Shown at first: in the big view yes, in the grid no (decided 2026-12-20).
 SHOWN_AT_FIRST = {"grid": False, "large": True}
 
-TOPICS = {"where": WHERE, "events": OCCASION, "albums": ALBUMS}  # What each section's « Ajouter… » says.
+TOPICS = {"where": WHERE, "events": OCCASION, "albums": ALBUMS, "things": WHAT}  # What each section's « Ajouter… » says.
 RELATED = {"where": LOCATED, "events": HAPPENED, "people": DEPICTS}  # What the cross of a section's chip takes back.
 RELATABLE = {"place": LOCATABLE, "event": DATABLE}  # What « C'est cela », « Pas cela » answer.
 
@@ -233,34 +232,11 @@ class Sheet(QObject):
 
     @Slot(int, result="QVariantList")
     def faceMenu(self, i: int):
-        """A click on a face: the bar's « Nommer ▾ », on this face alone."""
+        """A click on a face: the bar's « Qui », on this face alone."""
         if not 0 <= i < len(self._faces):
             return []
-        member, actions, menus = self._faces[i], self.page.actions, self.page.menus
-        target = One((member.key,), Words("visage", "visages", False))
-        menus.start()
-        items = []
-
-        def run(action, argument="", name=""):
-            return lambda: actions.run(Invocation(action, argument, name), target)
-        proposal = member.proposal
-        if member.state == "recognised":
-            items.append(menus.heading("Reconnu automatiquement"))
-        if member.state in ("unnamed", "recognised") and proposal is not None:
-            items += [menus.item(f"C'est {proposal.name}", run("confirm_person", proposal.subject, proposal.name)),
-                      menus.item(f"Pas {proposal.name}", run("not_person", proposal.subject, proposal.name))]
-        if member.state == "named":
-            items.append(menus.item(f"Pas {member.person.name}",
-                                    run("not_person", member.person.id, member.person.name)))
-        items.append(menus.item("Nommer…", run("name_new", "", "Nommer")))  # Completes the people named.
-        people = [(p, n) for p, n in actions.suggester().context.everyone
-                  if member.person is None or p != member.person.id]
-        if people:
-            items.append(menus.heading("C'est…"))
-            items += [menus.item(n, run("name_person", p, f"Nommer : {n}"), indent=True) for p, n in people[:KNOWN]]
-        if member.state in ("unnamed", "recognised"):
-            items.append(menus.item("Non identifié", run("unidentify")))
-        return items
+        member = self._faces[i]
+        return self.page.actions.topics_menu([WHO], One((member.key,), Words("visage", "visages", False)), [member])
 
     def _objects(self):
         """The recognition of objects (quick/recognising), if the application has it."""
@@ -282,52 +258,6 @@ class Sheet(QObject):
                 sub = ("La reconnaissance la regarde…" if work.running
                        else "Pas encore regardée par la reconnaissance : «\u00a0Ajouter…\u00a0» le propose.")
         return self._section("things", "Objets", "Ajouter…", chips=chips, maybe=maybe, sub=sub)
-
-    def _things_menu(self, element) -> list[dict]:
-        """« Objets », « Ajouter… »: say what the photo shows (a category: those
-        proposed, then the big ones, then any), or let the recognition look at it."""
-        menus, things, c = self.page.menus, self.library.things, self.page.controller
-        categories, paths = things.categories, [element.path]
-        menus.start()
-        work = self._objects()
-        items = []
-        proposed = (PICTURING.sighted(self.library, [element.id]).get(element.id, [])
-                    if work is not None and work.offered else [])
-        said = things.said()[0].get(element.id, set())
-
-        def say(key: str):
-            return lambda: c.do(PICTURING.show, paths, key)
-
-        def confirm(key: str):
-            return lambda: c.do(PICTURING.confirm, paths, {element.id: key})
-
-        if proposed:
-            items.append(menus.heading("Proposé par la reconnaissance"))
-            items += [menus.item(f"C'est : {p.name}", confirm(p.subject)) for p in proposed]
-        items.append(menus.heading("C'est…"))
-        items += [menus.item(c_.name, say(c_.key), c_.key not in said, indent=True)
-                  for c_ in sorted(categories.roots(), key=lambda c_: c_.name.casefold())]
-        items.append(menus.item("Autre catégorie…", lambda: self.choose_thing(paths)))
-        if work is not None:
-            items.append(menus.heading("Reconnaissance"))
-            seen = work.offered and work.recogniser.cache.seen(element)
-            items.append(menus.item("Déjà regardée par la reconnaissance" if seen
-                                    else "Reconnaître les objets de cette photo",
-                                    (lambda: work.look_at([element])) if not seen else None))
-        return items
-
-    def choose_thing(self, paths: list) -> None:
-        """Any category of the tree, by its name (its parents said, to tell apart)."""
-        categories = self.library.things.categories
-        every = sorted(categories, key=lambda c_: c_.name.casefold())
-
-        def label(entry) -> str:
-            parents = [categories.get(p).name for p in entry.parents if categories.get(p) is not None]
-            return entry.name + (f" ({', '.join(parents)})" if parents else "")
-
-        self.page.questions.choose(
-            "Ce que montre la photo", "Choisissez une catégorie :", [label(e) for e in every], "C'est cela",
-            lambda i: self.page.controller.do(PICTURING.show, paths, every[i].key))
 
     def _albums(self, element) -> dict:
         albums = [a for a in self.library.collections.albums() if element.id in a.members]
@@ -412,8 +342,6 @@ class Sheet(QObject):
             return []
         if key in TOPICS:
             return actions.topics_menu([TOPICS[key]], target)
-        if key == "things":
-            return self._things_menu(self.element())
         return []
 
     @Slot(str, str)

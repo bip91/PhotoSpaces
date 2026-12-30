@@ -141,6 +141,10 @@ class PageHost:
     def save_search(self) -> None:
         self.page.search.save()
 
+    def look_at(self, recogniser: str, paths: Sequence[Path]) -> None:
+        found = [e for e in map(self.page.library.get, paths) if e is not None]
+        self.page.recognisers[recogniser].look_at(found)
+
     def recognise(self, recogniser: str) -> None:
         work = self.page.recognisers[recogniser]
         self.page.setTab("tags")  # Where what it finds is shown.

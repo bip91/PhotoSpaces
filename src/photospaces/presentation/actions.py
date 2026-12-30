@@ -54,10 +54,14 @@ class ActionContext:
     recognisers: tuple[tuple[str, str, str], ...] = ()
     # What is known, (id, name), the last said first (core/tags.TagKind.known).
     everyone: tuple[tuple[str, str], ...] = ()  # The people named.
-    current_person: tuple[str, str] | None = None  # The person whose faces are shown, if any.
+    # Who the faces in play are, or are proposed to be, if one person; else whose faces are shown.
+    current_person: tuple[str, str] | None = None
+    person_to_confirm: bool = False  # Not said yet of one of them.
     things: tuple[tuple[str, str], ...] = ()  # Every category one can say (key, name).
     # Those near the one shown or proposed (tab « Étiquettes », « Objets »): its menu shows them first.
     things_near: tuple[tuple[str, str], ...] = ()
+    under_things: bool = False  # Some are shown under a category, said or proposed: « C'est bien cela ».
+    unseen: frozenset[str] = frozenset()  # The recognisers that have not seen all these photos.
     places: tuple[tuple[str, str], ...] = ()  # (id, « Cancale (Bretagne) »): the places known.
     # The names of the places proposed for the photos in play (by their outing), and of those they are said to be at.
     places_proposed: frozenset[str] = frozenset()
@@ -138,6 +142,7 @@ class Host(Protocol):
     def show_info(self, path: Path) -> None: ...
     def show_checked(self) -> None: ...
     def save_search(self) -> None: ...
+    def look_at(self, recogniser: str, paths: Sequence[Path]) -> None: ...  # On these alone.
     def recognise(self, recogniser: str) -> None: ...  # On every photo (asks first for the models).
     def name_faces(self, keys: Sequence, person: str, new: bool = False) -> None: ...
     def not_person(self, keys: Sequence, person_id: str) -> None: ...  # « Pas Lucie ».
@@ -362,6 +367,15 @@ def _plural(n: int, word: str) -> str:
     return f"{n} {word}" + ("s" if n > 1 else "")
 
 
+def _look_for(recogniser: str, what: str, trait: str, topic: Topic) -> ActionSpec:
+    """« Chercher les objets sur cette photo »: a recogniser, on those it has not seen."""
+    return ActionSpec(f"look_{recogniser}", f"Chercher les {what} sur ces photos", ("reconnaitre", "reconnaissance"),
+                      available=lambda c: recogniser in c.unseen, trait=trait, remembered=False,
+                      verb=SAY, topic=topic,
+                      line=lambda c, t: f"Chercher les {what} sur {'ces photos' if len(t.paths) > 1 else 'cette photo'}",
+                      run=lambda h, t, a: h.look_at(recogniser, t.paths))
+
+
 ACTIONS: list[ActionSpec] = [
     ActionSpec("large", "Voir en grand", ("afficher", "ouvrir", "agrandir", "regarder"),
                trait="Previewable",
@@ -468,7 +482,8 @@ ACTIONS: list[ActionSpec] = [
                tip="Regarder toutes les photos, pour proposer qui et quoi s'y trouve"),
     # The faces checked, on the page « Étiquettes » (trait Face, docs/05 A16).
     ActionSpec("confirm_person", "C'est bien cette personne", ("oui", "confirmer", "cest"),
-               choices=OfShown(lambda c: c.current_person, "C'est {}"), available=lambda c: c.current_person is not None,
+               choices=OfShown(lambda c: c.current_person, "C'est {}"),
+               available=lambda c: c.current_person is not None and c.person_to_confirm,
                trait="Face", remembered=False,
                verb=SAY, topic=WHO,
                run=lambda h, t, a: h.name_faces(t.paths, a),
@@ -511,6 +526,7 @@ ACTIONS: list[ActionSpec] = [
                asks=AskName("Qui est dessus",
                             lambda t: f"Qui est sur {'ces ' + _plural(len(t.paths), 'photo') if len(t.paths) > 1 else 'cette photo'} ?",
                             "Enregistrer", known=lambda c: sorted((name for _, name in c.everyone), key=str.casefold))),
+    _look_for("faces", "visages", "Depictive", WHO),
     # Where the photos checked were taken (core/places): a place known, or a new one.
     ActionSpec("locate_proposed", "C'est bien ici", ("oui", "confirmer", "lieu", "ici"),
                available=lambda c: bool(c.places_proposed), trait="Locatable", remembered=False,
@@ -610,12 +626,12 @@ ACTIONS: list[ActionSpec] = [
                word="Ses photos", icon="album", tip="Les photos prises par les appareils cochés, sur l'onglet Photos"),
     # The photos checked, on the page « Étiquettes », kind « Objets » (core/things).
     ActionSpec("confirm_thing", "C'est bien cela", ("oui", "confirmer", "cest", "objet"),
-               available=lambda c: bool(c.things), trait="Picturing", remembered=False,
+               available=lambda c: c.under_things, trait="Picturing", remembered=False,
                verb=SAY, topic=WHAT,
                run=lambda h, t, a: h.confirm_thing(t.paths, a),
                word="C'est cela", icon="check", tip="Les photos cochées montrent bien ce qui est proposé"),
     ActionSpec("refuse_thing", "Ce n'est pas cela", ("non", "pas", "erreur", "objet"),
-               available=lambda c: bool(c.things), trait="Picturing", remembered=False,
+               available=lambda c: c.under_things, trait="Picturing", remembered=False,
                verb=SAY, topic=WHAT, line="Pas cela",
                run=lambda h, t, a: h.refuse_thing(t.paths, a),
                word="Pas cela", icon="album_remove",
@@ -625,6 +641,7 @@ ACTIONS: list[ActionSpec] = [
                trait="Picturing", remembered=False,
                verb=SAY, topic=WHAT,
                run=lambda h, t, a: h.confirm_thing(t.paths, a)),
+    _look_for("objects", "objets", "Picturing", WHAT),
     ActionSpec("face_photo", "Voir la photo", ("photo", "grand", "voir"), trait="Face",
                menus=("line", "photo"), bar="right", bar_icon="expand", bar_order=2, remembered=False,
                verb=LOOK,
