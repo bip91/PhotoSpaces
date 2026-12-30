@@ -51,8 +51,8 @@ Vous pouvez retirer l'accord à tout moment, au même endroit. C'est immédiat, 
 
 ### Lui demander
 
-- « Combien de photos de Marion en 2024 ? »
-- « Quelles sont les années des photos de Jérémie ? »
+- « Combien de photos de Lucie en 2024 ? »
+- « Quelles sont les années des photos de Paul ? »
 - « Où ont été prises les photos de l'été 2024 ? »
 - « Propose de mettre deux étoiles aux photos du 14 juillet 2024. »
 
