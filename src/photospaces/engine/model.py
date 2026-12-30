@@ -55,12 +55,27 @@ class Field:
             raise SchemaError(f"{self.name}: {self.kind} expected, got {type(value).__name__}")
 
 
+class Parameter:
+    """What a verb is given besides the objects: « un lieu ». The theme derives
+    those it needs (core/parameters)."""
+
+    def __init__(self, name: str, label: str) -> None:
+        self.name, self.label = name, label
+
+    def read(self, value):
+        """The value the verb takes, from what was given (often a text)."""
+        return value
+
+    def check(self, space, value) -> None:
+        """``ValueError`` if it is not one it can take now."""
+
+
 class Verb:
     """What a trait can do, as an object: a method of the trait marked by
     ``@verb``, asked for by the trait (``LOCATABLE.locate``)."""
 
-    def __init__(self, label: str, does: Callable) -> None:
-        self.label, self.does, self.name = label, does, does.__name__
+    def __init__(self, label: str, does: Callable, takes: tuple[Parameter, ...] | None = ()) -> None:
+        self.label, self.does, self.name, self.takes = label, does, does.__name__, takes
 
     def __get__(self, trait: Trait | None, owner: type | None = None):
         return self if trait is None else BoundVerb(trait, self)
@@ -83,15 +98,25 @@ class BoundVerb:
     def label(self) -> str:
         return self.verb.label
 
+    @property
+    def takes(self) -> tuple[Parameter, ...] | None:
+        """What it is given, in order; None: what cannot be said in words."""
+        return self.verb.takes
+
+    @property
+    def description(self) -> str:
+        return " ".join((self.verb.does.__doc__ or "").split())
+
     def __call__(self, space, objects: Iterable[str], *args, **more):
         return self.verb.does(self.trait, space, self.trait.carried(space.engine, objects), *args, **more)
 
 
-def verb(label: str) -> Callable[[Callable], Verb]:
-    """Marks a method of a trait as one of its verbs, called ``label``. It gets
-    the space (what the theme's code knows: core/library.Library), then the
+def verb(label: str, *takes: Parameter | None) -> Callable[[Callable], Verb]:
+    """Marks a method of a trait as one of its verbs, called ``label``; ``takes``:
+    what must be given to it besides the objects (``None`` alone: things only the
+    program can give, a measure, what a service found). It gets the space (what the theme's code knows: core/library.Library), then the
     objects; it does all it has to in one operation."""
-    return lambda does: Verb(label, does)
+    return lambda does: Verb(label, does, None if takes == (None,) else takes)
 
 
 @dataclass(frozen=True)

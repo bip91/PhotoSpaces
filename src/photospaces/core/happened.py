@@ -17,6 +17,7 @@ from photospaces.engine import Field
 from photospaces.engine.model import verb
 
 from .collections import Change
+from .parameters import AName, ASubject
 from .proposals import Proposal
 from .related import Relatable, Related
 
@@ -72,12 +73,12 @@ class Datable(Relatable):
                   words=("date", "annee", "annees", "an", "mois", "jour")),
             Field("precision")))
 
-    @verb("Événement")
+    @verb("Événement", ASubject("event", "un événement", "events"))
     def put_in(self, library: Library, objects: list[str], event: str) -> Change:
         """Taken during an event known."""
         return self._related(library, objects, event)
 
-    @verb("Nouvel événement")
+    @verb("Nouvel événement", AName("name", "le nom de l'événement"))
     def put_in_new(self, library: Library, objects: list[str], name: str, category: str | None = None,
                    parent: str | None = None) -> Change:
         """Taken during an event named, made in ``parent``, else under its category (core/events)."""

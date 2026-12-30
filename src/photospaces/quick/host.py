@@ -23,24 +23,11 @@ class PageHost:
         self.page = page
         self.controller = page.controller
 
-    def set_stars(self, paths: Sequence[Path], stars: int) -> None:
-        self.controller.set_stars(list(paths), stars)
-
     def more_stars(self, paths: Sequence[Path]) -> None:
         """One more star than the first photo has; after three, none."""
         if paths:
             library = self.controller.library
             self.controller.set_stars(list(paths), (library.stars(paths[0]) + 1) % (STARS + 1))
-
-    def add_to_album(self, album_id: str, paths: Sequence[Path]) -> None:
-        self.controller.add_to_album(album_id, list(paths))
-
-    def create_album(self, name: str, paths: Sequence[Path]) -> tuple[str, str]:
-        album = self.controller.create_album(name, list(paths))
-        return album.id, album.name
-
-    def remove_from_album(self, album_id: str, paths: Sequence[Path]) -> None:
-        self.controller.remove_from_album(album_id, list(paths))
 
     def check_all(self) -> None:
         self.controller.check_all((e.key for e in self.page.grid.members), self.page.selection)
@@ -80,11 +67,6 @@ class PageHost:
 
     def retouch(self, target: Target) -> None:
         self.page.retouch.on_photos(list(target.paths), target.title, target.one)
-
-    def person_on(self, paths: Sequence, person: str, new: bool = False) -> None:
-        """Someone on these photos, without saying where: a face named later places her."""
-        if person.strip():
-            self.controller.do(DEPICTIVE.identify_new if new else DEPICTIVE.identify, paths, person)
 
     def write_sidecars_now(self) -> None:
         """« Écrire les retouches à côté des photos »: what waits, whatever the disk's pace."""
@@ -210,57 +192,46 @@ class PageHost:
 
     # -- places (core/places) -------------------------------------------------------------
 
-    def locate(self, paths: Sequence, place: str, new: bool = False) -> None:
-        """At a place known (its identity), or at a new one (``new``: its name), made in
-        the place shown if the view shows one (« Abbaye » in « Mont-Saint-Michel »);
-        at the top, asked first whether to look it up online (to rank it) or keep it as is."""
-        if not paths:
+    def locate_new(self, paths: Sequence, name: str) -> None:
+        """At a new place, by its name, made in the place shown if the view shows one
+        (« Abbaye » in « Mont-Saint-Michel »); at the top, asked first whether to look
+        it up online (to rank it) or keep it as is."""
+        name = name.strip()
+        if not paths or not name:
             return
-        if new and self.page.online.services.for_data("place-name") is not None \
+        if self.page.online.services.for_data("place-name") is not None \
                 and self.page.view.source.place is None:
             # A name typed: a town to put in its place in the base, or a place of one's own?
-            name = place.strip()
             service = self.page.online.services.for_data("place-name")
 
             def chosen(i: int) -> None:
                 if i == 0:
                     self.page.online.locate(paths, name)
                 else:
-                    self.controller.do(LOCATABLE.locate_new, paths, name)
-                    self._gone(paths)
+                    self.do(LOCATABLE.locate_new, paths, name)
             self.page.questions.choose(
                 "Nouveau lieu", f"« {name} » : comment le ranger ?",
                 [f"Le chercher en ligne ({service.name}), pour le ranger dans son pays, sa région, "
                  "son département",
                  "Le garder tel quel : un lieu à moi (« chez Mamie »), sans le chercher"], "Continuer", chosen)
             return
-        if new:
-            shown = self.page.view.source.place
-            self.controller.do(LOCATABLE.locate_new, paths, place, shown)
-        else:
-            self.controller.do(LOCATABLE.locate, paths, place)
-        self._gone(paths)
+        self.do(LOCATABLE.locate_new, paths, name, self.page.view.source.place)
 
     def locate_online(self, paths: Sequence, text: str) -> None:
         """« Chercher le lieu en ligne… »: warned first, then the places found to choose from."""
         if paths:
             self.page.online.locate(paths, text)
 
-    def add_to_event(self, paths: Sequence, event: str, new: bool = False) -> None:
-        """In an event known (its identity), or a new one (``new``: its name): in the event
-        or category shown, if the view shows one; else asked under which category, the one
+    def put_in_new_event(self, paths: Sequence, name: str) -> None:
+        """In a new event, by its name: in the event or category shown, if the view
+        shows one; else asked under which category, the one
         its name says first (« Anniversaire de Lucie »: « Anniversaire »)."""
         if not paths:
             return
         events = self.page.library.events
-        if not new:
-            self.controller.do(DATABLE.put_in, paths, event)
-            self._gone(paths)
-            return
-        name, shown = event.strip(), self.page.view.source.event
+        name, shown = name.strip(), self.page.view.source.event
         if shown is not None:
-            self.controller.do(DATABLE.put_in_new, paths, name, None, shown)
-            self._gone(paths)
+            self.do(DATABLE.put_in_new, paths, name, None, shown)
             return
         kinds = events.vocabulary
         guessed = kinds.guess(name)
@@ -268,18 +239,22 @@ class PageHost:
         texts = [" › ".join(k.name for k in kinds.lineage(key)) for key in keys] + ["Sans catégorie"]
 
         def chosen(i: int) -> None:
-            self.controller.do(DATABLE.put_in_new, paths, name, keys[i] if i < len(keys) else None)
-            self._gone(paths)
+            self.do(DATABLE.put_in_new, paths, name, keys[i] if i < len(keys) else None)
         self.page.questions.choose("Nouvel événement", f"« {name} » : de quelle sorte ?", texts, "Créer", chosen)
 
-    def do(self, verb, paths: Sequence, *args) -> None:
-        """A verb of a trait that needs nothing asked (« C'est bien ici », « Retirer »)."""
-        if paths:
-            self.controller.do(verb, paths, *args)
-            self._gone(paths)
+    def do(self, verb, paths: Sequence, *args) -> str:
+        """A gesture of the core (a verb of a trait) on these photos: what it made or related them to."""
+        if not paths:
+            return ""
+        made = self.controller.do(verb, paths, *args)
+        self._gone(paths)
+        return made
 
     def _gone(self, paths: Sequence) -> None:
-        """Photos that left the view (« À localiser », « Peut-être »): no check left behind."""
+        """On « Étiquettes », photos settled that left the view (« À localiser »,
+        « Peut-être »): no check left behind. On « Photos », the checks are the person's."""
+        if self.page.tab != "tags":
+            return
         shown = {e.path for e in self.page.grid.members}
         gone = [p for p in paths if p not in shown]
         if gone:

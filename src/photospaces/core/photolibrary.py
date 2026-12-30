@@ -17,6 +17,8 @@ from .depicted import DEPICTIVE, DEPICTS
 from .editable import EDITABLE
 from .happened import DATABLE, HAPPENED
 from .located import LOCATABLE, LOCATED
+from .member import MEMBER
+from .rated import RATEABLE
 from .shown import PICTURING, SHOWS
 
 
@@ -25,9 +27,7 @@ def photo_schema() -> Schema:
         # Traits.
         Trait("Named", (Field("name", "text", indexed=True),)),
         DATABLE,  # When it was taken, and during what (core/happened).
-        Trait("Rateable", (Field("rating", "int", indexed=True, data="stars", label="Note",
-                                 words=("note", "notes", "etoile", "etoiles", "prefere", "preferees",
-                                        "favori", "favoris")),)),  # 0 to 3 stars.
+        RATEABLE,  # 0 to 3 stars (core/rated).
         # A saved search: its criteria (as the search bar stores them) and
         # what it searches before them.
         Trait("Searching", (Field("query", "list"), Field("base"))),
@@ -87,10 +87,7 @@ def photo_schema() -> Schema:
         # tab « Étiquettes », not an object; its facts are its photo's links.
         Trait("Face"),
         Trait("Trashable"),
-        # Its collections: links (``contains``) and rules, not a stored field.
-        Trait("Member", (Field("collections", "list", data="collection", label="Collection",
-                               words=("collection", "collections", "album", "albums", "regle",
-                                      "regles"), stored=False),)),
+        MEMBER,  # In its collections (core/member).
         LOCATABLE,
         Trait("Checklist"),  # The checked photos, as a container.
         Trait("Checkable"),

@@ -3,6 +3,8 @@ from pathlib import Path
 from photospaces.presentation.actions import (
     ACTIONS, ActionContext, ActionSpec, ActionSuggester, Invocation, SHARE, TIDY, remember,
 )
+from photospaces.core.member import MEMBER
+from photospaces.core.rated import RATEABLE
 from photospaces.presentation.targets import Checked
 
 ALBUMS = (("a1", "Pour Mamie"), ("a2", "Été 2019"))
@@ -123,7 +125,7 @@ class FakeHost:
     def __getattr__(self, name):
         def verb(*args):
             self.calls.append((name, *args))
-            return ("a1", args[0]) if name == "create_album" else None
+            return "a1" if name == "do" else None  # What the gesture made.
         return verb
 
 
@@ -134,7 +136,7 @@ def test_an_action_does_what_it_says_on_its_target():
     host, target = FakeHost(), Checked((Path("a.jpg"), Path("b.jpg")))
     assert run(Invocation("rate", "2"), host, target) == Invocation("rate", "2")
     assert run(Invocation("album_add", "a2"), host, target).argument == "a2"
-    assert host.calls == [("set_stars", target.paths, 2), ("add_to_album", "a2", target.paths)]
+    assert host.calls == [("do", RATEABLE.rate, target.paths, 2), ("do", MEMBER.add, target.paths, "a2")]
     assert run(Invocation("undo"), host, target) is None  # Not something to repeat.
 
 
@@ -190,3 +192,11 @@ def test_a_target_says_itself():
     assert Shown(tuple(range(1200)), name="Noël").text == "Les 1 200 photos affichées"
     assert Band((1, 2), name="18 janvier").text == "18 janvier : 2 photos"
     assert Subject(name="Corbeille").text == "Corbeille"
+
+
+def test_an_action_offers_a_gesture_of_the_core_or_does_something_of_the_screen():
+    """Never both, never neither; a gesture that takes something is given it."""
+    for spec in ACTIONS:
+        assert (spec.does is None) != (spec.run is None), spec.id
+        if spec.does is not None and spec.does.takes:
+            assert spec.given or spec.choices is not None or spec.free is not None, spec.id

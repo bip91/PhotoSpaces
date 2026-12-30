@@ -13,6 +13,7 @@ from photospaces.core import Collection, Library, Query, Recipe, Selection, Tras
 from photospaces.core.collections import Change
 from photospaces.core.paths import within
 
+from photospaces.core.rated import RATEABLE
 from photospaces.core.replicas import Fingerprinter
 
 from .text import number, plural
@@ -237,6 +238,7 @@ class Controller(QObject):
         change = verb(self.library, objects, *args)
         if change.operation is not None:
             signal = {"people": self.people_changed, "things": self.things_changed,
+                      "marks": self.marks_changed, "collections": self.collections_changed,
                       "edits": self.edits_changed}.get(getattr(verb.trait, "kind", ""), self.records_changed)
             self._change(signal, change, self.library.engine.operation_name(change.operation))
         return change.id
@@ -262,9 +264,7 @@ class Controller(QObject):
         return result.paths
 
     def set_stars(self, paths: Iterable[Path], stars: int) -> None:
-        operation = self.library.set_stars(list(paths), stars)
-        text = f"Note : {stars} étoile{'s' if stars > 1 else ''}" if stars else "Retrait de la note"
-        self._applied(operation, text, self.marks_changed)
+        self.do(RATEABLE.rate, paths, stars)
 
     # -- collections ----------------------------------------------------------
 

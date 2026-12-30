@@ -13,6 +13,7 @@ from photospaces.engine import Field, Link
 from photospaces.engine.model import verb
 
 from .collections import Change
+from .parameters import AName, ASubject
 from .proposals import Proposal
 from .related import Relatable, Related
 
@@ -46,17 +47,17 @@ class Locatable(Relatable):
     def __init__(self) -> None:
         super().__init__("Locatable", LOCATED, (Field("latitude", "real"), Field("longitude", "real")))
 
-    @verb("Localiser")
+    @verb("Localiser", ASubject("place", "un lieu", "places"))
     def locate(self, library: Library, objects: list[str], place: str) -> Change:
         """Taken at a place known."""
         return self._related(library, objects, place)
 
-    @verb("Nouveau lieu")
+    @verb("Nouveau lieu", AName("name", "le nom du lieu"))
     def locate_new(self, library: Library, objects: list[str], name: str, parent: str | None = None) -> Change:
         """Taken at a place named, made in ``parent`` (else at the top) if it is not there."""
         return self._related_to_made(library, objects, name, lambda: library.places.made(name, parent))
 
-    @verb("Chercher le lieu en ligne")
+    @verb("Chercher le lieu en ligne", None)
     def locate_found(self, library: Library, objects: list[str], found: Candidate, by: str | None = None) -> Change:
         """Taken at a place found online, put in its place in the base (core/places)."""
         return self._related_to_made(library, objects, found.name, lambda: library.places.made_found(found), by)

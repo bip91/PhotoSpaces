@@ -10,7 +10,9 @@ fills the « Toutes les actions » menu; a new action appears in both by itself.
 What the user ran is an ``Invocation`` (action + argument), kept in a short
 history: the most recent come first in the list and as quick buttons.
 
-Each action also does what it says: ``ActionSpec.run`` acts on a ``Target``
+An action is an offer, not the gesture: its words, its place, when it is offered.
+The gesture is the core's, a verb of a trait (``ActionSpec.does``; core/catalogue lists
+them, for what has no screen). What only shows or asks more has a ``run`` instead: it acts on a ``Target``
 (presentation/targets: the checked photos, one photo, the view) through a ``Host``, the program's verbs as
 the interface provides them. What an action needs from the person (a name, a
 confirmation) is declared (``asks``) and asked by the interface before
@@ -31,7 +33,10 @@ from photospaces.engine.model import BoundVerb
 from photospaces.core.happened import DATABLE, HAPPENED
 from photospaces.core.editable import EDITABLE
 from photospaces.core.edits import EFFECTS, RETIRED
+from photospaces.core.depicted import DEPICTIVE
 from photospaces.core.located import LOCATABLE
+from photospaces.core.member import MEMBER
+from photospaces.core.rated import RATEABLE
 from photospaces.core.search import _fold
 from .targets import Chosen, One, OnScreen, Shown, Subject, Target
 from .topics import ALBUMS, EFFECT, OCCASION, STARS, WHAT, WHERE, WHO, WHOSE, Topic
@@ -123,11 +128,7 @@ class AskConfirm:
 class Host(Protocol):
     """The program's verbs, as the interface provides them (on the undo stack)."""
 
-    def set_stars(self, paths: Sequence[Path], stars: int) -> None: ...
     def more_stars(self, paths: Sequence[Path]) -> None: ...  # One more, after 3 back to 0.
-    def add_to_album(self, album_id: str, paths: Sequence[Path]) -> None: ...
-    def create_album(self, name: str, paths: Sequence[Path]) -> tuple[str, str]: ...  # (id, name)
-    def remove_from_album(self, album_id: str, paths: Sequence[Path]) -> None: ...
     def check_all(self) -> None: ...  # The photos of the view.
     def invert(self) -> None: ...
     def clear_checks(self) -> None: ...
@@ -136,7 +137,6 @@ class Host(Protocol):
     def empty_trash(self) -> None: ...
     def show_large(self, target: Target) -> None: ...  # One: among its view.
     def retouch(self, target: Target) -> None: ...  # The tools, on it, or on each in turn.
-    def person_on(self, paths: Sequence[Path], person: str, new: bool = False) -> None: ...  # Wherever her face is.
     def correct(self, paths: Sequence[Path]) -> None: ...  # Each measured, then all in one step.
     def output(self, output: str, target: Target) -> None: ...  # « pdf », « print », « web ».
     def present(self, presentation: str, target: Target) -> None: ...  # « slideshow », « book ».
@@ -153,10 +153,10 @@ class Host(Protocol):
     def unidentify(self, keys: Sequence) -> None: ...  # « Non identifié ».
     def show_face_photo(self, key) -> None: ...  # The photo of a face, seen large.
     def set_camera_owner(self, keys: Sequence, person: str, new: bool = False) -> None: ...  # « »: not identified.
-    def locate(self, paths: Sequence[Path], place: str, new: bool = False) -> None: ...  # A place, or a new name.
-    def do(self, verb: BoundVerb, paths: Sequence[Path], *args) -> None: ...  # A trait's verb, nothing asked.
+    def locate_new(self, paths: Sequence[Path], name: str) -> None: ...  # Asks how to rank it.
+    def do(self, verb: BoundVerb, paths: Sequence[Path], *args) -> str: ...  # A gesture of the core: what it made.
     def locate_online(self, paths: Sequence[Path], text: str) -> None: ...  # A name sent, after a warning.
-    def add_to_event(self, paths: Sequence[Path], event: str, new: bool = False) -> None: ...  # Or a new name.
+    def put_in_new_event(self, paths: Sequence[Path], name: str) -> None: ...  # Asks of what kind.
     def show_map(self, target: Target) -> None: ...
     def set_camera_clock(self, keys: Sequence, text: str) -> None: ...  # « +1 h ».
     def rename_camera(self, keys: Sequence, name: str) -> None: ...
@@ -310,7 +310,12 @@ class ActionSpec:
     field_of: str = ""
     available: Callable[[ActionContext], bool] = lambda c: True
     trait: str = APPLICATION  # The trait that declares it.
-    run: Run = lambda host, target, argument: None
+    # The gesture it offers (core: a verb of a trait), and what it always gives it
+    # (« à gauche »); else its argument is what the person chose or typed.
+    does: BoundVerb | None = None
+    given: tuple = ()
+    # What does not end in a gesture (to show, to ask more, to put out), or starts it otherwise.
+    run: Run | None = None
     asks: AskName | AskConfirm | None = None
     remembered: bool = True  # In the history, for « Répéter ».
     # Why it cannot be done now, though offered (greyed, with its reason).
@@ -335,6 +340,20 @@ class ActionSpec:
     # When the photo is too narrow for it, it leaves the bar for « … »: there
     # this action stands for it, if it has one (the stars: « Noter… »).
     instead: str = ""
+
+    def act(self, host: Host, target: Target, argument: str) -> Invocation | None:
+        """What it does; returns what to remember instead of the invocation, if anything."""
+        if self.run is not None:
+            return self.run(host, target, argument)
+        if self.does is not None:
+            host.do(self.does, target.paths, *self.given_to(argument))
+        return None
+
+    def given_to(self, argument: str) -> tuple:
+        """What its gesture gets besides the photos."""
+        if self.given or (self.choices is None and self.free is None):
+            return self.given
+        return (self.does.takes[0].read(argument) if self.does.takes else argument,)
 
     def takes(self, target: Target) -> bool:
         return not self.targets or (isinstance(target, self.targets) and not isinstance(target, self.but))
@@ -373,9 +392,9 @@ def _said(text: str, names: frozenset[str]) -> str:
 
 
 def _new_album(host: Host, target: Target, name: str) -> Invocation:
-    album_id, album_name = host.create_album(name, target.paths)
+    album = host.do(MEMBER.add_to_new, target.paths, name)
     # Again later means « add to this album », not a second album.
-    return Invocation("album_add", album_id, f"Ajouter à « {album_name} »")
+    return Invocation("album_add", album, f"Ajouter à « {name.strip()} »")
 
 
 def _plural(n: int, word: str) -> str:
@@ -437,20 +456,20 @@ ACTIONS: list[ActionSpec] = [
                tip="Chaque photo mesurée pour elle-même : la dominante retirée, les tons étirés"),
     ActionSpec("turn_left", "Tourner à gauche", ("pivoter", "rotation", "redresser"), trait="Editable",
                verb=EDIT,
-               run=lambda h, t, a: h.do(EDITABLE.turn, t.paths, -1)),
+               does=EDITABLE.turn, given=(-1,)),
     ActionSpec("turn_right", "Tourner à droite", ("pivoter", "rotation", "redresser"), trait="Editable",
                verb=EDIT,
-               run=lambda h, t, a: h.do(EDITABLE.turn, t.paths, 1)),
+               does=EDITABLE.turn, given=(1,)),
     ActionSpec("mirror", "Miroir", ("retourner", "inverser", "symetrie"), trait="Editable",  # Rare: by typing.
-               run=lambda h, t, a: h.do(EDITABLE.mirror, t.paths)),
+               does=EDITABLE.mirror),
     ActionSpec("effect", "Effet…", ("filtre", "noir", "blanc", "ancien", "style"), trait="Editable",
                choices=Effects(),
                verb=EDIT, topic=EFFECT,
-               run=lambda h, t, a: h.do(EDITABLE.effect, t.paths, a)),
+               does=EDITABLE.effect),
     ActionSpec("original", "Revenir à l'original", ("annuler", "retirer", "effacer", "retouche", "defaire"),
                available=lambda c: c.edited, trait="Editable", remembered=False,
                verb=EDIT,
-               run=lambda h, t, a: h.do(EDITABLE.restore, t.paths),
+               does=EDITABLE.restore,
                tip="Les photos comme elles ont été prises ; « Annuler » rend la retouche"),
     ActionSpec("save_version", "Enregistrer comme version",
                ("version", "enregistrer", "copie", "exporter", "jpeg", "retouchée", "lzn"),
@@ -478,7 +497,7 @@ ACTIONS: list[ActionSpec] = [
     ActionSpec("album_add", "Ajouter à un album…", ("mettre", "ranger", "album"),
                choices=Known(lambda c: c.albums, "Ajouter à « {} »", "un album"), trait="Member",
                verb=TIDY, topic=ALBUMS,
-               run=lambda h, t, a: h.add_to_album(a, t.paths)),
+               does=MEMBER.add),
     ActionSpec("album_new", "Nouvel album avec ces photos…",
                ("nouveau", "creer", "album"), free=lambda name: f"Nouvel album « {name} »",
                trait="Member",
@@ -491,13 +510,13 @@ ACTIONS: list[ActionSpec] = [
                choices=OfShown(lambda c: c.current_album, "Retirer de l'album « {} »", "Retirer de « {} »"), available=lambda c: c.current_album is not None,
                trait="Member",
                verb=TIDY, topic=ALBUMS,
-               run=lambda h, t, a: h.remove_from_album(a, t.paths),
+               does=MEMBER.take_out,
                word="Retirer", icon="album_remove", menus=("line", "photo"),
                tip="Retirer de cet album : les photos restent partout ailleurs, intactes"),
     ActionSpec("rate", "Noter…",
                ("note", "etoile", "etoiles", "prefere", "favori", "favoris", "aime", "coeur"),
                trait="Rateable", choices=Stars(), verb=TIDY, topic=STARS,
-               run=lambda h, t, a: h.set_stars(t.paths, int(a)),
+               does=RATEABLE.rate,
                tint="star",
                word="Noter", icon="favorite", tip="Donner de 0 à 3 étoiles aux photos cochées"),
     # The stars of a photo's bar show its rating (none: one star in dashes);
@@ -557,11 +576,11 @@ ACTIONS: list[ActionSpec] = [
     ActionSpec("person_on", "Nommer…", ("qui", "personne", "avec", "dessus", "cest", "identifier"),
                choices=Known(lambda c: c.everyone, "Nommer : {}", "une personne"), trait="Depictive", remembered=False,
                verb=SAY, topic=WHO,
-               run=lambda h, t, a: h.person_on(t.paths, a)),
+               does=DEPICTIVE.identify),
     ActionSpec("person_on_new", "Nouvelle personne…", ("nommer", "qui", "dessus", "cest"),
                free=lambda name: f"Nouvelle personne « {name} »", trait="Depictive", remembered=False,
                verb=SAY, topic=WHO, field_of="person_on",
-               run=lambda h, t, a: h.person_on(t.paths, a, new=True),
+               does=DEPICTIVE.identify_new,
                asks=AskName("Qui est dessus",
                             lambda t: f"Qui est sur {'ces ' + _plural(len(t.paths), 'photo') if len(t.paths) > 1 else 'cette photo'} ?",
                             "Enregistrer", known=lambda c: sorted((name for _, name in c.everyone), key=str.casefold))),
@@ -570,23 +589,23 @@ ACTIONS: list[ActionSpec] = [
     ActionSpec("locate_proposed", "C'est bien ici", ("oui", "confirmer", "lieu", "ici"),
                available=lambda c: bool(c.places_proposed), trait="Locatable", remembered=False,
                verb=SAY, topic=WHERE, line=lambda c, t: _said("C'est bien ici", c.places_proposed),
-               run=lambda h, t, a: h.do(LOCATABLE.confirm, t.paths),
+               does=LOCATABLE.confirm,
                word="C'est ici", icon="check", tip="Les photos cochées ont bien été prises au lieu proposé"),
     ActionSpec("unlocate", "Pas ici", ("lieu", "retirer", "erreur", "pas", "non"),
                available=lambda c: bool(c.places_said | c.places_proposed), trait="Locatable", remembered=False,
                verb=SAY, topic=WHERE, line=lambda c, t: _said("Pas ici", c.places_said | c.places_proposed),
-               run=lambda h, t, a: h.do(LOCATABLE.deny, t.paths),
+               does=LOCATABLE.deny,
                word="Pas ici", icon="album_remove",
                tip="Les photos cochées n'ont pas été prises là : le lieu est retiré, ou plus jamais proposé"),
     ActionSpec("locate", "Localiser…", ("localiser", "lieu", "ou", "endroit", "ville", "pays"),
                choices=Known(lambda c: c.places, "Localiser : {}", "un lieu"), trait="Locatable", remembered=False,
                verb=SAY, topic=WHERE,
-               run=lambda h, t, a: h.locate(t.paths, a),
+               does=LOCATABLE.locate,
                word="Localiser", icon="place", tip="Dire où les photos cochées ont été prises"),
     ActionSpec("locate_new", "Nouveau lieu…", ("localiser", "lieu", "nouveau", "ou", "endroit"),
                free=lambda name: f"Nouveau lieu « {name} »", trait="Locatable", remembered=False,
                verb=SAY, topic=WHERE, field_of="locate",
-               run=lambda h, t, a: h.locate(t.paths, a, new=True),
+               run=lambda h, t, a: h.locate_new(t.paths, a),
                asks=AskName("Localiser", lambda t: f"Où ont été prises ces {_plural(len(t.paths), 'photo')} ?\n"
                                                    "Le nom du lieu (« Cancale », « chez Mamie ») :", "Localiser"),
                word="Nouveau lieu", icon="place"),
@@ -603,31 +622,31 @@ ACTIONS: list[ActionSpec] = [
     ActionSpec("event_proposed", "C'est bien cela", ("oui", "confirmer", "evenement", "cela"),
                available=lambda c: bool(c.events_proposed), trait="Datable", remembered=False,
                verb=SAY, topic=OCCASION, line=lambda c, t: _said("C'est bien cela", c.events_proposed),
-               run=lambda h, t, a: h.do(DATABLE.confirm, t.paths),
+               does=DATABLE.confirm,
                word="C'est cela", icon="check", tip="Les photos cochées sont bien de l'événement proposé"),
     ActionSpec("event_refuse", "Pas cet événement", ("non", "pas", "erreur", "evenement"),
                available=lambda c: bool(c.events_proposed), trait="Datable", remembered=False,
                verb=SAY, topic=OCCASION, line=lambda c, t: _said("Pas cela", c.events_proposed),
-               run=lambda h, t, a: h.do(DATABLE.deny, t.paths),
+               does=DATABLE.deny,
                word="Pas cela", icon="album_remove",
                tip="Les photos cochées ne sont pas de l'événement proposé : il ne leur sera plus proposé"),
     ActionSpec("event_remove", "Retirer de l'événement", ("evenement", "retirer", "enlever", "erreur"),
                choices=OfShown(lambda c: c.current_event, "Retirer de « {} »"),
                available=lambda c: c.current_event is not None, trait="Datable", remembered=False,
                verb=SAY, topic=OCCASION,
-               run=lambda h, t, a: h.do(HAPPENED.remove, t.paths, a),
+               does=HAPPENED.remove,
                word="Retirer", icon="album_remove",
                tip="Les photos cochées ne sont pas de cet événement : elles en sont retirées"),
     ActionSpec("event", "Événement…", ("evenement", "occasion", "fete", "anniversaire", "vacances"),
                choices=Known(lambda c: c.events, "Événement : {}", "un événement"), trait="Datable", remembered=False,
                verb=SAY, topic=OCCASION,
-               run=lambda h, t, a: h.add_to_event(t.paths, a),
+               does=DATABLE.put_in,
                word="Événement", icon="calendar", tip="Mettre les photos cochées dans un événement"),
     ActionSpec("event_new", "Nouvel événement…",
                ("evenement", "nouveau", "occasion", "fete", "anniversaire", "mariage", "vacances"),
                free=lambda name: f"Nouvel événement « {name} »", trait="Datable", remembered=False,
                verb=SAY, topic=OCCASION, field_of="event",
-               run=lambda h, t, a: h.add_to_event(t.paths, a, new=True),
+               run=lambda h, t, a: h.put_in_new_event(t.paths, a),
                asks=AskName("Nouvel événement",
                             lambda t: f"Quel moment montrent ces {_plural(len(t.paths), 'photo')} ?\n"
                                       "Son nom (« Anniversaire de Lucie 2024 », « Vacances en Bretagne ») :",
@@ -1001,7 +1020,9 @@ def run(invocation: Invocation, host: Host, target: Target) -> Invocation | None
     spec = find(invocation.action)
     if spec is None or not spec.takes(target):
         return None
-    kept = spec.run(host, target, invocation.argument)
+    if spec.free is not None and not invocation.argument.strip():
+        return None  # Asked its name, nothing was written.
+    kept = spec.act(host, target, invocation.argument)
     if kept is not None:
         return kept
     return invocation if spec.remembered else None

@@ -18,6 +18,7 @@ from photospaces.engine import Field, Link
 from photospaces.engine.model import verb
 
 from .collections import Change
+from .parameters import AName, ASubject
 from .proposals import Proposal
 from .related import NOTHING, Relatable, Related
 from .tags import REJECTED, TAGGED
@@ -142,17 +143,17 @@ class Depictive(Relatable):
         photos = set(super().carried(engine, (t.element for t in wanted)))
         return [t for t in wanted if t.element in photos]
 
-    @verb("Nommer")
+    @verb("Nommer", ASubject("person", "une personne", "people"))
     def identify(self, library: Library, objects: list[Tag], person: str) -> Change:
         """Someone known."""
         return self._related(library, objects, person)
 
-    @verb("Nouvelle personne")
+    @verb("Nouvelle personne", AName("name", "le nom de la personne"))
     def identify_new(self, library: Library, objects: list[Tag], name: str) -> Change:
         """Someone by her name: the person who has it, or a new one."""
         return self._related_to_made(library, objects, name, lambda: library.people.made(name))
 
-    @verb("Pas cette personne")
+    @verb("Pas cette personne", None)  # On faces, not photos: designated on the screen.
     def not_her(self, library: Library, objects: list[Tag], person: str) -> Change:
         """These faces are not this person: what said so goes (she may have been said on
         the photo without a place), and she is never proposed there again."""
@@ -163,7 +164,7 @@ class Depictive(Relatable):
             self.relation.refuse(library, faces, person)
         return Change(person, op)
 
-    @verb("Non identifié")
+    @verb("Non identifié", None)
     def leave_unidentified(self, library: Library, objects: list[Tag]) -> Change:
         """Nobody to name: these faces are not asked about again."""
         faces = [t for t in objects if t.region is not None]

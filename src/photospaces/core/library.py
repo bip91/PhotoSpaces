@@ -20,7 +20,7 @@ from photospaces.engine.media import REPRESENTS, STORED_ON
 from .elements import RAW_EXTENSIONS, SHOT, UNSHOWN, TWIN_EXTENSIONS, VIDEO_EXTENSIONS, Element, Kind, kind_for, make_element
 from .photolibrary import memory_universe
 from .raw import misread
-from .traits import kind_traits
+from .rated import RATEABLE, STARS
 from .layouts import LayoutStore
 from .tags import Tags
 from .best import Best
@@ -46,7 +46,6 @@ from .trash_effects import TRASH_DESTROY, TRASH_MOVE, TrashDestroy, TrashMove
 
 
 FAVORITE = 5  # ★ of the POC: the top rating, read as STARS stars.
-STARS = 3  # A rating is 0 to 3 stars (decided 2026-12-19).
 LEAST_COPY = 1000  # Bytes: a smaller file is empty or broken, not a copy.
 IN_TRASH = "in_trash"  # Element → the space's Trash, while its file is in a trash folder.
 
@@ -937,25 +936,12 @@ class Library:
     def stars(self, path: Path) -> int:
         """0 to 3 stars; a higher rating (the POC's ★ was 5, xmp:Rating
         goes to 5) counts as 3."""
-        return min(self.rating(path) or 0, STARS)
+        return RATEABLE.stars(self.rating(path))
 
     def set_stars(self, paths: Iterable[Path], stars: int) -> int | None:
         """Give ``stars`` (0 to 3) to these elements, as one operation of the
         person. Returns the operation (for undo), or None when nothing changed."""
-        stars = max(0, min(STARS, stars))
-        # Only what is Rateable (a document among the checked photos is skipped).
-        rateable = {kind for kind in Kind if "Rateable" in kind_traits(self, kind)}
-        paths = [p for p in paths if p in self._elements and self._elements[p].kind in rateable]
-        self.ensure_identities(paths)
-        changes = list(dict.fromkeys(self._elements[p].id for p in paths if self.stars(p) != stars))
-        if not changes:
-            return None
-        name = f"Note : {stars} étoile{'s' if stars > 1 else ''}" if stars else "Retrait de la note"
-        with self.engine.operation(name, self.author) as op:
-            for element in changes:
-                obj = self.engine.get(element)
-                self.engine.update(element, {"rating": stars or None}, expected_rev=obj.rev)
-        return op
+        return RATEABLE.rate(self, self.ids_of(paths), stars).operation
 
     # The ★ of the first POC: three stars, or none.
 

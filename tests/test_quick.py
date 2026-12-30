@@ -16,6 +16,7 @@ from PySide6.QtCore import QCoreApplication, QSettings, Qt  # noqa: E402
 from photospaces.core.depicted import DEPICTIVE
 from photospaces.core.happened import DATABLE
 from photospaces.core.located import LOCATABLE
+from photospaces.core.search import NameCriterion
 from photospaces.core import Library, ThumbnailCache  # noqa: E402
 from photospaces.quick.page import MainPage  # noqa: E402
 from photospaces.core.depicted import Tag  # noqa: E402
@@ -250,6 +251,16 @@ def test_repeat_offers_only_what_was_done_to_photos(page):
     page.actions.run(Invocation("bigger", "", ""))
     assert page.actions.repeatText == "Répéter : Noter : 2 étoiles"
     assert not any("décocher" in i["text"] or "texte" in i["text"] for i in page.actions.repeatMenu())
+
+
+def test_what_is_done_to_the_checked_photos_leaves_those_out_of_the_view_checked(page):
+    page.grid.mark(0)
+    page.grid.mark(1)
+    page.set_query(page.query.add(NameCriterion("n0")))  # One view, both checks.
+    assert len(page.grid.elements) < 2 and page.checks.count == 2
+    for action, argument in (("turn_left", ""), ("rate", "1"), ("person_on_new", "Lucie"), ("undo", "")):
+        page.actions.run(Invocation(action, argument, ""))
+        assert page.checks.count == 2, action
 
 
 def test_a_filter_asked_for_in_the_action_line_becomes_a_tag(page):

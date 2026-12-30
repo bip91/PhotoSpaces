@@ -135,14 +135,14 @@ Les réglages du diaporama et du livre (durée, mise en page, ordre) restent che
 4. ~~Le champ du haut cherche et agit ; « Que faire ? » et « Répéter » partent.~~ **Abandonné le 30/12/2026** : « Granville » y serait à la fois un filtre et un lieu à donner aux photos cochées ; en haut on cherche, en bas on demande. À la place (fait le 30/12/2026) :
    - « Répéter » n'offre que ce qui a été fait à des photos désignées (`ActionSpec.repeats`), plus « Tout décocher » ni « Agrandir le texte » ;
    - « Que faire ? » offre aussi les filtres, « Montrer : Granville », qui deviennent une étiquette du champ du haut. D'abord si rien n'est coché, ou si on les demande (« montrer Granville ») ; sinon après ce qu'on peut faire des photos cochées.
-   - Avant l'étape 5 : séparer le geste (cœur) de son offre (présentation), voir plus bas.
+   - Avant l'étape 5, séparer le geste (cœur) de son offre (présentation). **Fait le 30/12/2026** : un geste est le verbe d'un trait, qui dit ce qu'il prend (`@verb(label, paramètres)`, `core/parameters`) ; `ActionSpec.does` le nomme, et ne garde que les mots, la place et le moment où l'offrir. La note et les albums sont devenus des traits avec leurs verbes (`core/rated`, `core/member`).
 5. Les « … » de la colonne, puis la fiche, par le registre.
 
 ## Demander avec « ! » (décidé le 30/12/2026, à faire)
 
 « Que faire ? » reste une complétion exacte. Une demande qui commence par « ! » s'adresse à un assistant : un mode avancé, que l'on ne rencontre pas par hasard. Dans l'ordre :
 
-1. **Le catalogue** : chaque geste du cœur dit son nom, ce qu'il prend, sur quoi il agit, sans rien de l'écran.
+1. **Le catalogue** : chaque geste du cœur dit son nom, ce qu'il prend, sur quoi il agit, sans rien de l'écran. **Fait le 30/12/2026** (`core/catalogue`) pour les photos : note, albums, lieu, événement, personnes, objets, retouche. Un argument faux ne fait rien et dit pourquoi. Restent hors du catalogue : la corbeille, les visages (désignés à l'écran), les appareils, et ce qui renomme ou supprime un album, une personne, un lieu (étape 5).
 2. **MCP**, sur ce catalogue : d'abord la lecture seule (chercher, compter, décrire), puis les gestes annulables, auteur `agent`. Jamais « Vider la corbeille ». Désactivé par défaut.
 3. **Un modèle local extrêmement petit**, derrière « ! », pour aider la personne. À mesurer sur le PC de développement, la plus ancienne machine visée, avant de promettre quoi que ce soit : temps de réponse, mémoire, part de demandes comprises.
 

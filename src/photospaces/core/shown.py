@@ -18,6 +18,7 @@ from photospaces.engine import Field
 from photospaces.engine.model import verb
 
 from .collections import Change
+from .parameters import ASubject
 from .proposals import Proposal
 from .related import Relatable, Related
 
@@ -40,7 +41,7 @@ class Picturing(Relatable):
     def __init__(self) -> None:
         super().__init__("Picturing", SHOWS)
 
-    @verb("C'est")
+    @verb("C'est", ASubject("category", "une catégorie", "things"))
     def show(self, library: Library, objects: list[str], category: str) -> Change:
         """A category, by its key; proposed to all of these, it is confirmed: what proposed it is kept."""
         things = library.things
