@@ -9,7 +9,11 @@ Photothèque locale, simple et durable, pour les anciens utilisateurs de Picasa.
 
 ## État
 
-Preuve de concept en Python 3.12 + PySide6 (Qt Widgets) : faire tourner la maquette validée sur de vrais dossiers de photos.
+Preuve de concept en Python 3.12 + PySide6 (Qt Quick), à l'essai sur de vrais dossiers de photos.
+
+## Manuel
+
+[Manuel de l'utilisateur](docs/manuel/README.md) : ouvrir ses photos, les retrouver, les ranger, dire qui et où, retoucher, partager, demander avec ses mots.
 
 ## Documentation
 

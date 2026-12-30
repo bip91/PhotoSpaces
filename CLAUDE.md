@@ -7,6 +7,7 @@ Photothèque de bureau locale, successeur de Picasa, pour un public âgé et peu
 - `docs/02-lot0-ergonomie.md` : règles d'ergonomie retenues (sélection / marques / actions, vues, vocabulaire des gestes)
 - `docs/04-poc-pyside6.md` : périmètre et critères d'acceptation du POC en cours
 - `docs/maquette/` : maquette de principe (HTML)
+- `docs/manuel/` : le manuel de l'utilisateur (français simple, images dessinées, jamais de photos de la personne) ; à tenir à jour avec chaque changement visible
 
 ## Étape en cours : POC PySide6
 

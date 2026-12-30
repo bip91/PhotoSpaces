@@ -1,0 +1,68 @@
+# Commencer
+
+[Sommaire](README.md) · [Retrouver](2-retrouver.md) ›
+
+## Ouvrir ses photos
+
+1. Dans la colonne de gauche, cliquez sur le **+** à côté de « Dossiers ».
+2. Choisissez le dossier où sont vos photos, par exemple « Images ».
+
+Les photos restent où elles sont : rien n'est copié ni déplacé. La première fois, les vignettes mettent un peu de temps à apparaître. Vous pouvez ouvrir plusieurs dossiers, aussi sur un disque externe.
+
+« Retirer de la liste… », dans le « … » d'un dossier, ne supprime rien sur le disque.
+
+## L'écran
+
+- **À gauche**, où chercher : toutes les photos, les photos cochées, les derniers ajouts, vos dossiers, vos collections, la corbeille.
+- **Au milieu**, les photos, jour par jour.
+- **En haut**, la recherche, « Annuler », la taille du texte (**A−** et **A+**), la taille des photos, et trois façons de voir : Grille, En grand, Carte.
+- **En bas**, ce que l'on peut faire.
+
+## Cocher, puis agir
+
+![Trois photos cochées](images/cochees.png)
+
+Cliquez sur le **rond** d'une photo : elle est cochée. Un second clic la décoche. « Tout cocher », à côté d'une date, coche toute la journée.
+
+Les coches restent quand vous changez de dossier. Le compte est en bas à gauche, et « Photos cochées », dans la colonne, les montre toutes.
+
+Les boutons du bas agissent alors sur elles :
+
+| Bouton | Pour |
+| --- | --- |
+| Regarder | Voir en grand, diaporama, livre, carte |
+| Partager | Imprimer, PDF, page Web |
+| Ranger | Albums, étoiles |
+| Qui, où, quoi | Personnes, lieux, événements, ce qu'on y voit, commentaire |
+| Retoucher | Tourner, corriger, recadrer, effets |
+| Corbeille | Jeter, sans détruire |
+
+Sans rien cocher, « Regarder » et « Partager » portent sur toutes les photos affichées. Les autres boutons attendent que vous cochiez.
+
+## Une seule photo
+
+Cliquez sur une photo : une barre apparaît en bas de la vignette, avec la corbeille, les étoiles, voir en grand et « … » pour le reste. Elle n'agit que sur cette photo, sans toucher aux coches.
+
+## Voir en grand
+
+![Deux photos en grand, avec la fiche](images/en-grand.png)
+
+Double-cliquez sur une photo, ou choisissez « En grand » en haut. Les flèches passent à la suivante. **1**, **2** ou **4** affiche une, deux ou quatre photos ensemble. Échap revient aux vignettes.
+
+La **fiche**, à droite, dit tout ce que l'on sait de la photo.
+
+## Au clavier, si vous aimez
+
+| Touche | Effet |
+| --- | --- |
+| Flèches | Changer de photo |
+| Espace | Cocher ou décocher |
+| Entrée | Voir en grand |
+| Maj + flèches, Maj + clic | Cocher plusieurs photos de suite |
+| Ctrl + A | Tout cocher |
+| Ctrl + Z | Annuler |
+| Ctrl + K | Aller à « Que faire ? » |
+| I | Montrer ou masquer la fiche |
+| R | Retoucher |
+| Suppr | Mettre à la corbeille |
+| Échap | Revenir |
