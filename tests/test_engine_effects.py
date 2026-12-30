@@ -57,7 +57,7 @@ def setup():
 
 
 def box(engine, items, record=None, **kw):
-    return engine.perform("Ranger", "bruno", "human", [("box", "apply", {"item": i}) for i in items],
+    return engine.perform("Ranger", "lucie", "human", [("box", "apply", {"item": i}) for i in items],
                           record or (lambda done: None), **kw)
 
 
@@ -89,11 +89,11 @@ def test_partial_success_keeps_what_was_done(setup):
 def test_undo_puts_the_outside_back_then_the_events(setup):
     engine, shelf = setup
     op, _ = box(engine, ["a", "b"], lambda done: engine.create("Album", {"name": "Boîte"}))
-    undo = engine.undo(op, "bruno")
+    undo = engine.undo(op, "lucie")
     assert shelf.box == set() and shelf.shelf == {"a", "b", "c"}
     assert engine.find("Album") == []
     assert [(a, s) for _, a, s, _ in engine.effects(undo)] == [("compensate", "done")] * 2
-    redo = engine.undo(undo, "bruno")  # Redo: the undo of the undo.
+    redo = engine.undo(undo, "lucie")  # Redo: the undo of the undo.
     assert shelf.box == {"a", "b"} and len(engine.find("Album")) == 1
     assert [a for _, a, _, _ in engine.effects(redo)] == ["apply", "apply"]
 
@@ -103,12 +103,12 @@ def test_an_undo_that_cannot_be_done_changes_nothing(setup):
     op, _ = box(engine, ["a", "b"], lambda done: engine.create("Album", {"name": "Boîte"}))
     shelf.refuse = {"a"}  # Undone newest first: b comes back, then a refuses.
     with pytest.raises(EffectError, match="a ne revient pas"):
-        engine.undo(op, "bruno")
+        engine.undo(op, "lucie")
     assert shelf.box == {"a", "b"}  # b was put back in the box.
     assert len(engine.find("Album")) == 1
     assert engine.db.execute("SELECT undone_by FROM operation WHERE id = ?", (op,)).fetchone()[0] is None
     shelf.refuse = set()
-    engine.undo(op, "bruno")  # Possible again later.
+    engine.undo(op, "lucie")  # Possible again later.
     assert shelf.box == set()
 
 
@@ -128,10 +128,10 @@ def test_a_failure_of_the_base_puts_the_outside_back(setup):
 def test_irreversible_effects_refuse_undo(setup):
     engine, _ = setup
     engine.register_effect("shred", Shredder())
-    op, _ = engine.perform("Détruire", "bruno", "human", [("shred", "apply", {"item": "a"})],
+    op, _ = engine.perform("Détruire", "lucie", "human", [("shred", "apply", {"item": "a"})],
                            lambda done: None)
     with pytest.raises(IrreversibleError):
-        engine.undo(op, "bruno")
+        engine.undo(op, "lucie")
 
 
 def test_an_interrupted_operation_is_put_back_at_start(tmp_path):
@@ -168,4 +168,4 @@ def test_an_effect_needs_its_handler(setup):
     engine, _ = setup
     from photospaces.engine import EngineError
     with pytest.raises(EngineError):
-        engine.perform("X", "bruno", "human", [("unknown", "apply", {})], lambda done: None)
+        engine.perform("X", "lucie", "human", [("unknown", "apply", {})], lambda done: None)

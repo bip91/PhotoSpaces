@@ -61,7 +61,7 @@ def test_forget_drops_a_bare_element_with_its_file(engine, tmp_path):
 def test_forget_keeps_an_element_the_user_worked_on(engine, tmp_path):
     volume = volume_for(engine, tmp_path / "Photos")
     created = register(engine, volume, [("a.jpg", "photo"), ("b.jpg", "photo")])
-    with engine.operation("Note", "bruno"):
+    with engine.operation("Note", "lucie"):
         engine.update(created["a.jpg"], {"rating": 5}, expected_rev=1)
         album = engine.create("Album", {"name": "Bretagne"})
         engine.link("contains", album, created["b.jpg"])
@@ -75,7 +75,7 @@ def test_import_is_undone_like_any_operation(engine, tmp_path):
     volume = volume_for(engine, tmp_path / "Photos")
     register(engine, volume, [("a.jpg", "photo")])
     last = engine.last_operation()
-    engine.undo(last, "bruno")
+    engine.undo(last, "lucie")
     assert known_files(engine, volume) == {}
 
 

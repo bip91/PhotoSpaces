@@ -2696,18 +2696,18 @@ def typed(page, text):
 
 
 def test_a_name_is_typed_on_the_checked_photos_or_on_the_current_one(page):
-    """« nommer Marie », « c'est Marie », her name alone: on what is checked, else on
+    """« nommer Nina », « c'est Nina », her name alone: on what is checked, else on
     the current photo; each line says on what (asked 2026-12-30)."""
-    tags = lambda: len(page.library.people.tags(page.library.people.find("Marie").id))  # noqa: E731
+    tags = lambda: len(page.library.people.tags(page.library.people.find("Nina").id))  # noqa: E731
     page.grid.set_current(2)
-    assert typed(page, "nommer Marie") == [("Nouvelle personne « Marie »", "cette photo")]
+    assert typed(page, "nommer Nina") == [("Nouvelle personne « Nina »", "cette photo")]
     page.suggestions.choose(0)
-    marie = page.library.people.find("Marie")
-    assert [t.element for t in page.library.people.tags(marie.id)] == [page.grid.elements[2].id]
+    nina = page.library.people.find("Nina")
+    assert [t.element for t in page.library.people.tags(nina.id)] == [page.grid.elements[2].id]
     page.grid.mark(0)
     page.grid.mark(1)
-    for text in ("nommer mar", "c'est mar", "c’est mar", "mar"):
-        assert typed(page, text)[0] == ("Nommer : Marie", "2 photos cochées"), text
+    for text in ("nommer nin", "c'est nin", "c’est nin", "nin"):
+        assert typed(page, text)[0] == ("Nommer : Nina", "2 photos cochées"), text
     page.suggestions.choose(0)
     assert tags() == 3
     page.undo()
@@ -2717,7 +2717,7 @@ def test_a_name_is_typed_on_the_checked_photos_or_on_the_current_one(page):
     assert ("Diaporama", "les 8 photos affichées") in typed(page, "diaporama")  # The view, not the current one.
     assert typed(page, "décocher") == []  # Nothing to uncheck.
     page.column.choose("trash")
-    assert not any("Nommer" in text for text, _ in typed(page, "nommer mar"))
+    assert not any("Nommer" in text for text, _ in typed(page, "nommer nin"))
 
 
 def test_a_name_is_typed_on_the_current_face(face_page):

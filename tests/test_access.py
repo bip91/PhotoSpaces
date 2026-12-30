@@ -34,7 +34,7 @@ def test_a_phone_is_known_by_its_maker_model_and_serial_named_without_the_serial
     assert phone.identity == "gvfs:mtp:host=SAMSUNG_SAMSUNG_Android_R58N12AB3CD"
     assert phone.name == "SAMSUNG Android"
     assert gvfs_device(Path("/g/b"), "mtp:host=Google_Pixel_7_2A111FDH2000XY").name == "Google Pixel 7"
-    assert gvfs_device(Path("/g/c"), "google-drive:host=gmail.com,user=marie").name == "Google Drive (marie)"
+    assert gvfs_device(Path("/g/c"), "google-drive:host=gmail.com,user=nina").name == "Google Drive (nina)"
 
 
 def test_a_share_through_gvfs_is_the_same_volume_as_mounted_by_the_system():

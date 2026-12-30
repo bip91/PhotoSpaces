@@ -280,13 +280,13 @@ def test_a_face_evidently_someone_is_recognised_never_a_fact(photos):
 
 
 def test_a_face_between_two_people_is_nobody_s_evidently(photos):
-    """Alike enough to Anne, but nearly as much to her sister."""
+    """Alike enough to Emma, but nearly as much to her sister."""
     axes = np.eye(128)
     anne, sister = axes[0], 0.6 * axes[0] + 0.8 * axes[1]
     between = face(anne + sister)
     library, elements, Faces = evident_library(photos, [face(anne), face(sister), between])
-    said(library, elements, "Anne", 0)
-    assert len([m for m in library.faces.members(library) if m.state == "recognised"]) == 2  # Only Anne known.
+    said(library, elements, "Emma", 0)
+    assert len([m for m in library.faces.members(library) if m.state == "recognised"]) == 2  # Only Emma known.
     said(library, elements, "Zoé", 1)
     assert [m.element.id for m in Faces("unnamed").elements(library)] == [elements[2].id]
 
@@ -387,13 +387,13 @@ def test_groups_likely_of_one_person_are_side_by_side(photos):
         v[0], v[axis] = np.cos(angle), np.sin(angle)
         return Face((0.1, 0.1, 0.2, 0.2), 0.9, v.tobytes())
     library, elements = faces_library(photos, cache := FaceCache())
-    # Marion's group, two more 0.5 alike to hers (0.25 to each other: other groups), a stranger's larger than each.
-    marion, one, two = turned(0, 1), turned(np.pi / 3, 2), turned(np.pi / 3, 3)
+    # Manon's group, two more 0.5 alike to hers (0.25 to each other: other groups), a stranger's larger than each.
+    manon, one, two = turned(0, 1), turned(np.pi / 3, 2), turned(np.pi / 3, 3)
     other = np.zeros(128, np.float32)
     other[9] = 1
     stranger = Face((0.6, 0.6, 0.2, 0.2), 0.9, other.tobytes())
     from photospaces.core import naming
-    faces = [marion, marion, one, one, two, two]
+    faces = [manon, manon, one, one, two, two]
     cache.put([(e, [f, stranger] if k < 3 else [f]) for k, (e, f) in enumerate(zip(elements, faces))])
     index = library.faces
     # Grouped as at a stricter threshold: these made-up faces are exactly at 0.5.
@@ -402,17 +402,17 @@ def test_groups_likely_of_one_person_are_side_by_side(photos):
     index.take(cache.generation, {key: of.get(key, 0) for key in keys})
     source = FacesSource("unnamed")
     source.elements(library)
-    lucie = DEPICTIVE.identify_new(library, tags([m for m in index.members(library) if m.likeness == 1]), "Marion")
+    lucie = DEPICTIVE.identify_new(library, tags([m for m in index.members(library) if m.likeness == 1]), "Manon")
     opened = FacesSource("unnamed")  # Chosen again.
 
     def shown(source):
         return [(g.value[0], g.title, len(g.elements)) for g in source.groups(source.elements(library))]
-    near = "Visages semblables · ressemblent à Marion"
+    near = "Visages semblables · ressemblent à Manon"
     assert shown(opened) == [(2, near, 2), (3, near, 2), (0, "Visages semblables", 3)]
     said = [[(v.action, v.argument, v.label) for v in offers(opened, g.elements)]
             for g in opened.groups(opened.elements(library))]
     aside = ("unidentify", "", "Non identifiés")
-    assert said == [[("confirm_person", lucie.id, "C'est Marion"), aside]] * 2 + [[aside]]
+    assert said == [[("confirm_person", lucie.id, "C'est Manon"), aside]] * 2 + [[aside]]
     DEPICTIVE.not_her(library, tags([m for m in index.members(library) if m.likeness == 2]), lucie.id)
     assert [g for g, _, _ in shown(opened)] == [2, 3, 0]  # Nothing moves while she works.
     again = shown(FacesSource("unnamed"))

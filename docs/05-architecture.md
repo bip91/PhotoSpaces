@@ -22,7 +22,7 @@ Le modèle reprend les concepts d'openspaces (`~/src/openspaces`, `docs/spec.md`
 | A9 | Une seule Photothèque pour commencer : deux objets support, `Universe` (l'univers de la personne, voir A11) et un `Space` unique ; on décide au fur et à mesure sur lequel poser chaque attribut, méthode ou trait. Espaces multiples, perméabilité et univers global seront réifiés plus tard. D'ici là, seules les coutures sont posées (voir « Un seul espace d'abord ») | 18/12/2026 |
 | A10 | Le moteur fait foi ; le XMP est sa projection durable et le format d'échange. En contrepartie : sauvegarde automatique de la base de l'univers, projection XMP suffisante pour reconstruire la base, divergences arbitrées (voir « Vérité et projection XMP ») | 18/12/2026 |
 | A11 | L'univers est celui de **la personne**, pas du poste : on le retrouve depuis n'importe quel appareil, comme un compte iCloud ou Google. Le poste n'était que le support de départ d'openspaces. Les univers globaux sont les univers de partage (famille, association). Le statut de l'appareil reste à creuser | 18/12/2026 |
-| A12 | Les faits sont à l'univers, une seule fois : un objet, un lien (« Marie est sur P ») n'appartient à aucun espace. Un espace **tient** des objets (`holds`) ou les **voit** par perméabilité ; ce qui est propre à son activité devient un objet de l'espace (événement, citation, album) qui pointe vers ceux de l'univers. Le contexte d'un changement (depuis quel espace) est noté dans l'opération, pas dans le lien. La perméabilité est toujours un filtre explicite, jamais une fuite par défaut, entre deux espaces d'un même univers. Entre deux univers, rien ne passe directement : seulement par une **frontière**, le lien entre les deux univers, portée pour chaque espace partagé par un calque de sortie (ce que je montre, vérifié à l'export) et un calque d'entrée (ce que j'accepte) ; c'est là le point de sécurité. Le mode de partage entre univers reste à définir (voir « Faits, espaces, perméabilité ») | 18/12/2026 |
+| A12 | Les faits sont à l'univers, une seule fois : un objet, un lien (« Nina est sur P ») n'appartient à aucun espace. Un espace **tient** des objets (`holds`) ou les **voit** par perméabilité ; ce qui est propre à son activité devient un objet de l'espace (événement, citation, album) qui pointe vers ceux de l'univers. Le contexte d'un changement (depuis quel espace) est noté dans l'opération, pas dans le lien. La perméabilité est toujours un filtre explicite, jamais une fuite par défaut, entre deux espaces d'un même univers. Entre deux univers, rien ne passe directement : seulement par une **frontière**, le lien entre les deux univers, portée pour chaque espace partagé par un calque de sortie (ce que je montre, vérifié à l'export) et un calque d'entrée (ce que j'accepte) ; c'est là le point de sécurité. Le mode de partage entre univers reste à définir (voir « Faits, espaces, perméabilité ») | 18/12/2026 |
 | A13 | Un affichage (grille, bande, liste…) est porté par la vue et demande ; l'aperçu est fourni par l'élément (trait `Previewable`, un décodeur par type) et ne donne que le contenu, jamais la mise en page. Voir « Affichages et aperçus » (à valider) | 19/12/2026 |
 | A14 | Un seul langage de critères sur les attributs : une expression (conditions, ET, OU, Sauf, parenthèses) sur des attributs déclarés par les traits, chacun géré selon son type de données. Il sert la barre de recherche, les règles, le regroupement de la grille, et demain la perméabilité et les calques. Voir « Critères : un langage sur les attributs » (à valider) | 19/12/2026 |
 | A15 | Vue en grand, diaporama, album mis en page, livre et sorties sont un même mécanisme en trois objets : une **suite** (une vue ou les cochées, son ordre et ses groupes), un **gabarit** (une page à cadres : aperçus, textes par attribut, titres de groupe) et une **présentation**, générique, dont dérivent Parcours (vue en grand), Défilement (diaporama) et Composition (impression, livre, PDF, Web) ; un diaporama ou un livre gardé est un objet de l'univers. Les verbes d'une page viennent des traits de ses éléments ; une sortie passe par le calque de sortie. Voir « Visualiseurs et gabarits » (à valider) | 19/12/2026 |
@@ -165,7 +165,7 @@ Premiers traits :
 
 **Tout type descend d'`Object`** (`engine/model.ROOT`), au-dessus de l'élément et de la photo. Un trait posé sur un type vaut pour ce qui en descend ; rien n'y suppose une photo (essayé avec une « Lettre », localisée et mise dans un événement sans autre code). Le moteur ne connaît aucun thème : la photothèque est déclarée dans `core/photolibrary.py`.
 
-**Une étiquette est une relation, pas un attribut** : Marie, Cancale, « Noël 2024 » sont des objets, avec leurs attributs. Chaque relation a deux traits (`core/related.py`) :
+**Une étiquette est une relation, pas un attribut** : Nina, Cancale, « Noël 2024 » sont des objets, avec leurs attributs. Chaque relation a deux traits (`core/related.py`) :
 
 | | Porté par | Verbes communs | Lieux (`core/located.py`) | Événements (`core/happened.py`) | Personnes (`core/depicted.py`) | Objets (`core/shown.py`) |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -489,7 +489,7 @@ Un espace peut montrer une variante plutôt que l'original : « Généalogie » 
 | `child_of` | Subject → Subject | l'arbre des sujets, parent unique (dans le moteur : la colonne `parent`, délégation par prototype) |
 | `stored_on` | File → Volume | le fichier est sur ce volume, à un chemin relatif |
 
-Une filiation généalogique (« Marie est la fille de… ») est un lien d'un espace Généalogie, jamais le `parent` de l'arbre des sujets.
+Une filiation généalogique (« Nina est la fille de… ») est un lien d'un espace Généalogie, jamais le `parent` de l'arbre des sujets.
 
 ## Une photo, ses fichiers (décidé le 29/12/2026)
 
@@ -559,17 +559,17 @@ Les identités de l'univers (Mamie, la maison) traversent les espaces : référe
 
 ### Faits, espaces, perméabilité (A12)
 
-Exemple : une photo P de Marie, utilisée dans Photothèque et dans Généalogie.
+Exemple : une photo P de Nina, utilisée dans Photothèque et dans Généalogie.
 
 ```
 Univers (les faits, une seule fois)
-  Photo P ──depicts──▶ Marie (rôle Personne ; née en 1921…)
+  Photo P ──depicts──▶ Nina (rôle Personne ; née en 1921…)
 
 Photothèque                         Généalogie
-  holds P                             holds Marie, Mariage 1946, ses sources
-  Marie, par l'arbre des sujets       enfant_de, épouse_de (liens de l'espace)
+  holds P                             holds Nina, Mariage 1946, ses sources
+  Nina, par l'arbre des sujets        enfant_de, épouse_de (liens de l'espace)
   zone du visage sur depicts          P : vue par perméabilité, ou versée au
-  « les photos de Marie »             dossier par une Citation (P ↔ Mariage,
+  « les photos de Nina »              dossier par une Citation (P ↔ Mariage,
                                       fiabilité, commentaire)
 ```
 
@@ -590,7 +590,7 @@ Deux sortes de frontières :
 
 La collection dit quels objets, le calque ce qu'on en montre, la frontière vers qui et comment. Le mode de partage reste à définir, plus tard : copie ou référence, ponctuel ou suivi, retrait, correspondances d'identité de part et d'autre (au sens d'openspaces).
 
-Point dur : un lien posé dans un espace privé (Marie identifiée sur une photo privée) ne doit pas sortir du seul fait que ses deux bouts sortent. La règle : un lien ne passe une frontière (perméabilité ou calque de sortie) que si le filtre le laisse passer, comme un objet.
+Point dur : un lien posé dans un espace privé (Nina identifiée sur une photo privée) ne doit pas sortir du seul fait que ses deux bouts sortent. La règle : un lien ne passe une frontière (perméabilité ou calque de sortie) que si le filtre le laisse passer, comme un objet.
 
 ### Les frontières d'un espace (A17)
 

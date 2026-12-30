@@ -275,7 +275,7 @@ def under(path: Path, mounts: Iterable[Mount]) -> list[Mount]:
 class Place:
     """A part of an opened folder on one volume: the folder itself, or a mount
     point inside it. ``prefix``: where ``path`` is from the volume's root
-    (« bruno/Images/ », or « » at its root); ``away``: its disk is not here."""
+    (« lucie/Images/ », or « » at its root); ``away``: its disk is not here."""
 
     path: Path
     volume: str
@@ -300,7 +300,7 @@ class Place:
 
 
 def prefix_of(folder: Path, mount: Path) -> str:
-    """« bruno/Images/ »: ``folder`` from ``mount``, as a volume keeps paths."""
+    """« lucie/Images/ »: ``folder`` from ``mount``, as a volume keeps paths."""
     if folder == mount:
         return ""
     return folder.relative_to(mount).as_posix() + "/"

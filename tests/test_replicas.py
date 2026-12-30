@@ -72,15 +72,15 @@ def test_what_was_said_of_each_is_put_together_then_said_of_all(folder):
     library.set_stars([b], 3)
     library.edits.put({b: Recipe((Resize(800),))})
     x, y = library.ids_of([a, b])
-    DEPICTIVE.identify_new(library, [Tag(x, (0.1, 0.1, 0.2, 0.2))], "Marion")
-    DEPICTIVE.identify_new(library, [Tag(y, (0.1, 0.1, 0.2, 0.2))], "Marion")
+    DEPICTIVE.identify_new(library, [Tag(x, (0.1, 0.1, 0.2, 0.2))], "Manon")
+    DEPICTIVE.identify_new(library, [Tag(y, (0.1, 0.1, 0.2, 0.2))], "Manon")
     DEPICTIVE.identify_new(library, [Tag(y, (0.6, 0.1, 0.2, 0.2))], "Lucie")
     album = library.collections.create_album("Été", [x, y]).id
     assert compared(library).unite() == 1
     assert library.stars(a) == library.stars(b) == 3
     assert library.edits.get(a) == library.edits.get(b) != Recipe()
     [photo] = library.ids_of([a, b])
-    assert len(library.engine.links("tagged", source=photo)) == 2  # Marion once, Lucie.
+    assert len(library.engine.links("tagged", source=photo)) == 2  # Manon once, Lucie.
     assert library.collections.get(album).members == (photo,) or list(library.collections.get(album).members) == [photo]
     library.set_stars([a], 2)
     assert library.stars(b) == 2 and {a, b} <= library.rated(2)
@@ -91,7 +91,7 @@ def test_two_words_that_disagree_stay_two_photos(folder):
     library.open_folder(folder)
     a, b = folder / "a" / "DSC_1.jpg", folder / "b" / "DSC_1.jpg"
     x, y = library.ids_of([a, b])
-    DEPICTIVE.identify_new(library, [Tag(x, (0.1, 0.1, 0.2, 0.2))], "Marion")
+    DEPICTIVE.identify_new(library, [Tag(x, (0.1, 0.1, 0.2, 0.2))], "Manon")
     DEPICTIVE.identify_new(library, [Tag(y, (0.1, 0.1, 0.2, 0.2))], "Lucie")
     replicas = compared(library)
     assert replicas.unite() == 0 and replicas.disagreeing == {x, y} and replicas.alike() == []

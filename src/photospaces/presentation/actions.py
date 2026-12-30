@@ -223,8 +223,8 @@ class Choice(NamedTuple):
     """One value an action can take."""
 
     argument: str
-    name: str  # Under its topic, where the rest is said: « Marie ».
-    label: str  # Alone, in the action line and the history: « Nommer : Marie ».
+    name: str  # Under its topic, where the rest is said: « Nina ».
+    label: str  # Alone, in the action line and the history: « Nommer : Nina ».
 
 
 class Choices:
@@ -963,7 +963,7 @@ def _words(text: str) -> list[str]:
 
 
 def _tokens(text: str) -> list[str]:
-    """What counts in a sentence: « C'est Marie » is a word, not « c » and « est », and her name."""
+    """What counts in a sentence: « C'est Nina » is a word, not « c » and « est », and her name."""
     return [t for t in _words(re.sub(r"\b([cC])['’]est\b", r"\1est", text)) if t not in _STOP_WORDS]
 
 

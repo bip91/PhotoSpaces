@@ -309,7 +309,7 @@ def _own_settings(file: Element, kept: Element) -> bool:
 
 
 def _named(e: Element) -> str:
-    """Its folder from the opened one: « Equimouv/2016-Evry »."""
+    """Its folder from the opened one: « Vacances/2016-Quiberon »."""
     folder = e.path.parent
     return e.root.name if folder == e.root else folder.relative_to(e.root).as_posix()
 

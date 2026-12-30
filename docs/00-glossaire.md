@@ -23,7 +23,7 @@ En quatre questions (A17) : l'**univers** dit à qui, l'**espace** pour faire qu
 | Calque d'entrée | — | à proposer | — | ma lecture de ce qui vient d'un univers partagé : ce que j'en accepte (directement ou en proposition à valider) et comment je le vois chez moi |
 | Appareil ⚠ | — | (le poste) | — | ordinateur ou téléphone par lequel la personne voit son univers ; statut à creuser (fenêtre, réplique, support de stockage) |
 | Tenir | `holds` (lien) | — | — | composition : l'univers tient ses espaces, un espace tient ses objets et ses contenants |
-| Fait | — | — | — | objet ou lien de l'univers (« Marie est sur P ») ; n'appartient à aucun espace (A12) |
+| Fait | — | — | — | objet ou lien de l'univers (« Nina est sur P ») ; n'appartient à aucun espace (A12) |
 
 ## Objets et types
 
@@ -117,7 +117,7 @@ En quatre questions (A17) : l'**univers** dit à qui, l'**espace** pour faire qu
 ## Écarts avec openspaces, à remonter ou à trancher
 
 1. **Univers** : openspaces dit « univers local = le poste ». Chez nous, l'univers est celui de la personne (A11) ; le poste devient l'appareil. À remonter.
-2. **Calque et objet-frontière** : repris tels quels. Un calque est une lecture d'un espace par une personne ou un rôle, plusieurs par espace ; nos espaces (Photothèque, Généalogie) restent des activités, pas des calques. Marie, vue par deux espaces ou deux calques, est un objet-frontière. Ajout à remonter : un calque peut servir de **filtre d'export** (calque de sortie d'une frontière), et pas seulement de lecture ; il faut alors garantir que ce qu'il ne montre n'est jamais envoyé.
+2. **Calque et objet-frontière** : repris tels quels. Un calque est une lecture d'un espace par une personne ou un rôle, plusieurs par espace ; nos espaces (Photothèque, Généalogie) restent des activités, pas des calques. Nina, vue par deux espaces ou deux calques, est un objet-frontière. Ajout à remonter : un calque peut servir de **filtre d'export** (calque de sortie d'une frontière), et pas seulement de lecture ; il faut alors garantir que ce qu'il ne montre n'est jamais envoyé.
 3. **Espace et partage** : openspaces fait de l'espace la seule frontière de droits et de partage, chaque objet relevant d'un seul espace (limite qu'il note lui-même). Chez nous, les faits sont à l'univers (A12) et le partage entre univers passe par une frontière, portée par des calques d'entrée et de sortie. Résout la limite d'openspaces ; à remonter.
 4. **Dossier** : le Dossier d'openspaces est notre contenant (album, règle) ; notre « dossier » est celui du disque. Garder les deux mots, mais ne jamais les traduire l'un par l'autre.
 5. **Version** : openspaces garde une copie complète par version ; nous gardons l'état courant et le journal des différences.

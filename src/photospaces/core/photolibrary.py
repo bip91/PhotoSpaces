@@ -149,7 +149,7 @@ def photo_schema() -> Schema:
         LinkType("contains", ("Album",), ("Element",), (Field("position", "int"), Field("caption"))),
         LinkType("in_trash", ("Element",), ("Trash",),
                  (Field("volume"), Field("path"), Field("entry"), Field("stored"), Field("trashed_at"))),
-        # Any object may be linked to a subject (a photo shows Marie, a letter names her);
+        # Any object may be linked to a subject (a photo shows Nina, a letter names her);
         # ``region``: where (a face: x, y, width, height in parts of the photo); ``by``: what proposed it, if the person confirmed a proposal (provenance).
         LinkType("tagged", (ROOT,), ("Subject",),
                  (Field("region", "list"), Field("certainty"), Field("by"))),

@@ -193,7 +193,7 @@ Six outils : `chercher` (les mêmes mots que « ! » ; répond « 34 photos, ré
 - **Pendant la saisie**, la liste dit ce qui est compris (« Montrer Lucie · Granville · 2023, puis : Diaporama »), et dessous, en gris, ce qui ne l'est pas, mot pour mot (« Pas compris : « floues » »).
 - **Entrée** pose les étiquettes en haut. S'il y a quelque chose à faire, une carte au-dessus de la barre l'annonce et attend : « Oui, sur ces 30 photos » ou « Non ». Elle suit les étiquettes : en retirer une, mal comprise, change le nombre.
 - **Sans dire quelles photos** (« ! donne deux étoiles »), l'action porte sur les photos cochées, comme toute ligne de « Que faire ? ».
-- **Compris** : personnes, lieux, événements, albums, objets, dossiers connus, une faute de frappe pardonnée ; « sans Paul » ; « Paul et Marion » ensemble, « Paul ou Marion » l'un ou l'autre ; jour, mois, année, « entre 2015 et 2018 », « l'été dernier » ; vidéos ; étoiles, « mes plus belles » ; « combien ».
+- **Compris** : personnes, lieux, événements, albums, objets, dossiers connus, une faute de frappe pardonnée ; « sans Paul » ; « Paul et Manon » ensemble, « Paul ou Manon » l'un ou l'autre ; jour, mois, année, « entre 2015 et 2018 », « l'été dernier » ; vidéos ; étoiles, « mes plus belles » ; « combien ».
 - **Jamais** : jeter ou envoyer. La réponse dit comment le faire soi-même.
 - Chaque action dit elle-même comment on la demande (`ActionSpec.said`) : une nouvelle action s'ajoute là, sans toucher au reste.
 

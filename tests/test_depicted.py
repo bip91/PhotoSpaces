@@ -31,8 +31,8 @@ def test_a_photo_holds_several_people_a_face_one(library, photo):
     paul = DEPICTIVE.identify_new(library, [Tag(photo, HERE)], "Paul").id
     DEPICTIVE.identify_new(library, [Tag(photo, THERE)], "Lucie")
     assert on(library, photo) == [("Lucie", THERE), ("Paul", HERE)]
-    named = DEPICTIVE.identify_new(library, [Tag(photo, HERE)], "Marie")  # A mistake put right.
-    assert on(library, photo) == [("Lucie", THERE), ("Marie", HERE)]
+    named = DEPICTIVE.identify_new(library, [Tag(photo, HERE)], "Nina")  # A mistake put right.
+    assert on(library, photo) == [("Lucie", THERE), ("Nina", HERE)]
     library.undo_operation(named.operation, "Annuler")
     assert on(library, photo) == [("Lucie", THERE), ("Paul", HERE)]
     assert DEPICTIVE.identify(library, [Tag(photo, HERE)], paul).operation is None  # Said already.

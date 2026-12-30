@@ -10,7 +10,7 @@ from photospaces.core.search import (
 from photospaces.presentation.actions import ACTIONS, ActionContext
 from photospaces.presentation.requests import Dates, Kinds, Names, Ratings, Requests
 
-PEOPLE = ("Lucie", "Paul", "Mamie", "Jean-Marc", "Marion")
+PEOPLE = ("Lucie", "Paul", "Mamie", "Eva-Rose", "Manon")
 PLACES = ("Granville", "Cancale", "Bretagne", "Honfleur", "Italie")
 EVENTS = ("Anniversaire de Lucie", "Mariage de Paul", "Noël")
 THINGS = ("bateau", "chien", "oiseau", "plage", "montagne")
@@ -36,17 +36,17 @@ def read(text, **more):
 @pytest.mark.parametrize("text, subject", [
     ("les photos de Lucie à Granville en 2023", "Lucie · Granville · 2023"),
     ("les fotos de lucie a granvile", "Lucie · Granville"),  # Slips of the finger.
-    ("montre-moi Paul et Marion ensemble", "Paul et Marion"),
-    ("Paul ou Marion à Cancale", "Paul · Marion · Cancale"),
+    ("montre-moi Paul et Manon ensemble", "Paul et Manon"),
+    ("Paul ou Manon à Cancale", "Paul · Manon · Cancale"),
     ("je voudrais revoir les photos du mariage de Paul", "Mariage de Paul"),  # Not Paul as well.
     ("où sont mes photos de bateaux ?", "bateau"),
     ("tout ce qu'on a pris en août 2020 en Bretagne", "Bretagne · août 2020"),
-    ("mes plus belles photos de Marion", "Marion · ★★★"),
+    ("mes plus belles photos de Manon", "Manon · ★★★"),
     ("les vidéos de Lucie", "Lucie · Vidéos"),
     ("Lucie sans Paul", "Lucie · sans Paul"),
     ("les photos prises à Honfleur", "Honfleur"),
     ("montre celles où on était en Italie", "Italie"),  # Looked for, not said of the photos.
-    ("Jean-Marc, l'été dernier", "Jean-Marc · été 2026"),
+    ("Eva-Rose, l'été dernier", "Eva-Rose · été 2026"),
     ("entre 2015 et 2018", "2015 – 2018"),
     ("photos du 14 juillet 2024", "14 juillet 2024"),
     ("l'année dernière à la montagne", "montagne · 2025"),
@@ -64,10 +64,10 @@ def test_which_photos(text, subject):
     ("ajoute les photos de Paul à Cancale à l'album Été 2019", "Paul · Cancale", "album_add", "été 2019"),
     ("crée un album Vacances avec les photos de Cancale", "Cancale", "album_new", "Vacances"),
     ("crée un album avec les photos de Lucie", "Lucie", "album_new", ""),  # Its name will be asked.
-    ("nouvel album « Les fleurs de Marion »", "", "album_new", "Les fleurs de Marion"),
+    ("nouvel album « Les fleurs de Manon »", "", "album_new", "Les fleurs de Manon"),
     ("ces photos ont été prises à Honfleur", "", "locate", "honfleur"),
     ("là c'était à Cancale", "", "locate", "cancale"),
-    ("c'est Marion sur ces photos", "", "person_on", "marion"),
+    ("c'est Manon sur ces photos", "", "person_on", "manon"),
     ("c'est l'anniversaire de Lucie", "", "event", "anniversaire de lucie"),
     ("donne trois étoiles à ces photos", "", "rate", "3"),
     ("enlève les étoiles", "", "rate", "0"),
@@ -116,7 +116,7 @@ def test_what_is_not_offered_is_not_understood():
 
 
 def test_the_criteria():
-    together, out = read("Paul et Marion sans Lucie").criteria
+    together, out = read("Paul et Manon sans Lucie").criteria
     assert isinstance(together, All) and isinstance(out, Not)
     assert read("été 2019").criteria == (CollectionCriterion("Été 2019", "Été 2019"),)  # Its name first.
     assert read("été 2018").criteria == (

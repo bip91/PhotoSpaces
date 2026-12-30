@@ -110,7 +110,7 @@ def mounts(engine: Engine) -> list[tuple[Path, str, str | None]]:
 def rebase(engine: Engine, old: str, new: str, prefix: str) -> list[str]:
     """Within an operation: the files of volume ``old`` (an opened folder of the
     POC) go onto ``new`` (its disk's), their paths under ``prefix`` (the folder,
-    from the disk's root: « bruno/Images/ »). A file ``new`` already knows
+    from the disk's root: « lucie/Images/ »). A file ``new`` already knows
     stays its; the other goes, and its element too unless worked on: those
     are returned, kept without a file. ``old`` goes, if not ``new``."""
     files_new = known_files(engine, new) if old != new else {}

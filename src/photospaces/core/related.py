@@ -1,4 +1,4 @@
-"""Relations to a subject (docs/05): Marie, Cancale, « Noël 2024 » are objects
+"""Relations to a subject (docs/05): Nina, Cancale, « Noël 2024 » are objects
 of their own, with their attributes; a photo, a letter, an event are linked
 to them. A tag is such a link, not a value: the subject renamed, all that is
 linked to it follows.

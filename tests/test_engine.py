@@ -86,37 +86,37 @@ def test_a_failed_operation_leaves_nothing(engine, family):
 
 def test_undo_replays_an_operation_backwards(engine, family):
     photos = engine.find("Photo")
-    with engine.operation("Taguer Mamie", "bruno") as op:
+    with engine.operation("Taguer Mamie", "lucie") as op:
         for photo in photos:
             if not engine.links("tagged", photo, family["mamie"]):
                 engine.link("tagged", photo, family["mamie"])
         engine.update(family["mamie"], {"died": "2010-01-01"}, expected_rev=1)
     assert len(engine.find("Photo", tagged=[family["mamie"]])) == 2
-    undo = engine.undo(op, "bruno")
+    undo = engine.undo(op, "lucie")
     assert len(engine.find("Photo", tagged=[family["mamie"]])) == 1
     assert "died" not in engine.get(family["mamie"]).attributes
-    engine.undo(undo, "bruno")  # Redo is the undo of the undo.
+    engine.undo(undo, "lucie")  # Redo is the undo of the undo.
     assert len(engine.find("Photo", tagged=[family["mamie"]])) == 2
     with pytest.raises(EngineError):
-        engine.undo(op, "bruno")
+        engine.undo(op, "lucie")
 
 
 def test_undo_brings_back_a_deleted_object_and_its_link(engine, family):
     link = engine.links("tagged", family["p2"])[0]
-    with engine.operation("Supprimer", "bruno") as op:
+    with engine.operation("Supprimer", "lucie") as op:
         engine.unlink(link.id)
         engine.delete(family["p2"])
     assert engine.get(family["p2"]) is None
-    engine.undo(op, "bruno")
+    engine.undo(op, "lucie")
     assert engine.get(family["p2"]).attributes["taken_at"] == "2024-07-14"
     assert engine.links("tagged", family["p2"])[0].id == link.id
 
 
 def test_history_is_attributed(engine, family):
-    with engine.operation("Note", "bruno"):
+    with engine.operation("Note", "lucie"):
         engine.update(family["p2"], {"rating": 4}, expected_rev=1)
     names = [(h[0], h[1], h[3]) for h in engine.history(family["p2"])]
-    assert names == [("Préparer", "test", "create"), ("Note", "bruno", "update")]
+    assert names == [("Préparer", "test", "create"), ("Note", "lucie", "update")]
 
 
 def test_search_by_trait_fields_and_subtree(engine, family):

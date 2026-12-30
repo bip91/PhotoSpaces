@@ -64,7 +64,7 @@ def test_a_holiday_confirmed_is_made_once_under_its_category(library, shots):
 
 def test_a_letter_is_in_an_event_as_a_photo_is(library, shots):
     with library.engine.operation("Lettre", "test"):
-        letter = library.engine.create("Letter", {"name": "Lettre de Marie"})
+        letter = library.engine.create("Letter", {"name": "Lettre de Nina"})
     trip = DATABLE.put_in_new(library, [letter, shots[0]], "Vacances").id
     assert library.events.said()[letter] == {trip}
     assert "Happened" in [p.trait for p in library.engine.traits_of(letter)]

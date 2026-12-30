@@ -52,7 +52,7 @@ def test_only_what_carries_the_trait_is_located(library):
 def test_a_letter_is_located_as_a_photo_is(library):
     """What may be related is what its type says: no photo supposed."""
     with library.engine.operation("Lettre", "test"):
-        letter = library.engine.create("Letter", {"name": "Lettre de Marie"})
+        letter = library.engine.create("Letter", {"name": "Lettre de Nina"})
     cancale = LOCATABLE.locate_new(library, [letter, shots(library)[0]], "Cancale").id
     assert library.places.located()[letter] == cancale
     assert "Located" in [p.trait for p in library.engine.traits_of(letter)]  # Grafted by the link.

@@ -167,7 +167,7 @@ def test_who_an_event_is_about_and_as_what(photos):
     events = library.events
     DEPICTIVE.identify_new(library, [Tag(elements[0].id)], "Paul")
     paul = library.people.find("Paul").id
-    wedding = DATABLE.put_in_new(library, [elements[1].id], "Mariage de Paul et Marie", "wedding").id
+    wedding = DATABLE.put_in_new(library, [elements[1].id], "Mariage de Paul et Nina", "wedding").id
     events.involve(wedding, paul, "witness")
     assert events.people_of(wedding) == [(paul, "witness")]
     events.involve(wedding, paul, "husband")  # Changed, not twice.

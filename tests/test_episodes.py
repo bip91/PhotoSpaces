@@ -156,10 +156,10 @@ def test_a_cut_makes_two_events_one_step_to_undo(tmp_path):
     shoot(tmp_path, "b", datetime(2025, 3, 30, 15), 2)
     library, p = open_library(tmp_path)
     (both,) = cells(library)
-    change = library.episodes.cut(both, 1, "Quiberon", "La mer avec Marion")
+    change = library.episodes.cut(both, 1, "Quiberon", "La mer avec Manon")
     first, second = cells(library)
     assert names(first, p) == ["a"] and names(second, p) == ["b"]
-    assert library.events.get(second.event).name == "La mer avec Marion"
+    assert library.events.get(second.event).name == "La mer avec Manon"
     assert library.events.get(first.event).name == "Quiberon"
     library.undo_operation(change.operation, "Annuler")
     assert len(cells(library)) == 1 and cells(library)[0].event is None
