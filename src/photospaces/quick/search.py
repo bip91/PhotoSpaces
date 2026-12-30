@@ -7,12 +7,11 @@ from __future__ import annotations
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from photospaces.core import (
-    AllSource, CollectionCriterion, CollectionSource, Query, View,
+    AllSource, CollectionSource, Query, View,
 )
 from photospaces.core import traits
 from photospaces.core.attributes import parse_term
-from photospaces.core.search import PersonCriterion, TagCriterion, ThingCriterion
-from photospaces.core.suggest import Suggester
+from photospaces.core.suggest import Suggester, known_criteria
 from photospaces.core.views import LibraryResolver
 from photospaces.quick import style
 from photospaces.quick.text import number
@@ -100,17 +99,13 @@ class Search(QObject):
         """Suggestions count among the photos shown now."""
         if self._suggester is None:
             library = self.page.library
-            collections = [CollectionCriterion(c.id, c.name, c.is_album) for c in library.collections]
             elements = self.page.grid.members
             elements = self.page.view.source.photos_of(elements)  # A face, a camera: by its photos.
-            people = [PersonCriterion(p.id, p.name) for p in library.people]
-            things = [ThingCriterion(t.id, t.name) for t in library.things]
-            tags = {"Located.places": [TagCriterion(p.id, library.places.title(p.id)) for p in library.places],
-                    "Happened.events": [TagCriterion(e.id, library.events.title(e.id), "Happened.events",
-                                                     "Événement", "events") for e in library.events]}
-            self._suggester = Suggester(elements, collections,
+            known = {a: [c for _, c in found] for a, found in known_criteria(library).items()}
+            self._suggester = Suggester(elements, known.pop("Member.collections"),
                                         traits.element_traits(library, elements),
-                                        LibraryResolver(library), library.engine.schema, people, things, tags)
+                                        LibraryResolver(library), library.engine.schema,
+                                        known.pop("Depicts.people"), known.pop("Shows.things"), known)
         return self._suggester
 
     def add(self, criterion) -> None:

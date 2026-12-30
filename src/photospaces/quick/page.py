@@ -41,6 +41,7 @@ from .display import Display
 from .drill import Drill
 from .originals import OriginalsShown
 from .episodes import EpisodeMenu
+from .assistant import Assistant
 from .beside import Beside
 from .folders import Folders
 from .grid import GridModel
@@ -132,6 +133,7 @@ class MainPage(QObject):
         self._search = Search(self)
         self._checks = Checks(self)
         self._actions = Actions(self)
+        self._assistant = Assistant(self)  # « ! » in the action line (quick/assistant.py).
         self._viewer = Viewer(self, self.large_images)
         self._slideshow = SlideshowView(self, self.large_images)
         self._book = BookView(self, self.large_images)
@@ -348,6 +350,7 @@ class MainPage(QObject):
     search = Property(QObject, lambda self: self._search, constant=True)
     checks = Property(QObject, lambda self: self._checks, constant=True)
     actions = Property(QObject, lambda self: self._actions, constant=True)
+    assistant = Property(QObject, lambda self: self._assistant, constant=True)
     bar = Property(QObject, lambda self: self._actions.bar_zone, constant=True)
     questions = Property(QObject, lambda self: self._questions, constant=True)
     menus = Property(QObject, lambda self: self._menus, constant=True)

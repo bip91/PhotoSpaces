@@ -2868,3 +2868,45 @@ def test_a_comment_from_the_sheet_and_on_the_checked_photos(page):
     labels = [s.text for s in page.search.suggester().suggest("mamie")]
     assert "Commentaire : mamie" in labels
     assert "Commentaire : zzz" not in [s.text for s in page.search.suggester().suggest("zzz")]
+
+
+def test_a_request_shows_its_photos_and_waits_for_a_yes(page):
+    from photospaces.core.located import LOCATABLE
+    lib, asked = page.library, page.assistant
+    some = [e.path for e in page.grid.elements[:3]]
+    LOCATABLE.locate_new(lib, lib.ids_of(some), "Granville")
+    album = page.controller.create_album("Pour Mamie", [])
+    page.actions.typed("! ajoute les photos de Granville à l'album Pour Mamie", False)
+    line = page.suggestions.lines[0]
+    assert line["text"] == "Montrer Granville, puis : Ajouter à « Pour Mamie »"
+    page.suggestions.choose(0)
+    assert [t["label"] for t in page.search.tags] == ["Lieu : Granville"]
+    assert asked.shown and asked.yes == "Oui, sur ces 3 photos"
+    assert lib.collections.get(album.id).members == ()  # Nothing done yet.
+    asked.accept()
+    assert set(lib.collections.get(album.id).members) == set(lib.ids_of(some)) and not asked.shown
+    page.undo()
+    assert lib.collections.get(album.id).members == ()
+
+    page.actions.typed("! combien de photos à Granville", False)
+    page.suggestions.choose(0)
+    assert (asked.text, asked.yes) == ("3 photos : Granville", "")
+    page.search.clear()  # Nothing it is about any more.
+    assert not asked.shown
+
+
+def test_a_request_on_the_checked_photos_and_what_is_not_understood(page):
+    lib = page.library
+    page.grid.mark(0)
+    page.actions.typed("! donne deux étoiles", False)
+    line = page.suggestions.lines[0]
+    assert (line["text"], line["detail"]) == ("Noter : 2 étoiles", "1 photo cochée")
+    page.suggestions.choose(0)
+    assert lib.stars(page.grid.elements[0].path) == 2 and not page.assistant.shown
+    page.actions.typed("! supprime tout", False)
+    line = page.suggestions.lines[0]
+    assert not line["enabled"] and "Je ne jette rien" in line["text"]
+    assert page.suggestions.choose(0) == "! supprime tout"  # Her words stay.
+    page.actions.typed("! abracadabra", False)
+    assert [l["enabled"] for l in page.suggestions.lines] == [False, False]
+    assert page.suggestions.lines[1]["text"] == "Pas compris : « abracadabra »"

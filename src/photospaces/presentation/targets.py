@@ -113,6 +113,21 @@ class Band(Chosen):
 
 
 @dataclass(frozen=True)
+class Asked(Chosen):
+    """Those a request named, shown, and agreed to (presentation/requests)."""
+
+    name: str = ""  # « Lucie · Granville ».
+
+    @property
+    def text(self) -> str:
+        return f"{self.words.counted(len(self.paths))} · {self.name}"
+
+    @property
+    def title(self) -> str:
+        return self.name
+
+
+@dataclass(frozen=True)
 class One(Target):
     """One member, by its own bar, its « … », its sheet."""
 

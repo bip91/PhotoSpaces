@@ -234,6 +234,9 @@ class _Combination(Expression):
 
     @property
     def label(self) -> str:
+        said = [p.label.split(" : ", 1) for p in self.parts]
+        if len({s[0] for s in said}) == 1 and all(len(s) == 2 for s in said):  # « Personne : Paul et Marion ».
+            return f"{said[0][0]} : " + f" {self.joiner} ".join(s[1] for s in said)
         return "(" + f" {self.joiner} ".join(p.label for p in self.parts) + ")"
 
 

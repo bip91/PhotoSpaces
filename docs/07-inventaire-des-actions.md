@@ -143,7 +143,7 @@ Quelques mots, ou une histoire, sur une photo ou sur toutes les cochées : « Co
 
 Il est distinct de la légende, propre à la place d'une photo dans un album. Mais il en tient lieu là où il n'y en a pas (décidé et fait le 30/12/2026) : diaporama, livre, PDF, impression et page Web montrent la légende de l'album, sinon le premier paragraphe du commentaire, sans sa mise en forme ; la fenêtre d'avant une sortie le dit. Reste à voir : s'il s'écrit à côté des photos (`dc:description` du `.xmp`).
 
-## Demander avec « ! » (décidé le 30/12/2026, à faire)
+## Demander avec « ! » (décidé le 30/12/2026, première version faite le même jour)
 
 « Que faire ? » reste une complétion exacte. Une demande qui commence par « ! » s'adresse à un assistant : un mode avancé, que l'on ne rencontre pas par hasard. Dans l'ordre :
 
@@ -155,6 +155,19 @@ Deux règles :
 
 - **L'assistant prépare, la personne valide** : les étiquettes se posent en haut, l'action attend un bouton qui dit sur combien de photos.
 - **Le moins de données possible sort** : la recherche s'exécute ici, et l'assistant reçoit d'abord un nombre et une poignée de résultat (« 34 photos, r1 »), sur laquelle il peut continuer (« r1, à Granville », « r1 dans un album »). Les noms, lieux, dates, chemins ne sont donnés que si la demande les exige et que la personne l'a permis ; les images, jamais sans accord. À noter : les mots de la demande elle-même (« Lucie », « Granville ») partent avec elle vers un modèle en ligne ; seul le modèle local n'envoie rien.
+
+### Première version, par des règles (faite le 30/12/2026)
+
+« ! un diaporama de Lucie à Granville en 2023 ». Rien ne sort du PC, aucun modèle.
+
+- **Pendant la saisie**, la liste dit ce qui est compris (« Montrer Lucie · Granville · 2023, puis : Diaporama »), et dessous, en gris, ce qui ne l'est pas, mot pour mot (« Pas compris : « floues » »).
+- **Entrée** pose les étiquettes en haut. S'il y a quelque chose à faire, une carte au-dessus de la barre l'annonce et attend : « Oui, sur ces 30 photos » ou « Non ». Elle suit les étiquettes : en retirer une, mal comprise, change le nombre.
+- **Sans dire quelles photos** (« ! donne deux étoiles »), l'action porte sur les photos cochées, comme toute ligne de « Que faire ? ».
+- **Compris** : personnes, lieux, événements, albums, objets, dossiers connus, une faute de frappe pardonnée ; « sans Paul » ; « Paul et Marion » ensemble, « Paul ou Marion » l'un ou l'autre ; jour, mois, année, « entre 2015 et 2018 », « l'été dernier » ; vidéos ; étoiles, « mes plus belles » ; « combien ».
+- **Jamais** : jeter ou envoyer. La réponse dit comment le faire soi-même.
+- Chaque action dit elle-même comment on la demande (`ActionSpec.said`) : une nouvelle action s'ajoute là, sans toucher au reste.
+
+À voir à l'usage : les phrases de vraies personnes (les règles sont écrites d'après des demandes inventées), et garder ici les demandes non comprises, si la personne l'accepte.
 
 ### Essai de modèles locaux (30/12/2026)
 

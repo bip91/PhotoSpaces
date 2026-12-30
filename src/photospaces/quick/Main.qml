@@ -200,8 +200,18 @@ ApplicationWindow {
                                       return bottom.actionInput.mapToItem(win.contentItem, -30, -height - 8) }
         x: at.x
         y: at.y
-        width: 480
+        readonly property bool request: bottom.actionInput.text.trim().startsWith("!")  // Sentences.
+        width: request ? Math.min(760, win.width - at.x - 20) : 480
         onChosen: (i) => { bottom.actionInput.text = page.suggestions.choose(i) }
+    }
+
+    AssistantCard {  // What a request is about to do: waits for a yes.
+        z: 9
+        readonly property point at: { bottom.y; bottom.width; win.width; height
+                                      return bottom.actionInput.mapToItem(win.contentItem, -30, -height - 14) }
+        x: at.x
+        y: at.y
+        width: Math.min(560, win.width - at.x - 20)
     }
 
     // -- the book: over everything, in this window --------------------------------

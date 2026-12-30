@@ -237,6 +237,10 @@ class Actions(QObject):
         return self._suggester(checked or page.grid.members, len(checked), not page.trash_mode,
                                topics)
 
+    def suggester_of(self, elements) -> ActionSuggester:
+        """For these photos, as if the person had designated them (a request)."""
+        return self._suggester(elements, len(elements), True)
+
     def photo_suggester(self, element) -> ActionSuggester:
         """For one photo's bar and « … » menu: that photo's traits alone."""
         return self._suggester([element], 0, False)
@@ -474,7 +478,11 @@ class Actions(QObject):
         if not (text.strip() or force):
             suggestions.hide()
             return
-        found = [self._with_target(s) for s in self._line_suggester().suggest(text)]
+        if self.page.assistant.asked(text):  # « ! »: a request in one's own words.
+            suggestions.show("action", self.page.assistant.lines(text),
+                             lambda s: self._choose(s) if s.enabled else text)
+            return
+        found = [self.on_target(s) for s in self.line_suggester().suggest(text)]
         suggestions.show("action", self._with_filters(text, found), self._choose)
 
     def _with_filters(self, text: str, found: list[LineSuggestion]) -> list:
@@ -497,7 +505,7 @@ class Actions(QObject):
             return None
         return page.grid.element(page.grid.current)
 
-    def _line_suggester(self) -> ActionSuggester:
+    def line_suggester(self) -> ActionSuggester:
         current = self._current()
         return self.suggester() if current is None else self._suggester([current], 1, True)
 
@@ -508,7 +516,7 @@ class Actions(QObject):
             return Current((current.key,), self.words())
         return target
 
-    def _with_target(self, suggestion):
+    def on_target(self, suggestion):
         """A line of the action line, settled on its target, which it says."""
         spec = find(suggestion.spec_id)
         if not suggestion.enabled or not spec.targets:

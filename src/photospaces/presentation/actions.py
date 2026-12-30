@@ -245,6 +245,11 @@ class Choices:
     def icon(self, argument: str) -> str:
         return ""
 
+    def heard(self, c: ActionContext, sentence) -> Choice | None:
+        """The value a request names (presentation/requests.Sentence); its words are taken."""
+        found = sentence.find(((v.name, v) for v in self.all(c)), once=True)
+        return found[0].things[0] if found else None
+
 
 class Known(Choices):
     """The objects already known, by their names: ``of(context)`` gives (id, name)."""
@@ -274,6 +279,20 @@ class Stars(Choices):
 
     def icon(self, argument: str) -> str:
         return f"stars_{argument}"
+
+    def heard(self, c: ActionContext, sentence) -> Choice | None:
+        """« trois étoiles », « note maximum », « enlève les étoiles »."""
+        n = {"une": "1", "un": "1", "deux": "2", "trois": "3"}
+        if re.search(r"\b(?:enlev\w*|retir\w*|efface\w*|aucune|sans|zero)\b", sentence.folded):
+            sentence.take(r"\b(?:etoiles?|notes?)\b")
+            said = "0"
+        elif (m := sentence.take(r"\b([0-3]|une?|deux|trois)\b(?: etoiles?)?")) is not None:
+            said = n.get(m[1], m[1])
+        elif sentence.take(r"\bmaxi\w*"):
+            said = "3"
+        else:
+            return None
+        return next(v for v in self.all(c) if v.argument == said)
 
 
 class Kept(Choices):
@@ -350,6 +369,9 @@ class ActionSpec:
     blocked: Callable[[ActionContext], str] = lambda c: ""
     # It reads or moves the photos' files: not while their disk is unplugged.
     needs_file: bool = False
+    # How one asks for it in a sentence (a pattern, on folded text; ``name``: what is free
+    # in it), for the requests (presentation/requests); empty: only by its words.
+    said: str = ""
     # How a button shows it: its word under the icon, its icon, its tooltip.
     word: str = ""
     icon: str = ""
@@ -522,24 +544,28 @@ ACTIONS: list[ActionSpec] = [
     ActionSpec("large", "Voir en grand", ("afficher", "ouvrir", "agrandir", "regarder"),
                trait="Previewable",
                verb=LOOK, but=(OnScreen,), line="En grand", targets=ANY,
+               said=r"\ben grand\b|\bagrandi\w*\b(?!.*\btexte)",
                run=lambda h, t, a: h.show_large(t),
                word="En grand", icon="large", tip="Voir les photos cochées en grand", bar="right",
                bar_icon="expand", bar_order=2),
     ActionSpec("slideshow", "Diaporama", ("defiler", "projection", "montrer", "plein", "ecran"),
                trait="Previewable",
                verb=LOOK, line=lambda c, t: "Diaporama, à partir de cette photo" if t.one else "Diaporama", targets=ANY,
+               said=r"\bdiaporamas?\b|\bdefiler\b|\bprojet\w+\b|\bplein ecran\b",
                run=lambda h, t, a: h.present("slideshow", t),
                tip="Montrer en plein écran, une photo après l'autre : les photos cochées, "
                    "ou toutes celles de la vue"),
     ActionSpec("book", "Livre", ("livre", "pages", "mise", "page", "imprimer", "feuilleter"),
                trait="Previewable",
                verb=LOOK, but=(OnScreen,), targets=ANY,
+               said=r"\b(?:un|en|le) livre\b|\bfeuillet\w+\b",
                run=lambda h, t, a: h.present("book", t),
                tip="Mettre en pages, deux par deux, avec les légendes : les photos cochées, "
                    "ou toutes celles de la vue"),
     ActionSpec("map", "Carte", ("carte", "plan", "lieux", "ou", "geographie"),
                trait="Locatable", remembered=False,
                verb=LOOK, line="Sur la carte", targets=ANY,
+               said=r"\b(?:sur|la|une) carte\b",
                run=lambda h, t, a: h.show_map(t),
                word="Carte", icon="place",
                tip="Voir sur une carte où ont été prises les photos cochées, ou toutes celles de la vue"),
@@ -560,23 +586,28 @@ ACTIONS: list[ActionSpec] = [
                ("auto", "ameliorer", "couleurs", "lumiere", "balance", "chance"),
                trait="Editable", needs_file=True,
                verb=EDIT,
+               said=r"\bcorrig\w+\b|\bamelior\w+\b|\barrang\w+\b|\b(?:trop |toutes? )?(?:sombres?|claires?|jaunes?)\b",
                run=lambda h, t, a: h.correct(t.paths),
                tip="Chaque photo mesurée pour elle-même : la dominante retirée, les tons étirés"),
     ActionSpec("turn_left", "Tourner à gauche", ("pivoter", "rotation", "redresser"), trait="Editable",
                verb=EDIT,
+               said=r"\b(?:tourne\w*|pivote\w*|remet\w*)\b(?=.*\bgauche\b)",
                does=EDITABLE.turn, given=(-1,)),
     ActionSpec("turn_right", "Tourner à droite", ("pivoter", "rotation", "redresser"), trait="Editable",
                verb=EDIT,
+               said=r"\b(?:tourne\w*|pivote\w*)\b(?!.*\bgauche\b)|\bremet\w*\b(?=.* a droite\b)",
                does=EDITABLE.turn, given=(1,)),
     ActionSpec("mirror", "Miroir", ("retourner", "inverser", "symetrie"), trait="Editable",  # Rare: by typing.
                does=EDITABLE.mirror),
     ActionSpec("effect", "Effet…", ("filtre", "noir", "blanc", "ancien", "style"), trait="Editable",
                choices=Effects(),
                verb=EDIT, topic=EFFECT,
+               said=r"\b(?:met\w*|pass\w*|effet)\b(?=.*\b(?:noir|effet|filtre)\b)|\ben (?=noir et blanc\b)",
                does=EDITABLE.effect),
     ActionSpec("original", "Revenir à l'original", ("annuler", "retirer", "effacer", "retouche", "defaire"),
                available=lambda c: c.edited, trait="Editable", remembered=False,
                verb=EDIT,
+               said=r"\brevien\w* a l'originale?s?\b|\bremet\w* l'originale?s?\b|\bretir\w* (?:les? |la )?retouches?\b",
                does=EDITABLE.restore,
                tip="Les photos comme elles ont été prises ; « Annuler » rend la retouche"),
     ActionSpec("save_version", "Enregistrer comme version",
@@ -589,27 +620,32 @@ ACTIONS: list[ActionSpec] = [
     ActionSpec("print", "Imprimer…", ("imprimante", "papier", "tirage"),
                trait="Previewable",
                verb=SHARE, targets=ANY,
+               said=r"\bimprim\w+\b|\bpapier\b|\btirages?\b",
                run=lambda h, t, a: h.output("print", t),
                tip="Les photos cochées, ou celles de la vue, mises en pages et imprimées"),
     ActionSpec("pdf", "Faire un PDF…", ("pdf", "fichier", "envoyer", "livre", "exporter"),
                trait="Previewable",
                verb=SHARE, targets=ANY,
+               said=r"\bpdf\b",
                run=lambda h, t, a: h.output("pdf", t),
                tip="Les photos cochées, ou celles de la vue, mises en pages dans un fichier PDF"),
     ActionSpec("web", "Faire une page Web…", ("web", "internet", "site", "html", "navigateur"),
                trait="Previewable",
                verb=SHARE, targets=ANY,
+               said=r"\bpages? web\b|\bsite\b",
                run=lambda h, t, a: h.output("web", t),
                tip="Les photos cochées, ou celles de la vue, avec leurs légendes, en une page "
                    "qui s'ouvre dans tout navigateur"),
     ActionSpec("album_add", "Ajouter à un album…", ("mettre", "ranger", "album"),
                choices=Known(lambda c: c.albums, "Ajouter à « {} »", "un album"), trait="Member",
                verb=TIDY, topic=ALBUMS,
+               said=r"\b(?:met\w*|ajoute\w*|range\w*|class\w+)\b(?=.*\b(?:album|dans|avec|a)\b)",
                does=MEMBER.add),
     ActionSpec("album_new", "Nouvel album avec ces photos…",
                ("nouveau", "creer", "album"), free=lambda name: f"Nouvel album « {name} »",
                trait="Member",
                verb=TIDY, topic=ALBUMS, field_of="album_add",
+               said=r"\b(?:nouvel|cree\w*|creer|fai(?:s|re|tes)|prepare\w*)\b(?:(?!\bavec\b)[^,])*?\balbum\b(?:\s*:)?(?:\s+(?:qui s'appelle|nomme|appele|intitule))?(?:\s+(?!avec\b|des? |pour les |d')(?P<name>.+?)(?=\s+avec (?:les|des|ces|celles|toutes)\b|$))?",
                run=_new_album, remembered=False,
                asks=AskName("Nouvel album",
                             lambda t: f"Nom de l'album ({_plural(len(t.paths), 'photo')}) :",
@@ -624,6 +660,7 @@ ACTIONS: list[ActionSpec] = [
     ActionSpec("rate", "Noter…",
                ("note", "etoile", "etoiles", "prefere", "favori", "favoris", "aime", "coeur"),
                trait="Rateable", choices=Stars(), verb=TIDY, topic=STARS,
+               said=r"\b(?:donne\w*|met\w*|attribue\w*|enleve\w*|retire\w*|efface\w*)\b(?=.*\b(?:etoiles?|note)\b)|\bnote[rz]?\b(?=.*\b(?:[0-3]|une?|deux|trois|maxi\w*)\b)",
                does=RATEABLE.rate,
                tint="star",
                word="Noter", icon="favorite", tip="Donner de 0 à 3 étoiles aux photos cochées"),
@@ -684,6 +721,7 @@ ACTIONS: list[ActionSpec] = [
     ActionSpec("person_on", "Nommer…", ("qui", "personne", "avec", "dessus", "cest", "identifier"),
                choices=Known(lambda c: c.everyone, "Nommer : {}", "une personne"), trait="Depictive", remembered=False,
                verb=SAY, topic=WHO,
+               said=r"\bc'(?:est|etait)\b|\bnomme\w*\b|\bs'appelle\b",
                does=DEPICTIVE.identify),
     ActionSpec("person_on_new", "Nouvelle personne…", ("nommer", "qui", "dessus", "cest"),
                free=lambda name: f"Nouvelle personne « {name} »", trait="Depictive", remembered=False,
@@ -708,6 +746,7 @@ ACTIONS: list[ActionSpec] = [
     ActionSpec("locate", "Localiser…", ("localiser", "lieu", "ou", "endroit", "ville", "pays"),
                choices=Known(lambda c: c.places, "Localiser : {}", "un lieu"), trait="Locatable", remembered=False,
                verb=SAY, topic=WHERE,
+               said=r"\blocalise\w*\b|\b(?:ces photos|cette photo|celles?[- ](?:ci|la)|elles?|la|on|c'est|c'etait)\b(?=.*\b(?:prises?|est|sont|etait|etaient|c'est)\b.*\b(?:a|au|aux|en|chez)\b)",
                does=LOCATABLE.locate,
                word="Localiser", icon="place", tip="Dire où les photos cochées ont été prises"),
     ActionSpec("locate_new", "Nouveau lieu…", ("localiser", "lieu", "nouveau", "ou", "endroit"),
@@ -748,6 +787,7 @@ ACTIONS: list[ActionSpec] = [
     ActionSpec("event", "Événement…", ("evenement", "occasion", "fete", "anniversaire", "vacances"),
                choices=Known(lambda c: c.events, "Événement : {}", "un événement"), trait="Datable", remembered=False,
                verb=SAY, topic=OCCASION,
+               said=r"\b(?:met\w*|ajoute\w*|range\w*|class\w+)\b(?=.*\bevenement\b)|\bc'(?:est|etait) (?=(?:le|la|les|au|aux|a la)\b|l'|a l')|\bc'(?:est|etait)\b",
                does=DATABLE.put_in,
                word="Événement", icon="calendar", tip="Mettre les photos cochées dans un événement"),
     ActionSpec("event_new", "Nouvel événement…",
@@ -825,6 +865,7 @@ ACTIONS: list[ActionSpec] = [
     ActionSpec("check_all", "Tout cocher", ("selectionner", "tout"),
                trait="Checkable",
                targets=(Shown,),
+               said=r"\b(?:tout|coche\w*) (?:cocher|tout)\b|\bcoche-les toutes\b",
                run=lambda h, t, a: h.check_all(),
                word="Tout cocher", icon="check_all", tip="Cocher toutes les photos affichées"),
     ActionSpec("invert", "Inverser les coches", ("cocher", "inverse"),
@@ -835,6 +876,7 @@ ACTIONS: list[ActionSpec] = [
     ActionSpec("clear", "Tout décocher", ("deselectionner", "aucune", "rien"),
                trait="Checkable",
                targets=(Chosen,), remembered=False,
+               said=r"\bdecoche\w*\b",
                run=lambda h, t, a: h.clear_checks(),
                word="Tout décocher", icon="uncheck_all", tip="Ne plus rien cocher, nulle part"),
     ActionSpec("trash", "Mettre à la corbeille",
@@ -880,12 +922,15 @@ ACTIONS: list[ActionSpec] = [
     ActionSpec("undo", "Annuler la dernière action", ("defaire", "retour", "oups"),
                available=lambda c: c.can_undo,
                targets=(),
+               said=r"\bannule\w*\b|\bdefai\w*\b|\boups\b|\b(?:reviens?|retour) en arriere\b",
                run=lambda h, t, a: h.undo(), remembered=False),
     ActionSpec("bigger", "Agrandir le texte", ("plus", "gros", "police", "taille"),
                targets=(),
+               said=r"\btexte\b(?=.*\b(?:plus (?:gros|grand)|trop petit)\b)|\b(?:agrandi\w*|gross\w*)\b(?=.*\b(?:texte|lettres|ecriture)\b)",
                run=lambda h, t, a: h.change_font_size(1)),
     ActionSpec("smaller", "Réduire le texte", ("moins", "petit", "police", "taille"),
                targets=(),
+               said=r"\btexte\b(?=.*\b(?:plus petit|trop (?:gros|grand))\b)|\b(?:reduis?|reduire|diminue\w*)\b(?=.*\b(?:texte|lettres|ecriture)\b)",
                run=lambda h, t, a: h.change_font_size(-1)),
     # The « … » menu of one photo.
     ActionSpec("open_with", "Ouvrir avec l'application habituelle",
@@ -968,7 +1013,7 @@ class ActionSuggester:
             return f"le disque de « {self.context.unplugged} » n'est pas branché"
         return spec.blocked(self.context)
 
-    def _suggestion(self, spec: ActionSpec, argument: str = "", label: str = "",
+    def suggested(self, spec: ActionSpec, argument: str = "", label: str = "",
                     detail: str = "") -> ActionSuggestion:
         label = label or spec.name
         reason = self.blocked(spec)
@@ -992,7 +1037,7 @@ class ActionSuggester:
             elif spec.free is not None and inv.argument:
                 label = spec.free(inv.argument)
             seen.add((inv.action, inv.argument))
-            found.append(self._suggestion(spec, inv.argument, label, "récent"))
+            found.append(self.suggested(spec, inv.argument, label, "récent"))
             if len(found) == limit:
                 break
         return found
@@ -1017,9 +1062,9 @@ class ActionSuggester:
             if not self.relevant(spec):
                 continue
             if spec.choices is not None:
-                found += [self._suggestion(spec, v.argument, v.label) for v in spec.choices.all(self.context)]
+                found += [self.suggested(spec, v.argument, v.label) for v in spec.choices.all(self.context)]
             else:
-                found.append(self._suggestion(spec))
+                found.append(self.suggested(spec))
         return found
 
     # -- the menus of the verbs ----------------------------------------------------------
@@ -1050,11 +1095,11 @@ class ActionSuggester:
             return []
         if spec.choices is None:
             text = spec.line_on(self.context, target)
-            return [replace(self._suggestion(spec), text=text)] if text else []
+            return [replace(self.suggested(spec), text=text)] if text else []
         return [self._value(spec, v) for v in spec.choices.shown(self.context)]
 
     def _value(self, spec: ActionSpec, value: Choice) -> ActionSuggestion:
-        return replace(self._suggestion(spec, value.argument, value.label), text=value.name)
+        return replace(self.suggested(spec, value.argument, value.label), text=value.name)
 
     @staticmethod
     def finds(spec: ActionSpec) -> bool:
@@ -1071,7 +1116,7 @@ class ActionSuggester:
         if spec.choices is None:
             known = find(spec.field_of).choices.all(self.context)
             return [] if any(_fold(v.name) == _fold(text) for v in known) else \
-                [self._suggestion(spec, text, spec.free(text))]
+                [self.suggested(spec, text, spec.free(text))]
         values = [v for v in spec.choices.all(self.context)
                   if all(any(w.startswith(t) for w in _words(v.name)) for t in typed)]
         return [self._value(spec, v) for v in sorted(values, key=lambda v: not _fold(v.name).startswith(_fold(text)))]
@@ -1097,18 +1142,18 @@ class ActionSuggester:
                     if all(any(w.startswith(t) for w in value_words) for t in rest) \
                             and (matched or rest):
                         scored.append((len(matched) + 2 * len(rest), order,
-                                       self._suggestion(spec, argument, label)))
+                                       self.suggested(spec, argument, label)))
             elif spec.free is not None:
                 if typed[0] not in matched:  # « retirer … album » is not « nouvel album ».
                     continue
                 name = _free_text(text, vocabulary)
                 if name:
                     scored.append((len(matched), order,
-                                   self._suggestion(spec, name, spec.free(name))))
+                                   self.suggested(spec, name, spec.free(name))))
                 else:
-                    scored.append((len(matched), order, self._suggestion(spec)))
+                    scored.append((len(matched), order, self.suggested(spec)))
             elif matched and not rest:
-                scored.append((len(matched), order, self._suggestion(spec)))
+                scored.append((len(matched), order, self.suggested(spec)))
         scored.sort(key=lambda s: (-s[0], s[1]))
         return _enabled_first([s for _, _, s in scored])
 

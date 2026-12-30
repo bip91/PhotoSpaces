@@ -30,7 +30,8 @@ from pathlib import Path
 from .attributes import Filter, Suggestion, filters, parse_term
 from .elements import Element
 from .folding import fold
-from .search import CollectionCriterion, Not, PersonCriterion, Resolver
+from .search import (CollectionCriterion, Condition, FolderCriterion, Not, PersonCriterion, Resolver, TagCriterion,
+                     ThingCriterion)
 
 MAX_PER_FILTER = 4  # Free text: values shown per filter.
 MAX_VALUES = 50  # One filter chosen: values listed.
@@ -40,6 +41,25 @@ MAX_SHOWN = 6  # Among the actions: values listed.
 def _value_text(suggestion: Suggestion) -> str:
     """« Vacances » in « Dossier : Vacances »: what completion matches."""
     return fold(suggestion.text.split(" : ", 1)[-1])
+
+
+def known_criteria(library) -> dict[str, list[tuple[str, Condition]]]:
+    """Every value the person made or named, by its attribute: (its name alone, its criterion)."""
+    return {
+        "Depicts.people": [(p.name, PersonCriterion(p.id, p.name)) for p in library.people],
+        "Located.places": [(p.name, TagCriterion(p.id, library.places.title(p.id))) for p in library.places],
+        "Happened.events": [(e.name, TagCriterion(e.id, library.events.title(e.id), "Happened.events",
+                                                  "Événement", "events")) for e in library.events],
+        "Member.collections": [(c.name, CollectionCriterion(c.id, c.name, c.is_album)) for c in library.collections],
+        "Shows.things": [(t.name, ThingCriterion(t.id, t.name)) for t in library.things],
+    }
+
+
+def folder_criteria(library) -> list[tuple[str, Condition]]:
+    """The folders with photos, by the words of their names (« 2019-08 Bretagne » : « Bretagne »)."""
+    named = ((re.sub(r"[\W\d_]+", " ", Path(folder).name).strip(), folder)
+             for folder in sorted({e.folder_text for e in library.elements()}))
+    return [(name, FolderCriterion(Path(folder))) for name, folder in named if len(name) > 2]
 
 
 class Suggester:
@@ -199,4 +219,4 @@ def _unique(found: list[Suggestion]) -> list[Suggestion]:
     return unique
 
 
-__all__ = ["Suggester", "Suggestion"]
+__all__ = ["Suggester", "Suggestion", "folder_criteria", "known_criteria"]
