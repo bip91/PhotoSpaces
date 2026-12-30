@@ -1,7 +1,7 @@
 """Attributes and the handling of their data types (docs/05, A14).
 
 An attribute is a field of a trait that declares a data type (``Field.data``
-in the schema, engine/photos.py): « Datable.taken_at » is a date,
+in the schema, core/photolibrary.py): « Datable.taken_at » is a date,
 « Rateable.rating » stars. Its data type is handled here, once for every
 attribute of that type: what one may type (« juillet 2024 »), its levels
 (a date: year, month), its values among some elements with their counts
@@ -554,7 +554,7 @@ def by_day() -> Grouping:
 @cache
 def photo_attributes() -> tuple[Attribute, ...]:
     """The attributes of the photo library's schema (one kind of space so far)."""
-    from photospaces.engine.photos import photo_schema
+    from .photolibrary import photo_schema
     return tuple(attributes(photo_schema()))
 
 

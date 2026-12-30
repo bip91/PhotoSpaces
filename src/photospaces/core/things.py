@@ -23,8 +23,7 @@ from dataclasses import dataclass, field
 
 from .categories import Categories
 from .collections import Change
-from .people import REJECTED
-from .tags import TAGGED, TagKind
+from .tags import REJECTED, TAGGED, TagKind
 from .topics import WHAT
 
 

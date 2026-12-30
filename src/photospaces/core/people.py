@@ -17,7 +17,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from .collections import Change
-from .tags import TAGGED, TagKind
+from .tags import REJECTED, TAGGED, TagKind
 from .topics import WHO
 # « Non identifié » (decided 2026-12-20): a face the person does not want to
 # name, a stranger in the background. A link from the photo to the node
@@ -27,7 +27,6 @@ UNIDENTIFIED = "unidentified"
 # « Pas Lucie » (decided 2026-12-20): this face is not the person. A link
 # from the photo to the person, with the face's region; not « tagged », so
 # the photo does not depict her by it. Recognition proposes her there no more.
-REJECTED = "rejected"
 ROLE = "Personne"
 ROOT = "Personnes"
 

@@ -13,7 +13,7 @@ from photospaces.core import (
 )
 from photospaces.core.collections import default_data_dir
 from photospaces.core.search import ExtensionCriterion, query_from_list, query_to_list
-from photospaces.engine import open_universe
+from photospaces.core.photolibrary import open_universe
 from photospaces.engine.engine import HOLDS
 
 from conftest import snapshot_tree

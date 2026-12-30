@@ -9,8 +9,8 @@ when first used. « Lieu : Bretagne » finds the whole subtree.
 
 The gesture: check photos (most often an outing: « À localiser » shows the
 photos not located yet by outing, core/outings), then « Localiser… »: a
-place known, or a new name. A photo is in one place: locating it again
-moves it. One operation each, undone by ``engine.undo``.
+place known, or a new name. What one can say of a photo is its trait's
+(core/located: Locatable, Located); here, the tree of the places.
 
 No Qt.
 """
@@ -18,7 +18,6 @@ No Qt.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Iterable
 from dataclasses import dataclass, field
 from itertools import groupby
 from typing import TYPE_CHECKING
@@ -26,19 +25,19 @@ from typing import TYPE_CHECKING
 from .attributes import day_title
 from .collections import Change
 from .outings import among
-from .people import REJECTED
 from .proposals import Proposal
 from .elements import SHOT
-from .tags import TAGGED, Subject, TagKind
+from .located import LOCATABLE
+from .tags import REJECTED, TAGGED, Subject, TagKind
 from .topics import WHERE
 from .views import BaseSource
 
 if TYPE_CHECKING:
     from .attributes import Group
     from .library import Library
+    from .online import Candidate
 
 LEVELS = ("country", "region", "county", "town")  # The base's levels; none: the person's own place.
-BY = "outings:1"  # What proposes a place: the outing a photo is in (and the version of its cutting).
 
 
 @dataclass(frozen=True)
@@ -110,7 +109,7 @@ class PlaceStore(TagKind):
         self._located = (self.engine.link_changes, found)
         return found
 
-    def _place(self, name: str, parent: str | None, level: str = "", **more) -> str:
+    def made(self, name: str, parent: str | None, level: str = "", **more) -> str:
         """The place ``name`` in ``parent``: the one there, or a new one (in the operation)."""
         folded = name.strip().casefold()
         found = next((p for p in self.children(parent) if p.name.casefold() == folded), None)
@@ -120,28 +119,6 @@ class PlaceStore(TagKind):
         if parent is None:
             return self.new_subject(name.strip(), {k: v for k, v in attributes.items() if k != "name"})
         return self.engine.create("Subject", attributes, parent=parent)
-
-    def locate(self, elements: Iterable[str], place_id: str | None = None, name: str = "",
-               parent: str | None = None, by: str | None = None) -> Change:
-        """These photos were taken at ``place_id``, or at a new place ``name``
-        (in ``parent``, else at the top). A photo is in one place: the one it
-        was in goes. One operation."""
-        elements = list(dict.fromkeys(elements))
-        located = self.located()
-        if place_id is not None and all(located.get(e) == place_id for e in elements):
-            return Change(place_id, None)
-        what = name.strip() or (self.get(place_id).name if place_id else "")
-        with self.engine.operation(f"Localiser : {what}", self.author) as op:
-            if place_id is None:
-                place_id = self._place(name, parent)
-            for element in elements:
-                if located.get(element) == place_id:
-                    continue
-                if element in located:
-                    for link in self.engine.links(TAGGED, source=element, target=located[element]):
-                        self.engine.unlink(link.id)
-                self.engine.link(TAGGED, element, place_id, {"by": by} if by else None)
-        return Change(place_id, op)
 
     def by_ref(self, name: str, value: str):
         """The place whose reference ``name`` (« osm », « wikidata ») is ``value``."""
@@ -174,78 +151,45 @@ class PlaceStore(TagKind):
         a = node.attributes if node is not None else {}
         return (a["latitude"], a["longitude"]) if "latitude" in a and "longitude" in a else None
 
-    def locate_found(self, elements: Iterable[str], found, by: str | None = None,
-                     place_id: str | None = None) -> Change:
-        """A place found online (core/online.Candidate) put in its place in
-        the base, the missing levels made (« France › Bretagne › Ille-et-
-        Vilaine › Cancale »), its coordinates and references kept, the photos
-        linked to it. A place of the same name the person made by hand (no
-        level, no reference) is taken up: moved there with its photos, not
-        made twice. ``place_id``: that place is the one found (« Chercher en
-        ligne pour le ranger »: no photo needed). One operation."""
-        elements = list(dict.fromkeys(elements))
+    def made_found(self, found: Candidate, by_hand: Place | None = None) -> str:
+        """In an operation: a place found online put in its place in the base,
+        the missing levels made (« France › Bretagne › Ille-et-Vilaine ›
+        Cancale »), its coordinates and references kept. A place of the same
+        name the person made by hand (no level, no reference), or ``by_hand``,
+        is taken up: moved there with its photos, not made twice."""
         known = next((p for name, value in found.refs.items() if (p := self.by_ref(name, value))), None)
-        folded = found.name.strip().casefold()
-        by_hand = self.get(place_id) if place_id is not None else None
-        if by_hand is None and known is None:
-            by_hand = next((p for p in self if p.name.casefold() == folded and not p.level
-                            and not self.engine.subjects[p.id].attributes.get("refs")), None)
-        if by_hand is not None and known is not None and known.id != by_hand.id:
-            # Found online already: its photos join the place known; the one made by hand goes if empty.
-            elements = list(dict.fromkeys(elements + self.tagged(by_hand.id)))
-            merged, by_hand = by_hand, None
-        else:
-            merged = None
-            if by_hand is not None:
-                known = None
-        located = self.located()
-        with self.engine.operation(f"Localiser : {found.name}", self.author) as op:
-            if known is not None:
-                place_id = known.id
-            else:
-                parent = None
-                for i, (name, level) in enumerate(found.chain):
-                    last = i == len(found.chain) - 1
-                    more = {"latitude": found.latitude, "longitude": found.longitude,
-                            "refs": dict(found.refs) or None} if last else {}
-                    more = {k: v for k, v in more.items() if v is not None}
-                    if last and by_hand is not None:  # Taken up: moved under its chain, told where it is.
-                        if by_hand.parent != parent:
-                            self.engine.move(by_hand.id, parent or self.made_root())
-                        self.engine.update(by_hand.id, {"level": level or None, **more}, expected_rev=None)
-                        parent = by_hand.id
-                    else:
-                        parent = self._place(name, parent, level, **more)
-                place_id = parent
-            for element in elements:
-                if located.get(element) == place_id:
-                    continue
-                if element in located:
-                    for link in self.engine.links(TAGGED, source=element, target=located[element]):
-                        self.engine.unlink(link.id)
-                self.engine.link(TAGGED, element, place_id, {"by": by} if by else None)
-            if merged is not None and not self.children(merged.id) and not self.tagged(merged.id) \
-                    and not self.engine.links(REJECTED, target=merged.id):
-                self.engine.delete(merged.id)
-        return Change(place_id, op)
+        if by_hand is None and known is not None:
+            return known.id
+        folded, parent = found.name.strip().casefold(), None
+        by_hand = by_hand or next((p for p in self if p.name.casefold() == folded and not p.level
+                                   and not self.engine.subjects[p.id].attributes.get("refs")), None)
+        *above, (name, level) = found.chain
+        for upper, rank in above:
+            parent = self.made(upper, parent, rank)
+        more = {"latitude": found.latitude, "longitude": found.longitude, "refs": dict(found.refs) or None}
+        more = {k: v for k, v in more.items() if v is not None}
+        if by_hand is None:
+            return self.made(name, parent, level, **more)
+        if by_hand.parent != parent:
+            self.engine.move(by_hand.id, parent or self.made_root())
+        self.engine.update(by_hand.id, {"level": level or None, **more}, expected_rev=None)
+        return by_hand.id
 
-    def locate_each(self, places: dict[str, list[str]], by: str | None = BY) -> Change:
-        """« C'est bien ici »: each photo at the place proposed to it (place →
-        its photos), what proposed it kept on the link. One operation."""
-        located = self.located()
-        wanted = {p: [e for e in es if located.get(e) != p] for p, es in places.items()}
-        wanted = {p: es for p, es in wanted.items() if es}
-        if not wanted:
-            return Change("", None)
-        names = ", ".join(self.get(p).name for p in wanted if self.get(p))
-        with self.engine.operation(f"Localiser : {names}", self.author) as op:
-            for place_id, elements in wanted.items():
-                for element in elements:
-                    if element in located:
-                        for link in self.engine.links(TAGGED, source=element, target=located[element]):
-                            self.engine.unlink(link.id)
-                    self.engine.link(TAGGED, element, place_id, {"by": by} if by else None)
-        return Change(next(iter(wanted)), op)
+    def rank(self, place_id: str, found: Candidate) -> Change:
+        """« Chercher en ligne pour le ranger… »: this place is the one found.
+        Found online already, its photos join the place known, and it goes if
+        nothing is left of it. One operation."""
+        place = self.get(place_id)
+        known = next((p for name, value in found.refs.items() if (p := self.by_ref(name, value))), None)
+        with self.engine.operation(f"Localiser : {found.name}", self.author) as op:
+            if known is None or known.id == place_id:
+                return Change(self.made_found(found, place), op)
+            for link in self.engine.links(TAGGED, target=place_id):
+                self.engine.unlink(link.id)
+                self.engine.link(TAGGED, link.source, known.id, link.attributes)
+            if not self.children(place_id) and not self.engine.links(REJECTED, target=place_id):
+                self.engine.delete(place_id)
+        return Change(known.id, op)
 
     def rejected(self) -> dict[str, set[str]]:
         """« Pas ici »: the places said not to be a photo's (element → places)."""
@@ -260,71 +204,12 @@ class PlaceStore(TagKind):
         return found
 
     def proposals(self, library: Library) -> dict[str, Proposal]:
-        """By element not located: the place most of its outing's located
-        photos are at, unless said not to be there; its score, their share.
-        Kept until the universe, the files or their dates change."""
+        """What ``Locatable`` proposes, by photo not located: kept until the
+        universe, the files or their dates change."""
         state = (self.engine.changes, len(library), library.dates_read, id(library))
-        if self._proposed[0] == state:
-            return self._proposed[1]
-        located, rejected, found = self.located(), self.rejected(), {}
-        if located:
-            titles: dict[str, str] = {}
-
-            def title(place: str) -> str:
-                return titles.get(place) or titles.setdefault(place, self.title(place))
-            for outing in library.outings():
-                counts = Counter(located[e.id] for e in outing.elements if e.id in located)
-                if not counts:
-                    continue
-                total, ranked = sum(counts.values()), counts.most_common()
-                first = None  # The outing's choice, for each photo not refused it (most of them).
-                for e in outing.elements:
-                    if e.id in located:
-                        continue
-                    refused = rejected.get(e.id)
-                    if refused and ranked[0][0] in refused:
-                        place, n = next(((p, n) for p, n in ranked if p not in refused), (None, 0))
-                        if place is not None:
-                            found[e.id] = Proposal(e, place, title(place), round(n / total, 3), BY)
-                        continue
-                    if first is None:
-                        place, n = ranked[0]
-                        first = (place, title(place), round(n / total, 3))
-                    found[e.id] = Proposal(e, first[0], first[1], first[2], BY)
-        self._proposed = (state, found)
-        return found
-
-    def not_here(self, elements: Iterable[str], place_id: str | None = None,
-                 proposed: dict | None = None) -> Change:
-        """« Pas ici »: a photo located is no longer said to be there; a photo
-        only proposed (at ``place_id``, else its proposal's) is said not to
-        be, and is not proposed there again. One operation."""
-        located, wanted = self.located(), list(dict.fromkeys(elements))
-        unlink = [link.id for e in wanted if e in located
-                  for link in self.engine.links(TAGGED, source=e, target=located[e])]
-        proposed = self._proposed[1] if proposed is None else proposed
-        refuse = [(e, place_id or proposed[e].subject) for e in wanted
-                  if e not in located and (place_id or e in proposed)]
-        if not unlink and not refuse:
-            return Change("", None)
-        with self.engine.operation("Pas ici", self.author) as op:
-            for link in unlink:
-                self.engine.unlink(link)
-            for element, place in refuse:
-                self.engine.link(REJECTED, element, place)
-        return Change("", op)
-
-    def unlocate(self, elements: Iterable[str]) -> Change:
-        """« Pas ici »: where these photos were taken is no longer said."""
-        located, wanted = self.located(), set(elements)
-        links = [link.id for e in wanted if e in located
-                 for link in self.engine.links(TAGGED, source=e, target=located[e])]
-        if not links:
-            return Change("", None)
-        with self.engine.operation("Retirer le lieu", self.author) as op:
-            for link in links:
-                self.engine.unlink(link)
-        return Change("", op)
+        if self._proposed[0] != state:
+            self._proposed = (state, LOCATABLE.proposals(library))
+        return self._proposed[1]
 
 
 def outing_title(outing) -> str:

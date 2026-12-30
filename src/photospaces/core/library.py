@@ -11,13 +11,14 @@ from operator import attrgetter
 from pathlib import Path
 
 from photospaces.engine import (
-    EffectError, Engine, Known, current_author, file_at, files_said, forget, known_files, memory_universe, mount_of,
-    mounts, rebase, register, say, volume_for,
+    EffectError, Engine, Known, current_author, file_at, files_said, forget, known_files, mount_of, mounts,
+    rebase, register, say, volume_for,
 )
 from photospaces.engine.engine import HOLDS, SYSTEM
 from photospaces.engine.media import REPRESENTS, STORED_ON
 
 from .elements import RAW_EXTENSIONS, SHOT, UNSHOWN, TWIN_EXTENSIONS, VIDEO_EXTENSIONS, Element, Kind, kind_for, make_element
+from .photolibrary import memory_universe
 from .raw import misread
 from .traits import kind_traits
 from .layouts import LayoutStore

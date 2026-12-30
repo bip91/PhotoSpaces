@@ -88,7 +88,7 @@ def test_the_raw_file_goes_under_its_picture(twins):
 
 def test_a_raw_file_read_as_its_thumbnail_is_read_again(tmp_path):
     """Before raw files were read, the size kept was the thumbnail's inside."""
-    from photospaces.engine import open_universe
+    from photospaces.core.photolibrary import open_universe
     make_raw(tmp_path / "p" / "DSC_1.NEF", DAY)
     engine = open_universe(tmp_path / "data", tmp_path / "cache")
     library = Library(engine=engine)

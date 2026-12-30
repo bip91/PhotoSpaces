@@ -5,7 +5,8 @@ import pytest
 from photospaces.core import Library, Recipe, Resize, Trash, TrashError
 from photospaces.core.library import IN_TRASH
 from photospaces.core.scan import TRASH_DIR_NAME
-from photospaces.engine import EffectError, IrreversibleError, known_files, open_universe
+from photospaces.core.photolibrary import open_universe
+from photospaces.engine import EffectError, IrreversibleError, known_files
 
 from conftest import make_photo, snapshot_tree
 

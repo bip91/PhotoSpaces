@@ -7,7 +7,7 @@ from datetime import datetime
 import pytest
 
 from photospaces.core import Index, Library
-from photospaces.engine import open_universe
+from photospaces.core.photolibrary import open_universe
 
 from conftest import make_photo
 

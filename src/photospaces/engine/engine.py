@@ -449,6 +449,19 @@ class Engine:
             return None
         return Obj(object_id, row[0], row[1], json.loads(row[2]), row[3])
 
+    def types_of(self, objects: Iterable[str]) -> dict[str, str]:
+        """The type of each of these objects, in few reads."""
+        wanted, found = [_raw(o) for o in objects], {}
+        for start in range(0, len(wanted), 500):
+            chunk = wanted[start:start + 500]
+            found.update(self.db.execute(
+                f"SELECT lower(hex(id)), type FROM object WHERE id IN ({','.join('?' * len(chunk))})", chunk))
+        return found
+
+    def operation_name(self, op: int) -> str:
+        """What an operation is called in the journal."""
+        return self.db.execute("SELECT name FROM operation WHERE id = ?", (op,)).fetchone()[0]
+
     def having(self, type_name: str, name: str) -> list[tuple[str, object]]:
         """Objects of a type (or a subtype) whose attribute ``name`` is set and
         not empty, with its value: one query (a field not indexed)."""

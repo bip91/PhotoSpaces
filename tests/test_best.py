@@ -5,6 +5,7 @@ the biggest outing."""
 from dataclasses import replace
 from datetime import datetime
 
+from photospaces.core.located import LOCATABLE
 from photospaces.core import Library
 from photospaces.core.collections import CONTAINS
 from photospaces.core.tags import TAGGED
@@ -39,7 +40,7 @@ def test_the_most_tagged_when_as_many_stars(tmp_path):
     library, p = library_of(tmp_path, {"a": datetime(2019, 7, 22, 10), "b": datetime(2019, 7, 22, 10, 5),
                                        "c": datetime(2019, 7, 22, 10, 10)})
     library.set_stars([p["a"].path, p["b"].path], 3)
-    library.places.locate([p["b"].id], name="Cancale")
+    LOCATABLE.locate_new(library, [p["b"].id], "Cancale")
     assert library.best.of(in_order(library)) is p["b"]
     library.collections.create_album("Été", [p["a"].id])  # An album counts as a tag.
     library.events.create([p["a"].id], "Vacances", "holidays")
@@ -87,7 +88,7 @@ def test_a_version_before_its_original(tmp_path):
 def test_links_are_counted_by_object_in_one_read(tmp_path):
     library, p = library_of(tmp_path, {"a": datetime(2019, 7, 22, 10), "b": datetime(2019, 7, 22, 11)})
     album = library.collections.create_album("Été", [p["a"].id, p["b"].id]).id
-    library.places.locate([p["a"].id], name="Cancale")
+    LOCATABLE.locate_new(library, [p["a"].id], "Cancale")
     engine = library.engine
     assert engine.counted(CONTAINS) == {album: 2}
     assert engine.counted(CONTAINS, "target") == {p["a"].id: 1, p["b"].id: 1}

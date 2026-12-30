@@ -9,6 +9,7 @@ from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
 
 from photospaces.core.library import STARS
+from photospaces.core.located import LOCATABLE
 from photospaces.core.targets import Target
 
 from photospaces.quick.text import number, plural, short_date
@@ -231,7 +232,7 @@ class PageHost:
                 if i == 0:
                     self.page.online.locate(paths, name)
                 else:
-                    self.controller.locate(paths, None, name, None)
+                    self.controller.do(LOCATABLE.locate_new, paths, name)
                     self._gone(paths)
             self.page.questions.choose(
                 "Nouveau lieu", f"« {name} » : comment le ranger ?",
@@ -241,9 +242,9 @@ class PageHost:
             return
         if new:
             shown = self.page.view.source.place
-            self.controller.locate(paths, None, place, shown)
+            self.controller.do(LOCATABLE.locate_new, paths, place, shown)
         else:
-            self.controller.locate(paths, place)
+            self.controller.do(LOCATABLE.locate, paths, place)
         self._gone(paths)
 
     def locate_online(self, paths: Sequence, text: str) -> None:
@@ -294,12 +295,12 @@ class PageHost:
 
     def unlocate(self, paths: Sequence) -> None:
         if paths:
-            self.controller.unlocate(paths)
+            self.controller.do(LOCATABLE.deny, paths)
             self._gone(paths)
 
     def locate_proposed(self, paths: Sequence) -> None:
         if paths:
-            self.controller.locate_proposed(paths)
+            self.controller.do(LOCATABLE.confirm, paths)
             self._gone(paths)
 
     def _gone(self, paths: Sequence) -> None:

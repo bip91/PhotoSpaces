@@ -15,6 +15,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QRunnable, QThreadPool, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 
+from photospaces.core.located import LOCATABLE
 from photospaces.core.online import OnlineServices
 
 
@@ -136,4 +137,12 @@ class Online(QObject):
             return
         questions.choose("Chercher en ligne", f"Les lieux « {text} » trouvés par {service.name} :",
                          [c.label for c in found], "Localiser",
-                         lambda i: self.page.controller.locate_found(paths, found[i], service.key, place_id))
+                         lambda i: self._chosen(paths, found[i], service.key, place_id))
+
+    def _chosen(self, paths: list, found, by: str, place_id: str | None) -> None:
+        """These photos were taken there; or the place « à ranger » is this one."""
+        controller = self.page.controller
+        if place_id is not None:
+            controller.rank_place(place_id, found)
+        else:
+            controller.do(LOCATABLE.locate_found, paths, found, by)

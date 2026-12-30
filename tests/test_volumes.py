@@ -4,7 +4,8 @@ import shutil
 
 from photospaces.core.index import Index
 from photospaces.core.library import Library
-from photospaces.engine import known_files, open_universe
+from photospaces.core.photolibrary import open_universe
+from photospaces.engine import known_files
 
 
 def _open(tmp_path, folder):

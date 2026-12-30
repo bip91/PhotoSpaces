@@ -82,7 +82,7 @@ def test_back_to_the_original_removes_the_attribute(photos):
 
 
 def test_recipe_survives_a_restart(photos, tmp_path):
-    from photospaces.engine import open_universe
+    from photospaces.core.photolibrary import open_universe
 
     engine = open_universe(tmp_path / "data", tmp_path / "cache")
     lib = Library(engine=engine)
@@ -97,7 +97,7 @@ def test_recipe_survives_a_restart(photos, tmp_path):
 
 
 def test_editing_writes_nothing_in_the_photo_folders(photos, tmp_path):
-    from photospaces.engine import open_universe
+    from photospaces.core.photolibrary import open_universe
 
     before = snapshot_tree(photos)
     engine = open_universe(tmp_path / "data", tmp_path / "cache")
@@ -124,7 +124,7 @@ def test_edit_survives_trash_and_restore(photos):
 
 def test_poc_edits_are_taken_up_once(photos, tmp_path):
     from photospaces.core import Index
-    from photospaces.engine import open_universe
+    from photospaces.core.photolibrary import open_universe
 
     data = tmp_path / "data"
     data.mkdir()

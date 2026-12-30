@@ -10,7 +10,7 @@ from conftest import make_photo
 from photospaces.core import Library
 from photospaces.core.access import FolderAccess
 from photospaces.core.volumes import GVFS, Mount, gvfs_device, gvfs_devices, parse_mountinfo, usb_device
-from photospaces.engine import open_universe
+from photospaces.core.photolibrary import open_universe
 
 
 class Disks:

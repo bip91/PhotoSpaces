@@ -25,6 +25,7 @@ from .collections import Change
 from .topics import Topic
 
 TAGGED = "tagged"
+REJECTED = "rejected"  # « Pas Lucie », « Pas ici »: never proposed again.
 ROOT = "Étiquettes"
 HELD_AS = "tags"  # The space holds the root by a link that says so.
 
@@ -44,7 +45,7 @@ class TagKind:
     key = ""  # Its name in the application (« people », « things »).
     label = ""  # Its name for the person (« Personnes »): the kinds of the tab « Étiquettes ».
     topic: Topic | None = None  # What one says with it, in the menus (« Où » for the places).
-    role = ""  # The role of its node (engine/photos.py).
+    role = ""  # The role of its node (core/photolibrary.py).
     root_name = ""
     opens_by_click = False  # Its column a tree that a click opens (docs/05, A16).
     vocabulary = None  # The reference it consults (core/vocabulary.Vocabulary), if any.

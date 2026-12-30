@@ -56,7 +56,7 @@ class Suggester:
         such value is counted); ``schema``: where the attributes are
         declared (the photo library's by default)."""
         if schema is None:
-            from photospaces.engine.photos import photo_schema
+            from .photolibrary import photo_schema
             schema = photo_schema()
         self.elements = elements
         self.collections = list(collections)

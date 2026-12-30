@@ -4,7 +4,8 @@ left pending by an interruption is settled at start-up."""
 
 import pytest
 
-from photospaces.engine import EffectError, IrreversibleError, memory_universe, open_universe
+from photospaces.core.photolibrary import memory_universe, open_universe
+from photospaces.engine import EffectError, IrreversibleError
 
 
 class Shelf:

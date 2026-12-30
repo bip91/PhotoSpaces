@@ -9,7 +9,8 @@ from photospaces.core.origins import ORIGINS, Computed, Projection
 from photospaces.core.search import LabelCriterion, NameCriterion
 from photospaces.core.suggest import Suggester
 from photospaces.core.views import AllSource, LibraryResolver
-from photospaces.engine import Trait, photo_schema
+from photospaces.core.photolibrary import photo_schema
+from photospaces.engine import Trait
 from photospaces.engine.model import Field, ObjectType
 
 

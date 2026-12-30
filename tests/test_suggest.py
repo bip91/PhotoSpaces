@@ -6,7 +6,8 @@ from photospaces.core.search import (
 from photospaces.core.attributes import parse_term
 from photospaces.core.attributes import DATA_TYPES, DataType
 from photospaces.core.suggest import Suggester, Suggestion
-from photospaces.engine import Trait, photo_schema
+from photospaces.core.photolibrary import photo_schema
+from photospaces.engine import Trait
 from photospaces.engine.model import Field, ObjectType
 
 

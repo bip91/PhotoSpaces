@@ -16,7 +16,8 @@ import time
 from datetime import date, timedelta
 from pathlib import Path
 
-from photospaces.engine import Engine, photo_schema
+from photospaces.core.photolibrary import photo_schema
+from photospaces.engine import Engine
 
 random.seed(1)
 

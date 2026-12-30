@@ -5,7 +5,8 @@ import sqlite3
 
 import pytest
 
-from photospaces.engine import ALSO_IN, ConflictError, Engine, EngineError, SchemaError, photo_schema
+from photospaces.core.photolibrary import photo_schema
+from photospaces.engine import ALSO_IN, ConflictError, Engine, EngineError, SchemaError
 
 
 @pytest.fixture

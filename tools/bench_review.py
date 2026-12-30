@@ -19,6 +19,7 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from photospaces.core.located import LOCATABLE
 from photospaces.core import Library
 from photospaces.core.events import EventsSource, events_column
 from photospaces.core.tags import TAGGED
@@ -71,7 +72,7 @@ def main() -> None:
     # A photo in four located, one in eight in an event: what a person has said after a while,
     # whole outings' worth at once (a place, an event, per stretch of 40 photos). Linked in one
     # operation, as many gestures would have.
-    places = [library.places.locate([elements[0].id], name=f"Lieu {k}").id for k in range(200)]
+    places = [LOCATABLE.locate_new(library, [elements[0].id], f"Lieu {k}").id for k in range(200)]
     events = [library.events.create([], f"Événement {k}").id for k in range(300)]
     engine = library.engine
     with engine.operation("bench", "bench"):

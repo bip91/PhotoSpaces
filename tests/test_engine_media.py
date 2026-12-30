@@ -2,9 +2,8 @@
 
 import pytest
 
-from photospaces.engine import (
-    EngineError, forget, known_files, memory_universe, mount_of, open_universe, register, volume_for,
-)
+from photospaces.core.photolibrary import memory_universe, open_universe
+from photospaces.engine import EngineError, forget, known_files, mount_of, register, volume_for
 
 
 @pytest.fixture

@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta
 
 import pytest
 
+from photospaces.core.located import LOCATABLE
 from photospaces.core import Library
 from photospaces.core import episodes as episodes_module
 from photospaces.core.episodes import Episode, Episodes, Everyday, Undated, period_text
@@ -70,7 +71,7 @@ def test_an_event_decides_and_takes_its_neighbours_a_place_does_not_cut_it(tmp_p
     shoot(tmp_path, "d", datetime(2024, 2, 14, 10), 2)  # Another event, the next day.
     library, p = open_library(tmp_path)
     trip = library.events.create([p["b0"].id, p["b1"].id], "Voyage en Espagne").id
-    library.places.locate([p["c0"].id, p["c1"].id], name="Batería")
+    LOCATABLE.locate_new(library, [p["c0"].id, p["c1"].id], "Batería")
     library.events.create([p["d0"].id], "Fête")
     found = cells(library)
     assert [names(c, p) for c in found] == [["a", "b", "c"], ["d"]]
@@ -85,11 +86,11 @@ def test_two_places_cut_one_within_the_other_joins_the_same_over_a_week(tmp_path
     shoot(tmp_path, "e", datetime(2025, 5, 7, 15), 2)  # c's place again, five days later.
     library, p = open_library(tmp_path)
     places = library.places
-    places.locate([p["a0"].id], name="Quiberon")
-    places.locate([p["b0"].id], name="Vannes")
-    town = places.locate([p["c0"].id], name="Carthagène").id
-    places.locate([p["d0"].id], name="Batería", parent=town)
-    places.locate([p["e0"].id], town)
+    LOCATABLE.locate_new(library, [p["a0"].id], "Quiberon")
+    LOCATABLE.locate_new(library, [p["b0"].id], "Vannes")
+    town = LOCATABLE.locate_new(library, [p["c0"].id], "Carthagène").id
+    LOCATABLE.locate_new(library, [p["d0"].id], "Batería", parent=town)
+    LOCATABLE.locate(library, [p["e0"].id], town)
     assert [names(c, p) for c in cells(library)] == [["a"], ["b"], ["c", "d", "e"]]
 
 
@@ -99,7 +100,7 @@ def test_home_is_the_everyday_day_by_day_a_busy_day_there_is_an_episode(tmp_path
         shoot(tmp_path, f"h{chr(97 + k)}", day, 2)
     shoot(tmp_path, "big", datetime(2026, 1, 18, 12), 3)
     library, p = open_library(tmp_path)
-    library.places.locate([e.id for e in library.elements()], name="Noyal")
+    LOCATABLE.locate_new(library, [e.id for e in library.elements()], "Noyal")
     assert library.places.title(library.episodes.home()) == "Noyal"
     found = cells(library)
     assert [type(c) for c in found] == [Everyday, Episode]  # Three days at home: the everyday; the busy one apart.

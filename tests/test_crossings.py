@@ -165,7 +165,7 @@ def test_the_next_launch_keeps_a_folder_whose_disk_is_away_in_the_list_and_the_s
 
     from photospaces.core import Library
     from photospaces.core.volumes import Mount
-    from photospaces.engine import open_universe
+    from photospaces.core.photolibrary import open_universe
     from photospaces.quick.page import MainPage
     disk, home, other = tmp_path / "usb", tmp_path / "home", tmp_path / "other"
     make_photo(disk / "Pyrenees" / "a.jpg", datetime(2019, 7, 1))

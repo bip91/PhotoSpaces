@@ -31,12 +31,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from .collections import Change
-from .people import REJECTED
 from .places import by_outings, outing_groups
 from .proposals import Proposal
 from .search import fold
 from .elements import SHOT
-from .tags import TAGGED, Subject, TagKind
+from .tags import REJECTED, TAGGED, Subject, TagKind
 from .topics import OCCASION
 from .views import BaseSource
 from .vocabulary import Entry, Vocabulary

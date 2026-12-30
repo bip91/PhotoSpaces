@@ -19,7 +19,7 @@ from photospaces.core.edits import Resize  # noqa: E402
 from photospaces.core.originals import Originals  # noqa: E402
 from photospaces.core.people import Tag  # noqa: E402
 from photospaces.core.replicas import Fingerprinter, SparesSource  # noqa: E402
-from photospaces.engine import open_universe  # noqa: E402
+from photospaces.core.photolibrary import open_universe  # noqa: E402
 
 DAY = datetime(2019, 7, 22, 10)
 

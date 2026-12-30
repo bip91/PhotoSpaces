@@ -6,7 +6,8 @@ from photospaces.core import Library, TrashSource
 from photospaces.core.containers import (
     CONTAINERS, ContainerKind, Entry, column, held, register, unregister,
 )
-from photospaces.engine import ObjectType, memory_universe, open_universe, photo_schema
+from photospaces.core.photolibrary import memory_universe, open_universe, photo_schema
+from photospaces.engine import ObjectType
 from photospaces.engine.engine import HOLDS
 
 

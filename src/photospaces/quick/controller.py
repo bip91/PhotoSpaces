@@ -227,6 +227,17 @@ class Controller(QObject):
         """What a store returns (core: ``Change(id, operation)``)."""
         self._applied(change.operation, text, signal)
 
+    def do(self, verb, paths, *args) -> None:
+        """A verb of a trait (engine/model.Verb) on these photos: one undo step, called
+        as the journal calls it."""
+        change = verb(self.library, self.library.ids_of(paths), *args)
+        if change.operation is not None:
+            self._change(self.records_changed, change, self.library.engine.operation_name(change.operation))
+
+    def rank_place(self, place_id: str, found) -> None:
+        """A place named by hand is this one, found online (core/online.Candidate)."""
+        self._change(self.records_changed, self.library.places.rank(place_id, found), f"Localiser : {found.name}")
+
     # -- actions ------------------------------------------------------------
 
     def trash(self, paths: Iterable[Path]) -> TrashResult:
@@ -291,18 +302,6 @@ class Controller(QObject):
         change = self.library.things.refuse(key, name, self.library.ids_of(paths))
         self._change(self.things_changed, change, f"Pas : {name}")
 
-    def locate(self, paths, place_id: str | None, name: str = "", parent: str | None = None) -> None:
-        """These photos were taken at a place known, or at a new one ``name`` (in ``parent``)."""
-        change = self.library.places.locate(self.library.ids_of(paths), place_id, name, parent)
-        place = self.library.places.get(change.id)
-        self._change(self.records_changed, change, f"Localiser : {place.name if place else name}")
-
-    def locate_found(self, paths, found, by: str | None = None, place_id: str | None = None) -> None:
-        """A place found online (core/online.Candidate), put in the base, these photos there;
-        ``place_id``: that place is the one found (ranked)."""
-        change = self.library.places.locate_found(self.library.ids_of(paths), found, by, place_id)
-        self._change(self.records_changed, change, f"Localiser : {found.name}")
-
     def rename_tag(self, kind: str, subject_id: str, name: str) -> None:
         """A place's, an event's name (the line's « … » menu)."""
         self._change(self.records_changed, self.library.tags.get(kind).rename(subject_id, name), f"Renommer « {name.strip()} »")
@@ -356,21 +355,6 @@ class Controller(QObject):
     def remove_from_event(self, paths, event_id: str) -> None:
         change = self.library.events.remove(self.library.ids_of(paths), event_id)
         self._change(self.records_changed, change, f"Retirer de « {self.library.events.get(event_id).name} »")
-
-    def unlocate(self, paths) -> None:
-        """« Pas ici »: a place said is withdrawn, a place proposed refused."""
-        places = self.library.places
-        change = places.not_here(self.library.ids_of(paths), proposed=places.proposals(self.library))
-        self._change(self.records_changed, change, "Pas ici")
-
-    def locate_proposed(self, paths) -> None:
-        """« C'est bien ici »: each photo at the place proposed to it, the outing kept as provenance."""
-        places = self.library.places
-        proposed, by_place = places.proposals(self.library), {}
-        for element_id in self.library.ids_of(paths):
-            if element_id in proposed:
-                by_place.setdefault(proposed[element_id].subject, []).append(element_id)
-        self._change(self.records_changed, places.locate_each(by_place), "C'est bien ici")
 
     def set_camera_owner(self, models, person_id: str | None, new_name: str = "") -> None:
         """Whose these cameras are (None, no new name: not identified)."""

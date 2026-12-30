@@ -13,6 +13,7 @@ QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 
 from PySide6.QtCore import QSettings, Qt  # noqa: E402
 
+from photospaces.core.located import LOCATABLE
 from photospaces.core import Library, ThumbnailCache  # noqa: E402
 from photospaces.quick.page import MainPage  # noqa: E402
 from photospaces.core.people import Tag  # noqa: E402
@@ -907,7 +908,7 @@ def test_the_sheet_writes_on_its_photo_alone(page):
     assert lib.collections.get(album.id).members == ()
     page.undo()
     assert lib.collections.get(album.id).members == (first.id,)
-    lib.places.locate_found([first.id], Candidate("Cancale", "Cancale", 48.68, -1.85,
+    LOCATABLE.locate_found(lib, [first.id], Candidate("Cancale", "Cancale", 48.68, -1.85,
                                                   (("France", "country"), ("Cancale", "town")), {"osm": "1"}))
     where = next(s for s in sheet.sections if s["key"] == "where")
     assert [c["text"] for c in where["chips"]] == [lib.places.title(lib.places.located()[first.id])]
@@ -1741,7 +1742,7 @@ def test_a_place_line_has_its_own_menu(page):
     page.online.opener = opened.append
     lib = page.library
     elements = lib.elements()
-    lib.places.locate([e.id for e in elements[:3]], name="Fougères")  # Named by hand, as before.
+    LOCATABLE.locate_new(lib, [e.id for e in elements[:3]], "Fougères")  # Named by hand, as before.
     fougeres_id = lib.places.find("Fougères").id
     page.set_tag_kind("places")
     page.setTab("tags")
@@ -1917,7 +1918,7 @@ def test_the_map_shows_the_checked_photos_by_place_warned_first(page):
     lib = page.library
     elements = lib.elements()
     cancale = Candidate("Cancale", "Cancale", 48.68, -1.85, (("France", "country"), ("Cancale", "town")), {"osm": "1"})
-    lib.places.locate_found([e.id for e in elements[:2]], cancale)
+    LOCATABLE.locate_found(lib, [e.id for e in elements[:2]], cancale)
     page.selection.check_all([e.path for e in elements[:3]])
     page.actions.run(Invocation("map", "", "Carte"))
     assert page.asked[-1][1] == "warn" and not page.map.shown
@@ -1977,7 +1978,7 @@ def test_the_map_zooms_by_the_slider_and_looks_again_at_what_changes(page):
     lib = page.library
     elements = lib.elements()
     for i, (name, lat, lon) in enumerate((("Cancale", 48.68, -1.85), ("Nice", 43.7, 7.27))):
-        lib.places.locate_found([elements[i].id], Candidate(name, name, lat, lon, (("France", "country"),
+        LOCATABLE.locate_found(lib, [elements[i].id], Candidate(name, name, lat, lon, (("France", "country"),
                                                                                   (name, "town")), {"osm": name}))
     page.display.setKind("map")
     page.questions.answer(page.asked[-1][0], True, "")

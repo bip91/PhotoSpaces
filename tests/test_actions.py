@@ -106,7 +106,7 @@ def test_no_menu_names_an_action():
 
 def test_each_trait_of_an_action_is_one_of_the_schema():
     from photospaces.core.traits import APPLICATION
-    from photospaces.engine.photos import photo_schema
+    from photospaces.core.photolibrary import photo_schema
     known = set(photo_schema().traits) | {APPLICATION}
     assert {a.id: a.trait for a in ACTIONS if a.trait not in known} == {}
     program = {a.id for a in ACTIONS if a.trait == APPLICATION and a.targets}  # On members, by no trait: named here.

@@ -1,8 +1,19 @@
-"""The base declarations of a photo library (Photothèque space)."""
+"""The photo library (« Photothèque »), the first kind of space: its types,
+its traits, its roles and links; the universe opened with them. Another
+theme would bring its own module like this one, on the same engine.
+
+No Qt.
+"""
 
 from __future__ import annotations
 
-from .model import Field, LinkType, ObjectType, Role, Schema, Trait
+from pathlib import Path
+
+from photospaces import engine
+from photospaces.engine import Engine, Field, LinkType, ObjectType, Role, Schema, Trait
+from photospaces.engine.model import ROOT
+
+from .located import LOCATABLE, LOCATED
 
 
 def photo_schema() -> Schema:
@@ -11,12 +22,10 @@ def photo_schema() -> Schema:
         Trait("Named", (Field("name", "text", indexed=True),)),
         Trait("Datable", (Field("taken_at", "date", indexed=True, data="date", label="Date",
                                 words=("date", "annee", "annees", "an", "mois", "jour")),
-                          Field("precision")),
-              verbs=("Décaler la date",)),
+                          Field("precision"))),
         Trait("Rateable", (Field("rating", "int", indexed=True, data="stars", label="Note",
                                  words=("note", "notes", "etoile", "etoiles", "prefere", "preferees",
-                                        "favori", "favoris")),),
-              verbs=("Noter",)),  # 0 to 3 stars.
+                                        "favori", "favoris")),)),  # 0 to 3 stars.
         # A saved search: its criteria (as the search bar stores them) and
         # what it searches before them.
         Trait("Searching", (Field("query", "list"), Field("base"))),
@@ -45,23 +54,21 @@ def photo_schema() -> Schema:
                        Field("camera"), Field("derived"))),
         # ``refs``: the node's references, one per vocabulary (« categories »: « bird.n.01 »;
         # later « wikidata », « geonames »): found again whatever it is renamed (core/vocabulary).
-        Trait("Classifying", (Field("roles", "list"), Field("refs", "map")), verbs=("Renommer", "Déplacer")),
+        Trait("Classifying", (Field("roles", "list"), Field("refs", "map"))),
         # ``born``, ``died``: no longer written (2026-12-20): a birth is an event (core/events),
         # fed and kept up to date by other tools too; read only if a universe had them.
         Trait("Person", (Field("born", "date", indexed=True), Field("died", "date"),
-                         Field("full_name")),
-              verbs=("Toutes ses photos", "Sa frise")),
+                         Field("full_name"))),
         # Who is on it: links (``tagged``) to the people, not a stored field.
         Trait("Depicts", (Field("people", "list", data="person", label="Personne",
                                 words=("personne", "personnes", "qui", "visage", "visages"),
-                                stored=False),),
-              verbs=("Âge sur la photo", "Qui d'autre ?")),
+                                stored=False),)),
         # It shows people and things: one can say who and what (« Depicts » and « Shows » are then
         # given by the links). A photo, a video; not a document.
-        Trait("Picturing", verbs=("Dire qui est dessus", "Dire ce qu'on y voit")),
+        Trait("Picturing"),
         # A thing or a scene (core/things). ``recognised``: the first version's key (« boat »),
         # read only to be turned into a reference (``refs``) once (core/tags.Tags.tidy).
-        Trait("Thing", (Field("recognised"),), verbs=("Toutes ses photos",)),
+        Trait("Thing", (Field("recognised"),)),
         # What it shows: links (``tagged``) to things, not a stored field.
         Trait("Shows", (Field("things", "list", data="thing", label="Objet",
                               words=("objet", "objets", "quoi", "scene", "paysage"),
@@ -75,46 +82,39 @@ def photo_schema() -> Schema:
                                  words=("appareil", "appareils", "camera", "boitier"), stored=False),)),
         # A place (core/places): ``level``, its rank in the base (« country », « region »,
         # « county », « town », or none: the person's own place, « chez Mamie »).
-        Trait("Place", (Field("latitude", "real"), Field("longitude", "real"), Field("level")),
-              verbs=("Voir sur la carte",)),
-        # Where it was taken: links (``tagged``) to places, not a stored field.
-        Trait("Located", (Field("places", "list", data="tag", label="Lieu",
-                                words=("lieu", "lieux", "ou", "endroit", "ville", "pays", "region"),
-                                stored=False),),
-              verbs=("Voir sur la carte",)),
+        Trait("Place", (Field("latitude", "real"), Field("longitude", "real"), Field("level"))),
+        LOCATED,  # Where it was taken (core/located).
         # An event (core/events): its dates, if said (a genealogy imported, an event without
         # a photo); else they are read from its photos.
-        Trait("Event", (Field("start", "date"), Field("end", "date")), verbs=("Toutes ses photos",)),
+        Trait("Event", (Field("start", "date"), Field("end", "date"))),
         # What it was taken during: links (``tagged``) to events, not a stored field.
         Trait("Happened", (Field("events", "list", data="tag", label="Événement",
                                  words=("evenement", "evenements", "occasion", "fete", "quand"),
                                  stored=False),)),
         # Step 7: what the interface offers is declared by traits (core/traits.py
         # gives each verb, filter and edit operation its trait).
-        Trait("Previewable", verbs=("Voir en grand",)),
+        Trait("Previewable"),
         # A face found on a photo (core/naming): a member of the views of the
         # tab « Étiquettes », not an object; its facts are its photo's links.
-        Trait("Face", verbs=("Nommer", "Non identifié", "Pas cette personne", "Voir la photo")),
-        Trait("Trashable", verbs=("Mettre à la corbeille",)),
+        Trait("Face"),
+        Trait("Trashable"),
         # Its collections: links (``contains``) and rules, not a stored field.
         Trait("Member", (Field("collections", "list", data="collection", label="Collection",
                                words=("collection", "collections", "album", "albums", "regle",
-                                      "regles"), stored=False),),
-              verbs=("Ajouter à un album", "Retirer de l'album")),
-        Trait("Locatable", (Field("latitude", "real"), Field("longitude", "real"))),
+                                      "regles"), stored=False),)),
+        LOCATABLE,
         Trait("Checklist"),  # The checked photos, as a container.
-        Trait("Checkable", verbs=("Cocher", "Tout cocher", "Inverser", "Tout décocher",
-                                  "Voir les photos cochées")),
+        Trait("Checkable"),
         # A state, not a type's: an element in the trash can only be put back
         # (or seen); its other traits wait until then (core/traits.IN_TRASH).
-        Trait("Restorable", verbs=("Remettre en place",)),
-        Trait("Bin", verbs=("Tout remettre en place", "Vider la corbeille")),
-        Trait("Volumes", verbs=("Ouvrir un dossier",)),
+        Trait("Restorable"),
+        Trait("Bin"),
+        Trait("Volumes"),
         # A volume is a file system, known by what the system says of it (core/volumes:
         # « uuid:… », « net:server:/share »), never by where it is mounted.
         # ``writing``: when the universe is projected beside its photos (core/sidecar.POLICIES).
         Trait("Mounted", (Field("fs"), Field("writing"))),
-        Trait("Collecting", verbs=("Enregistrer la recherche",)),
+        Trait("Collecting"),
         # The views of a collection kept (docs/05 A15): one per presentation
         # (core/viewers: « slideshow », « book »), each with its settings
         # (seconds a photo, the grouping that cuts it into chapters, the
@@ -126,33 +126,32 @@ def photo_schema() -> Schema:
         Trait("Laid", (Field("pattern"), Field("captions", "bool"), Field("titles", "bool"),
                        Field("margin"), Field("spacing"), Field("fill", "bool"))),
         Trait("Presented", (Field("views", "list"), Field("presentation"), Field("seconds", "int"),
-                            Field("grouping")),
-              verbs=("Diaporama", "Livre")),
+                            Field("grouping"))),
         # Types.
-        ObjectType("Element", None, ("Previewable", "Trashable", "Member", "Checkable")),
+        ObjectType("Element", ROOT, ("Previewable", "Trashable", "Member", "Checkable")),
         ObjectType("Media", "Element", ("Datable", "Rateable", "Locatable", "Captured", "Picturing")),
         ObjectType("Photo", "Media", ("Editable",)),
         ObjectType("Video", "Media"),
         ObjectType("Document", "Element"),
         # Physical: a file represents an element and is on a volume.
-        ObjectType("File", None, ("Stored", "Read")),
-        ObjectType("Volume", None, ("Named", "Mounted")),
-        ObjectType("Subject", None, ("Named", "Classifying")),
+        ObjectType("File", ROOT, ("Stored", "Read")),
+        ObjectType("Volume", ROOT, ("Named", "Mounted")),
+        ObjectType("Subject", ROOT, ("Named", "Classifying")),
         ObjectType("Tag", "Subject"),
-        ObjectType("Container", None, ("Named",)),
+        ObjectType("Container", ROOT, ("Named",)),
         ObjectType("Album", "Container", ("Presented",)),
         ObjectType("SavedSearch", "Container", ("Searching", "Presented")),
         ObjectType("Trash", "Container", ("Bin",)),
-        ObjectType("PageTemplate", None, ("Named", "Laid")),
-        ObjectType("Camera", None, ("Named", "Clocked")),  # Held by the universe: the person's.  # « Gabarit »: held by the space.
+        ObjectType("PageTemplate", ROOT, ("Named", "Laid")),
+        ObjectType("Camera", ROOT, ("Named", "Clocked")),  # Held by the universe: the person's.  # « Gabarit »: held by the space.
         # The space's standard containers (step 6): what the left column lists.
         ObjectType("Everything", "Container"),
         ObjectType("Selection", "Container", ("Checklist",)),
         ObjectType("Recent", "Container", ("Recency",)),
         # The universe is the person's, the same from all their devices; it
         # holds the spaces, each oriented to an activity (docs/05, A11).
-        ObjectType("Universe", None, ("Named",)),
-        ObjectType("Space", None, ("Named",)),
+        ObjectType("Universe", ROOT, ("Named",)),
+        ObjectType("Space", ROOT, ("Named",)),
         ObjectType("PhotoLibrary", "Space", ("Volumes", "Collecting")),  # « Photothèque »: the first kind of space.
         # Roles carried by subject nodes.
         Role("Personne", "Person", "Depicts"),
@@ -166,11 +165,11 @@ def photo_schema() -> Schema:
         LinkType("contains", ("Album",), ("Element",), (Field("position", "int"), Field("caption"))),
         LinkType("in_trash", ("Element",), ("Trash",),
                  (Field("volume"), Field("path"), Field("entry"), Field("stored"), Field("trashed_at"))),
-        # A photo shows a subject; ``region``: where (a face: x, y, width, height in parts of the
-        # photo); ``by``: what proposed it, if the person confirmed a proposal (provenance).
-        LinkType("tagged", ("Element",), ("Subject",),
+        # Any object may be linked to a subject (a photo shows Marie, a letter names her);
+        # ``region``: where (a face: x, y, width, height in parts of the photo); ``by``: what proposed it, if the person confirmed a proposal (provenance).
+        LinkType("tagged", (ROOT,), ("Subject",),
                  (Field("region", "list"), Field("certainty"), Field("by"))),
-        LinkType("rejected", ("Element",), ("Subject",), (Field("region", "list"),)),  # « Pas Lucie ».
+        LinkType("rejected", (ROOT,), ("Subject",), (Field("region", "list"),)),  # « Pas Lucie ».
         LinkType("unidentified", ("Element",), ("Subject",), (Field("region", "list"),)),
         LinkType("also_in", ("Subject",), ("Subject",), classifies=True),  # « Aussi dans ».
         # Whose camera it is (core/cameras): a person, or the node « Personnes » itself
@@ -182,3 +181,13 @@ def photo_schema() -> Schema:
         # space): the journal keeps who (docs/05, « openspaces »).
         LinkType("concerns", ("Subject",), ("Subject",), (Field("role"),)),
     )
+
+
+def open_universe(data_dir: Path, cache_dir: Path, schema: Schema | None = None) -> Engine:
+    """The person's universe (engine.open_universe), its space a photo library."""
+    return engine.open_universe(data_dir, cache_dir, schema or photo_schema())
+
+
+def memory_universe(schema: Schema | None = None) -> Engine:
+    """The same in memory only: tests and trials."""
+    return engine.memory_universe(schema or photo_schema())

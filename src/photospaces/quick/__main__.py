@@ -278,7 +278,8 @@ def main(argv: list[str] | None = None) -> int:
     else:
         from photospaces.core.collections import default_data_dir
         from photospaces.core.thumbnails import default_cache_dir
-        from photospaces.engine import NewerUniverseError, default_backup_policy, open_universe
+        from photospaces.core.photolibrary import open_universe
+        from photospaces.engine import NewerUniverseError, default_backup_policy
 
         data_dir = default_data_dir()
         try:

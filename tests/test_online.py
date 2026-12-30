@@ -2,6 +2,7 @@
 
 import json
 
+from photospaces.core.located import LOCATABLE
 from photospaces.core.library import Library
 from photospaces.core.online import AGENT, Nominatim, OnlineServices
 
@@ -42,14 +43,14 @@ def test_a_place_found_is_put_in_its_place_in_the_base(photos):
     with library.engine.operation("Bretagne", "test"):  # Already there: found again, not made twice.
         places.new_subject("France", {"level": "country"})
     found = nominatim([CANCALE], []).search("Cancale")[0]
-    change = places.locate_found([elements[0].id], found, "nominatim")
+    change = LOCATABLE.locate_found(library, [elements[0].id], found, "nominatim")
     cancale = places.get(change.id)
     assert [p.name for p in places.chain(cancale.id)] == ["France", "Bretagne", "Ille-et-Vilaine", "Cancale"]
     assert [p.level for p in places.chain(cancale.id)] == ["country", "region", "county", "town"]
     assert len([p for p in places if p.name == "France"]) == 1
     node = library.engine.subjects[cancale.id].attributes
     assert node["refs"] == {"wikidata": "Q211385", "osm": "relation/74823"} and node["latitude"] == 48.676
-    again = places.locate_found([elements[1].id], found)  # Found again by its reference.
+    again = LOCATABLE.locate_found(library, [elements[1].id], found)  # Found again by its reference.
     assert places.located()[elements[1].id] == cancale.id and len(list(places)) == 4
     library.undo_operation(again.operation, "Annuler")
     library.undo_operation(change.operation, "Annuler")
@@ -60,10 +61,10 @@ def test_a_place_named_by_hand_is_taken_up_when_found_online(photos):
     library = Library()
     library.open_folder(photos)
     elements, places = library.elements(), library.places
-    places.locate([elements[0].id, elements[1].id], name="cancale")  # « Nouveau lieu… », by hand.
+    LOCATABLE.locate_new(library, [elements[0].id, elements[1].id], "cancale")  # « Nouveau lieu… », by hand.
     by_hand = places.find("Cancale").id
     found = nominatim([CANCALE], []).search("Cancale")[0]
-    places.locate_found([elements[0].id], found, "nominatim")
+    LOCATABLE.locate_found(library, [elements[0].id], found, "nominatim")
     assert places.find("Cancale").id == by_hand and len([p for p in places if p.name.casefold() == "cancale"]) == 1
     assert [p.name for p in places.chain(by_hand)] == ["France", "Bretagne", "Ille-et-Vilaine", "cancale"]
     assert places.get(by_hand).level == "town" and set(places.tagged(by_hand)) == {elements[0].id, elements[1].id}

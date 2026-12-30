@@ -12,6 +12,7 @@ Spike: declarations live in code. In the target model they are objects too.
 
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
 # Field kinds and the Python values they accept. Dates are ISO strings,
@@ -54,11 +55,65 @@ class Field:
             raise SchemaError(f"{self.name}: {self.kind} expected, got {type(value).__name__}")
 
 
+class Verb:
+    """What a trait can do, as an object: a method of the trait marked by
+    ``@verb``, asked for by the trait (``LOCATABLE.locate``)."""
+
+    def __init__(self, label: str, does: Callable) -> None:
+        self.label, self.does, self.name = label, does, does.__name__
+
+    def __get__(self, trait: Trait | None, owner: type | None = None):
+        return self if trait is None else BoundVerb(trait, self)
+
+
+@dataclass(frozen=True)
+class BoundVerb:
+    """A verb of one trait, that knows how to call itself: always on a set of
+    objects (one photo is a set of one), of which those that carry the trait
+    are kept, each once."""
+
+    trait: Trait
+    verb: Verb
+
+    @property
+    def name(self) -> str:
+        return self.verb.name
+
+    @property
+    def label(self) -> str:
+        return self.verb.label
+
+    def __call__(self, space, objects: Iterable[str], *args, **more):
+        return self.verb.does(self.trait, space, self.trait.carried(space.engine, objects), *args, **more)
+
+
+def verb(label: str) -> Callable[[Callable], Verb]:
+    """Marks a method of a trait as one of its verbs, called ``label``. It gets
+    the space (what the theme's code knows: core/library.Library), then the
+    objects; it does all it has to in one operation."""
+    return lambda does: Verb(label, does)
+
+
 @dataclass(frozen=True)
 class Trait:
+    """What characterises the objects that carry it, all of it: its fields
+    here, and in a class derived from it its verbs, its rules, what it
+    proposes. It has no state: the values are the objects' and their links'."""
+
     name: str
     fields: tuple[Field, ...] = ()
-    verbs: tuple[str, ...] = ()
+
+    @property
+    def verbs(self) -> tuple[BoundVerb, ...]:
+        names = dict.fromkeys(n for c in reversed(type(self).__mro__) for n, v in vars(c).items() if isinstance(v, Verb))
+        return tuple(getattr(self, n) for n in names)
+
+    def carried(self, engine, objects: Iterable[str]) -> list[str]:
+        """Those of these objects that carry it, by their type; each once, in order."""
+        objects = list(dict.fromkeys(objects))
+        types = engine.types_of(objects)
+        carriers = {t for t in set(types.values()) if self.name in engine.schema.type_traits(t)}
+        return [o for o in objects if types.get(o) in carriers]
 
     def field(self, name: str) -> Field | None:
         return next((f for f in self.fields if f.name == name), None)
@@ -68,10 +123,13 @@ class Trait:
         return tuple(f for f in self.fields if f.indexed)
 
 
+ROOT = "Object"  # Above every type: whatever the theme, all is an object.
+
+
 @dataclass(frozen=True)
 class ObjectType:
     name: str
-    parent: str | None = None
+    parent: str | None = ROOT  # None: the root's own.
     traits: tuple[str, ...] = ()
 
 
@@ -120,15 +178,14 @@ class Provenance:
 @dataclass
 class Schema:
     traits: dict[str, Trait] = field(default_factory=dict)
-    types: dict[str, ObjectType] = field(default_factory=dict)
+    types: dict[str, ObjectType] = field(default_factory=lambda: {ROOT: ObjectType(ROOT, None)})
     roles: dict[str, Role] = field(default_factory=dict)
     links: dict[str, LinkType] = field(default_factory=dict)
 
     def add(self, *items) -> Schema:
         for item in items:
-            table = {Trait: self.traits, ObjectType: self.types, Role: self.roles,
-                     LinkType: self.links}[type(item)]
-            table[item.name] = item
+            tables = ((Trait, self.traits), (ObjectType, self.types), (Role, self.roles), (LinkType, self.links))
+            next(table for kind, table in tables if isinstance(item, kind))[item.name] = item
         return self
 
     def check(self) -> Schema:

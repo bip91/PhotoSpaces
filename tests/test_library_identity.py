@@ -8,7 +8,8 @@ from datetime import datetime
 import pytest
 
 from photospaces.core import Index, Library
-from photospaces.engine import known_files, open_universe
+from photospaces.core.photolibrary import open_universe
+from photospaces.engine import known_files
 
 from conftest import make_photo, snapshot_tree
 

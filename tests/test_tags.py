@@ -1,6 +1,7 @@
 """The tree of tags (docs/05, « La hiérarchie de classement »): its root,
 the kinds composed, what takes care of a node (core/tags)."""
 
+from photospaces.core.located import LOCATABLE
 from photospaces.core import Library
 from photospaces.core.people import PeopleStore, Tag
 from photospaces.core.tags import ROOT, Tags, TagKind
@@ -20,7 +21,7 @@ def test_a_new_kind_node_goes_under_the_root(photos):
     assert library.tags.root() is None  # Nothing made before it is needed.
     library.people.name("Mamie", [Tag(elements[0].id)])
     library.things.confirm("vessel.n.02", "Bateaux", [elements[1].id])
-    library.places.locate([elements[2].id], name="Cancale")
+    LOCATABLE.locate_new(library, [elements[2].id], "Cancale")
     library.events.create([elements[2].id], "Anniversaire de Lucie", "birthday")
     root = library.tags.root()
     assert engine.subjects[root].attributes["name"] == ROOT

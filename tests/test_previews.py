@@ -47,7 +47,7 @@ def _header(path):
 
 
 def test_the_universe_keeps_the_proportions(tmp_path):
-    from photospaces.engine import open_universe
+    from photospaces.core.photolibrary import open_universe
     root = tmp_path / "Photos"
     make_photo(root / "portrait.jpg", size=(400, 300), orientation=6)
     engine = open_universe(tmp_path / "data", tmp_path / "cache")

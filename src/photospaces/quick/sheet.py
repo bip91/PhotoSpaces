@@ -22,6 +22,7 @@ from photospaces.core.topics import ALBUMS, OCCASION, STARS, WHERE
 from photospaces.core.targets import One, Words
 from photospaces.core.attributes import day_title
 from photospaces.core.elements import Kind
+from photospaces.core.located import LOCATABLE, LOCATED
 from photospaces.core.metadata import read_info
 from photospaces.core.things import proposals_of as things_proposals_of
 from photospaces.quick.text import number
@@ -416,7 +417,7 @@ class Sheet(QObject):
             return
         paths, c = [element.path], self.page.controller
         if key == "where":
-            c.unlocate(paths)
+            c.do(LOCATED.remove, paths)
         elif key == "events":
             c.remove_from_event(paths, subject)
         elif key == "people":  # Said without a face found.
@@ -435,7 +436,7 @@ class Sheet(QObject):
             return
         paths, c = [element.path], self.page.controller
         if kind == "place":
-            c.locate_proposed(paths) if yes else c.unlocate(paths)
+            c.do(LOCATABLE.confirm if yes else LOCATABLE.deny, paths)
         elif kind == "event":
             c.confirm_events(paths) if yes else c.refuse_events(paths)
         elif kind.startswith("thing:"):

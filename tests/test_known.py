@@ -10,7 +10,7 @@ import pytest
 
 import photospaces.core.exif as exif
 from photospaces.core import AllSource, Index, Library, View
-from photospaces.engine import open_universe
+from photospaces.core.photolibrary import open_universe
 
 from conftest import make_photo, snapshot_tree
 

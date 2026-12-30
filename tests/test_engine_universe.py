@@ -7,9 +7,10 @@ from datetime import datetime, timedelta
 
 import pytest
 
+from photospaces.core.photolibrary import open_universe
 from photospaces.engine import (
-    CACHE_FILE, SCHEMA_VERSION, UNIVERSE_FILE, BackupError, BackupPolicy, EngineError,
-    NewerUniverseError, backup_now, backups, maybe_backup, open_universe, restore,
+    CACHE_FILE, SCHEMA_VERSION, UNIVERSE_FILE, BackupError, BackupPolicy, EngineError, NewerUniverseError,
+    backup_now, backups, maybe_backup, restore,
 )
 
 

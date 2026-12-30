@@ -8,7 +8,8 @@ from photospaces.core.suggest import Suggester, Suggestion
 from photospaces.engine.model import Field
 from photospaces.core.search import NameCriterion
 from photospaces.core.views import AllSource, TrashSource
-from photospaces.engine import ObjectType, Trait, memory_universe, photo_schema
+from photospaces.core.photolibrary import memory_universe, photo_schema
+from photospaces.engine import ObjectType, Trait
 
 
 def library(photos, schema=None):

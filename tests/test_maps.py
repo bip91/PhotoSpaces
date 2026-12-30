@@ -1,6 +1,7 @@
 """The map view (core/maps): one point per place with coordinates, a place by hand
 over its parent's area, the rest counted; where to look."""
 
+from photospaces.core.located import LOCATABLE
 from photospaces.core import Library
 from photospaces.core.maps import map_points
 from photospaces.core.online import Candidate
@@ -17,10 +18,10 @@ def test_points_by_place_a_place_by_hand_counted_in_the_place_it_is_in(photos):
     places = library.places
     cancale = Candidate("Cancale", "Cancale, Bretagne, France", 48.68, -1.85,
                         (("France", "country"), ("Bretagne", "region"), ("Cancale", "town")), {"osm": "r1"})
-    places.locate_found([elements[0].id, elements[1].id], cancale)
+    LOCATABLE.locate_found(library, [elements[0].id, elements[1].id], cancale)
     town = places.find("Cancale").id
-    places.locate([elements[2].id], name="Port de la Houle", parent=town)  # By hand, no coordinates.
-    places.locate([elements[3].id], name="Chez Mamie")  # By hand, nothing above.
+    LOCATABLE.locate_new(library, [elements[2].id], "Port de la Houle", parent=town)  # By hand, no coordinates.
+    LOCATABLE.locate_new(library, [elements[3].id], "Chez Mamie")  # By hand, nothing above.
     found = map_points(library, elements)
     by_name = {p.name: p for p in found.points}
     assert set(by_name) == {"Cancale"}  # The port counts in it: drawn there, they would cover each other.
@@ -36,7 +37,7 @@ def test_the_view_holds_every_point(photos):
     library, elements = library_with(photos)
     places = library.places
     for i, (name, lat, lon) in enumerate((("Brest", 48.39, -4.49), ("Strasbourg", 48.57, 7.75))):
-        places.locate_found([elements[i].id], Candidate(name, name, lat, lon, ((name, "town"),), {"osm": name}))
+        LOCATABLE.locate_found(library, [elements[i].id], Candidate(name, name, lat, lon, ((name, "town"),), {"osm": name}))
     found = map_points(library, elements)
     latitude, longitude, zoom = found.view(1000, 600)
     assert 48.3 < latitude < 48.7 and abs(longitude - 1.63) < 0.01
