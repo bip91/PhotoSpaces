@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="fr"><meta charset="utf-8"><title>Réglages (maquette de principe)</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px Inter,"Noto Sans",sans-serif;color:#1c1b19;background:#eceae5;width:1366px;height:768px;display:grid;grid-template:64px 1fr 88px/264px 1fr}
+header,footer{grid-column:1/3;background:#fff;display:flex;align-items:center;gap:16px;padding:0 20px}
+header{border-bottom:1px solid #d9d6cf}footer{border-top:1px solid #d9d6cf}
+b,h2,.on{font-weight:650}.btn{border:1px solid #c9c5bc;border-radius:8px;padding:8px 14px;background:#fff;white-space:nowrap}
+.field{border:1px solid #c9c5bc;border-radius:10px;padding:10px 14px;color:#77736a;flex:1}
+nav{background:#f6f5f1;border-right:1px solid #d9d6cf;padding:14px 12px;display:flex;flex-direction:column;gap:2px}
+nav div{padding:7px 10px;border-radius:8px;display:flex;justify-content:space-between}nav .on{background:#e2eafa;color:#1d4696}
+nav small,h3{font-size:12px;letter-spacing:.06em;color:#6b675e;font-weight:650;margin:14px 10px 4px;text-transform:uppercase}
+main{padding:20px 28px;overflow:hidden}h2{font-size:20px;margin:0 0 14px}
+.card{background:#fff;border:1px solid #dedbd4;border-radius:12px;margin-bottom:12px}
+.row{display:flex;align-items:center;gap:14px;padding:13px 18px;border-top:1px solid #eeece7}.row:first-child{border:0}
+.row p{margin:0;flex:1}.row span{display:block;color:#6b675e;font-size:14px;margin-top:2px}.muted{color:#6b675e}
+.red{color:#a8452b;border-color:#c98a78}
+</style>
+<header><div class="btn">‹ Retour aux photos</div><b>Réglages</b><div class="field" style="max-width:520px">Chercher un réglage : courriel, taille du texte, zip…</div><div style="flex:1"></div><div class="btn">Annuler</div></header>
+<nav><small>L'application</small><div>Affichage</div><div>Diaporama et livre</div>
+<small>Vos photos</small><div>Dossiers et disques <span class="muted">3</span></div><div>Reconnaissance</div>
+<small>Partager</small><div class="on">Destinations <span>4</span></div><div>Internet</div>
+<small>Pour qui installe</small><div>Assistant extérieur</div><div>Sauvegardes</div></nav>
+<main><h2>Destinations</h2>
+<h3 style="margin-left:0">Comptes en ligne</h3>
+<div class="card"><div class="row"><p><b>cloud.exemple.org</b> · Nextcloud<span>Relié au nom de Nina. L'accès est gardé dans le trousseau de l'ordinateur.</span></p><div class="btn">Essayer</div><div class="btn red">Oublier…</div></div>
+<div class="row"><p class="muted">Un autre hébergeur, un autre compte</p><div class="btn">Nouvelle destination…</div></div></div>
+<h3 style="margin-left:0">Courriel</h3>
+<div class="card"><div class="row"><p><b>Vos courriels s'écrivent dans</b> Thunderbird<span>« Joindre à un courriel » y ouvre un nouveau message.</span></p><div class="btn">Changer…</div></div></div>
+<h3 style="margin-left:0">Dossiers et fichiers</h3>
+<div class="card"><div class="row"><p><b>Les fichiers zip vont dans</b> Sorties</p><div class="btn">Changer…</div></div>
+<div class="row"><p><b>Derniers dossiers</b> Clé de Nina, Cadre du salon<span>Proposés dans « Partager ».</span></p><div class="btn">Vider la liste</div></div></div></main>
+<footer><div class="field">› &nbsp;Que faire ? Tapez : relier un Nextcloud, agrandir le texte…</div><span class="muted">Chaque changement s'applique aussitôt.</span></footer></html>
