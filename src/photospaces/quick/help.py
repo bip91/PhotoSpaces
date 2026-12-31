@@ -15,6 +15,9 @@ from photospaces.quick.column import column_line
 from photospaces.quick.sidepage import SidePage
 
 
+TUTORIAL = "tutorial"
+
+
 class HelpView(SidePage):
     moved = Signal()  # Another page: from its top.
 
@@ -36,12 +39,17 @@ class HelpView(SidePage):
                   else "4-qui-ou-quoi.md" if page.tab == "tags" else "")
 
     def go(self, key: str) -> None:
+        if key == TUTORIAL:
+            self.page.tutorial.start()
+            return
         if self.manual.get(key) is not None:
             self._key = key
             self.moved.emit()
 
     def column(self) -> list[dict]:
-        return [column_line("section", "Le manuel"), *(column_line("entry", c.title, key=c.key) for c in self.manual.pages),
+        return [column_line("entry", "Premiers gestes, pas à pas", key=TUTORIAL, icon="eye",
+                            tooltip="Cocher, ranger, chercher, annuler : sur vos propres photos"),
+                column_line("section", "Le manuel"), *(column_line("entry", c.title, key=c.key) for c in self.manual.pages),
                 column_line("section", "Le logiciel"), *(column_line("entry", c.title, key=c.key) for c in self.manual.more)]
 
     def current(self) -> str:

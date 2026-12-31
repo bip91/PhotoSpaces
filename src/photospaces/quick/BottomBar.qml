@@ -10,6 +10,7 @@ Rectangle {
     id: bar
     property SuggestionList suggestions
     property alias actionInput: what
+    property var verbs: ({})  // Their buttons, by key (the first gestures show one).
     readonly property bool alone: page.aside  // No photo to act on: only the line to type in.
     readonly property bool listShown: page.suggestions.mode === "action"
 
@@ -148,6 +149,7 @@ Rectangle {
                         implicitWidth: Math.max(104, contentItem.implicitWidth + 20)
                         text: modelData.word + " ▾"; glyph: modelData.icon
                         down: verbMenu.opened
+                        Component.onCompleted: { const all = Object.assign({}, bar.verbs); all[modelData.key] = verbTool; bar.verbs = all }
                         onClicked: verbMenu.show(modelData.menu(), verbTool, true)
                         MenuPopup { id: verbMenu; menuWidth: 340 }
                     }

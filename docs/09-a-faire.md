@@ -16,7 +16,7 @@ Trié le 31/12/2026, à partir de tout ce qui était noté « à faire » dans l
 
 ## 0.9 : les finitions
 
-- ~~« À propos » et « Aide »~~ : faits le 31/12/2026 (F1, `presentation/manual`, `quick/help`) ; le manuel est lu tel quel. Restent : refaire ses images d'écran (la barre du bas a changé) ; un **didacticiel** (demandé le 31/12/2026). Une fenêtre d'accueil au démarrage : pas indispensable.
+- ~~« À propos » et « Aide »~~ : faits le 31/12/2026 (F1, `presentation/manual`, `quick/help`) ; le manuel est lu tel quel. Le didacticiel aussi (« Premiers gestes, pas à pas », `presentation/lessons`). Reste : refaire ses images d'écran (la barre du bas a changé). Une fenêtre d'accueil au démarrage : pas indispensable.
 - ~~Mise à jour depuis l'application ; une seule fenêtre par photothèque~~ : faites le 31/12/2026 ([10](10-publier.md)). Restent : le même geste sous Windows ; signer les versions.
 - ~~La sélection, en bas à gauche : des icônes~~ : fait le 31/12/2026.
 - Marque « Ne pas partager » ; le PDF et l'impression par la frontière.
@@ -32,6 +32,7 @@ Trié le 31/12/2026, à partir de tout ce qui était noté « à faire » dans l
 
 ## Après la V1
 
+- Rester en arrière-plan après la fermeture, pour rouvrir aussitôt : écarté pour l'instant (31/12/2026 ; GNOME n'a pas toujours d'icône de barre système, un disque resterait tenu). À revoir, en réglage éteint au départ.
 - OneDrive (simple : lecture seule, dates, GPS, miniatures ; l'application à déclarer chez Microsoft), Google Drive (droit restreint, à faire vérifier par Google), Google Photos par son export Takeout (son interface ne laisse plus lire une photothèque depuis mars 2025).
 - Partages Windows `\\serveur\…` et montages de KDE (kio-fuse), à essayer un peu avant.
 - Lire les vidéos dans la vue en grand ; Live Photos.

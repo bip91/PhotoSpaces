@@ -39,6 +39,7 @@ ApplicationWindow {
                     suggestions: searchList
                 }
                 Btn {
+                    id: undoButton
                     text: "Annuler"
                     enabled: page.canUndo
                     tip: page.undoTip
@@ -97,6 +98,7 @@ ApplicationWindow {
                 Layout.fillHeight: true
             }
             Item {  // The page's displays, in the same place: « Grille | En grand | Carte ».
+            id: displays
             Layout.fillWidth: true
             Layout.fillHeight: true
             StackLayout {
@@ -229,6 +231,14 @@ ApplicationWindow {
         readonly property bool request: bottom.actionInput.text.trim().startsWith("!")  // Sentences.
         width: request ? Math.min(760, win.width - at.x - 20) : 480
         onChosen: (i) => { bottom.actionInput.text = page.suggestions.choose(i) }
+    }
+
+    TutorialCard {  // « Premiers gestes »: over the page, without holding it.
+        z: 7
+        anchors.fill: parent
+        places: ({ photos: displays, tidy: bottom.verbs["tidy"], search: search, undo: undoButton })
+        bottomEdge: height - bottom.height
+        rightEdge: displays.mapToItem(win.contentItem, displays.width, 0).x + 0 * (win.width + displays.width)
     }
 
     AssistantCard {  // What an outside assistant proposes; above the other one.

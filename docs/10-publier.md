@@ -42,7 +42,7 @@ Majeur.Mineur.Correction : 0.9.0 pour la bêta, puis 0.9.1…, 1.0.0. Il s'écri
 ## Publier une version, et ce qui se passe chez les gens
 
 1. Changer le numéro, enregistrer, puis `packaging/publish.sh` : les tests, l'AppImage, sa vérification, puis l'étiquette `v0.9.0` après « oui ».
-2. Sur GitHub, déposer le fichier (**toujours** `Phototheque-x86_64.AppImage`, sans numéro : c'est ce nom que l'application cherche), écrire ce qui change en français simple, publier. Avant cela, personne ne la voit : ni un brouillon ni une étiquette seule ne sont proposés.
+2. Sur GitHub, déposer le fichier (**toujours** `Phototheque-x86_64.AppImage`, sans numéro : c'est ce nom que l'application cherche), écrire ce qui change en français simple, publier. « Publiée » veut dire cela : une « Release » de GitHub sur laquelle on a cliqué « Publish ». Avant, personne ne la voit : ni un brouillon ni une étiquette seule ne sont proposés (une « pre-release », si).
 3. Chaque application regarde une fois par jour (« Réglages », « Internet » : « Jamais »), propose la nouvelle une seule fois, et après « Mettre à jour » : copie les noms, albums et retouches ; télécharge ; compare l'empreinte à celle que donne GitHub ; lance la nouvelle pour lui demander son numéro ; garde l'ancienne (« Y revenir… ») ; prend sa place, sous le même nom de fichier. À la moindre erreur, rien n'est remplacé.
 
 L'empreinte protège d'un fichier abîmé, pas d'un compte GitHub volé : une signature à nous reste à faire. Sous Windows, et depuis le code, l'application ouvre seulement la page (`core/releases.Installation` ; l'installeur Windows en sera une autre dérivée).

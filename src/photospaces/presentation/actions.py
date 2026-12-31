@@ -168,6 +168,8 @@ class Host(Protocol):
     def show_preferences(self, key: str = "") -> None: ...
 
     def show_help(self, key: str = "") -> None: ...
+
+    def show_first_steps(self) -> None: ...
     def forget_account(self, account: str) -> None: ...
     def choose_mailer(self) -> None: ...  # Where the person writes her messages.
     def output(self, output: str, target: Target) -> None: ...  # « pdf », « print », « web ».
@@ -1057,6 +1059,10 @@ ACTIONS: list[ActionSpec] = [
                targets=(), remembered=False,
                choices=AndOther(lambda c: c.help, "Aide : {}", "un chapitre", Choice("", "Aide…", "Aide…")),
                run=lambda h, t, a: h.show_help(a)),
+    ActionSpec("first_steps", "Premiers gestes, pas à pas", ("apprendre", "didacticiel", "tutoriel", "guide", "debuter", "aide"),
+               targets=(), remembered=False,
+               run=lambda h, t, a: h.show_first_steps(),
+               tip="Cocher, ranger, chercher, annuler : sur vos propres photos"),
     ActionSpec("outside_assistant", "Assistant extérieur…",
                ("mcp", "assistant", "claude", "ia", "intelligence", "artificielle", "acces"),
                targets=(), remembered=False,

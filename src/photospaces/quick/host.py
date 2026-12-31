@@ -104,6 +104,9 @@ class PageHost:
     def show_preferences(self, key: str = "") -> None:
         self.page.preferences.open(key)
 
+    def show_first_steps(self) -> None:
+        self.page.tutorial.start()
+
     def show_help(self, key: str = "") -> None:
         self.page.help.open(key)
 

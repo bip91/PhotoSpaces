@@ -54,6 +54,7 @@ from .beside import Beside
 from .fetching import Fetching
 from .safekeeping import Safekeeping
 from .takingup import TakingUp
+from .tutorial import Tutorial
 from .updates import Updates
 from .folders import Folders
 from .grid import GridModel
@@ -222,6 +223,7 @@ class MainPage(QObject):
         self._preferences = PreferencesView(self)  # « Réglages ».
         self._help = HelpView(self)  # « Aide », « À propos ».
         self.sides = (self._preferences, self._help)  # The pages over this one, one at a time.
+        self._tutorial = Tutorial(self)  # « Premiers gestes ».
         self._connect()
         self.set_view(self.view)
 
@@ -443,6 +445,7 @@ class MainPage(QObject):
     progress = Property(QObject, lambda self: self._progress, constant=True)
     preferences = Property(QObject, lambda self: self._preferences, constant=True)
     help = Property(QObject, lambda self: self._help, constant=True)
+    tutorial = Property(QObject, lambda self: self._tutorial, constant=True)
     # One of them is shown: no photo to act on.
     aside = Property(bool, lambda self: any(s.shown for s in self.sides), notify=asideChanged)
     sendWindow = Property(QObject, lambda self: self._send_window, constant=True)
@@ -725,6 +728,7 @@ class MainPage(QObject):
         self.stateChanged.emit()
 
     def stop(self) -> None:
+        self._tutorial.close()
         self.beside.stop()
         self._proposals.stop()
         self._slideshow.timer.stop()

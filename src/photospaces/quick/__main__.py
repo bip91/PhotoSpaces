@@ -367,6 +367,7 @@ def main(argv: list[str] | None = None) -> int:
         page.controller.before_uniting = backup_before_uniting(engine_, backup_policy)
         QTimer.singleShot(5000, page.safekeeping.start)
         QTimer.singleShot(3000, page.importing.start)
+        QTimer.singleShot(600, page.tutorial.offer)
         QTimer.singleShot(10_000, lambda: page.updates.start(installation(data_dir)))
 
         def asked_again(folders: list[Path], token: str) -> None:
