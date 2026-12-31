@@ -20,6 +20,7 @@ class Topic:
 
 
 ALBUMS = Topic("albums", "Dans un album")
+BY_LINK = Topic("by_link", "Envoyer par un lien")
 COPIED = Topic("copied", "Copier")
 STARS = Topic("stars", "Étoiles")
 WHO = Topic("who", "Qui")

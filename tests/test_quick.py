@@ -1164,8 +1164,10 @@ def test_a_pdf_of_the_checked_photos_says_what_goes_out_first(app, page, root, t
 
 def copied(page):
     """What another program would paste, once the photos are ready."""
-    page.sending.batch.pool.waitForDone()
-    QCoreApplication.processEvents()
+    for _ in range(2):  # Made, then put together.
+        page.sending.batch.pool.waitForDone()
+        QCoreApplication.processEvents()
+    page.sending._aside.waitForDone()
     return QGuiApplication.clipboard().mimeData()
 
 
@@ -1341,6 +1343,79 @@ def test_photos_go_to_a_folder_or_a_zip_named_and_numbered_as_said(page, root, t
     page.menus.run(menu_line(share.menu(), "Clé de Nina")["id"])
     assert "n'est pas là" in page.asked[-1][3]
     assert snapshot_tree(root) == before
+
+
+def test_photos_go_to_a_nextcloud_seen_by_a_link(page, root, tmp_path):
+    from test_nextcloud import Server
+    server, opened, asked, accounts = Server(), [], page.asked, page.accounts
+    accounts.web, accounts.opener = server.web, opened.append
+    secrets = {}
+    accounts.vault.put = lambda key, secret: secrets.update({key: secret}) or True
+    accounts.vault.get = lambda key: secrets.get(key, "")
+    accounts.vault.forget = lambda key: secrets.pop(key, None)
+
+    def done():
+        accounts._work.pool.waitForDone()
+        accounts._aside.pool.waitForDone()
+        QCoreApplication.processEvents()
+    before, window = snapshot_tree(root), page.sendWindow
+    page.grid.mark(index(page, "v0.jpg"))
+    share = page.bar.verb("share")
+    page.menus.run(menu_line(share.menu(), "Relier un Nextcloud…")["id"])  # None yet: linked first.
+    page.questions.answer(asked[-1][0], True, "http://cloud.exemple.org")
+    done()
+    assert "protégée" in asked[-1][4] and not opened
+    page.menus.run(menu_line(share.menu(), "Relier un Nextcloud…")["id"])
+    page.questions.answer(asked[-1][0], True, "cloud.exemple.org")
+    done()
+    assert opened == [server.BASE + "/ok"]
+    accounts._again.timeout.emit()  # Not yet.
+    done()
+    assert not accounts.clouds and accounts._again.isActive()
+    server.agreed = True
+    accounts._again.timeout.emit()
+    done()
+    (cloud,) = accounts.clouds
+    assert cloud.user == "nina" and secrets == {cloud.key: "secret"}
+    assert "secret" not in page.settings.value("accounts/nextcloud")
+    assert window.title == "Envoyer 1 photo sur cloud.exemple.org" and window.online and not window.place
+    window.setLasting("week")
+    window.accept("Été")
+    copied(page)
+    assert list(server.tree["PhotoSpaces/Été"]) == ["Été 001.jpg"] and "en ligne" in asked[-1][3]
+    answer_last(page)
+    assert QGuiApplication.clipboard().text() == server.BASE + "/s/abc"
+
+    server.full = True  # No room: said, nothing left there.
+    page.menus.run(menu_line(share.menu(), "cloud.exemple.org")["id"])
+    assert window.lasting == "week"  # As last time.
+    window.accept("Noël")
+    copied(page)
+    assert "assez de place" in asked[-1][4] and set(server.tree) == {"", "PhotoSpaces", "PhotoSpaces/Été"}
+    accounts.forget(cloud.key)
+    answer_last(page)
+    done()
+    assert not accounts.clouds and not secrets and server.asked[-1][1].endswith("/apppassword")
+    assert snapshot_tree(root) == before
+
+
+def test_a_zip_goes_where_the_person_says_and_there_again(page, tmp_path):
+    from PySide6.QtCore import QUrl
+    window, there = page.sendWindow, tmp_path / "Mes envois"
+    there.mkdir()
+    paths = [page.grid.elements[0].path]
+    window.open("zip", paths, "Été")
+    assert window.place == "Sorties"
+    window.toFolder(QUrl.fromLocalFile(str(there)))  # « Changer… »: the window stays.
+    assert window.place == str(there) and not page.sending.batch.running
+    window.accept("Été")
+    copied(page)
+    assert (there / "Été.zip").is_file()
+    window.open("zip", paths, "Été")
+    assert window.place == str(there)
+    there.rename(tmp_path / "ailleurs")  # Taken away: « Sorties ».
+    window.open("zip", paths, "Été")
+    assert window.place == "Sorties"
 
 
 def test_the_book_prints_and_makes_a_web_page_as_shown(app, page, tmp_path):

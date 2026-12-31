@@ -7,12 +7,14 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Callable, Sequence
+from datetime import date
 from pathlib import Path
 
 from PySide6.QtCore import QMimeData, QUrl
 from PySide6.QtGui import QGuiApplication, QImage
 
-from photospaces.core.packaging import FolderPackage, Package, ZipPackage, clean_name
+from photospaces.core.nextcloud import CloudFolder, Nextcloud
+from photospaces.core.packaging import FolderPackage, LocalPackage, Package, ZipPackage, clean_name
 from photospaces.core.production import Piece, file_names
 from photospaces.quick.lending import Lending
 from photospaces.quick.mailers import Mailer, Undelivered, the_mailers
@@ -146,9 +148,9 @@ class FilesDestination(Destination):
     their files' names); ``done`` is told what was made."""
 
     size = "large"  # The first time (quick/sendwindow.SIZES).
-    packaging: type[Package] = FolderPackage
+    packaging: type[LocalPackage] = FolderPackage
 
-    def __init__(self, folder: Path, title: str, side: int, done: Callable[[Path], None]) -> None:
+    def __init__(self, folder: Path, title: str, side: int, done: Callable[[Package], None]) -> None:
         self.folder, self.title, self.side, self.done = folder, title, side, done
 
     def package(self, cache) -> Package:
@@ -160,7 +162,7 @@ class FilesDestination(Destination):
         return [f"{stem} {k:0{width}}{extension}" for k in range(1, len(pieces) + 1)]
 
     def deposit(self, package) -> str:
-        self.done(package.target)
+        self.done(package)
         return ""
 
 
@@ -182,5 +184,20 @@ class ZipDestination(FilesDestination):
     packaging = ZipPackage
 
 
-__all__ = ["ClipboardDestination", "Destination", "FilesDestination", "FolderDestination", "MailDestination",
+class CloudDestination(FilesDestination):
+    """« Envoyer sur un Nextcloud »: a folder there, and a link to it."""
+
+    key = "cloud"
+    name = "Envoyer par un lien"
+    nothing = "Rien n'est en ligne"
+
+    def __init__(self, cloud: Nextcloud, title: str, side: int, done, until: date, password: str) -> None:
+        super().__init__(Path(), title, side, done)
+        self.cloud, self.until, self.password = cloud, until, password
+
+    def package(self, cache) -> Package:
+        return CloudFolder(self.cloud, self.title, self.until, self.password)
+
+
+__all__ = ["ClipboardDestination", "CloudDestination", "Destination", "FilesDestination", "FolderDestination", "MailDestination",
            "Undelivered", "ZipDestination"]

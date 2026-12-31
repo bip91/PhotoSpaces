@@ -257,6 +257,7 @@ class Actions(QObject):
             checked=checked,
             checks=checks,
             folders_used=tuple((f, Path(f).name or f) for f in page.sending.folders),
+            clouds=tuple((c.key, c.host) for c in page.accounts.clouds),
             albums=tuple((a.id, a.name) for a in library.collections.latest_albums()),
             current_album=(current.id, current.name) if current is not None and current.is_album
             else None,

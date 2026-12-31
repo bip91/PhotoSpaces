@@ -1,4 +1,4 @@
-// Before photos go to a folder, a key, a zip: their name, their size, what leaves.
+// Before photos go to a folder, a key, a zip, an online account: their name, their size, what leaves.
 // All it says comes from Python (quick/sendwindow.py).
 import QtQuick
 import QtQuick.Controls
@@ -18,7 +18,7 @@ Popup {
     width: Math.min(640, parent.width - 40)
     background: Rectangle { color: colours.panel; radius: 14; border.color: colours.border_strong }
     Overlay.modal: Rectangle { color: "#55000000" }
-    onOpened: { list.visible = false; name.text = w.name; name.forceActiveFocus(); name.selectAll() }
+    onOpened: { list.visible = false; name.text = w.name; password.text = ""; name.forceActiveFocus(); name.selectAll() }
 
     contentItem: ColumnLayout {
         spacing: 14
@@ -44,9 +44,36 @@ Popup {
             }
             Txt { text: "Taille"; font.weight: Font.DemiBold }
             Segmented { choices: dialog.w.sizes; current: dialog.w.size; onPicked: (key) => dialog.w.setSize(key) }
-            Item { width: 1; height: 1 }
+            Item { implicitWidth: 1; implicitHeight: 1 }
             Txt { text: dialog.w.weight; color: colours.muted; Layout.fillWidth: true
                   wrapMode: Text.WordWrap; elide: Text.ElideNone }
+            Txt { visible: dialog.w.place !== ""; text: "Dans"; font.weight: Font.DemiBold }
+            RowLayout {
+                visible: dialog.w.place !== ""
+                Layout.fillWidth: true
+                Txt { text: dialog.w.place; Layout.fillWidth: true; elide: Text.ElideMiddle }
+                Btn { small: true; text: "Changer…"; onClicked: { dialog.w.change() } }
+            }
+            Txt { visible: dialog.w.online; text: "Lien valable"; font.weight: Font.DemiBold }
+            Segmented { visible: dialog.w.online; choices: dialog.w.lastings; current: dialog.w.lasting
+                        onPicked: (key) => dialog.w.setLasting(key) }
+            Txt { visible: dialog.w.online; text: "Mot de passe"; font.weight: Font.DemiBold }
+            TextField {
+                id: password
+                visible: dialog.w.online
+                Layout.fillWidth: true
+                font.family: "Inter"; font.pixelSize: page.display.fontSize
+                placeholderText: "Facultatif : dix lettres ou plus, à donner à part"
+                leftPadding: 10
+                background: Rectangle {
+                    radius: 8; color: colours.panel
+                    border.width: password.activeFocus ? 2 : 1
+                    border.color: password.activeFocus ? colours.accent : colours.border_strong
+                    implicitHeight: 40
+                }
+                onTextChanged: dialog.w.setPassword(text)
+                onAccepted: dialog.go()
+            }
         }
         Rectangle {
             Layout.fillWidth: true

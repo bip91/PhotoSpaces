@@ -36,6 +36,7 @@ from photospaces.quick.preparing import Preparing
 
 from photospaces.presentation.kinds import the_kinds
 
+from .accounts import Accounts
 from .actions import Actions
 from .checks import Checks
 from .column import Column
@@ -175,7 +176,8 @@ class MainPage(QObject):
         self._outputs = OutputsView(self, outputs)
         self.correcting = Correcting(self)  # « Corriger automatiquement ».
         self.sending = Sending(self, sent)  # « Copier », « Joindre à un courriel ».
-        self._send_window = SendWindow(self)  # Before a folder, a key, a zip.
+        self.accounts = Accounts(self)  # A Nextcloud, linked.
+        self._send_window = SendWindow(self)  # Before a folder, a key, a zip, an account.
         self.versions = Versions(self)  # « Enregistrer comme version » (core/versions.py).
         # Looking at the photos, one per recogniser (quick/recognising.py).
         self.recognisers = {r.key: Recognising(self, r) for r in (recognition or ())}
@@ -686,6 +688,7 @@ class MainPage(QObject):
         self._outputs.stop()
         self.correcting.batch.close()
         self.sending.close()
+        self.accounts.close()
         self.versions.wait()  # Those asked for are written.
         self._outputs.wait()
         self.controller.stop()

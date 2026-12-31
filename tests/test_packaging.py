@@ -16,7 +16,9 @@ def test_it_takes_its_name_once_whole_and_never_one_taken(tmp_path, kind):
         assert not package.target.exists()
     assert first.weight == 3
     first.target.mkdir()  # Someone took it meanwhile.
-    made = {first.close().name, second.close().name}
+    first.close()
+    second.close()
+    made = {first.target.name, second.target.name}
     assert len(made) == 2 and not list(tmp_path.glob("*.partiel"))
     given_up = kind(tmp_path, "Noël")
     given_up.add("a.jpg", b"one")
@@ -29,7 +31,8 @@ def test_it_takes_its_name_once_whole_and_never_one_taken(tmp_path, kind):
 def test_a_zip_reads_back(tmp_path):
     package = ZipPackage(tmp_path, "Été")
     package.add("Été 001.jpg", b"one")
-    with zipfile.ZipFile(package.close()) as z:
+    package.close()
+    with zipfile.ZipFile(package.target) as z:
         assert z.read("Été 001.jpg") == b"one"
 
 

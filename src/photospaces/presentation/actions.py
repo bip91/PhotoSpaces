@@ -44,7 +44,7 @@ from photospaces.core.events import say_day
 from photospaces.core.classed import THING
 from photospaces.core.subjects import EVENT, NAMED, PERSON, REMOVABLE, About
 from .targets import Chosen, One, OnScreen, Shown, Subject, Target
-from .topics import ALBUMS, ALSO, COPIED, EFFECT, INVOLVED, KEPT, MOVED, OCCASION, STARS, WHAT, WHERE, WHO, WHOSE, Topic
+from .topics import ALBUMS, ALSO, BY_LINK, COPIED, EFFECT, INVOLVED, KEPT, MOVED, OCCASION, STARS, WHAT, WHERE, WHO, WHOSE, Topic
 from .viewers import VIEWERS
 from photospaces.core.traits import APPLICATION
 
@@ -59,6 +59,7 @@ class ActionContext:
     checks: bool = True
     albums: tuple[tuple[str, str], ...] = ()  # (id, name)
     folders_used: tuple[tuple[str, str], ...] = ()  # (its path, its name): copied to, the last first.
+    clouds: tuple[tuple[str, str], ...] = ()  # (its key, its host): the Nextclouds linked.
     current_album: tuple[str, str] | None = None  # The album shown, if any.
     can_save_search: bool = False
     can_undo: bool = False
@@ -156,7 +157,9 @@ class Host(Protocol):
     def retouch(self, target: Target) -> None: ...  # The tools, on it, or on each in turn.
     def correct(self, paths: Sequence[Path]) -> None: ...  # Each measured, then all in one step.
     def send(self, destination: str, paths: Sequence[Path], frontier: Frontier) -> None: ...  # « clipboard », « mail ».
-    def send_files(self, kind: str, target: Target, folder: str = "") -> None: ...  # « folder », « zip »: asks how.
+    def send_files(self, kind: str, target: Target, where: str = "") -> None: ...  # « folder », « zip »: asks how.
+    def send_online(self, target: Target, account: str = "") -> None: ...  # « »: links one first.
+    def forget_account(self, account: str) -> None: ...
     def choose_mailer(self) -> None: ...  # Where the person writes her messages.
     def output(self, output: str, target: Target) -> None: ...  # « pdf », « print », « web ».
     def present(self, presentation: str, target: Target) -> None: ...  # « slideshow », « book ».
@@ -314,16 +317,18 @@ class Kept(Choices):
                 if k in c.subject.views]
 
 
-class Folders(Known):
-    """Where photos were copied, then any other."""
+class AndOther(Known):
+    """Those used (folders, accounts), then ``other``: one more."""
 
-    OTHER = Choice("", "Dans un dossier, sur une clé…", "Copier dans un dossier, sur une clé…")
+    def __init__(self, of, label: str, noun: str, other: Choice) -> None:
+        super().__init__(of, label, noun)
+        self.other = other
 
     def all(self, c: ActionContext) -> list[Choice]:
-        return super().all(c) + [self.OTHER]
+        return super().all(c) + [self.other]
 
     def shown(self, c: ActionContext) -> list[Choice]:
-        return super().all(c)[:KNOWN] + [self.OTHER]
+        return super().all(c)[:KNOWN] + [self.other]
 
 
 class Places(Known):
@@ -695,7 +700,8 @@ ACTIONS: list[ActionSpec] = [
     ActionSpec("copy_to", "Copier dans un dossier…", ("copier", "dossier", "cle", "usb", "disque", "exporter", "envoyer"),
                trait="Previewable", remembered=False,
                verb=SHARE, topic=COPIED, targets=ANY,
-               choices=Folders(lambda c: c.folders_used, "Copier dans « {} »", "une destination"),
+               choices=AndOther(lambda c: c.folders_used, "Copier dans « {} »", "une destination",
+                                Choice("", "Dans un dossier, sur une clé…", "Copier dans un dossier, sur une clé…")),
                run=lambda h, t, a: h.send_files("folder", t, a),
                tip="Les photos comme vous les voyez, dans un nouveau dossier ; rien d'autre ne part avec elles"),
     ActionSpec("zip", "Faire un seul fichier (zip)…", ("zip", "fichier", "joindre", "archive", "exporter", "envoyer"),
@@ -703,6 +709,17 @@ ACTIONS: list[ActionSpec] = [
                verb=SHARE, topic=COPIED, targets=ANY, line="Dans un seul fichier (zip)…",
                run=lambda h, t, a: h.send_files("zip", t),
                tip="Toutes les photos en un fichier, facile à joindre ou à déposer"),
+    ActionSpec("cloud", "Envoyer par un lien…", ("lien", "nextcloud", "zaclys", "cloud", "internet", "envoyer", "publier"),
+               trait="Previewable", remembered=False,
+               verb=SHARE, topic=BY_LINK, targets=ANY,
+               choices=AndOther(lambda c: c.clouds, "Envoyer sur {}", "un compte",
+                                Choice("", "Relier un Nextcloud…", "Envoyer par un lien : relier un Nextcloud…")),
+               run=lambda h, t, a: h.send_online(t, a),
+               tip="Les photos déposées chez un hébergeur, et un lien pour les voir, jusqu'à une date"),
+    ActionSpec("cloud_forget", "Oublier un Nextcloud…", ("nextcloud", "compte", "oublier", "cloud"),
+               targets=(), remembered=False,
+               choices=Known(lambda c: c.clouds, "Oublier {}", "un compte"),
+               run=lambda h, t, a: h.forget_account(a)),
     ActionSpec("print", "Imprimer…", ("imprimante", "papier", "tirage"),
                trait="Previewable",
                verb=SHARE, targets=ANY,

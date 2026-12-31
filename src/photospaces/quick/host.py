@@ -90,8 +90,17 @@ class PageHost:
     def send(self, destination: str, paths: Sequence[Path], frontier: Frontier) -> None:
         self.page.sending.send(destination, paths, frontier)
 
-    def send_files(self, kind: str, target: Target, folder: str = "") -> None:
-        self.page.sendWindow.open(kind, target.paths, target.title, folder)
+    def send_files(self, kind: str, target: Target, where: str = "") -> None:
+        self.page.sendWindow.open(kind, target.paths, target.title, where)
+
+    def send_online(self, target: Target, account: str = "") -> None:
+        if account:
+            self.send_files("cloud", target, account)
+        else:
+            self.page.accounts.link(lambda cloud: self.send_files("cloud", target, cloud.key))
+
+    def forget_account(self, account: str) -> None:
+        self.page.accounts.forget(account)
 
     def choose_mailer(self) -> None:
         self.page.sending.destinations["mail"].choose()

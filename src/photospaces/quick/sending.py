@@ -14,10 +14,11 @@ from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
 
-from PySide6.QtCore import QObject
+from PySide6.QtCore import QObject, QThreadPool
 
 from photospaces.core.elements import Element, Kind, is_decodable
 from photospaces.core.frontier import Frontier
+from photospaces.core.nextcloud import CloudError
 from photospaces.core.packaging import Package
 from photospaces.core.production import FILE_NAME, FlatPicture, Piece, Production, Unreadable
 from photospaces.quick.batch import Batch
@@ -54,6 +55,7 @@ class Sending(QObject):
         self.page = page
         self._folder = folder
         self.batch = Batch(self)
+        self._aside = QThreadPool(self)
         self._to: Destination | None = None
         self._package: Package | None = None
         self.destinations = {d.key: d for d in (ClipboardDestination(Lending()), MailDestination(page))}
@@ -123,12 +125,22 @@ class Sending(QObject):
         """« Arrêter »: nothing was handed over, nothing is left."""
         if self.batch.running:
             self.batch.stop()
-            self._package.discard()
+            self._discard(self._package)
             self.page.progress.set("", 0, 0)
+
+    def _discard(self, package: Package) -> None:
+        """In a thread: a server is asked, or one photo is still being written."""
+        def go() -> None:
+            try:
+                package.discard()
+            except (CloudError, OSError):
+                pass  # Out of reach: it stays under its temporary name, without a link.
+        self._aside.start(go)
 
     def close(self) -> None:
         self.stop()
         self.batch.close()
+        self._aside.waitForDone()
 
     def _say(self, done: int, total: int) -> None:
         self.page.progress.set(f"{self._to.name} : {number(done)} photos prêtes sur {number(total)}", done, total)
@@ -137,13 +149,13 @@ class Sending(QObject):
         self.page.progress.set("", 0, 0)
         wrong = next((e for e in made.values() if isinstance(e, Exception) and not isinstance(e, Unreadable)), None)
         if wrong is not None:  # The disk full or taken away: not half of it.
-            package.discard()
+            self._discard(package)
             self._failed(to, wrong)
             return
         lot = Lot(lot.photos, lot.left + [(e, "unread") for e, m in zip(lot.photos, made.values()) if m is not None])
         count = sum(m is None for m in made.values())
         if not count:
-            package.discard()
+            self._discard(package)
             self.page.notice.say(f"{to.nothing}. {lot.aside}")
             return
 
@@ -152,13 +164,16 @@ class Sending(QObject):
                 self.page.notice.say(f"{to.deposit(package)} {lot.aside}".strip())
             except (OSError, Undelivered) as error:  # A program that does not answer.
                 self._failed(to, error)
-        try:
-            package.close()
-        except OSError as error:
-            package.discard()
-            self._failed(to, error)
-            return
-        to.before(package.weight, count, hand_over)
+
+        def closed(found: dict) -> None:
+            self.page.progress.set("", 0, 0)
+            if isinstance(found[""], Exception):
+                self._discard(package)
+                self._failed(to, found[""])
+            else:
+                to.before(package.weight, count, hand_over)
+        self.batch.start({"": package.close}, lambda done, total: self.page.progress.set(
+            f"{to.name} : bientôt prêt", count, count), closed)
 
     def _failed(self, to: Destination, error: Exception) -> None:
         full = isinstance(error, OSError) and error.errno == errno.ENOSPC

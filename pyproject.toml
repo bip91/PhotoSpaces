@@ -15,6 +15,7 @@ dependencies = [
     "pillow-heif>=0.16",
     "rawpy>=0.23",  # Raw files (LibRaw; MIT, brings numpy): the picture the camera made (core/raw.py).
     "holidays>=0.60",  # Public holidays, by country (MIT): proposals of events.
+    "keyring>=25",  # The system's keychain (MIT): what opens an online account (core/vault.py).
 ]
 
 [project.optional-dependencies]

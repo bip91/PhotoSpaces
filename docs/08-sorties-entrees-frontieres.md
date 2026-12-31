@@ -408,7 +408,7 @@ Fait le 31/12/2026. « Partager » propose les derniers dossiers utilisés, « D
 - **Les noms** : celui que la personne donne, puis un numéro dans l'ordre montré ; jamais ceux des fichiers.
 - **Pas parmi les photos** : un dossier ouvert dans la photothèque est refusé, avec la raison.
 
-### Envoyer par un lien (à décider)
+### Envoyer par un lien
 
 Pour beaucoup de photos, un courriel ne suffit plus : on dépose le zip chez un service, et on envoie un lien. Vu le 31/12/2026 :
 
@@ -417,10 +417,19 @@ Pour beaucoup de photos, un courriel ne suffit plus : on dépose le zip chez un 
 | WeTransfer | non : accès fermé depuis 2022 |
 | SwissTransfer | rien d'officiel trouvé ; gratuit et sans compte par le navigateur |
 | Smash | oui, payant après l'essai, avec une clé |
-| Nextcloud | oui : lien avec mot de passe et date de fin |
+| Nextcloud (Zaclys et d'autres hébergeurs) | **fait** : lien avec mot de passe et date de fin |
 | Lufi (logiciel libre, plusieurs hébergeurs) | à vérifier ; chiffré dans le navigateur |
 
-Deux connecteurs se dessinent, comme pour les messageries : la **page dans le navigateur** (le zip est prêt, la page s'ouvre, la personne l'y dépose) et le **compte** (Nextcloud d'abord : la photothèque dépose et rend le lien).
+**Nextcloud, premier compte** (fait le 31/12/2026, essayé sur un Nextcloud 35 local, `tools/try_nextcloud.py`) :
+
+- **Relier** : la personne donne l'adresse, puis son accord dans son navigateur. La photothèque ne voit jamais son mot de passe : le serveur lui en donne un à elle, gardé par le trousseau du système (`core/vault`), jamais dans un fichier. « Oublier un Nextcloud… » le rend.
+- **Déposer** : un `Package` de plus (`CloudFolder`), rempli photo par photo dans « PhotoSpaces », sous un nom provisoire ; il prend son nom une fois complet, jamais par-dessus un autre. Un dossier plutôt qu'un zip : qui a le lien voit les photos, et peut aussi tout prendre d'un coup.
+- **Le lien** a toujours une date de fin (un mois par défaut), et un mot de passe si on veut. Il est demandé au serveur avant le premier envoi : ce que l'hébergeur refuse se sait tout de suite.
+- **Protégé** : https seulement, et jamais de redirection suivie avec le mot de passe.
+
+**Le même compte sous deux formes** : une destination (ci-dessus) et un disque qu'on ouvre. Monté par le système (Fichiers de GNOME, « Autres emplacements »), un Nextcloud est déjà reconnu comme un volume ; `NextcloudAccess`, qui lira par le compte relié, avec les miniatures du serveur, est à faire (docs/05, « Points d'accès »).
+
+**À venir** : les liens donnés, à revoir et à retirer ; une page du navigateur pour les services sans accès (SwissTransfer). **Zaclys** : son cloud est un Nextcloud ; son service d'albums est développé par lui, et son envoi de gros fichiers ne dit pas son logiciel : pas d'accès documenté pour un logiciel, à lui demander.
 
 **Dans l'autre sens**, coller des photos dans un dossier ouvert est une entrée (grappe 4) : cela écrit dans les dossiers de photos, ce que la phase actuelle interdit.
 

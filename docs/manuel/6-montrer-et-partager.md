@@ -41,7 +41,19 @@ Partent les photos comme vous les voyez, retouches comprises, à une taille qui 
 
 Un nouveau dossier à ce nom y est fait, les photos numérotées dans l'ordre. Rien n'y est remplacé, et vos photos ne changent pas. La fois suivante, votre clé est dans le menu.
 
-« Dans un seul fichier (zip)… » met toutes les photos en un fichier, dans « Sorties », facile à joindre ou à déposer.
+« Dans un seul fichier (zip)… » met toutes les photos en un fichier, dans « Sorties », facile à joindre ou à déposer. « Changer… » le met ailleurs, et l'application s'en souvient.
+
+## Envoyer beaucoup de photos : un lien
+
+Il faut un compte **Nextcloud**, chez vous ou chez un hébergeur (Zaclys, par exemple).
+
+1. La première fois : « Partager », « Relier un Nextcloud… ». Donnez l'adresse que montre votre navigateur quand vous y êtes. Le navigateur s'ouvre : dites oui, puis revenez.
+2. Ensuite, votre Nextcloud est dans le menu « Partager ». Donnez un nom, une taille, et dites combien de temps le lien marchera.
+3. « Copier le lien », puis collez-le dans un message.
+
+**Qui a le lien peut voir et prendre les photos**, jusqu'à la date choisie. Vous pouvez ajouter un mot de passe : donnez-le à part, par téléphone par exemple.
+
+Pour ne plus utiliser ce compte, tapez « Oublier un Nextcloud » dans « Que faire ? ». Les photos déjà envoyées y restent.
 
 ## Imprimer, PDF, page Web
 
