@@ -366,11 +366,12 @@ flowchart LR
 ```
 
 - **Jamais le fichier d'origine**, une image faite pour l'occasion. Elle garde son nom (« IMG_1234.jpg ») ; « Partager », « Copier sans les noms de fichiers » en fait « Photo 01.jpg »… : un nom de fichier peut dire qui, ou où. Deux frontières, « Photo et nom du fichier » et « Photo seule » : le nom est une nature du filtre.
-- Une photo se colle comme fichier et comme image ; plusieurs, comme fichiers.
+- **Plusieurs formes à la fois** : le presse-papiers offre la même chose sous plusieurs formes, et qui colle prend celle qu'il connaît : des fichiers (Nautilus), une petite page avec les images dedans (un message ; vingt photos au plus), une image quand il n'y a qu'une photo (un dessin, un texte).
+- **Thunderbird ne colle pas de fichiers** (lu dans sa version 159, le 31/12/2026) : il ne les prend en pièces jointes que si on les y dépose à la souris. D'où la petite page, et plus tard « Joindre à un courriel » (une destination) et le glisser-déposer vers l'extérieur.
 - Les vidéos, documents et photos d'un disque débranché restent de côté, et c'est dit en passant.
 - Les copies sont dans le cache, sept jours : un message en cours ne les lit qu'à l'envoi.
 - **Ce que contient le presse-papiers** : l'emplacement des fichiers, pas les fichiers ; qui colle va les lire. Il en va de même sous Windows, macOS et Linux (Qt traduit pour chacun).
-- **Une application isolée** (snap, Flatpak : le Thunderbird d'Ubuntu) n'a le droit de lire ni notre cache, ni même `/tmp`, car elle a le sien. Les fichiers lui sont donc prêtés par le portail « FileTransfer » du système (`quick/lending`). La lecture a été vérifiée le 31/12/2026 depuis le snap de Thunderbird ; le collage dans un message reste à essayer.
+- **Une application isolée** (snap, Flatpak : le Thunderbird d'Ubuntu) n'a le droit de lire ni notre cache, ni même `/tmp`, car elle a le sien. Les fichiers lui sont donc prêtés par le portail « FileTransfer » du système (`quick/lending`). La lecture a été vérifiée le 31/12/2026 depuis le snap de Thunderbird .
 
 **Dans l'autre sens**, coller des photos dans un dossier ouvert est une entrée (grappe 4) : cela écrit dans les dossiers de photos, ce que la phase actuelle interdit.
 

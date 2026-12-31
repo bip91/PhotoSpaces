@@ -2,8 +2,9 @@
 
 The simplest way out: nothing is asked. What is pasted has passed a frontier: the photos as
 shown, never the files themselves; called as they are, or not (« Copier sans les noms »).
-They are given as files (attached, put in a folder) and, when there is one, as a picture
-too (put in a text).
+Each program takes, of what is offered, the kind it knows: files (a folder), a little page
+with the pictures in it (a message: Thunderbird pastes no file), a picture when there is
+one (a drawing, a text).
 
 The files are in the cache, in a folder of their own for each copy: a message being
 written reads them only when it is sent, so they stay a few days.
@@ -11,6 +12,8 @@ written reads them only when it is sent, so they stay a few days.
 
 from __future__ import annotations
 
+import base64
+import html
 import shutil
 import time
 import uuid
@@ -18,7 +21,7 @@ from collections.abc import Iterable
 from functools import partial
 from pathlib import Path
 
-from PySide6.QtCore import QMimeData, QObject, QUrl
+from PySide6.QtCore import QMimeData, QObject, Qt, QUrl
 from PySide6.QtGui import QGuiApplication, QImage
 
 from photospaces.core.elements import is_decodable
@@ -30,6 +33,8 @@ from photospaces.quick.text import number, plural
 
 SIDE = 1600  # Fine on a screen, light in a message (~0,3 Mo, measured on 40 photos; 0,35 s each to make).
 KEPT_DAYS = 7
+IN_A_PAGE = 20  # No more photos than that in the little page: it is held in memory.
+SHOWN_AT = 640  # Their longest side there, on the screen; the picture itself is whole.
 
 
 class Clipboard(QObject):
@@ -125,9 +130,20 @@ def _given(files: list[Path], pictures: list[bytes], lent: dict[str, bytes]) -> 
                  "\n".join(["copy", *(bytes(u.toEncoded()).decode() for u in urls)]).encode())
     for format, key in lent.items():
         data.setData(format, key)
+    if len(pictures) <= IN_A_PAGE:
+        data.setHtml("\n".join(map(_in_page, files, pictures)))
     if len(pictures) == 1:
         data.setImageData(QImage.fromData(pictures[0]))
     return data
+
+
+def _in_page(file: Path, picture: bytes) -> str:
+    """The picture itself, not where it is: nothing more to read."""
+    size = QImage.fromData(picture).size()
+    if max(size.width(), size.height()) > SHOWN_AT:
+        size = size.scaled(SHOWN_AT, SHOWN_AT, Qt.AspectRatioMode.KeepAspectRatio)
+    return (f'<p><img src="data:image/jpeg;base64,{base64.b64encode(picture).decode()}" '
+            f'alt="{html.escape(file.stem)}" width="{size.width()}" height="{size.height()}"></p>')
 
 
 __all__ = ["Clipboard"]

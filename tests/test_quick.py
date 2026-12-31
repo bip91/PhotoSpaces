@@ -1182,6 +1182,8 @@ def test_photos_copied_are_pasted_elsewhere_as_shown(page, root, tmp_path):
     data = copied(page)
     (url,) = data.urls()
     assert url.fileName() == page.grid.elements[2].name and QImage(data.imageData()).size().toTuple() == (48, 64)
+    assert data.html().count("<img ") == 1 and 'src="data:image/jpeg;base64,' in data.html()  # For a message.
+    assert str(tmp_path) not in data.html() and 'width="48" height="64"' in data.html()
     assert page.notice.text.startswith("1 photo copiée")
     assert not page.asked  # Nothing asked.
     (root / "Noël" / "menu.pdf").write_bytes(b"%PDF-1.4 fake")
@@ -1195,7 +1197,7 @@ def test_photos_copied_are_pasted_elsewhere_as_shown(page, root, tmp_path):
     assert [u.fileName() for u in data.urls()] == ["n0.jpg", "v1.jpg", "v0.jpg"]  # As shown, the last first.
     assert [str(f) for f in lent[-1]] == [u.toLocalFile() for u in data.urls()]  # For a program kept apart.
     assert bytes(data.data("application/vnd.portal.filetransfer").data()) == b"42"
-    assert not data.hasImage() and "3 photos copiées" in page.notice.text
+    assert data.html().count("<img ") == 3 and not data.hasImage() and "3 photos copiées" in page.notice.text
     assert "Laissé de côté : 1 vidéo ou document" in page.notice.text
     assert all((tmp_path / "copies") in Path(u.toLocalFile()).parents for u in data.urls())
     assert Path(url.toLocalFile()).exists()  # The copy before stays: a message being written reads it later.
