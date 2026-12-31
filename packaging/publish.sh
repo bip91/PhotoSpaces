@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 VERSION=$(sed -n 's/^__version__ = "\([^"]*\)".*/\1/p' src/photospaces/__init__.py)
 TAG=v$VERSION
 NOTES=docs/versions/$VERSION.md
-FILE=dist/Phototheque-x86_64.AppImage
+FILE=dist/PhotoSpaces-x86_64.AppImage
 SITE=$(sed -n 's/^SITE = "\([^"]*\)".*/\1/p' src/photospaces/__init__.py)
 
 stop() { echo "$1" >&2; exit 1; }

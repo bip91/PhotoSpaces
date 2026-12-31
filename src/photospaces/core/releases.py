@@ -108,7 +108,7 @@ class AppImage(Installation):
     """One file, replaced where it is and under its own name: a menu or a shortcut still finds it.
     The one before is kept in ``kept``, alone."""
 
-    name = "Phototheque-x86_64.AppImage"  # As published (packaging/appimage.sh).
+    name = "PhotoSpaces-x86_64.AppImage"  # As published (packaging/appimage.sh).
 
     def __init__(self, path: Path, kept: Path, opener: Callable | None = None) -> None:
         self.path, self.kept, self.opener = path, kept, opener

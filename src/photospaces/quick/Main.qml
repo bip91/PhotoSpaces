@@ -12,7 +12,7 @@ ApplicationWindow {
     minimumWidth: 1000
     minimumHeight: 600
     visible: true
-    title: "Photothèque"
+    title: "PhotoSpaces"
     color: colours.background
     font.family: "Inter"
     font.pixelSize: page.display.fontSize - 1

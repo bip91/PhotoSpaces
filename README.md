@@ -42,15 +42,15 @@ Elle lit les JPEG, PNG, WebP et TIFF, les photos d'iPhone (HEIC) et les fichiers
 
 Il faut un ordinateur 64 bits (Intel ou AMD) et un système de 2024 ou plus récent : Ubuntu 24.04, Linux Mint 22, Fedora 40, Debian 13, ou après.
 
-1. **[Téléchargez Phototheque-x86_64.AppImage](https://github.com/bip91/PhotoSpaces/releases/latest/download/Phototheque-x86_64.AppImage)** (environ 170 Mo). C'est un seul fichier : gardez-le où vous voulez, par exemple dans votre dossier personnel.
+1. **[Téléchargez PhotoSpaces-x86_64.AppImage](https://github.com/bip91/PhotoSpaces/releases/latest/download/PhotoSpaces-x86_64.AppImage)** (environ 170 Mo). C'est un seul fichier : gardez-le où vous voulez, par exemple dans votre dossier personnel.
 2. Clic droit sur le fichier, « Propriétés », et autorisez-le à s'exécuter **comme un programme** (selon le système, dans « Permissions »).
 3. Double-cliquez dessus. Elle propose de se mettre dans le menu des applications, et de vous guider pour les premiers gestes.
 
 Ou dans un terminal :
 
 ```bash
-chmod +x Phototheque-x86_64.AppImage
-./Phototheque-x86_64.AppImage
+chmod +x PhotoSpaces-x86_64.AppImage
+./PhotoSpaces-x86_64.AppImage
 ```
 
 **Les nouvelles versions** : l'application regarde une fois par jour s'il y en a une, et demande avant de se mettre à jour.

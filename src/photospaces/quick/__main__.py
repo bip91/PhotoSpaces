@@ -256,7 +256,7 @@ def main(argv: list[str] | None = None) -> int:
         app = QGuiApplication(sys.argv[:1])  # No widgets: everything is drawn by QML.
     app.setOrganizationName("PhotoSpaces")
     app.setApplicationName(f"PhotoSpaces{universes.suffix()}")  # Its settings apart: « PhotoSpaces-tempo ».
-    app.setApplicationDisplayName(f"Photothèque — {other}" if other else "Photothèque")
+    app.setApplicationDisplayName(f"PhotoSpaces — {other}" if other else "PhotoSpaces")
     # Its icon in the desktop's bar (X11: the window's; Wayland, menus: photospaces.desktop,
     # core/menuentry).
     app.setWindowIcon(QIcon(str(HERE / "icons" / "photospaces.svg")))

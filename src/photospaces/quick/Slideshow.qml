@@ -9,7 +9,7 @@ import QtQuick.Window
 Window {
     id: show
     color: "black"
-    title: "Photothèque — diaporama"
+    title: "PhotoSpaces — diaporama"
     visible: false
     readonly property var s: page.slideshow
 

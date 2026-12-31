@@ -35,6 +35,10 @@ Un installeur ordinaire (PyInstaller pour rassembler, Inno Setup pour installer)
 
 Machine : un des Windows installés en double amorçage, pour les essais seulement. L'application n'y a jamais été lancée. À essayer d'abord : lecteurs et leur numéro de série, corbeille, chemins longs et accents, trousseau, courriel, presse-papiers.
 
+## Le nom
+
+**PhotoSpaces** partout (décidé le 31/12/2026) : menu, fenêtre, fichier. « Photothèque » reste le mot courant pour ce qu'elle tient, et la retrouve dans le menu (`GenericName`, `Keywords`).
+
 ## Le numéro
 
 Majeur.Mineur.Correction : 0.9.0 pour la bêta, puis 0.9.1…, 1.0.0. Il s'écrit à un seul endroit, `src/photospaces/__init__.py` ; l'Aide, le nom de l'AppImage et l'assistant extérieur le lisent là.
@@ -42,7 +46,7 @@ Majeur.Mineur.Correction : 0.9.0 pour la bêta, puis 0.9.1…, 1.0.0. Il s'écri
 ## Publier une version, et ce qui se passe chez les gens
 
 1. Changer le numéro, écrire ce qui change en français simple dans `docs/versions/<numéro>.md`, refaire les images du manuel si l'écran a changé (`tools/manual_pictures.py`), enregistrer, puis `packaging/publish.sh` : les tests, l'AppImage, sa vérification, puis l'étiquette `v0.9.0` après « oui ».
-2. Sur GitHub, déposer le fichier (**toujours** `Phototheque-x86_64.AppImage`, sans numéro : c'est ce nom que l'application cherche), coller le texte de `docs/versions`, publier, sans cocher « pre-release » : le lien « Télécharger » du README mène à la dernière version qui n'en est pas une. « Publiée » veut dire cela : une « Release » de GitHub sur laquelle on a cliqué « Publish ». Avant, personne ne la voit : ni un brouillon ni une étiquette seule ne sont proposés (une « pre-release », si).
+2. Sur GitHub, déposer le fichier (**toujours** `PhotoSpaces-x86_64.AppImage`, sans numéro : c'est ce nom que l'application cherche), coller le texte de `docs/versions`, publier, sans cocher « pre-release » : le lien « Télécharger » du README mène à la dernière version qui n'en est pas une. « Publiée » veut dire cela : une « Release » de GitHub sur laquelle on a cliqué « Publish ». Avant, personne ne la voit : ni un brouillon ni une étiquette seule ne sont proposés (une « pre-release », si).
 3. Chaque application regarde une fois par jour (« Réglages », « Internet » : « Jamais »), propose la nouvelle une seule fois, et après « Mettre à jour » : copie les noms, albums et retouches ; télécharge ; compare l'empreinte à celle que donne GitHub ; lance la nouvelle pour lui demander son numéro ; garde l'ancienne (« Y revenir… ») ; prend sa place, sous le même nom de fichier. À la moindre erreur, rien n'est remplacé.
 
 L'empreinte protège d'un fichier abîmé, pas d'un compte GitHub volé : une signature à nous reste à faire. Sous Windows, et depuis le code, l'application ouvre seulement la page (`core/releases.Installation` ; l'installeur Windows en sera une autre dérivée).
