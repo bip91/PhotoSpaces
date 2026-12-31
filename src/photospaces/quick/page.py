@@ -61,9 +61,9 @@ from .slideshow import SlideshowView
 from .mapview import MapView
 from .retouch import Retouch
 from .versions import Versions
-from .clipboard import Clipboard
 from .correcting import Correcting
 from .notice import Notice
+from .sending import Sending
 from .sheet import Sheet
 from .viewer import Viewer
 from .questions import Questions
@@ -85,12 +85,12 @@ class MainPage(QObject):
     def __init__(self, library: Library, keys: ThumbKeys | None = None,
                  settings: QSettings | None = None, parent=None, outputs: Path | None = None,
                  recognition=None, online=None, map_cache: Path | None = None, sidecars=None,
-                 clipboard: Path | None = None) -> None:
+                 sent: Path | None = None) -> None:
         """``outputs``: where PDFs and Web pages are written (by default the
         application's « Sorties », never next to the photos); ``recognition``:
         the recognisers the application made (core/recognition; without it,
-        nothing is recognised); ``clipboard``: where the photos copied wait to be
-        pasted (by default in the cache); ``online``: the person's online services
+        nothing is recognised); ``sent``: where the photos made to go out wait
+        (by default in the cache); ``online``: the person's online services
         (core/online.OnlineServices; without them, nothing is sent)."""
         super().__init__(parent)
         self.library = library
@@ -131,7 +131,7 @@ class MainPage(QObject):
         self._menus = Menus(self)
         self._suggestions = Suggestions(self)
         self._progress = Progress(self, lambda: self.controller.recognising() or self.correcting.running
-                                  or self.clipboard.batch.running)
+                                  or self.sending.batch.running)
         self._notice = Notice(self)  # A word in passing (quick/notice.py).
         # The zones.
         self._originals = OriginalsShown(library, self.settings, self.grid, self)  # Under their version.
@@ -173,7 +173,7 @@ class MainPage(QObject):
         self.presenters = {"slideshow": self._slideshow, "book": self._book}
         self._outputs = OutputsView(self, outputs)
         self.correcting = Correcting(self)  # « Corriger automatiquement ».
-        self.clipboard = Clipboard(self, clipboard)  # « Copier ».
+        self.sending = Sending(self, sent)  # « Copier », « Joindre à un courriel ».
         self.versions = Versions(self)  # « Enregistrer comme version » (core/versions.py).
         # Looking at the photos, one per recogniser (quick/recognising.py).
         self.recognisers = {r.key: Recognising(self, r) for r in (recognition or ())}
@@ -346,7 +346,7 @@ class MainPage(QObject):
     def stopWork(self) -> None:
         """« Arrêter » in the band: the recognisers' look (what is found stays), a correction, a copy (nothing done)."""
         self.correcting.stop()
-        self.clipboard.stop()
+        self.sending.stop()
         for work in self.recognisers.values():
             work.stop()
 
@@ -682,7 +682,7 @@ class MainPage(QObject):
         self._slideshow.timer.stop()
         self._outputs.stop()
         self.correcting.batch.close()
-        self.clipboard.batch.close()
+        self.sending.batch.close()
         self.versions.wait()  # Those asked for are written.
         self._outputs.wait()
         self.controller.stop()

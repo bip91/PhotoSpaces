@@ -653,10 +653,10 @@ def test_a_button_is_given_an_action_that_knows_where_it_is_offered(page):
 
 def test_the_menu_of_one_photo_comes_from_the_actions(page):
     texts = [i["text"] for i in page.actions.photoMenu(0)]
-    assert texts == ["Copier", "Ouvrir avec l'application habituelle", "Montrer le dossier",
+    assert texts == ["Joindre à un courriel", "Copier", "Ouvrir avec l'application habituelle", "Montrer le dossier",
                      "Cocher toute la journée", "Informations…"]
     page.actions.item("clear").trigger()
-    page.menus.run(page.actions.photoMenu(0)[3]["id"])  # Cocher toute la journée.
+    page.menus.run(page.actions.photoMenu(0)[4]["id"])  # Cocher toute la journée.
     day = page.grid.element(0).day
     assert {e.path for e in page.grid.elements if e.day == day} <= set(page.library.selection)
 
@@ -1164,16 +1164,16 @@ def test_a_pdf_of_the_checked_photos_says_what_goes_out_first(app, page, root, t
 
 def copied(page):
     """What another program would paste, once the photos are ready."""
-    page.clipboard.batch.pool.waitForDone()
+    page.sending.batch.pool.waitForDone()
     QCoreApplication.processEvents()
     return QGuiApplication.clipboard().mimeData()
 
 
 def test_photos_copied_are_pasted_elsewhere_as_shown(page, root, tmp_path):
     from PySide6.QtGui import QImage
-    page.clipboard._folder = tmp_path / "copies"
+    page.sending._folder = tmp_path / "copies"
     lent = []
-    page.clipboard.lending.lend = lambda files: lent.append(files) or {"application/vnd.portal.filetransfer": b"42"}
+    page.sending.destinations["clipboard"].lending.lend = lambda files: lent.append(files) or {"application/vnd.portal.filetransfer": b"42"}
     before = snapshot_tree(root)
     page.copy()  # Nothing current, nothing checked: nothing.
     page.grid.set_current(2)
@@ -1206,18 +1206,57 @@ def test_photos_copied_are_pasted_elsewhere_as_shown(page, root, tmp_path):
 
 def test_a_copy_stopped_leaves_the_clipboard_and_old_ones_go(page, tmp_path):
     import os
-    folder = page.clipboard._folder = tmp_path / "copies"
+    folder = page.sending._folder = tmp_path / "copies"
     (folder / "old").mkdir(parents=True)
     os.utime(folder / "old", (0, 0))
     QGuiApplication.clipboard().setText("avant")
-    page.clipboard.lending.lend = lambda files: {}
+    page.sending.destinations["clipboard"].lending.lend = lambda files: {}
     page.grid.mark(0)
     page.copy()
     assert page.progress.stoppable
     page.stopWork()
-    assert copied(page).text() == "avant" and not page.clipboard.batch.running
+    assert copied(page).text() == "avant" and not page.sending.batch.running
     page.menus.run(menu_line(page.bar.verb("share").menu(), "Copier sans les noms de fichiers")["id"])
     assert [u.fileName() for u in copied(page).urls()] == ["Photo.jpg"] and not (folder / "old").exists()
+
+
+def test_photos_are_attached_to_a_new_message_in_the_person_s_own_program(page, root, tmp_path):
+    from photospaces.quick.mailers import Thunderbird
+    page.sending._folder = tmp_path / "copies"
+    mail, opened, lent = page.sending.destinations["mail"], [], []
+
+    class Mine(Thunderbird):
+        def compose(self, files):
+            opened.append(files)
+            return True
+    page.grid.mark(index(page, "v0.jpg"))
+    page.grid.mark(index(page, "v1.jpg"))
+    mail.find = lambda: None  # A program one does not know: said at once, nothing made.
+    page.actions.item("mail").trigger()
+    assert "« Copier »" in page.asked[-1][3] and not page.sending.batch.running and not opened
+
+    mail.find = lambda: Mine(["thunderbird"])
+    page.menus.run(menu_line(page.bar.verb("share").menu(), "Joindre à un courriel")["id"])
+    copied(page)
+    assert [f.name for f in opened[-1]] == ["v1.jpg", "v0.jpg"] and all(f.exists() for f in opened[-1])
+    assert page.notice.text == "Un message s'ouvre dans Thunderbird, avec les 2 photos jointes."
+
+    mail.find = lambda: Mine(["thunderbird"], "snap.thunderbird")  # Kept apart: lent to it alone.
+    mail.lending.lend_to = lambda who, files: lent.append(who) or [Path("/lent") / f.name for f in files]
+    page.actions.item("mail").trigger()
+    copied(page)
+    assert lent == ["snap.thunderbird"] and opened[-1] == [Path("/lent/v1.jpg"), Path("/lent/v0.jpg")]
+    mail.lending.lend_to = lambda who, files: []
+    page.actions.item("mail").trigger()
+    copied(page)
+    assert len(opened) == 2 and page.asked[-1][3] == "Rien n'a été joint."
+
+    mail.find, mail.HEAVY = lambda: Mine(["thunderbird"]), 10  # Too heavy: asked first.
+    page.actions.item("mail").trigger()
+    copied(page)
+    assert len(opened) == 2 and "refusent" in page.asked[-1][3]
+    answer_last(page)
+    assert len(opened) == 3
 
 
 def test_the_book_prints_and_makes_a_web_page_as_shown(app, page, tmp_path):

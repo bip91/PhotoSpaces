@@ -3,7 +3,8 @@
 What is pasted is not the files but where they are; such an application may not read there
 (nor in /tmp: it has its own). Linux has a door for it, the « FileTransfer » portal: we show
 it the files opened, it gives a key for the clipboard, and who pastes gets them by that key.
-Tried on 2026-12-31 with the snap of Thunderbird: files in our cache are read.
+Tried on 2026-12-31 with the snap of Thunderbird: files in our cache are read. When one
+knows to whom they go (a message to open), they are lent to that one alone (``lend_to``).
 
 Elsewhere, or without the portal, nothing is lent: the list of files is enough.
 """
@@ -63,8 +64,36 @@ class Lending:
             for fd in opened:
                 os.close(fd)
 
+    def lend_to(self, application: str, files: Sequence[Path]) -> list[Path]:
+        """Where ``application`` (« snap.thunderbird ») reads them, until the session ends;
+        none if one of them cannot be lent."""
+        place = self._call("GetMountPoint", of="Documents")
+        if not place:
+            return []
+        shown = Path(os.fsdecode(bytes(place[0]).rstrip(b"\0")))
+        lent = []
+        for file in files:
+            document = self._document(file)
+            if document is None or self._call("GrantPermissions", document, application, ["read"],
+                                              of="Documents") is None:
+                return []
+            lent.append(shown / document / file.name)
+        return lent
+
+    def _document(self, file: Path) -> str | None:
+        from PySide6.QtDBus import QDBusUnixFileDescriptor
+        try:
+            fd = os.open(file, os.O_RDONLY)
+        except OSError:
+            return None
+        try:  # The same document for the same file; not kept after the session.
+            added = self._call("Add", QDBusUnixFileDescriptor(fd), True, False, of="Documents")
+        finally:
+            os.close(fd)
+        return added[0] if added else None
+
     @staticmethod
-    def _call(method: str, *args) -> list | None:
+    def _call(method: str, *args, of: str = "FileTransfer") -> list | None:
         """The portal's answer; None if there is none."""
         try:
             from PySide6.QtDBus import QDBus, QDBusConnection, QDBusMessage
@@ -72,7 +101,7 @@ class Lending:
             return None
         message = QDBusMessage.createMethodCall(
             "org.freedesktop.portal.Documents", "/org/freedesktop/portal/documents",
-            "org.freedesktop.portal.FileTransfer", method)
+            f"org.freedesktop.portal.{of}", method)
         message.setArguments(list(args))
         answer = QDBusConnection.sessionBus().call(message, QDBus.CallMode.Block, WAIT_MS)
         return answer.arguments() if answer.type() == QDBusMessage.MessageType.ReplyMessage else None

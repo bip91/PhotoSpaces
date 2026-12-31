@@ -367,11 +367,20 @@ flowchart LR
 
 - **Jamais le fichier d'origine**, une image faite pour l'occasion. Elle garde son nom (« IMG_1234.jpg ») ; « Partager », « Copier sans les noms de fichiers » en fait « Photo 01.jpg »… : un nom de fichier peut dire qui, ou où. Deux frontières, « Photo et nom du fichier » et « Photo seule » : le nom est une nature du filtre.
 - **Plusieurs formes à la fois** : le presse-papiers offre la même chose sous plusieurs formes, et qui colle prend celle qu'il connaît : des fichiers (Nautilus), une petite page avec les images dedans (un message ; vingt photos au plus), une image quand il n'y a qu'une photo (un dessin, un texte).
-- **Thunderbird ne colle pas de fichiers** (lu dans sa version 159, le 31/12/2026) : il ne les prend en pièces jointes que si on les y dépose à la souris. D'où la petite page, et plus tard « Joindre à un courriel » (une destination) et le glisser-déposer vers l'extérieur.
+- **Thunderbird ne colle pas de fichiers** (lu dans sa version 159, le 31/12/2026) : il ne les prend en pièces jointes que si on les y dépose à la souris. D'où la petite page, « Joindre à un courriel » (ci-dessous), et peut-être plus tard le glisser-déposer vers l'extérieur.
 - Les vidéos, documents et photos d'un disque débranché restent de côté, et c'est dit en passant.
 - Les copies sont dans le cache, sept jours : un message en cours ne les lit qu'à l'envoi.
 - **Ce que contient le presse-papiers** : l'emplacement des fichiers, pas les fichiers ; qui colle va les lire. Il en va de même sous Windows, macOS et Linux (Qt traduit pour chacun).
 - **Une application isolée** (snap, Flatpak : le Thunderbird d'Ubuntu) n'a le droit de lire ni notre cache, ni même `/tmp`, car elle a le sien. Les fichiers lui sont donc prêtés par le portail « FileTransfer » du système (`quick/lending`). La lecture a été vérifiée le 31/12/2026 depuis le snap de Thunderbird .
+
+### Joindre à un courriel
+
+Fait le 31/12/2026, première `Destination` avec le presse-papiers (`quick/destinations`, menées par `quick/sending.Sending` : fabriquer, passer la frontière, ranger, remettre). Un nouveau message s'ouvre dans la messagerie de la personne, les photos déjà jointes ; elle écrit à qui, et envoie : rien ne part sans elle.
+
+- **Aucun moyen commun** : un lien « mailto: » ne joint rien. Chaque messagerie qu'on sait ouvrir ainsi est un `Mailer` (`quick/mailers`). Seul Thunderbird est connu, en paquet ordinaire, snap ou Flatpak. Pour une autre, on le dit et on propose « Copier », plutôt que d'ouvrir un message sans ses photos.
+- **Isolé** (snap, Flatpak), Thunderbird reçoit les photos en prêt, lui seul, le temps de la session.
+- **Trop lourd** : au-delà de 18 Mo, on demande d'abord.
+- **À venir** : Windows et macOS, sur de vraies machines ; Evolution, Geary, KMail, essayés un par un ; les messageries dans le navigateur, pour qui il n'y a que « Copier ».
 
 **Dans l'autre sens**, coller des photos dans un dossier ouvert est une entrée (grappe 4) : cela écrit dans les dossiers de photos, ce que la phase actuelle interdit.
 
@@ -394,7 +403,7 @@ On partage vers beaucoup d'endroits, et la liste grandira : un dossier, une clé
 | Destination | Ce qu'elle suppose |
 | --- | --- |
 | Dossier, clé, zip | rien : grappe 1 |
-| Courriel | ouvrir la messagerie avec les photos jointes ; ~20 Mo au plus chez la plupart |
+| Courriel | fait, pour Thunderbird sous Linux ; ~20 Mo au plus chez la plupart |
 | WhatsApp et autres messageries | sur ordinateur, à vérifier : sans doute préparer les photos puis ouvrir l'application, à la personne de les y déposer ; sur un téléphone, le partage du système |
 | Lien chiffré en ligne | un hébergeur (un Nextcloud, un service) ; les photos chiffrées **ici**, la clé dans le lien et jamais chez l'hébergeur ; une date de fin ; qui a le lien voit les photos |
 | Service d'impression | un connecteur et un cahier des charges : grappe 2 |
