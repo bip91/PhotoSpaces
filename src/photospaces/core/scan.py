@@ -9,6 +9,7 @@ from pathlib import Path
 from .elements import Element, make_element
 
 TRASH_DIR_NAME = ".photospaces-trash"
+PICASA = frozenset({".picasa.ini", "picasa.ini"})  # What Picasa keeps of a folder.
 
 
 def _is_hidden(entry: os.DirEntry) -> bool:
@@ -63,16 +64,19 @@ def companions_of(photo: Path) -> list[Path]:
     return found
 
 
-def iter_files(root: Path, sidecars: list | None = None) -> Iterator[tuple[Path, os.stat_result]]:
+def iter_files(root: Path, sidecars: list | None = None, notes: list | None = None) -> Iterator[tuple[Path, os.stat_result]]:
     """Yield every visible file under ``root``, but the sidecars that go with
     a photo (``accompanies``: put in ``sidecars`` if given); unreadable
-    folders are skipped."""
+    folders are skipped. ``notes``: given Picasa's own files (core/picasa)."""
     stack = [root]
     while stack:
         folder = stack.pop()
         try:
             with os.scandir(folder) as scanned:
-                entries = [e for e in scanned if not _is_hidden(e)]
+                everything = list(scanned)
+            entries = [e for e in everything if not _is_hidden(e)]
+            if notes is not None:
+                notes += [Path(e.path) for e in everything if e.name.lower() in PICASA]
         except OSError:
             continue
         names = None

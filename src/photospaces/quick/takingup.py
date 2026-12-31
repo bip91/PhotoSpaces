@@ -1,5 +1,5 @@
-"""What the person said of her photos on the server they are on (core/marks), offered once,
-when their folder is opened: her favourites, comments and albums together; then each of her
+"""What the person said of her photos where they are (core/marks: on a server, in Picasa), offered
+once, when their folder is opened: favourites, comments, albums, faces, retouches together; then each of her
 tags, which she says what it is. Later, by the folder's « … ». Nothing changes there."""
 
 from __future__ import annotations
@@ -9,18 +9,19 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject
 
+from photospaces.core.border import SAID_BEFORE
 from photospaces.core.marks import Marks, News, becomes
 from photospaces.quick.batch import Batch
-from photospaces.quick.text import plural
+from photospaces.quick.text import number, plural
 
-TITLE = "Ce que vous avez déjà dit en ligne"
+TITLE = "Ce que vous avez déjà fait"
 ASIDE = "Rien : la laisser de côté"
 
 
 def told(news: News) -> str:
     """« 12 favoris, 1 commentaire, 2 albums et 3 étiquettes »."""
     said = [plural(len(found), word) for found, word in (
-        (news.favorites, "favori"), (news.comments, "commentaire"), (news.albums, "album"),
+        (news.retouches, "retouche"), (news.faces, "personne"), (news.favorites, "favori"), (news.comments, "commentaire"), (news.albums, "album"),
         (news.tags, "étiquette")) if found]
     return " et ".join(filter(None, (", ".join(said[:-1]), said[-1])))
 
@@ -30,8 +31,13 @@ class TakingUp(QObject):
         super().__init__(page)
         self.page, self.library = page, page.library
         self._reading = Batch(self, threads=1)
+        self._making = Batch(self)  # Retouches: each reads its photo.
         self._waiting: dict[Path, bool] = {}  # The folders to ask about; True: the person asked.
         page.controller.scanned.connect(self._scanned)
+
+    @property
+    def running(self) -> bool:
+        return self._making.running
 
     def _key(self, access) -> str:
         return f"marks/offered/{access.volume}/{access.address}"
@@ -55,7 +61,7 @@ class TakingUp(QObject):
             self._next()
             return
         if asked:
-            self.page.notice.say(f"Lecture de ce que dit {access.disk_name(root)}…")
+            self.page.notice.say(f"Lecture de ce que dit {access.teller}…")
         self._reading.start({"": access.marks}, lambda done, total: None, partial(self._read, access, asked))
 
     def _read(self, access, asked: bool, found: dict) -> None:
@@ -64,7 +70,7 @@ class TakingUp(QObject):
         self._next()
 
     def _offer(self, access, asked: bool, marks: Marks | Exception) -> None:
-        questions, host = self.page.questions, access.disk_name(access.root)
+        questions, host = self.page.questions, access.teller
         if isinstance(marks, Exception):  # Not asked for: another time.
             if asked:
                 questions.tell(TITLE, f"{host} ne l'a pas dit.", str(marks))
@@ -75,15 +81,43 @@ class TakingUp(QObject):
             if asked:
                 questions.tell(TITLE, f"{host} ne dit rien de plus que ce qui est déjà ici.")
             return
-        detail = [f"Rien ne change sur {host}, et ce que vous avez dit ici est gardé."]
+        detail = [f"Rien ne change dans {host}, et ce que vous avez dit ici est gardé."]
+        if news.retouches:
+            detail.append("Les photos elles-mêmes ne changent pas. Les corrections automatiques sont les nôtres : "
+                          "proches, pas identiques.")
+        if news.left:
+            detail.append(f"Sur {plural(news.left, 'photo')}, une partie de la retouche n'est pas connue ici : "
+                          "elle est laissée de côté.")
         if news.favorites:
             detail.append("Un favori reçoit trois étoiles.")
         if news.albums:
             detail.append("Un album qui existe déjà ici, du même nom, est complété.")
         if news.tags:
             detail.append("Pour chaque étiquette, vous direz ce que c'est.")
-        questions.offer(TITLE, f"{host} dit aussi, de ces photos : {told(news)}. Les reprendre ?", " ".join(detail),
-                        "Reprendre", "Non", partial(self._take, news, host))
+        questions.offer(TITLE, f"{host} garde aussi, de ces photos : {told(news)}. Reprendre tout cela ?", " ".join(detail),
+                        "Reprendre", "Non", partial(self._make, SAID_BEFORE.answered(SAID_BEFORE.asks([news])).pass_in(news), host))
+
+    def _make(self, news: News, host: str) -> None:
+        if news.retouches:
+            self._making.start(news.retouches, lambda done, total: self.page.progress.set(
+                f"Retouches de {host} : {number(done)} photos sur {number(total)}", done, total),
+                partial(self._made, news, host))
+        else:
+            self._take(news, host)
+
+    def _made(self, news: News, host: str, made: dict) -> None:
+        self.page.progress.set("", 0, 0)
+        news.recipes = {path: recipe for path, recipe in made.items() if not isinstance(recipe, Exception)}
+        if unread := len(made) - len(news.recipes):
+            self.page.notice.say(f"{plural(unread, 'photo')} n'{'ont' if unread > 1 else 'a'} pas pu être lue"
+                                 f"{'s' if unread > 1 else ''} : pas de retouche reprise.")
+        self._take(news, host)
+
+    def stop(self) -> None:
+        """« Arrêter »: nothing is taken up; the folder's « … » offers it again."""
+        if self.running:
+            self._making.stop()
+            self.page.progress.set("", 0, 0)
 
     def _take(self, news: News, host: str) -> None:
         self.page.controller.take_up(news, host)
@@ -110,6 +144,7 @@ class TakingUp(QObject):
     def close(self) -> None:
         self._waiting.clear()
         self._reading.close()
+        self._making.close()
 
 
 __all__ = ["TakingUp", "told"]

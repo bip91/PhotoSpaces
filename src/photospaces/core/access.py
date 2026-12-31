@@ -22,6 +22,7 @@ from pathlib import Path
 
 from .exif import Header
 from .marks import Marks
+from .picasa import read
 from .scan import iter_files
 from .volumes import Mount, Place, settle, under
 
@@ -133,6 +134,13 @@ class Access:
     tells = False  # The person may have said things of her photos there (``marks``).
     says_by = ""  # What proposes the places it says (core/proposals).
 
+    @property
+    def teller(self) -> str:
+        """Who says them."""
+        return self.disk_name(self.root)
+
+    take_up = "Reprendre vos favoris, albums, étiquettes…"
+
     def marks(self) -> Marks:
         """Her favourites, tags, comments, albums there. In a worker thread; raises in her words."""
         return Marks()
@@ -152,7 +160,22 @@ class Access:
 
 
 class FolderAccess(Access):
-    """A folder of this device's file system, and the disks mounted in it."""
+    """A folder of this device's file system, and the disks mounted in it. Picasa may have left
+    what she did in it (core/picasa)."""
+
+    teller = "Picasa"
+    take_up = "Reprendre votre travail de Picasa…"
+
+    def __init__(self, root: Path) -> None:
+        super().__init__(root)
+        self._notes: tuple[Path, ...] = ()  # Picasa's, as last listed.
+
+    @property
+    def tells(self) -> bool:
+        return bool(self._notes)
+
+    def marks(self) -> Marks:
+        return read(self._notes)
 
     def settle(self, engine, now):
         self.places = settle(engine, self.root, now)
@@ -176,7 +199,9 @@ class FolderAccess(Access):
         return inside != {p.path for p in self.places[:-1] if not p.away}
 
     def files(self, sidecars=None):
-        return iter_files(self.root, sidecars)
+        notes: list[Path] = []
+        yield from iter_files(self.root, sidecars, notes)
+        self._notes = tuple(notes)
 
 
 __all__ = ["Access", "FolderAccess"]

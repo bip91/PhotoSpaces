@@ -89,5 +89,10 @@ PHOTO_NAMED = Border("Photo et nom du fichier", Filter(frozenset({PICTURE, FILE_
 # made of the photos elsewhere is asked: a retouch found beside a photo is taken up (core/sidecar).
 HER_DEVICE = Border("Son appareil", into=Filter(frozenset({FILE, SETTINGS})))
 A_FOLDER = Border("Un dossier", into=Filter(frozenset({FILE}), frozenset({SETTINGS})))
+# What she said of her photos elsewhere (core/marks), a Nextcloud, Picasa: each nature is asked.
+FAVORITES, COMMENTS, ALBUMS, TAGS = "favorites", "comments", "albums", "tags"
+RETOUCHES, FACES = "retouches", "faces"
+SAID_BEFORE = Border("Ce qu'elle a déjà dit", into=Filter(
+    proposed=frozenset({FAVORITES, COMMENTS, ALBUMS, TAGS, RETOUCHES, FACES})))
 
-__all__ = ["A_FOLDER", "FILE", "HER_DEVICE", "PHOTO_NAMED", "PHOTO_ONLY", "SETTINGS", "Filter", "Border", "NotAllowed", "Parcel"]
+__all__ = ["A_FOLDER", "FILE", "HER_DEVICE", "PHOTO_NAMED", "PHOTO_ONLY", "SAID_BEFORE", "SETTINGS", "Filter", "Border", "NotAllowed", "Parcel"]

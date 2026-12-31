@@ -273,7 +273,7 @@ class Library:
             here = self.edits.get(photo)
             if beside == here:
                 continue
-            if not here and not self._ever_edited(element):
+            if not here and not self.ever_edited(element):
                 taken[photo] = beside
             else:
                 differing.append(photo)
@@ -283,7 +283,7 @@ class Library:
             operation = self.edits.put(taken, "Retouches reprises des fichiers XMP", SYSTEM, "system")
         return operation, differing
 
-    def _ever_edited(self, element: Element) -> bool:
+    def ever_edited(self, element: Element) -> bool:
         """The universe said a recipe for it once (taken away since, maybe)."""
         n = self.engine.key(element.id) if element.id else None
         return n is not None and self.engine.db.execute(

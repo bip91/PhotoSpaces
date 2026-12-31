@@ -8,7 +8,7 @@ Trié le 31/12/2026, à partir de tout ce qui était noté « à faire » dans l
 
 1. ~~**Nextcloud** : reprendre favoris, commentaires, albums, lieux, étiquettes~~ : fait le 31/12/2026.
 2. ~~**Sauvegarde du travail sur un autre disque**~~ : faite le 31/12/2026, avec « Reprendre une copie… ». À l'écran, « Noms, albums, retouches » : « sauvegarde » ferait croire aux photos.
-3. **Reprise de Picasa** : albums, visages, retouches.
+3. ~~**Reprise de Picasa**~~ : faite le 31/12/2026 (`core/picasa`) : retouches, étoiles, légendes, mots-clés, albums ; visages aussi, mais essayés seulement sur des exemples. Reste : les noms gardés hors des dossiers (`contacts.xml`) ; le redressement et les effets, dont le sens des nombres n'est pas sûr ; importer un dossier Picasa par copie laisse ses retouches là-bas (l'ouvrir sur place les reprend).
 4. ~~**Importer** depuis une carte SD, un téléphone branché~~ : fait le 31/12/2026 (`core/arrivals`) ; à essayer avec de vrais appareils (carte, Android, iPhone) (confirmé nécessaire le 31/12/2026 ; [08](08-sorties-entrees-frontieres.md), « Le processus d'entrée »).
 5. ~~**Écrire les `.xmp` à côté des photos**~~ : ouvert le 31/12/2026, disque par disque, « Jamais » tant qu'on n'a rien choisi ; quand deux retouches diffèrent, la personne choisit.
 6. **Publier la 0.9** : un installeur pour Windows 11, une AppImage pour Linux, sans intégration continue ([10](10-publier.md)) ; la page du projet à jour, les versions à télécharger, et l'application qui dit qu'une nouvelle est là. L'essai sous Windows reste à faire : à commencer tôt, il dira ce qui manque.
@@ -43,6 +43,11 @@ Trié le 31/12/2026, à partir de tout ce qui était noté « à faire » dans l
 ## V2 : la sauvegarde des photos
 
 - Copier ses photos sur un disque externe ou un disque du réseau, sans dépendre d'un service en ligne : incrémental, avec retour en arrière ; au besoin chiffré, pour un dépôt de longue durée chez un hébergeur. Le type reste à définir (demandé le 31/12/2026).
+
+## V2 : les panoramas
+
+- Assembler des photos en un panorama, dans l'application (demandé le 31/12/2026).
+- Les fichiers `.pto` de Hugin : les reconnaître, et réunir le panorama, son `.pto` et ses photos, comme une version et ses originaux.
 
 ## Abandonné
 

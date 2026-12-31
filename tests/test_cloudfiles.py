@@ -508,7 +508,7 @@ def test_what_was_said_there_is_offered_once_at_the_opening(page, cloud):
     say(cloud)
     opened(page)
     assert wait(lambda: len(page.asked) == 4)
-    assert "2 favoris, 1 commentaire, 1 album et 2 étiquettes. Les reprendre ?" in page.asked[-1][3]
+    assert "2 favoris, 1 commentaire, 1 album et 2 étiquettes. Reprendre tout cela ?" in page.asked[-1][3]
     answer_last(page, "")
     assert len(page.library.collections.albums()) == 1 and page.controller.undo_stack.undoText().endswith("cloud.exemple.org")
     assert "« Vacances »" in page.asked[-1][2] and "2 photos" in page.asked[-1][3]

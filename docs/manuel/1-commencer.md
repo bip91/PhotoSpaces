@@ -11,6 +11,12 @@ Les photos restent où elles sont : rien n'est copié ni déplacé. La première
 
 « Retirer de la liste… », dans le « … » d'un dossier, ne supprime rien sur le disque.
 
+### Des photos rangées avec Picasa
+
+Ouvrez leur dossier, comme ci-dessus. Si Picasa y a laissé son travail, l'application propose de le **reprendre** : recadrages, rotations, corrections, étoiles, légendes, albums, noms. Les photos elles-mêmes ne changent pas, et « Annuler » défait la reprise.
+
+Les corrections automatiques sont proches de celles de Picasa, pas identiques. Pour y revenir plus tard : « Reprendre votre travail de Picasa… », dans le « … » du dossier.
+
 ### Des photos sur un téléphone, une carte
 
 Branchez-le. L'application propose ses **nouvelles photos** ; ou « + », « Sur une carte ou un téléphone ». Un téléphone doit être déverrouillé, et réglé sur « Transfert de fichiers ».

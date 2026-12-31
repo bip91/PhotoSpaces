@@ -1,22 +1,24 @@
 """What the person already said of her photos where they come from (a Nextcloud: her favourites,
 her tags, her comments, her albums), taken up here if she likes: read there, never written there.
 
-``Marks`` is what a medium says (``Access.marks``), by file. ``News`` is what of it the universe
-does not say yet: never in place of what she said here. Favourites, comments and albums are clear:
+``Marks`` is what a medium says (``Access.marks``; Picasa's notes: core/picasa), by file. ``News`` is what of it the universe
+does not say yet: never in place of what she said here, and it comes in through a border (``SAID_BEFORE``). All but the tags is clear:
 taken up together, one step to undo. A tag is only a word: she says what it is (``Becomes``:
 an album, an event, a place…), once for each. No Qt.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+import copy
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
 
+from .border import ALBUMS, COMMENTS, FACES, FAVORITES, RETOUCHES, TAGS
 from .collections import Change
 from .commented import COMMENTABLE
-from .depicted import DEPICTIVE, Tag
+from .depicted import DEPICTIVE, Region, Tag
 from .elements import SHOT
 from .happened import DATABLE
 from .located import LOCATABLE
@@ -27,6 +29,7 @@ from .shown import PICTURING
 if TYPE_CHECKING:
     from photospaces.engine.model import Verb
 
+    from .edits import Recipe
     from .library import Library
 
 
@@ -36,6 +39,9 @@ class Marks:
     comments: Mapping[Path, str] = field(default_factory=dict)
     albums: Mapping[str, tuple[Path, ...]] = field(default_factory=dict)  # By name, in their order.
     tags: Mapping[str, tuple[Path, ...]] = field(default_factory=dict)
+    retouches: Mapping[Path, Callable[[], Recipe]] = field(default_factory=dict)  # Called in a worker thread.
+    faces: Mapping[Path, tuple[tuple[str, Region], ...]] = field(default_factory=dict)  # Her name, where.
+    left: int = 0  # Photos of which something there is not known here.
 
 
 def _album(library: Library, name: str):
@@ -44,7 +50,9 @@ def _album(library: Library, name: str):
 
 
 class News:
-    """Of ``marks``, what is not said here."""
+    """Of ``marks``, what is not said here (a ``Parcel``: core/border)."""
+
+    needs: ClassVar[frozenset[str]] = frozenset()
 
     def __init__(self, library: Library, marks: Marks) -> None:
         self.library = library
@@ -66,16 +74,52 @@ class News:
             if objects and not any(b.known(library, name) and not b.missing(library, name, objects) for b in BECOMES):
                 self.tags[name.strip()] = objects
 
+        self.retouches: dict[Path, Callable[[], Recipe]] = {}
+        library.ensure_identities(marks.retouches)
+        seen: set[str] = set()
+        for path, make in marks.retouches.items():
+            element = library.get(path)
+            if element is None or element.id is None or element.id in seen or not library.edits.can_take(path):
+                continue
+            if not library.edits.get(path) and not library.ever_edited(element):
+                seen.add(element.id)
+                self.retouches[path] = make
+        self.recipes: dict[Path, Recipe] = {}  # Once made (``retouches``), before ``take``.
+        self.faces: dict[str, list[Tag]] = {}  # By name.
+        on = {name: {t.element for t in library.people.tags(person.id)} if person else set()
+              for name in {n for faces in marks.faces.values() for n, _ in faces}
+              for person in [library.people.find(name)]}
+        for path, faces in marks.faces.items():
+            for o in library.ids_of([path]):
+                for name, region in faces:
+                    if o not in on[name]:
+                        self.faces.setdefault(name, []).append(Tag(o, region))
+        self.left = marks.left
+
+    HOLDS: ClassVar[dict[str, str]] = {FAVORITES: "favorites", COMMENTS: "comments", ALBUMS: "albums", TAGS: "tags",
+                                       RETOUCHES: "retouches", FACES: "faces"}
+
+    @property
+    def gives(self) -> frozenset[str]:
+        return frozenset(nature for nature, name in self.HOLDS.items() if getattr(self, name))
+
+    def without(self, natures: frozenset[str]) -> News:
+        kept = copy.copy(self)
+        for nature in natures:
+            name = self.HOLDS[nature]
+            setattr(kept, name, type(getattr(self, name))())
+        return kept
+
     @property
     def clear(self) -> bool:
         """Something is taken up as it is, without a question for each."""
-        return bool(self.favorites or self.comments or self.albums)
+        return bool(self.gives - {TAGS})
 
     def __bool__(self) -> bool:
         return self.clear or bool(self.tags)
 
     def take(self, where: str) -> Change:
-        """The favourites, the comments, the albums; ``where`` they were said."""
+        """All but the tags; ``where`` it was said. The retouches: those made (``recipes``)."""
         library = self.library
         if not self.clear:
             return Change("", None)
@@ -89,6 +133,9 @@ class News:
                     MEMBER.add_to_new(library, objects, name)
                 else:
                     MEMBER.add(library, objects, there.id)
+            for name, tags in self.faces.items():
+                DEPICTIVE.identify_new(library, tags, name)
+            library.edits.put(self.recipes)
         return Change("", op)
 
 

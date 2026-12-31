@@ -215,10 +215,10 @@ class Column(QObject):
         allowed = writer is not None and writer.allowed(root / "x")
         items = [menus.item("Relire le dossier", lambda: page.controller.reindex(root),
                             root not in library.unplugged)]
+        if library.accesses[root].tells:
+            items.append(menus.item(library.accesses[root].take_up, lambda: page.taking_up.look(root),
+                                    root not in library.unplugged))
         if library.accesses[root].read_only:
-            if library.accesses[root].tells:
-                items.append(menus.item("Reprendre vos favoris, albums, étiquettes…", lambda: page.taking_up.look(root),
-                                        root not in library.unplugged))
             return [*items, menus.item("Retirer de la liste…", lambda: self.close_folder(root))]
         items.append(menus.heading(f"Retouches à côté des photos · « {disk} »"))
         if not allowed:

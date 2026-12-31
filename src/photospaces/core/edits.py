@@ -245,6 +245,11 @@ class Balance:
     def __bool__(self) -> bool:
         return (self.red, self.green, self.blue, self.black, self.white) != (1.0, 1.0, 1.0, 0.0, 1.0)
 
+    def only(self, colours: bool, tones: bool) -> Balance:
+        """Its colours, its tones, or both."""
+        return Balance(*((self.red, self.green, self.blue) if colours else (1.0, 1.0, 1.0)),
+                       *((self.black, self.white) if tones else (0.0, 1.0)))
+
     def output_size(self, size: Size) -> Size:
         return size
 
@@ -334,17 +339,19 @@ def _hue(r: float, g: float, b: float, high: float, low: float) -> float:
     return ((r - g) / d + 4) * 60
 
 
-ADJUSTMENTS = (("light", "Lumière"), ("contrast", "Contraste"), ("colours", "Couleurs"), ("warmth", "Chaleur"))
+ADJUSTMENTS = (("light", "Lumière"), ("shadows", "Ombres"), ("contrast", "Contraste"), ("colours", "Couleurs"), ("warmth", "Chaleur"))
 
 
 @dataclass(frozen=True)
 class Adjust:
-    """Light, contrast, colours, warmth: each from -100 to +100, 0 unchanged."""
+    """Light, contrast, colours, warmth, shadows: each from -100 to +100, 0 unchanged. The
+    shadows: the dark parts alone, the bright ones left (Picasa's « Fill Light »)."""
 
     light: int = 0
     contrast: int = 0
     colours: int = 0
     warmth: int = 0
+    shadows: int = 0
     kind: ClassVar[str] = "adjust"
     trait: ClassVar[str] = "Editable"
 
@@ -361,6 +368,8 @@ class Adjust:
     def apply(self, image, size: Size):
         from PIL import Image, ImageEnhance
 
+        if self.shadows:
+            image = image.point([_shadows(v, self.shadows / 100) for v in range(256)] * 3)
         if self.light:
             image = ImageEnhance.Brightness(image).enhance(1 + self.light / 100 * 0.6)
         if self.contrast:
@@ -376,11 +385,19 @@ class Adjust:
         return image, size
 
     def to_dict(self) -> dict:
-        return {"op": self.kind, **{name: getattr(self, name) for name, _ in ADJUSTMENTS}}
+        return {"op": self.kind, **{name: getattr(self, name) for name, _ in ADJUSTMENTS
+                                    if name != "shadows" or self.shadows}}  # Older recipes stay the same.
 
     @classmethod
     def from_dict(cls, data: dict) -> Adjust:
         return cls(**{name: int(data.get(name, 0)) for name, _ in ADJUSTMENTS})
+
+
+def _shadows(value: int, strength: float) -> int:
+    """More light where there is little, none lost nor burnt: always rising."""
+    v = value / 255
+    dark = (1 - v) ** 3
+    return round(255 * v * (1 + (3 * strength if strength > 0 else 0.8 * strength) * dark))
 
 
 def _bw(image):

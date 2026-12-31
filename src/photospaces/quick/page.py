@@ -143,7 +143,7 @@ class MainPage(QObject):
         self._suggestions = Suggestions(self)
         self._progress = Progress(self, lambda: self.controller.recognising() or self.correcting.running
                                   or self.sending.batch.running or self.fetching.batch.running
-                                  or self.importing.running)
+                                  or self.importing.running or self.taking_up.running)
         self._notice = Notice(self)  # A word in passing (quick/notice.py).
         # The zones.
         self._originals = OriginalsShown(library, self.settings, self.grid, self)  # Under their version.
@@ -226,6 +226,8 @@ class MainPage(QObject):
         c.marks_changed.connect(self._marks_changed)
         c.taken_up.connect(self._marks_changed)
         c.taken_up.connect(self._collections_changed)
+        c.taken_up.connect(self._edits_changed)
+        c.taken_up.connect(self._people_changed)
         c.analysed.connect(self._analysed)
         c.edits_changed.connect(self._edits_changed)
         c.collections_changed.connect(self._collections_changed)
@@ -380,6 +382,7 @@ class MainPage(QObject):
         self.fetching.stop()
         self.sending.stop()
         self.importing.stop()
+        self.taking_up.stop()
         for work in self.recognisers.values():
             work.stop()
 
