@@ -1,0 +1,113 @@
+"""``photospaces --check``: is everything this copy needs in it, and does it work? Said
+line by line, for who makes the packages (docs/10-publier.md). Nothing of the person's
+is read or written."""
+
+from __future__ import annotations
+
+import os
+import tempfile
+from collections.abc import Callable
+from io import BytesIO
+from pathlib import Path
+
+
+def _pictures() -> str:
+    import pillow_heif
+    from PIL import Image
+    pillow_heif.register_heif_opener()
+    kinds = ("JPEG", "PNG", "WEBP", "TIFF", "HEIF")
+    for kind in kinds:
+        kept = BytesIO()
+        Image.new("RGB", (64, 64), "red").save(kept, kind)
+        Image.open(kept).load()
+    return ", ".join(kinds)
+
+
+def _raw() -> str:
+    import rawpy
+    return "LibRaw " + ".".join(map(str, rawpy.libraw_version))
+
+
+def _recognition() -> str:
+    import cv2
+    import numpy as np
+
+    from photospaces.core.recognition import Recognition
+    if not Recognition.available():
+        raise RuntimeError("not offered")
+    cv2.resize(np.zeros((8, 8, 3), np.uint8), (4, 4))
+    if not (hasattr(cv2, "FaceDetectorYN") and hasattr(cv2, "FaceRecognizerSF")):
+        raise RuntimeError("no faces in this OpenCV")
+    return f"OpenCV {cv2.__version__}"
+
+
+def _data() -> str:
+    import holidays
+
+    from photospaces.core import categories, events
+    from photospaces.presentation.links import GIVEN
+    if not (categories.DATA.exists() and events.DATA.exists() and GIVEN and holidays.country_holidays("FR", years=2026)):
+        raise RuntimeError("missing")
+    return "catégories, événements, liens, jours fériés"
+
+
+def _secure() -> str:
+    import ssl
+    known = ssl.create_default_context().cert_store_stats()["x509_ca"]
+    if not known:
+        raise RuntimeError("no authority known: nothing online will open")
+    return f"{ssl.OPENSSL_VERSION}, {known} autorités"
+
+
+def _keychain() -> str:
+    import keyring
+    return type(keyring.get_keyring()).__module__
+
+
+def _window() -> str:
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    os.environ.setdefault("QT_QUICK_BACKEND", "software")
+    os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "Basic")
+    from PySide6.QtCore import QSettings, qVersion
+    from PySide6.QtGui import QGuiApplication
+    from PySide6.QtLocation import QGeoServiceProvider
+
+    from photospaces.core import Library, ThumbnailCache
+    from photospaces.quick.__main__ import load
+    from photospaces.quick.page import MainPage
+    from photospaces.quick.providers import ThumbKeys
+    app = QGuiApplication.instance() or QGuiApplication([])
+    if "osm" not in QGeoServiceProvider.availableServiceProviders():
+        raise RuntimeError("no map")
+    with tempfile.TemporaryDirectory() as folder:
+        apart, keys = Path(folder), ThumbKeys()
+        page = MainPage(Library(), keys, QSettings(str(apart / "s.ini"), QSettings.Format.IniFormat), outputs=apart)
+        engine = load(page, keys, ThumbnailCache(apart / "t"), False, None)
+        shown = bool(engine.rootObjects())
+        app.processEvents()
+        page.stop()
+        engine.thumb_maker.stop()
+        del engine
+    if not shown:
+        raise RuntimeError("the window does not open")
+    return f"Qt {qVersion()}"
+
+
+CHECKS: dict[str, Callable[[], str]] = {
+    "Images": _pictures, "RAW": _raw, "Reconnaissance": _recognition, "Données": _data,
+    "Connexions": _secure, "Trousseau": _keychain, "Fenêtre et carte": _window}
+
+
+def check() -> int:
+    """How many are missing."""
+    wrong = 0
+    for name, work in CHECKS.items():
+        try:
+            print(f"  ok   {name} : {work()}", flush=True)
+        except Exception as error:
+            wrong += 1
+            print(f"  NON  {name} : {type(error).__name__}: {error}", flush=True)
+    return wrong
+
+
+__all__ = ["check"]

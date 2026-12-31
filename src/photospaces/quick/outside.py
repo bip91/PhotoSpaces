@@ -4,15 +4,14 @@
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 
 from PySide6.QtCore import QObject
 from PySide6.QtGui import QGuiApplication
 
-import photospaces
 from photospaces.core.thumbnails import default_cache_dir
 from photospaces.mcp.permission import KEY, NONE, PERMISSIONS, permission
+from photospaces.packaged import command, surroundings
 
 TITLE = "Assistant extérieur"
 
@@ -47,9 +46,10 @@ class OutsideAssistant(QObject):
 
     def configuration(self) -> str:
         """What the assistant needs to start ours, on this universe."""
+        start, *more = command()
         return json.dumps({"mcpServers": {"photospaces": {
-            "command": sys.executable,
-            "args": ["-m", "photospaces.mcp", "--data", str(Path(self.page.library.engine.universe_path).parent),
+            "command": start,
+            "args": [*more, "--mcp", "--data", str(Path(self.page.library.engine.universe_path).parent),
                      "--cache", str(default_cache_dir())],
-            "env": {"PYTHONPATH": str(Path(photospaces.__file__).resolve().parents[1])}}}},
+            "env": surroundings()}}},
             ensure_ascii=False, indent=2)

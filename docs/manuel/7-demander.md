@@ -45,7 +45,7 @@ Les images elles-mêmes et vos dossiers ne lui sont jamais donnés.
 
 3. Un texte de configuration est copié. Dans Claude Desktop, collez-le dans le fichier de configuration (« mcpServers »), puis relancez-le.
 
-Dans Claude Code, ajoutez le serveur avec la commande `claude mcp add`, en reprenant la commande, les options et la variable `PYTHONPATH` du texte copié.
+Dans Claude Code, ajoutez le serveur avec la commande `claude mcp add`, en reprenant la commande, les options et, s'il y en a, les variables du texte copié.
 
 Vous pouvez retirer l'accord à tout moment, au même endroit. C'est immédiat, mais ce qui a déjà été lu ne se reprend pas.
 

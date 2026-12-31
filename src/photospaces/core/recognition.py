@@ -25,6 +25,7 @@ import hashlib
 import sqlite3
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from importlib.util import find_spec
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -185,10 +186,6 @@ class Recognition:
 
     @staticmethod
     def available() -> bool:
-        """The libraries an analysis needs are installed (« faces »)."""
-        try:
-            import cv2  # noqa: F401
-            import numpy  # noqa: F401
-        except ImportError:
-            return False
-        return True
+        """The libraries an analysis needs are installed (« faces »); not loaded to
+        know it: half of what the application would read to start."""
+        return find_spec("cv2") is not None and find_spec("numpy") is not None

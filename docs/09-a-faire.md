@@ -11,11 +11,12 @@ Trié le 31/12/2026, à partir de tout ce qui était noté « à faire » dans l
 3. ~~**Reprise de Picasa**~~ : faite le 31/12/2026 (`core/picasa`) : retouches, étoiles, légendes, mots-clés, albums ; visages aussi, mais essayés seulement sur des exemples. Reste : les noms gardés hors des dossiers (`contacts.xml`) ; le redressement et les effets, dont le sens des nombres n'est pas sûr ; importer un dossier Picasa par copie laisse ses retouches là-bas (l'ouvrir sur place les reprend).
 4. ~~**Importer** depuis une carte SD, un téléphone branché~~ : fait le 31/12/2026 (`core/arrivals`) ; à essayer avec de vrais appareils (carte, Android, iPhone) (confirmé nécessaire le 31/12/2026 ; [08](08-sorties-entrees-frontieres.md), « Le processus d'entrée »).
 5. ~~**Écrire les `.xmp` à côté des photos**~~ : ouvert le 31/12/2026, disque par disque, « Jamais » tant qu'on n'a rien choisi ; quand deux retouches diffèrent, la personne choisit.
-6. **Publier la 0.9** : un installeur pour Windows 11, une AppImage pour Linux, sans intégration continue ([10](10-publier.md)) ; la page du projet à jour, les versions à télécharger, et l'application qui dit qu'une nouvelle est là. L'essai sous Windows reste à faire : à commencer tôt, il dira ce qui manque.
+6. **Publier la 0.9** : un installeur pour Windows 11, une AppImage pour Linux, sans intégration continue ([10](10-publier.md)) ; la page du projet à jour, les versions à télécharger, et l'application qui dit qu'une nouvelle est là. L'AppImage se fabrique et s'essaie (31/12/2026) ; restent « Installer sur cet ordinateur », à décider, et Windows : à commencer tôt, il dira ce qui manque.
 7. ~~**Vidéos, pour la compatibilité seulement**~~ (décidé et fait le 31/12/2026) : reconnues, datées, rangées et cherchées comme les photos, ouvertes par le lecteur de l'ordinateur. Pas de lecture dans l'application. La date des MP4, MOV, 3GP et AVI vient de leur en-tête (`core/film`).
 
 ## 0.9 : les finitions
 
+- **« À propos » et « Aide »** (demandé le 31/12/2026) : la version, la licence et les notices ; le manuel (`docs/manuel/`), à compléter, lu dans l'application ; un didacticiel. Une fenêtre d'accueil au démarrage : pas indispensable.
 - La sélection, en bas à gauche : des icônes pour ses outils (« Tout cocher », « Tout décocher »), comme pour les actions à côté (demandé le 31/12/2026).
 - Marque « Ne pas partager » ; le PDF et l'impression par la frontière.
 - Revoir et retirer les liens donnés.

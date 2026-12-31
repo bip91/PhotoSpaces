@@ -14,9 +14,20 @@ Décidé le 31/12/2026 : pas d'intégration continue ; les versions sortent quan
 
 L'AppImage est donc le moindre travail pour le plus de machines, et ne change rien au comportement de l'application. Ses deux manques se comblent chez nous : au premier lancement, elle propose de se mettre dans le menu (ce que fait déjà `tools/install_desktop.py`) ; l'application dit qu'une nouvelle version est là. À revoir après la bêta : Flatpak, pour être trouvée dans les logithèques.
 
-**Le démarrage, à mesurer avant de décider** : une AppImage est un disque compressé, lu à la demande, pas déballé en entier ; le premier lancement est plus long. Si l'écart avec l'application installée se sent (plus d'une seconde ici), on la livre moins compressée, ou l'on prend autre chose.
+**La fabriquer** : `packaging/appimage.sh` (demande docker). Dans un conteneur Ubuntu 24.04, la plus ancienne acceptée (décidé le 31/12/2026 ; Debian 12 est laissée de côté), PyInstaller réunit l'application (`packaging/photospaces.spec`), puis le tout est compressé derrière le lanceur officiel, qui ne demande pas `libfuse2` (version datée, empreinte vérifiée). `photospaces --check` dit ce qui manquerait dans le paquet ; essayé dans une Ubuntu 24.04 et une Fedora sans Python.
 
-À surveiller : la fabriquer sur une distribution ancienne (la glibc de la machine de fabrication est la plus ancienne acceptée) ; prendre le lanceur récent, qui ne demande pas `libfuse2`, absente d'Ubuntu ; le poids (Qt, OpenCV).
+**Le démarrage, mesuré le 31/12/2026** (photothèque vide, sans carte graphique ; médiane de 3) :
+
+| | Poids | Après un redémarrage | Lancements suivants |
+|---|---|---|---|
+| Installée dans un dossier | 540 Mo | 5,1 s | 1,0 s |
+| AppImage, très compressée | 165 Mo | 4,4 s | 2,2 s |
+| AppImage, peu compressée | 209 Mo | 4,4 s | 2,1 s |
+| AppImage, sans compression | 528 Mo | 6,4 s | 1,6 s |
+
+Au-dessus de la seconde d'écart fixée : son disque est démonté à chaque fermeture, tout est relu à chaque lancement ; la compression n'y change presque rien. **Proposé, à décider** : l'AppImage reste le fichier que l'on prend, et au premier lancement propose « Installer sur cet ordinateur » : elle se déballe dans le dossier de la personne et se met dans le menu ; ensuite, 1 s. Sans l'installer, elle marche aussi.
+
+En mesurant : OpenCV se chargeait à chaque lancement, pour savoir s'il était là ; corrigé.
 
 ## Windows 11
 

@@ -12,17 +12,7 @@ SHARE = Path.home() / ".local" / "share"
 ICON_TO = SHARE / "icons" / "hicolor" / "scalable" / "apps" / "photospaces.svg"
 DESKTOP_TO = SHARE / "applications" / "photospaces.desktop"
 
-ENTRY = """[Desktop Entry]
-Type=Application
-Name=Photothèque
-GenericName=Photothèque
-Comment=Vos photos, rangées et retrouvées, sans rien modifier
-Exec={python} -m photospaces.quick %F
-Icon=photospaces
-Terminal=false
-Categories=Graphics;Photography;Viewer;
-StartupWMClass=photospaces
-"""
+ENTRY = (HERE / "src" / "photospaces" / "quick" / "photospaces.desktop").read_text("utf-8")
 
 if __name__ == "__main__":
     if "--remove" in sys.argv:
@@ -34,5 +24,5 @@ if __name__ == "__main__":
         DESKTOP_TO.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ICON, ICON_TO)
         python = HERE / ".venv" / "bin" / "python"
-        DESKTOP_TO.write_text(ENTRY.format(python=python if python.exists() else sys.executable))
+        DESKTOP_TO.write_text(ENTRY.format(exec=f"{python if python.exists() else sys.executable} -m photospaces.quick"))
         print("Installé :", DESKTOP_TO, ICON_TO)

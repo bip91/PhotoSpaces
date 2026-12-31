@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Photothèque
+GenericName=Photothèque
+Comment=Vos photos, rangées et retrouvées, sans rien modifier
+Exec={exec} %F
+Icon=photospaces
+Terminal=false
+Categories=Graphics;Photography;Viewer;
+StartupWMClass=photospaces
