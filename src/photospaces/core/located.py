@@ -23,6 +23,8 @@ if TYPE_CHECKING:
 
 BY_OUTING = "outings:1"  # What proposes a place: the outing a photo is in (and the version of its cutting).
 
+TOLD = 0.8  # How likely a place told by coordinates is.
+
 
 class Located(Related):
     """In one place, and so in those that hold it."""
@@ -63,6 +65,51 @@ class Locatable(Relatable):
         return self._related_to_made(library, objects, found.name, lambda: library.places.made_found(found), by)
 
     def proposals(self, library: Library) -> dict[str, Proposal]:
+        found = self._by_outing(library)
+        self._as_told(library, found)
+        return found
+
+    def _as_told(self, library: Library, found: dict[str, Proposal]) -> None:
+        """A photo whose medium says where it was taken (« Cancale », from its coordinates):
+        the place the person said of the photos of its outing taken there too (« Chez Mamie »),
+        else that one, to be made if it is not here. Surer than its outing alone."""
+        told = {library.get(path): (name, access.says_by) for access in library.accesses.values()
+                for path, name in access.places_told().items()}
+        told.pop(None, None)
+        if not told:
+            return
+        places = library.places
+        located, rejected = places.located(), places.rejected()
+        near: dict[str, Counter] = {}  # By photo: what was said around it, at the same place told.
+        for outing in library.outings():
+            there: dict[str, Counter] = {}
+            for e in outing.elements:
+                if e in told:
+                    near[e.id] = counts = there.setdefault(told[e][0], Counter())
+                    if e.id in located:
+                        counts[located[e.id]] += 1
+        known = {name: places.named(name) for name, _ in told.values()}
+        for e, (name, by) in told.items():
+            if e.id in located:
+                continue
+            found.pop(e.id, None)
+            refused, counts = rejected.get(e.id, ()), near.get(e.id, Counter())
+            said = next(((p, n) for p, n in counts.most_common() if p not in refused), None)
+            place = known[name]
+            if said is not None:
+                found[e.id] = Proposal(e, said[0], places.title(said[0]), round(said[1] / counts.total(), 3), BY_OUTING)
+            elif place is None:
+                found[e.id] = Proposal(e, "", name, TOLD, by)
+            elif place.id not in refused:
+                found[e.id] = Proposal(e, place.id, places.title(place.id), TOLD, by)
+
+    def subject_confirmed(self, library: Library, proposal: Proposal) -> str:
+        """A place told may be still to make."""
+        return proposal.subject or library.places.made(proposal.name, None)
+
+    subject_denied = subject_confirmed  # To hold the refusal; without a photo, it is not shown.
+
+    def _by_outing(self, library: Library) -> dict[str, Proposal]:
         """The place most of its outing's located photos are at, unless said
         not to be there; its score, their share."""
         places = library.places

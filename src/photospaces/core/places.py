@@ -120,6 +120,11 @@ class PlaceStore(TagKind):
             return self.new_subject(name.strip(), {k: v for k, v in attributes.items() if k != "name"})
         return self.engine.create("Subject", attributes, parent=parent)
 
+    def named(self, name: str) -> Place | None:
+        """The place of that name, a town first."""
+        folded = name.strip().casefold()
+        return min((p for p in self if p.name.casefold() == folded), key=lambda p: p.level != "town", default=None)
+
     def by_ref(self, name: str, value: str):
         """The place whose reference ``name`` (« osm », « wikidata ») is ``value``."""
         for place in self:

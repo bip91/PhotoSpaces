@@ -89,7 +89,7 @@ class TagKind:
     def _state(self, library) -> tuple:
         """What its proposals are worked out from: they hold as long as it is the same."""
         looked = self.recogniser.cache.changes if self.recogniser is not None else 0
-        return self.engine.changes, len(library), library.dates_read, id(library), id(self.recogniser), looked
+        return self.engine.changes, len(library), library.dates_read, library.places_told, id(library), id(self.recogniser), looked
 
     def proposals(self, library) -> dict:
         """What the trait proposes (core/proposals), by element: kept until the

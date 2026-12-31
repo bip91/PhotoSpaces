@@ -18,6 +18,8 @@ Vous avez un Nextcloud, chez un hébergeur comme Zaclys ?
 1. « Réglages », « Destinations », « Relier un Nextcloud… », une seule fois.
 2. Puis « + » à côté de « Dossiers », et choisissez votre Nextcloud, puis le dossier.
 
+La première fois, l'application propose de **reprendre ce que vous avez déjà dit en ligne** : vos favoris (trois étoiles), vos commentaires, vos albums. Pour chaque étiquette, elle demande ce que c'est : un album, un événement, une personne, un lieu… « Annuler » défait la reprise. Pour y revenir plus tard : « Reprendre vos favoris… », dans le « … » du dossier.
+
 Elles se cherchent, se rangent et se nomment comme les autres. Une photo n'arrive en entier que lorsqu'il le faut : pour la voir en grand, l'envoyer, la retoucher. **L'application n'y change rien** : pour en supprimer une, allez sur le site. « Hors ligne » : le site ne répond pas ; vos photos restent dans la liste.
 
 ## L'écran

@@ -13,7 +13,7 @@ from PySide6.QtCore import Property, QObject, Signal, Slot
 
 
 class Questions(QObject):
-    # token, kind (« name », « confirm », « message », « warn », « choose »), title,
+    # token, kind (« name », « confirm », « offer », « message », « warn », « choose »), title,
     # text, detail, the yes button, the no button, the name proposed (« choose »: the
     # choices, one a line; it answers the number of the one chosen).
     ask = Signal(int, str, str, str, str, str, str, str)
@@ -37,6 +37,10 @@ class Questions(QObject):
                 then: Callable[[], None]) -> None:
         self.question("confirm", title, text, detail, yes, no, "",
                       lambda ok, _: then() if ok else None)
+
+    def offer(self, title: str, text: str, detail: str, yes: str, no: str, then: Callable[[], None]) -> None:
+        """As ``confirm``, for what takes nothing away: its button is not the trash's red."""
+        self.question("offer", title, text, detail, yes, no, "", lambda ok, _: then() if ok else None)
 
     def name(self, title: str, label: str, value: str, yes: str,
              then: Callable[[str], None], known: list[str] | None = None, blank: bool = False,

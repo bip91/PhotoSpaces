@@ -17,10 +17,11 @@ Read only: nothing is written on a disk to reach it.
 from __future__ import annotations
 
 import os
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from pathlib import Path
 
 from .exif import Header
+from .marks import Marks
 from .scan import iter_files
 from .volumes import Mount, Place, settle, under
 
@@ -126,6 +127,19 @@ class Access:
     def picture(self, path: Path, side: int) -> bytes | None:
         """A small picture of a file not here, made by the medium. In a worker thread."""
         return None
+
+    # -- what is said of them there ---------------------------------------------------
+
+    tells = False  # The person may have said things of her photos there (``marks``).
+    says_by = ""  # What proposes the places it says (core/proposals).
+
+    def marks(self) -> Marks:
+        """Her favourites, tags, comments, albums there. In a worker thread; raises in her words."""
+        return Marks()
+
+    def places_told(self) -> Mapping[Path, str]:
+        """Where it says photos were taken: a name, worked out there from their coordinates."""
+        return {}
 
     def web_address(self, path: Path) -> str:
         """Its page on the Web, if the medium has one."""

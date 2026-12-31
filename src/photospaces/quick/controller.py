@@ -106,7 +106,9 @@ class EngineCommand(_AppliedCommand):
 class Controller(QObject):
     selection_changed = Signal()
     content_changed = Signal()  # Elements added, removed, or their dates changed.
+    scanned = Signal(object)  # An opened folder was read again, whole.
     marks_changed = Signal()
+    taken_up = Signal()  # Marks and albums said elsewhere (core/marks).
     collections_changed = Signal()
     layouts_changed = Signal()  # The person's page templates.
     people_changed = Signal()  # Who is on the photos (core/people).
@@ -227,6 +229,11 @@ class Controller(QObject):
     def _change(self, signal, change: Change, text: str) -> None:
         """What a store returns (core: ``Change(id, operation)``)."""
         self._applied(change.operation, text, signal)
+
+    def take_up(self, news, where: str) -> None:
+        """What the person said of her photos elsewhere (core/marks.News)."""
+        change = news.take(where)
+        self._change(self.taken_up, change, f"Reprise de {where}")
 
     def do(self, verb, paths, *args) -> str:
         """A verb of a trait (engine/model.Verb) on these photos."""
@@ -435,6 +442,8 @@ class Controller(QObject):
                     self.sidecars_differ.emit(differing)
             self.content_changed.emit()
             self._start_identities(root)
+            if not result.unplugged:
+                self.scanned.emit(root)
         else:
             self._start_dates()
         self._update_status()

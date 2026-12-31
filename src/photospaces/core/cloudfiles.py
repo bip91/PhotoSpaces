@@ -21,7 +21,7 @@ import time
 import urllib.parse
 import uuid
 import xml.etree.ElementTree as ET
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import asdict, dataclass
 from email.utils import parsedate_to_datetime
 from pathlib import Path
@@ -31,22 +31,32 @@ from photospaces.engine import volume_for
 from .access import Access, FolderAccess
 from .elements import has_picture
 from .exif import Header, camera_name, parse_exif_datetime
+from .marks import Marks
 from .nextcloud import CloudError, CloudRefused, CloudSilent, Nextcloud
 from .packaging import PARTIAL, clean_name
 from .scan import accompanies
 from .volumes import Place, prefix_of
 
 LISTING = ".photospaces-listing.json"
-FORMAT = 1
+FORMAT = 2  # 2: the place of each photo.
 RETRY_S = 60.0  # A server that did not answer is left alone this long.
 PIECE = 8_000_000  # Bytes asked at a time: a video does not fill the memory.
 KEPT = 4_000_000_000  # Bytes of photos brought, kept from one launch to the next.
 
 DAV, OC, NC = "{DAV:}", "{http://owncloud.org/ns}", "{http://nextcloud.org/ns}"
-ASKED = ('<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns" '
-         'xmlns:nc="http://nextcloud.org/ns"><d:prop><d:resourcetype/><d:getetag/><d:getlastmodified/>'
-         '<d:getcontentlength/><oc:fileid/><nc:has-preview/><nc:upload_time/><nc:metadata-photos-size/>'
-         '<nc:metadata-photos-exif/><nc:metadata-photos-ifd0/></d:prop></d:propfind>').encode()
+
+
+def _asking(*props: str) -> bytes:
+    return ('<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns" '
+            f'xmlns:nc="http://nextcloud.org/ns"><d:prop>{"".join(f"<{p}/>" for p in props)}</d:prop></d:propfind>').encode()
+
+
+FILES = _asking("d:resourcetype", "d:getetag", "d:getlastmodified", "d:getcontentlength", "oc:fileid", "nc:has-preview",
+                "nc:upload_time", "nc:metadata-photos-size", "nc:metadata-photos-exif", "nc:metadata-photos-ifd0",
+                "nc:metadata-photos-place")
+SAID = _asking("oc:fileid", "oc:favorite", "nc:system-tags", "oc:comments-count")
+COMMENTS = _asking("oc:message", "oc:actorId", "oc:actorDisplayName", "oc:creationDateTime", "oc:verb")
+NUMBER = _asking("oc:fileid")
 
 
 @dataclass(frozen=True)
@@ -62,6 +72,7 @@ class Far:
     width: int = 0
     height: int = 0
     camera: str = ""
+    place: str = ""  # The town the server finds nearest to its coordinates.
 
     @property
     def header(self) -> Header | None:
@@ -91,10 +102,7 @@ def _far(props: ET.Element) -> Far:
 
     def number(value: str) -> int:
         return int(value) if value.isdigit() else 0
-    try:
-        mtime = parsedate_to_datetime(text(DAV + "getlastmodified")).timestamp()
-    except (TypeError, ValueError):
-        mtime = 0.0
+    mtime = _when(text(DAV + "getlastmodified"))
     said = {tag: {e.tag.rpartition("}")[2]: (e.text or "") for e in found} for tag in ("size", "exif", "ifd0")
             if (found := props.find(f"{NC}metadata-photos-{tag}")) is not None}
     exif, ifd0, size = said.get("exif", {}), said.get("ifd0", {}), said.get("size", {})
@@ -102,34 +110,59 @@ def _far(props: ET.Element) -> Far:
                text(OC + "fileid"), text(NC + "has-preview") == "true",
                exif.get("DateTimeOriginal") or exif.get("DateTimeDigitized") or ifd0.get("DateTime") or "",
                number(size.get("width", "")), number(size.get("height", "")),
-               camera_name(ifd0.get("Make", "").strip(), ifd0.get("Model", "").strip()) or "")
+               camera_name(ifd0.get("Make", "").strip(), ifd0.get("Model", "").strip()) or "",
+               text(NC + "metadata-photos-place"))
+
+
+def _told(cloud: Nextcloud, path: str, asked: bytes, fine: tuple[int, ...] = ()) -> Iterator[tuple[list[str], ET.Element]]:
+    """What is right in a place there, and the place itself: (its names from it, what was asked)."""
+    said = cloud.call("PROPFIND", path, {"Depth": "1", "Content-Type": "text/xml"}, asked, fine)
+    if said.status in fine:
+        return
+    try:
+        found = ET.fromstring(said.body)
+    except ET.ParseError as error:
+        raise CloudError(f"{cloud.host} n'a pas répondu clairement.") from error
+    before = urllib.parse.unquote(path).removeprefix("/remote.php")
+    for response in found.iter(DAV + "response"):
+        inside = urllib.parse.unquote(response.findtext(DAV + "href") or "").partition(before)[2].strip("/")
+        props = next((p.find(DAV + "prop") for p in response.iter(DAV + "propstat")
+                      if " 200 " in (p.findtext(DAV + "status") or "")), None)
+        yield inside.split("/") if inside else [], ET.Element("nothing") if props is None else props
 
 
 def listed(cloud: Nextcloud, *names: str) -> Listed:
     """One folder, not those inside it."""
-    body = cloud.call("PROPFIND", cloud.file(*names), {"Depth": "1", "Content-Type": "text/xml"}, ASKED).body
-    try:
-        found = ET.fromstring(body)
-    except ET.ParseError as error:
-        raise CloudError(f"{cloud.host} n'a pas répondu clairement.") from error
-    etag, folders, files, here = "", {}, {}, len(names)
-    before = f"/dav/files/{cloud.user}"
-    for response in found.iter(DAV + "response"):
-        inside = urllib.parse.unquote(response.findtext(DAV + "href") or "").partition(before)[2].strip("/")
-        parts = inside.split("/") if inside else []
-        props = next((p.find(DAV + "prop") for p in response.iter(DAV + "propstat")
-                      if " 200 " in (p.findtext(DAV + "status") or "")), None)
-        if props is None:
-            continue
+    etag, folders, files = "", {}, {}
+    for inside, props in _told(cloud, cloud.file(*names), FILES):
         mark = props.findtext(DAV + "getetag") or ""
-        if len(parts) == here:
+        if not inside:
             etag = mark
-        elif len(parts) == here + 1 and _safe_name(parts[-1]):
+        elif len(inside) == 1 and _safe_name(inside[0]) and len(props):
             if props.find(f"{DAV}resourcetype/{DAV}collection") is not None:
-                folders[parts[-1]] = mark
+                folders[inside[0]] = mark
             else:
-                files[parts[-1]] = _far(props)
+                files[inside[0]] = _far(props)
     return Listed(etag, folders, files)
+
+
+def _comments(cloud: Nextcloud, file: str) -> str:
+    """Those of one file, the first said first; who said it, if not the person."""
+    found = []
+    for inside, props in _told(cloud, cloud.dav("comments", "files", file), COMMENTS):
+        text = (props.findtext(OC + "message") or "").strip()
+        if inside and text and (props.findtext(OC + "verb") or "comment") == "comment":
+            who = props.findtext(OC + "actorDisplayName") or props.findtext(OC + "actorId") or ""
+            mine = props.findtext(OC + "actorId") == cloud.user
+            found.append((_when(props.findtext(OC + "creationDateTime")), text if mine or not who else f"{who} : {text}"))
+    return "\n\n".join(text for _, text in sorted(found, key=lambda f: f[0]))
+
+
+def _when(text: str | None) -> float:
+    try:
+        return parsedate_to_datetime(text or "").timestamp()
+    except (TypeError, ValueError):
+        return 0.0
 
 
 class NextcloudAccess(Access):
@@ -338,6 +371,54 @@ class NextcloudAccess(Access):
                 raise CloudError(f"« {path.name} » a changé sur {self.host} : relisez le dossier.")
             file.write(said.body)
             etag, done = mark, done + len(said.body)
+
+    # -- what is said of them there ---------------------------------------------------------
+
+    tells = True
+    says_by = "nextcloud:1"
+
+    def marks(self):
+        """A star or a tag does not change a folder's mark: each folder is asked again."""
+        return self._asked(self._marks)
+
+    def _marks(self, cloud: Nextcloud) -> Marks:
+        paths = {far.file: self.base / folder / name for folder, found in self._known.items()
+                 for name, far in found.files.items() if far.file}
+        favorites, comments, tags = [], {}, {}
+        for folder, found in self._known.items():
+            if not found.files:
+                continue
+            for _, props in _told(cloud, cloud.file(*filter(None, folder.split("/"))), SAID):
+                file = props.findtext(OC + "fileid") or ""
+                if file not in paths:  # A folder.
+                    continue
+                if props.findtext(OC + "favorite") == "1":
+                    favorites.append(paths[file])
+                for tag in props.iter(NC + "system-tag"):
+                    if tag.text and tag.text.strip():
+                        tags.setdefault(tag.text.strip(), []).append(paths[file])
+                if (props.findtext(OC + "comments-count") or "0") != "0" and (text := _comments(cloud, file)):
+                    comments[paths[file]] = text
+        return Marks(tuple(favorites), comments, self._albums(cloud, paths), {t: tuple(p) for t, p in tags.items()})
+
+    def _albums(self, cloud: Nextcloud, paths: dict[str, Path]) -> dict[str, tuple[Path, ...]]:
+        """Of each, its photos in the folder opened, the first taken first (the server keeps no order)."""
+        found, there = {}, ("photos", cloud.user, "albums")
+        for inside, _ in _told(cloud, cloud.dav(*there), NUMBER, fine=(404,)):  # 404: a server without « Photos ».
+            if inside:
+                numbers = [p.findtext(OC + "fileid") for _, p in _told(cloud, cloud.dav(*there, inside[0]), NUMBER)]
+                here = [paths[n] for n in numbers if n in paths]
+                if here:
+                    found[inside[0]] = tuple(sorted(here, key=lambda p: (self._said(p).taken, p.name)))
+        return found
+
+    _places: tuple = (None, {})  # Worked out once for what is known.
+
+    def places_told(self):
+        if self._places[0] is not self._known:
+            self._places = (self._known, {self.base / folder / name: far.place for folder, found in self._known.items()
+                                          for name, far in found.files.items() if far.place})
+        return self._places[1]
 
     def web_address(self, path):
         cloud, far = self._cloud(), self._said(path)

@@ -1,0 +1,48 @@
+# Ce qui reste à faire
+
+**La 0.9 est la version de bêta** (décidé le 31/12/2026) : l'indispensable et les finitions, essayée et empaquetée sous Linux et Windows, publiée sur GitHub, où les versions se prennent ensuite.
+
+Trié le 31/12/2026, à partir de tout ce qui était noté « à faire » dans les documents. **La seule liste à tenir à jour** : le détail reste dans le document cité.
+
+## 0.9 : l'indispensable, dans cet ordre
+
+1. ~~**Nextcloud** : reprendre favoris, commentaires, albums, lieux, étiquettes~~ : fait le 31/12/2026.
+2. **Sauvegarde de l'univers sur un autre disque** : aujourd'hui sur le même, perdue avec lui.
+3. **Reprise de Picasa** : albums, visages, retouches.
+4. **Importer** depuis une carte SD, un téléphone branché (confirmé nécessaire le 31/12/2026 ; [08](08-sorties-entrees-frontieres.md), « Le processus d'entrée »).
+5. **Écrire les `.xmp` à côté des photos** : lever la règle de la phase d'essai ; choisir quand deux retouches diffèrent.
+6. **Publier la 0.9** : essais automatiques sur GitHub sous Linux et Windows 11, un paquet pour chacun, la page du projet à jour, les versions à télécharger, et l'application qui dit qu'une nouvelle est là. L'essai sous Windows reste à faire : à commencer tôt, il dira ce qui manque.
+7. **Vidéos, pour la compatibilité seulement** (décidé le 31/12/2026) : reconnues, datées, rangées et cherchées comme les photos, ouvertes par le lecteur de l'ordinateur. Pas de lecture dans l'application. Reste : la date des MOV et MP4 sans `.THM`.
+
+## 0.9 : les finitions
+
+- La sélection, en bas à gauche : des icônes pour ses outils (« Tout cocher », « Tout décocher »), comme pour les actions à côté (demandé le 31/12/2026).
+- Marque « Ne pas partager » ; le PDF et l'impression par la frontière.
+- Revoir et retirer les liens donnés.
+- « Oublier ce support… » ; un disque qui revient à un autre endroit ; dire `volume_notes` et `trash_divergences`.
+- Visages et objets sur les photos en ligne, par l'aperçu du serveur ; relire de temps en temps.
+- Épisodes : la fenêtre « Couper » ; ouvrir un épisode par ses photos plutôt que par sa période.
+- Revue des lenteurs notées, et du lancement (environ 2 s).
+
+## V1, après la bêta
+
+- **RAW et JPEG en un seul élément** : une photo, ses fichiers, c'est le concept même (décidé le 31/12/2026 ; [05](05-architecture.md), « Une photo, ses fichiers »).
+
+## Après la V1
+
+- OneDrive (simple : lecture seule, dates, GPS, miniatures ; l'application à déclarer chez Microsoft), Google Drive (droit restreint, à faire vérifier par Google), Google Photos par son export Takeout (son interface ne laisse plus lire une photothèque depuis mars 2025).
+- Partages Windows `\\serveur\…` et montages de KDE (kio-fuse), à essayer un peu avant.
+- Lire les vidéos dans la vue en grand ; Live Photos.
+- Pipette « Ceci est gris ».
+- Coller, glisser des photos dans l'application ; les glisser au-dehors.
+- Brouillon de courriel dans un compte relié ; tirages par un service.
+- Partage suivi et synchronisation entre personnes ; sous-espaces.
+- Web, mobile ; numérisation ; traces GPX ; musique du diaporama.
+- Notes et étiquettes écrites par darktable ou digiKam.
+
+## Abandonné
+
+- Le moteur en Rust : les mesures n'en montrent pas le besoin.
+- Le banc d'essai des logiciels concurrents, prévu avant de développer.
+- Le WebDAV sans Nextcloud : ni miniatures ni journal des changements.
+- Les cases des documents 02 à 05 déjà faites ou tranchées depuis.

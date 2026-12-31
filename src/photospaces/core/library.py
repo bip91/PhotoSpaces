@@ -171,6 +171,7 @@ class Library:
         self.folders_known: tuple = (None, None)  # The folders as a tree (core/containers.folder_tree).
         self._twins_known: tuple[int, dict, dict] = (-1, {}, {})  # Raw and JPEG of one shot (_twins).
         self._versions_known: tuple[int, dict] = (-1, {})  # The original of each version (original_of).
+        self.places_told = 0  # Times a medium said where photos were taken (core/access ``places_told``).
         self.dates_read = 0  # Batches of dates read so far: what is worked out from the dates is kept until the next.
         # The object engine (docs/05), taking over step by step (migration
         # plan). Without one, a universe in memory: one code path everywhere.
@@ -646,6 +647,8 @@ class Library:
             elif not unchanged:
                 result.changed += 1
                 changed.append(path)
+        if access.places_told():
+            self.places_told += 1
         self.replicas.changed(changed)
         gone = [p for p in known if p not in seen and not self.is_unplugged(known[p])]
         moved = self._moved(root, [known[p] for p in gone], new)

@@ -179,8 +179,11 @@ class Nextcloud:
         data = (self.call("GET", "/ocs/v2.php/cloud/user?format=json").json().get("ocs") or {}).get("data") or {}
         return str(data.get("id") or self.login)
 
+    def dav(self, *names: str) -> str:
+        return "/remote.php/dav/" + "/".join(urllib.parse.quote(n, safe="") for n in names)
+
     def file(self, *names: str) -> str:
-        return "/remote.php/dav/files/" + "/".join(urllib.parse.quote(n, safe="") for n in (self.user, *names))
+        return self.dav("files", self.user, *names)
 
     def leave(self) -> None:
         """The password given to us no longer opens anything."""

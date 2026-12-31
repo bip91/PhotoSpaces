@@ -260,6 +260,7 @@ class Engine:
         self.db.execute("PRAGMA cache.synchronous=OFF")  # Disposable.
         self._create_projections()
         self._op: int | None = None
+        self._as_one = False  # Operations asked for meanwhile join the one going on (``as_one``).
         self._handlers: dict[str, EffectHandler] = {}
         self._subject_types = set(schema.subtypes("Subject"))
         self._load_subjects()
@@ -383,6 +384,9 @@ class Engine:
     def operation(self, name: str, author: str, author_kind: str | None = None,
                   undoes: int | None = None) -> Iterator[int]:
         """Every write happens in one: a transaction, a name, an author."""
+        if self._op is not None and self._as_one:
+            yield self._op
+            return
         author_kind = author_kind or self._acting
         if author_kind not in AUTHOR_KINDS:
             raise EngineError(f"unknown author kind {author_kind!r}")
@@ -392,6 +396,17 @@ class Engine:
                 (datetime.now(UTC).isoformat(timespec="seconds"), author, author_kind, name, undoes))
             self._op = cursor.lastrowid
             yield self._op
+
+    @contextmanager
+    def as_one(self, name: str, author: str) -> Iterator[int]:
+        """Several gestures in one operation, undone together: each writes in this one, not
+        in its own. One that fails takes all back (its error is not to be caught inside)."""
+        with self.operation(name, author) as op:
+            self._as_one = True
+            try:
+                yield op
+            finally:
+                self._as_one = False
 
     @contextmanager
     def on_behalf(self, author_kind: str) -> Iterator[None]:
