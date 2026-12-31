@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Photothèque — envoyer ou copier des photos (maquette, à valider)</title>
+<style>
+@font-face { font-family: Inter; font-weight: 400; src: url(../../src/photospaces/presentation/data/fonts/Inter-Regular.ttf); }
+@font-face { font-family: Inter; font-weight: 500; src: url(../../src/photospaces/presentation/data/fonts/Inter-Medium.ttf); }
+@font-face { font-family: Inter; font-weight: 600; src: url(../../src/photospaces/presentation/data/fonts/Inter-SemiBold.ttf); }
+@font-face { font-family: Inter; font-weight: 700; src: url(../../src/photospaces/presentation/data/fonts/Inter-Bold.ttf); }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 24px; background: #DAD8D2; font: 16px/1.45 Inter, system-ui, sans-serif; color: #1C1C1A; }
+h1 { font-size: 22px; margin: 0 0 4px; } h2 { font-size: 17px; margin: 28px 0 10px; }
+.lead, .notes { max-width: 900px; color: #3C3C38; margin: 0 0 14px; } .notes li { margin: 5px 0; }
+button, input { font: inherit; color: inherit; } button { cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 3px solid #2457C5; outline-offset: 1px; }
+.menu { width: 330px; background: #FFF; border: 1px solid #C9C6BE; border-radius: 10px; padding: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.16); }
+.menu div { padding: 8px 12px; border-radius: 7px; } .menu .on { background: #E6EDFB; color: #1A3F8F; font-weight: 600; }
+.menu hr { border: 0; border-top: 1px solid #E2E0DA; margin: 5px 8px; }
+.card { width: 660px; background: #FFF; border-radius: 14px; box-shadow: 0 12px 40px rgba(0,0,0,.25); padding: 24px 28px; }
+.card h3 { margin: 0 0 14px; font-size: 21px; }
+.strip { display: flex; gap: 8px; align-items: center; margin-bottom: 18px; color: #5F5F5A; }
+.strip svg { width: 78px; height: 58px; border-radius: 7px; }
+.row { display: flex; align-items: center; min-height: 44px; margin: 10px 0; } .row > label { width: 96px; flex: none; font-weight: 600; }
+.row input { flex: 1; height: 42px; border: 1px solid #C9C6BE; border-radius: 9px; padding: 0 12px; }
+.seg { display: inline-flex; border: 1px solid #C9C6BE; border-radius: 9px; overflow: hidden; }
+.seg button { border: 0; border-right: 1px solid #E2E0DA; background: #FFF; height: 42px; padding: 0 16px; } .seg button:last-child { border: 0; }
+.seg .on { background: #E6EDFB; color: #1A3F8F; font-weight: 600; }
+.hint { margin: -4px 0 0 96px; color: #5F5F5A; font-size: 15px; }
+.says { background: #F6F5F2; border-radius: 10px; padding: 12px 16px; margin: 18px 0; }
+.says .aside { color: #8A4B12; margin-top: 8px; }
+.link { border: 0; background: none; color: #2457C5; text-decoration: underline; padding: 0 4px; }
+.foot { display: flex; justify-content: flex-end; gap: 10px; }
+.btn { min-height: 44px; padding: 0 20px; border-radius: 9px; border: 1px solid #C9C6BE; background: #FFF; font-weight: 500; }
+.btn.primary { background: #2457C5; border-color: #2457C5; color: #FFF; font-weight: 600; }
+ul.left { margin: 8px 0 0; padding-left: 20px; } [hidden] { display: none !important; }
+</style></head><body>
+<h1>Envoyer ou copier des photos</h1>
+<p class="lead">Première ligne du bouton « Partager ». Une seule fenêtre, trois choix ; tout a déjà une bonne valeur. Les boutons répondent.</p>
+
+<h2>1. Le menu « Partager »</h2>
+<div class="menu"><div class="on">Envoyer ou copier…</div><hr><div>Imprimer…</div><div>Faire un PDF…</div><div>Faire une page Web…</div><hr><div>Ne pas partager ces photos</div></div>
+
+<h2>2. La fenêtre</h2>
+<div class="card" id="ask">
+  <h3>Envoyer ou copier 10 photos</h3>
+  <div class="strip" id="strip"></div>
+  <div class="row"><label for="name">Nom</label><input id="name" value="Vacances en Bretagne"></div>
+  <div class="row"><label>Taille</label><span class="seg" id="size"><button data-k="0">Pour courriel</button><button data-k="1" class="on">Grande</button><button data-k="2">Taille réelle</button></span></div>
+  <p class="hint" id="weight"></p>
+  <div class="row"><label>Où</label><span class="seg" id="where"><button data-k="0" class="on">Un dossier ou une clé</button><button data-k="1">Un fichier à joindre (zip)</button></span></div>
+  <p class="hint" id="place"></p>
+  <div class="says"><b>Partent :</b> les photos comme vous les voyez, retouches comprises.<br>
+    <b>Rien d'autre :</b> ni lieu, ni noms, ni date, ni commentaire.
+    <div class="aside">2 restent de côté. <button class="link" id="why">Voir lesquelles</button>
+      <ul class="left" id="left" hidden><li>1 photo marquée « Ne pas partager »</li><li>1 vidéo : elle peut contenir le lieu où elle a été prise</li></ul></div></div>
+  <div class="foot"><button class="btn">Annuler</button><button class="btn primary" id="go"></button></div>
+</div>
+
+<h2>3. C'est fait</h2>
+<div class="card"><h3>C'est prêt</h3><p id="done" style="margin:0 0 18px"></p>
+  <div class="foot"><button class="btn">Fermer</button><button class="btn primary">Ouvrir le dossier</button></div></div>
+
+<h2>Ce qui est à valider</h2>
+<ul class="notes">
+<li>« Envoyer ou copier… » en premier, avant l'impression : le geste le plus courant.</li>
+<li>Les fichiers s'appellent « Vacances en Bretagne 001.jpg » : l'ordre affiché, jamais le nom d'origine.</li>
+<li>Un dossier au choix, sauf dans les dossiers de photos ouverts ; un dossier du même nom n'est jamais complété ni remplacé : « Vacances en Bretagne (2) ».</li>
+<li>La phrase « Partent… Rien d'autre… » est écrite par la frontière elle-même : elle ne peut pas dire autre chose que ce qui se passe.</li>
+<li>« Ne pas partager » se dit d'une ou plusieurs photos, se retire au même endroit, s'annule.</li>
+</ul>
+<script>
+const sky = ["#9CC3DD", "#E9C58F", "#B9D3C2", "#C9B8D8", "#F0B8A0"], land = ["#5E8A6A", "#8B6B4A", "#3F6F7A", "#6B5A7A", "#7A4B3F"];
+strip.innerHTML = sky.map((c, i) => `<svg viewBox="0 0 78 58"><rect width="78" height="58" fill="${c}"/><circle cx="${14 + i * 12}" cy="15" r="7" fill="#FFF6DC"/><path d="M0 44 Q20 ${24 + i * 3} 42 40 T78 34 V58 H0Z" fill="${land[i]}"/></svg>`).join("") + "<span>et 5 autres</span>";
+let size = 1, where = 0;
+const weights = ["environ 5 Mo en tout : passe dans un courriel", "environ 20 Mo en tout : bien pour un écran, un petit tirage", "environ 50 Mo en tout : pour imprimer en grand"];
+function show() {
+  const n = document.getElementById("name").value || "Photos";
+  weight.textContent = weights[size];
+  place.textContent = where ? "Dans « Sorties », prêt à joindre à un message." : "Vous choisirez l'endroit à l'étape suivante.";
+  go.textContent = where ? "Faire le fichier" : "Choisir l'endroit…";
+  done.textContent = where ? `« ${n}.zip » contient 10 photos. Joignez-le à votre message.` : `10 photos sont copiées dans « ${n} ».`;
+  document.querySelectorAll("#size button").forEach((b, i) => b.classList.toggle("on", i === size));
+  document.querySelectorAll("#where button").forEach((b, i) => b.classList.toggle("on", i === where));
+}
+document.querySelectorAll("#size button").forEach(b => b.onclick = () => { size = +b.dataset.k; show(); });
+document.querySelectorAll("#where button").forEach(b => b.onclick = () => { where = +b.dataset.k; show(); });
+document.getElementById("name").oninput = show;
+why.onclick = () => { left.hidden = !left.hidden; };
+show();
+</script></body></html>

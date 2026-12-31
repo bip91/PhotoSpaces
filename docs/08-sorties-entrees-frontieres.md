@@ -303,6 +303,33 @@ Quand le format ne va pas : couper en gardant les visages dans le cadre, ou lais
 
 **Services d'impression**, trois niveaux : préparer un dossier prêt à déposer ; préparer un livre à leur format ; commander par leur interface, quand elle existe. Exigences à relever chez chacun avant de les écrire.
 
+## Droits d'accès ou frontière
+
+Dans openspaces, la frontière est une **autre façon de matérialiser les droits d'accès**, pas encore complètement étudiée (précisé le 31/12/2026).
+
+| | Droits d'accès | Frontière |
+| --- | --- | --- |
+| Où est la règle | sur chaque objet, pour chaque personne | en un seul endroit, le passage |
+| Quand on vérifie | à chaque lecture | au moment de passer |
+| Ce que voit l'autre | l'objet lui-même, en partie caché | ce qui a passé, rien d'autre n'existe pour lui |
+| Un oubli | l'objet reste visible | l'objet n'est pas passé |
+| Retirer | immédiat | ne vaut que pour la suite |
+
+Pour une photothèque locale, la frontière convient mieux : pas de serveur pour vérifier un droit à chaque lecture, et rien à régler photo par photo. À l'intérieur d'un univers, il n'y a donc **aucun droit** : la personne est chez elle.
+
+Ce qui reste à étudier, et que le minimum ne doit pas empêcher : ce que l'autre peut faire de ce qu'il reçoit (lire, contribuer, repartager), les frontières internes entre espaces, une même personne vue par plusieurs frontières.
+
+## Le strict minimum
+
+Ce que construit la grappe 1, à étendre plus tard :
+
+- **`Frontier`** : un nom et un filtre, l'ensemble des natures qui passent. Une question, « cette nature passe-t-elle ? », non par défaut. Dans le cœur, sans rien dans l'univers.
+- **Une seule porte** : toute sortie reçoit une frontière et ne rend que ce qu'elle laisse passer ; un test refuse une production dont une nature rendue n'est pas déclarée.
+- **Deux frontières**, dans le code : « Photo seule » (l'image) pour envoyer et copier ; « Photo et légendes » (l'image, la légende, les titres) pour les PDF, impressions et pages Web.
+- **Le contrôle** du résultat avant de le déposer.
+
+Pas encore : l'interlocuteur, la protection, la mémoire, l'entrée, les conditions sur une nature, les filtres faits par la personne. Chacun a sa place dans le noyau ci-dessus et s'ajoute sans changer la question posée à la frontière.
+
 ## La sécurité, portée par la frontière
 
 Le filtre répond à « qu'est-ce qui passe ? ». Il reste quatre questions, une par risque :
