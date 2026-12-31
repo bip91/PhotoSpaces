@@ -1,6 +1,6 @@
 # Sorties, entrées, frontières (réflexion en cours)
 
-Ouvert le 31/12/2026. On définit le besoin et les processus ; **rien n'est décidé ni codé**, sauf mention contraire. Ce document précise A12 et A17 ([05](05-architecture.md), « Les frontières d'un espace »), qui disent « calque » là où l'on dit ici « filtre ». Vocabulaire : [glossaire](00-glossaire.md), à compléter quand les mots seront validés.
+Ouvert le 31/12/2026. On définit le besoin et les processus ; **rien n'est codé** ; ce qui est décidé est listé à la fin. Ce document précise A12 et A17 ([05](05-architecture.md), « Les frontières d'un espace »), qui disent « calque » là où l'on dit ici « filtre ». Vocabulaire : [glossaire](00-glossaire.md), à compléter quand les mots seront validés.
 
 ## Les cas
 
@@ -23,6 +23,10 @@ Ouvert le 31/12/2026. On définit le besoin et les processus ; **rien n'est déc
 | Photos reçues d'un proche | les fichiers, ses mots en propositions | éléments | dossier, zip | une fois |
 | Picasa, Google Takeout | fichiers, albums, noms | éléments, collections | leur format | une fois |
 | Contributions de la famille | légendes, noms, à valider | propositions | paquet PhotoSpaces | suivi |
+| **Synchroniser** | | | | |
+| Sauvegarde sur un autre disque | tout | fichiers tels quels | dossier | suivi, un seul sens |
+| Mes deux ordinateurs | tout | opérations du journal, fichiers | paquet | suivi, deux sens |
+| Fichiers `.xmp` à côté des photos (existe : `core/sidecar`) | retouches, plus tard notes et noms | `.xmp` | à côté de la photo | suivi, deux sens |
 
 ## Le processus de sortie
 
@@ -73,6 +77,31 @@ flowchart TD
     U --> J["8. Noter<br/>d'où cela vient, quand"]
 ```
 
+## La synchronisation
+
+Ce n'est pas un troisième cœur : c'est **une sortie et une entrée, plus une mémoire**. La mémoire dit où l'on en était la dernière fois ; sans elle, on ne sait pas distinguer « ajouté ici » de « supprimé là-bas ».
+
+```mermaid
+flowchart TD
+    ME["Mémoire<br/>le dernier état commun"] --> CP["1. Comparer<br/>ici, là-bas, la dernière fois"]
+    ICI["Ici"] --> CP
+    LA["Là-bas"] --> CP
+    CP -->|changé ici seulement| SO["Sortie"]
+    CP -->|changé là-bas seulement| EN["Entrée"]
+    CP -->|changé des deux côtés| CF["Divergence<br/>montrée, jamais tranchée seule"]
+    CP -->|supprimé d'un côté| SU["Demandé,<br/>jamais propagé d'office"]
+    SO --> NM["2. Noter le nouvel état commun"]
+    EN --> NM
+    CF -->|réponse de la personne| NM
+    SU -->|réponse de la personne| NM
+    NM --> ME
+```
+
+Deux situations à ne pas confondre :
+
+- **chez la même personne** (deux ordinateurs, un disque de sauvegarde, les `.xmp`) : tout passe, et ce qui vient de l'autre côté est sa propre parole ;
+- **entre deux personnes** (partage suivi) : le filtre choisit, et ce qui vient de l'autre est une proposition.
+
 ## Le partage suivi
 
 Une sortie et une entrée de chaque côté, répétées. Rien n'est partagé « en direct » : chacun garde sa copie et reste maître de ses photos ([01](01-expression-de-besoin.md), principe 5).
@@ -108,75 +137,144 @@ sequenceDiagram
 | Le risque | en dire trop | croire trop vite | différent |
 | Revenir en arrière | impossible une fois parti | une opération, annulable | différent : l'accord pèse plus à la sortie |
 
-D'où une enveloppe commune, l'**échange** (réunir ou inventorier, montrer, accord, faire, contrôler, noter), et deux cœurs distincts. Le paquet PhotoSpaces est le seul cas où produire et lire sont exactement inverses.
+D'où une enveloppe commune, l'**échange** (réunir ou inventorier, montrer, accord, faire, contrôler, noter), et deux cœurs distincts, que la synchronisation compose. Le paquet PhotoSpaces est le seul cas où produire et lire sont exactement inverses.
 
-## Les objets
+## Le noyau
+
+Les objets que tous les cas emploient. Tout le reste en est une dérivée, ajoutée quand un cas la demande.
 
 ```mermaid
 classDiagram
     class Frontiere {
         nom
-        destinataire
-        sens
-        ce qui est passé
+        mémoire
+        ouverte, suspendue, fermée
+    }
+    class Interlocuteur {
+        qui
+        comment on en est sûr
+    }
+    class Protection {
+        chiffrer()
+        vérifier()
     }
     class Echange {
         montrer()
+        demander l'accord()
         faire()
-        controler()
+        contrôler()
         noter()
     }
     class Filtre {
-        natures permises
-        reponse(nature)
+        réponse(nature, objet)
     }
+    class Collection {
+        les photos
+    }
+    class Lieu {
+        lire()
+        déposer()
+    }
+    class Trace {
+        quoi, quand, avec qui
+    }
+    Echange --> Frontiere : passe par
+    Frontiere --> Interlocuteur
+    Frontiere --> Filtre : un par sens
+    Frontiere --> Protection
+    Echange --> Collection
+    Echange --> Lieu
+    Echange --> Trace : laisse
+    Echange <|-- Sortie
+    Echange <|-- Entree
+    Echange <|-- Synchronisation
+    Echange <|-- Service
+    Synchronisation o-- Sortie
+    Synchronisation o-- Entree
+```
+
+- **Frontière** : tout échange en passe une ; c'est elle, et elle seule, qui porte le filtre et la sécurité. Un export ponctuel passe une frontière **éphémère**, faite pour lui ; un partage, une frontière **gardée**, avec sa mémoire. Aucun code n'a donc de chemin pour sortir ou entrer sans elle.
+- **Échange** : l'enveloppe commune, une seule écriture de l'accord, de l'arrêt, du contrôle et de la trace.
+- **Lieu** : d'où cela vient, où cela va (dossier, clé, imprimante, plus tard un service). Voisin des points d'accès (`core/access`), qui servent à *travailler sur place* ; un lieu sert à *passer*.
+
+Autour, trois familles qui ne se connaissent pas entre elles :
+
+```mermaid
+classDiagram
+    direction LR
     class Production {
         se sert de
         rend
         produire(objet)
     }
-    class CahierDesCharges {
-        proportions, pixels
-        couleurs, marges
-        poids, pages
-    }
     class Emballage {
+        supports acceptés
         ouvrir()
         ajouter()
         fermer()
     }
-    Frontiere --> Echange : répète
-    Frontiere --> Filtre : un par sens
-    Echange <|-- Sortie
-    Echange <|-- Entree
-    Echange --> Filtre
-    Echange --> Emballage
+    class Lecteur {
+        reconnaît(source)
+        lire()
+    }
+    class Gabarit {
+        support : pages ou Web
+        disposition
+    }
+    class CahierDesCharges {
+        formats
+        pixels, couleurs, marges
+        poids, pages
+    }
     Sortie --> Production
-    Sortie --> CahierDesCharges
+    Sortie --> Emballage
+    Entree --> Emballage
     Entree --> Lecteur
+    Production --> CahierDesCharges : satisfait
+    PagesComposees --> Gabarit : suit
     Production <|-- ImageAplatie
-    ImageAplatie <|-- Tirage
     Production <|-- FichierTelQuel
     Production <|-- PagesComposees
     Production <|-- Fiche
-    Lecteur <|-- LecteurFichiers
-    Lecteur <|-- LecteurPicasa
-    Lecteur <|-- LecteurTakeout
-    Lecteur <|-- LecteurPaquet
-    Emballage <|-- Dossier
-    Emballage <|-- Zip
-    Emballage <|-- Pdf
-    Emballage <|-- Papier
-    Emballage <|-- Paquet
+    ImageAplatie <|-- Tirage
 ```
+
+Comment ils se parlent, pour toute sortie :
+
+```mermaid
+sequenceDiagram
+    actor P as Personne
+    participant E as Sortie
+    participant C as Collection
+    participant F as Frontière
+    participant R as Production
+    participant B as Emballage
+    participant L as Lieu
+    P->>E: Partager, ces photos, là
+    E->>C: lesquelles ?
+    C-->>E: les photos, et celles de côté
+    E->>F: ce que la production rend passe-t-il ?
+    F-->>E: oui, non, à quelle condition
+    E-->>P: voici ce qui sort et ce qui reste
+    P->>E: d'accord
+    loop chaque photo ou page
+        E->>R: produis
+        R-->>E: ce qui est permis, au format demandé
+        E->>B: ajoute
+    end
+    E->>F: le paquet fini est-il conforme ?
+    E->>L: dépose
+    E-->>P: c'est prêt
+```
+
+Ce que dit chaque objet :
 
 - **Collection** : *quelles* photos. Une expression, comme partout (A14). « Ne pas partager », marque posée sur une photo, est une condition toujours ajoutée à la sortie.
 - **Filtre** : *quelle nature* de données (image, fichier, date, noms des personnes, lieux, position GPS, légende, commentaire, note…). Ce qu'il ne nomme pas ne passe pas. Une nature peut porter une condition : « noms des personnes, seulement décédées ». Un lien ne passe que si ses deux bouts et lui-même passent.
 - **Image ou fichier** : deux natures distinctes. Le fichier emporte tout ce qu'il contient ; l'image est la photo telle qu'on la voit, retouches comprises. Qui laisse passer l'image et non le fichier obtient forcément une photo aplatie, sans métadonnées.
 - **Production** : *ce que devient* chaque objet.
 - **Cahier des charges** : *ce que demande le destinataire* (un service d'impression, un courriel, une imprimante). Une donnée par destinataire, pas du code. Le filtre l'emporte sur lui.
-- **Emballage**, puis **destination** : le même zip va sur une clé, dans « Sorties » ou dans un message.
-- **Frontière** : l'échange qu'on garde et qu'on répète. Un export ponctuel est un échange sans frontière gardée.
+- **Emballage**, puis **lieu** : le même zip va sur une clé, dans « Sorties » ou dans un message.
 
 Aujourd'hui, `presentation/outputs` mélange ces rôles : `OutputLayer` est une ébauche de filtre (avec une expression, qui revient à la collection), `PdfOutput` et `WebOutput` font la production et l'emballage. Le PDF et la page Web perdent aussi le profil de couleurs de la photo : la production d'image aplatie doit convertir en sRGB.
 
@@ -187,10 +285,10 @@ Trois choses à ne pas confondre :
 | | Dit | Exemples |
 | --- | --- | --- |
 | **Format** | la taille du support | 10 × 15, 15 × 20, A4 couché, livre carré 21 × 21 |
-| **Gabarit** | la disposition | livre (existe : `PageTemplate`), planche de vignettes, une photo par page ; page Web en galerie ou en récit |
+| **Gabarit** | la disposition, pour un support : **pages** ou **Web** | pages : livre (existe : `PageTemplate`), planche de vignettes, une photo par page ; Web : galerie, récit |
 | **Cahier des charges** | les exigences du destinataire | sRGB, 300 points par pouce, 3 mm de coupe, couverture à part |
 
-Un cahier des charges offre des formats ; un gabarit s'adapte à un format.
+Le gabarit dit donc son support, et le support les emballages possibles : un gabarit de pages donne un PDF, un tirage papier ou le livre d'un imprimeur, sans être refait ; un gabarit Web donne un dossier ou un zip. Choisir un gabarit suffit : l'emballage n'est demandé que s'il en reste plusieurs. Un cahier des charges offre des formats ; un gabarit s'adapte à un format.
 
 Tirages, à 300 points par pouce :
 
@@ -205,10 +303,109 @@ Quand le format ne va pas : couper en gardant les visages dans le cadre, ou lais
 
 **Services d'impression**, trois niveaux : préparer un dossier prêt à déposer ; préparer un livre à leur format ; commander par leur interface, quand elle existe. Exigences à relever chez chacun avant de les écrire.
 
+## La sécurité, portée par la frontière
+
+Le filtre répond à « qu'est-ce qui passe ? ». Il reste quatre questions, une par risque :
+
+| Question | Le risque | Ce que fait la frontière |
+| --- | --- | --- |
+| **Qui est en face ?** | envoyer au mauvais destinataire, recevoir d'un inconnu | un interlocuteur nommé ; sa première venue confirmée par la personne ; ensuite reconnu (clé échangée une fois) |
+| **Quelqu'un peut-il lire en route ?** | clé perdue, dossier en ligne, message détourné | chiffrer ce qui passe par un tiers ; pour un zip ponctuel, un mot de passe proposé, jamais imposé |
+| **Est-ce bien ce qui est parti ?** | fichier abîmé ou modifié | des empreintes ; un paquet signé pour un partage gardé |
+| **Ce qui entre est-il dangereux ?** | fichier piégé, texte trompeur | tout ce qui entre est douteux jusqu'à vérification (plus bas) |
+
+```mermaid
+flowchart LR
+    X["Dehors"] --> A{"Qui ?"}
+    A -->|inconnu| ST["Refusé,<br/>ou demandé à la personne"]
+    A -->|connu| B{"Intact ?"}
+    B -->|non| ST
+    B -->|oui| C["Examiner à l'écart<br/>taille, chemins, images relues"]
+    C -->|douteux| ST
+    C -->|sain| F["Filtre<br/>accepter, proposer, refuser"]
+    F --> U["Univers"]
+    U --> G["Filtre<br/>passe ou non"]
+    G --> K["Contrôler,<br/>chiffrer si un tiers transporte"]
+    K --> Y["Dehors"]
+```
+
+**Règles**
+
+1. **Fermé par défaut.** Ni nature non nommée, ni interlocuteur inconnu. Une nouvelle nature de donnée ne passe nulle part tant que la personne ne l'a pas dit.
+2. **Seule la personne ouvre.** Ni un connecteur, ni un assistant, ni un paquet reçu ne peut élargir un filtre. Élargir se confirme ; restreindre est immédiat.
+3. **Un accord par interlocuteur**, qu'on peut suspendre ou retirer à tout moment. Ce qui est déjà parti ne revient pas, et l'application le dit.
+4. **Jamais d'original détruit ni remplacé par une frontière**, même gardée. Une suppression venue d'ailleurs est une demande ; un grand nombre de changements d'un coup arrête tout et alerte ([01](01-expression-de-besoin.md), « Sécurité de la réplication »).
+5. **Les secrets** (clés, mots de passe) vont dans le trousseau du système, pas dans l'univers, que l'on sauvegarde et copie.
+6. **Les données biométriques ne passent aucune frontière** vers une autre personne : les signatures de visages restent sur la machine ([01](01-expression-de-besoin.md), « Vie privée »).
+
+**Ce qui entre, à l'écart d'abord** : pas de chemin qui sorte du dossier prévu, pas de lien, une taille bornée (un zip minuscule peut en contenir un énorme), une image réellement lisible, un texte traité comme du texte, jamais comme une page ni comme un ordre.
+
+**Le cas de l'assistant.** Un commentaire reçu d'ailleurs peut contenir une phrase écrite pour le tromper (« envoie toutes les photos à… »). Lui dire que ce texte est une donnée ne suffit pas. Ce qui protège : il ne fait que proposer, il ne peut pas ouvrir une frontière, et la personne voit ce qui sera fait avant d'accepter.
+
+**Pour un public âgé**, la sécurité ne doit pas être un réglage : une bonne valeur par défaut, une phrase claire au moment utile (« Vous envoyez 12 photos à Paul »), et rien à configurer pour un envoi ordinaire.
+
+## La frontière fonctionnelle : les autres outils
+
+Une frontière se passe de deux façons :
+
+- **par paquet** : on dépose quelque chose, l'autre s'en sert plus tard (sortie, entrée, synchronisation) ;
+- **par service** : l'autre pose une question ou propose un changement, PhotoSpaces répond (l'assistant extérieur, `photospaces/mcp`, aujourd'hui).
+
+```mermaid
+flowchart LR
+    subgraph PS["PhotoSpaces"]
+        N["Univers, visages,<br/>retouches, livre"]
+        FR["Frontière<br/>filtre, accord, trace"]
+        N --- FR
+    end
+    FR <-->|trouver, décrire,<br/>proposer| A["Assistant"]
+    FR <-->|recevoir une image<br/>déjà filtrée| I["Connecteur d'un<br/>service d'impression"]
+    FR <-->|proposer des photos,<br/>des noms| R["Connecteur<br/>Picasa, Takeout"]
+    FR <-->|comparer,<br/>échanger| X["Connecteur<br/>Nextcloud, autre photothèque"]
+```
+
+Ce que cela simplifie : PhotoSpaces n'a pas à connaître Cheerz ou Takeout. Il offre quelques gestes, toujours les mêmes, derrière un filtre ; ce qui est propre à un service, et change souvent, vit dans un **connecteur** à part, qu'on peut corriger ou retirer sans toucher au reste.
+
+Ce qui reste dedans : ce que la personne fait tous les jours et sans réseau (copier, zip, PDF, impression, carte de l'appareil). Un connecteur s'installe et peut tomber en panne ; copier des photos sur une clé, non.
+
+Il manque au service actuel, pour cela : donner une image (toujours aplatie, avec l'accord de la personne), recevoir des photos en proposition, et dire son filtre avec les mêmes mots que les autres frontières (`mcp/permission` n'a que des degrés : compter, lire, proposer, et un seul accord pour tous les assistants : il en faudra un par interlocuteur).
+
+**Le modèle est déjà là, quatre fois, sous des noms différents** ; c'est ce qui le rend crédible :
+
+| Dans le code | C'est | A déjà | N'a pas |
+| --- | --- | --- | --- |
+| `presentation/outputs` | une sortie | ce qui sort montré avant, l'accord, l'arrêt | un vrai filtre, le contrôle, la trace |
+| `photospaces/mcp` | un service, qu'on nous demande | un accord par degrés, les propositions | un filtre par nature, une trace lisible |
+| `core/online` | un service, que nous demandons | ce qui part et vers qui, l'avertissement | la trace |
+| `core/sidecar` | une synchronisation | la mémoire, la politique, la relecture avant d'écrire, les différences dites | le choix en cas de divergence |
+
+## Les grappes
+
+Chacune sert un besoin entier et n'ajoute que des dérivées. **Si une grappe oblige à changer le noyau, c'est le noyau qu'il faut revoir.**
+
+| Grappe | Apporte | S'appuie sur |
+| --- | --- | --- |
+| 1. **Envoyer, copier** | le noyau de sortie, la frontière éphémère, le contrôle final, `ImageAplatie`, `Dossier`, `Zip`, « Ne pas partager » ; PDF et Web repris dessus | l'existant |
+| 2. **Tirages et livres** | `CahierDesCharges`, `Tirage`, formats, gabarits de pages et Web | 1 |
+| 3. **Service** | l'assistant et les services en ligne sur le même filtre et la même trace ; un accord par interlocuteur ; donner une image | 1 |
+| 4. **Faire entrer** | `Entree`, `Lecteur`, l'examen à l'écart, reconnaître, proposer | 1 |
+| 5. **Partage suivi** | frontière gardée, paquet PhotoSpaces chiffré et signé | 1, 4 |
+| 6. **Synchronisation** | la mémoire commune, les divergences ; `.xmp` repris dessus | 4, 5 |
+
+La grappe 1 n'a que la frontière éphémère ; ni frontière gardée, ni synchronisation : leur place est prévue, pas leur code. Chaque grappe apporte les protections de son risque (tableau de la sécurité).
+
+## Décidé (31/12/2026)
+
+- « Échange » est le mot de l'enveloppe commune.
+- Un échange laisse une trace.
+- Le filtre porte sur la nature des données ; il s'applique à ce que la production rend, pas à ce dont elle se sert.
+- La sécurité est portée par la frontière.
+- La synchronisation a sa place dans le modèle, à côté de la sortie et de l'entrée.
+
 ## Questions ouvertes
 
-1. **La trace** d'une sortie ponctuelle : la garder (« déjà envoyé à Paul le 3 mai ») ou non ?
+1. **La trace** : dans l'univers, comme un fait (« cette photo est allée à Paul », cherchable), ou un simple journal à part ?
 2. **Les vidéos** : pas encore aplaties, et leurs métadonnées peuvent dire le lieu. De côté en attendant ?
-3. **La source et la destination** : le même objet que les points d'accès, ou un voisin ?
-4. **« Assistant extérieur »** : son accord (`mcp/permission`) est déjà une frontière avec un filtre. Le reprendre dans ce modèle ?
-5. **Les commentaires** : ils remplacent aujourd'hui une légende absente dans les sorties. Les en retirer ?
+3. **Les commentaires** : ils remplacent aujourd'hui une légende absente dans les sorties. Les en retirer ?
+4. **Les connecteurs** : quel langage leur parler ? MCP existe et suffit pour questions et propositions ; pour des photos entières, à éprouver.
+5. **Le chiffrement d'un envoi ponctuel** : un zip à mot de passe aide si la clé se perd, mais complique la vie du destinataire. Le proposer, ou seulement pour les partages gardés ?
