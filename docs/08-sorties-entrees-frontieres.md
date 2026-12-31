@@ -317,18 +317,66 @@ Dans openspaces, la frontière est une **autre façon de matérialiser les droit
 
 Pour une photothèque locale, la frontière convient mieux : pas de serveur pour vérifier un droit à chaque lecture, et rien à régler photo par photo. À l'intérieur d'un univers, il n'y a donc **aucun droit** : la personne est chez elle.
 
+### Le même filtre, à plusieurs endroits
+
+Le **filtre** est un objet à part : il répond à « ce geste, sur cette nature, de cet objet : oui ou non ? ». Il ne sait pas où on l'applique. La **frontière** en tient un par sens. En local, le seul geste est « passer » ; sur un serveur s'y ajouteraient voir, modifier, commenter, et le filtre dirait alors ce que disent des droits.
+
+| | En local | Sur un serveur (à réfléchir) |
+| --- | --- | --- |
+| Au cœur | rien : la personne est chez elle, tout est permis | deux possibilités, ci-dessous |
+| À la frontière | un filtre par sens | le même |
+
+Sur un serveur, deux intégrations possibles :
+
+1. **le filtre dans le cœur** : chaque lecture et chaque écriture du moteur l'interroge ; tout le code du cœur doit alors y penser, et chaque compte, chaque recherche aussi ;
+2. **la session est une frontière** : chaque personne connectée travaille derrière la sienne, le cœur ne connaît toujours aucun droit. C'est ce que fait déjà l'assistant extérieur (`mcp/session` : une copie lue, des réponses selon l'accord, des changements proposés).
+
+Proposition : la seconde, à éprouver. Elle garde un seul point de contrôle, et le cœur identique en local et sur un serveur. Le point dur : un compte ou une recherche doit porter sur ce qui est visible, donc le filtre doit pouvoir devenir une expression de recherche (A14), pas seulement un tri après coup.
+
+Un mot à éviter : « filtre vide ». Un filtre qui ne nomme rien ne laisse **rien** passer. À l'intérieur, en local, il n'y a pas de filtre du tout, ou, s'il en faut un, « Tout », dit explicitement.
+
+**Pour le minimum** : `Filter` ne connaît ni la frontière ni la photothèque ; rien n'est branché dans le cœur.
+
 Ce qui reste à étudier, et que le minimum ne doit pas empêcher : ce que l'autre peut faire de ce qu'il reçoit (lire, contribuer, repartager), les frontières internes entre espaces, une même personne vue par plusieurs frontières.
 
 ## Le strict minimum
 
 Ce que construit la grappe 1, à étendre plus tard :
 
-- **`Frontier`** : un nom et un filtre, l'ensemble des natures qui passent. Une question, « cette nature passe-t-elle ? », non par défaut. Dans le cœur, sans rien dans l'univers.
+- **`Filter`** : l'ensemble des natures qui passent. Une question, « cette nature passe-t-elle ? », non par défaut.
+- **`Frontier`** : un nom et un filtre. Les deux dans le cœur, sans rien dans l'univers.
 - **Une seule porte** : toute sortie reçoit une frontière et ne rend que ce qu'elle laisse passer ; un test refuse une production dont une nature rendue n'est pas déclarée.
+- **`Destination`** : `FolderDestination` et `ZipDestination`, dans le menu par le mécanisme commun, les dernières employées d'abord.
 - **Deux frontières**, dans le code : « Photo seule » (l'image) pour envoyer et copier ; « Photo et légendes » (l'image, la légende, les titres) pour les PDF, impressions et pages Web.
 - **Le contrôle** du résultat avant de le déposer.
 
 Pas encore : l'interlocuteur, la protection, la mémoire, l'entrée, les conditions sur une nature, les filtres faits par la personne. Chacun a sa place dans le noyau ci-dessus et s'ajoute sans changer la question posée à la frontière.
+
+## Les destinations, et le menu « Partager »
+
+On partage vers beaucoup d'endroits, et la liste grandira : un dossier, une clé, un zip, un courriel, WhatsApp, un lien chiffré, un service d'impression, une autre photothèque. L'interface ne doit en nommer aucun.
+
+**Une destination est un objet** qui dit ce qu'elle est (`Destination`, et une dérivée par sorte) :
+
+- son nom et ses mots, pour être trouvée à la frappe ;
+- son cahier des charges : la taille d'image et l'emballage qui lui conviennent ;
+- ce qu'elle a besoin de demander, et rien de plus ;
+- si elle passe par Internet, donc l'avertissement ;
+- comment elle dépose.
+
+**Le menu** suit la règle des autres (`Choices`, `Find`) : un champ en tête, les cinq destinations employées en dernier, puis le reste à la frappe. Une destination nouvelle y apparaît seule. Tant qu'il y en a cinq ou moins, toutes sont montrées.
+
+**La destination se choisit d'abord**, la fenêtre s'y adapte : pour un courriel, la taille est déjà la bonne ; pour une clé, on ne demande pas le format. Une destination employée est gardée avec ses choix (« Clé USB de Paul », « Grande ») : c'est l'amorce d'une frontière gardée.
+
+| Destination | Ce qu'elle suppose |
+| --- | --- |
+| Dossier, clé, zip | rien : grappe 1 |
+| Courriel | ouvrir la messagerie avec les photos jointes ; ~20 Mo au plus chez la plupart |
+| WhatsApp et autres messageries | sur ordinateur, à vérifier : sans doute préparer les photos puis ouvrir l'application, à la personne de les y déposer ; sur un téléphone, le partage du système |
+| Lien chiffré en ligne | un hébergeur (un Nextcloud, un service) ; les photos chiffrées **ici**, la clé dans le lien et jamais chez l'hébergeur ; une date de fin ; qui a le lien voit les photos |
+| Service d'impression | un connecteur et un cahier des charges : grappe 2 |
+
+Les trois dernières font sortir des images de l'ordinateur par Internet : toujours un accord explicite, et jamais proposées tant que la personne, ou celle qui l'installe, ne les a pas ajoutées.
 
 ## La sécurité, portée par la frontière
 
@@ -412,7 +460,7 @@ Chacune sert un besoin entier et n'ajoute que des dérivées. **Si une grappe ob
 
 | Grappe | Apporte | S'appuie sur |
 | --- | --- | --- |
-| 1. **Envoyer, copier** | le noyau de sortie, la frontière éphémère, le contrôle final, `ImageAplatie`, `Dossier`, `Zip`, « Ne pas partager » ; PDF et Web repris dessus | l'existant |
+| 1. **Envoyer, copier** | le noyau de sortie, la frontière éphémère, les destinations, le contrôle final, `ImageAplatie`, `Dossier`, `Zip`, « Ne pas partager » ; PDF et Web repris dessus | l'existant |
 | 2. **Tirages et livres** | `CahierDesCharges`, `Tirage`, formats, gabarits de pages et Web | 1 |
 | 3. **Service** | l'assistant et les services en ligne sur le même filtre et la même trace ; un accord par interlocuteur ; donner une image | 1 |
 | 4. **Faire entrer** | `Entree`, `Lecteur`, l'examen à l'écart, reconnaître, proposer | 1 |
