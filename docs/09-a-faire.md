@@ -12,7 +12,7 @@ Trié le 31/12/2026, à partir de tout ce qui était noté « à faire » dans l
 4. ~~**Importer** depuis une carte SD, un téléphone branché~~ : fait le 31/12/2026 (`core/arrivals`) ; à essayer avec de vrais appareils (carte, Android, iPhone) (confirmé nécessaire le 31/12/2026 ; [08](08-sorties-entrees-frontieres.md), « Le processus d'entrée »).
 5. ~~**Écrire les `.xmp` à côté des photos**~~ : ouvert le 31/12/2026, disque par disque, « Jamais » tant qu'on n'a rien choisi ; quand deux retouches diffèrent, la personne choisit.
 6. **Publier la 0.9** : un installeur pour Windows 11, une AppImage pour Linux, sans intégration continue ([10](10-publier.md)) ; la page du projet à jour, les versions à télécharger, et l'application qui dit qu'une nouvelle est là. L'essai sous Windows reste à faire : à commencer tôt, il dira ce qui manque.
-7. **Vidéos, pour la compatibilité seulement** (décidé le 31/12/2026) : reconnues, datées, rangées et cherchées comme les photos, ouvertes par le lecteur de l'ordinateur. Pas de lecture dans l'application. Reste : la date des MOV et MP4 sans `.THM`.
+7. ~~**Vidéos, pour la compatibilité seulement**~~ (décidé et fait le 31/12/2026) : reconnues, datées, rangées et cherchées comme les photos, ouvertes par le lecteur de l'ordinateur. Pas de lecture dans l'application. La date des MP4, MOV, 3GP et AVI vient de leur en-tête (`core/film`).
 
 ## 0.9 : les finitions
 

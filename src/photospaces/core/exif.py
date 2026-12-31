@@ -4,10 +4,12 @@ shown (orientation applied) and camera. One opening of the file, no decoding."""
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 
+from . import film
+from .elements import VIDEO_EXTENSIONS
 from .imaging import ORIENTATION, QUARTER_TURNS, opened
 
 EXIF_IFD = 0x8769
@@ -91,6 +93,16 @@ def _text(raw: bytes) -> str | None:
 
 
 def read_header(path: Path) -> Header:
+    """What the file says (``_picture_header``); a film whose camera wrote no picture beside it
+    says itself when it was shot (core/film)."""
+    header = _picture_header(path)
+    if path.suffix.lower() not in VIDEO_EXTENSIONS or (header.taken_at and header.camera):
+        return header
+    taken, maker, model = film.said(path)
+    return replace(header, taken_at=header.taken_at or taken, camera=header.camera or camera_name(maker, model))
+
+
+def _picture_header(path: Path) -> Header:
     """Capture date (DateTimeOriginal, then DateTimeDigitized, then DateTime)
     and size as shown, from the file's header; empty for an unreadable file."""
     try:

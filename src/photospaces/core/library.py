@@ -48,6 +48,7 @@ from .trash_effects import TRASH_DESTROY, TRASH_MOVE, TrashDestroy, TrashMove
 
 
 FAVORITE = 5  # ★ of the POC: the top rating, read as STARS stars.
+FILM_READING = 1  # How films are read; one read otherwise is read again, once (their date: 2026-12-31).
 LEAST_COPY = 1000  # Bytes: a smaller file is empty or broken, not a copy.
 IN_TRASH = "in_trash"  # Element → the space's Trash, while its file is in a trash folder.
 
@@ -360,7 +361,8 @@ class Library:
         return {"size": element.size, "mtime": element.mtime, "added": element.added, "read": read,
                 "taken": element.taken_at.isoformat() if element.taken_at else None,
                 "width": element.width, "height": element.height, "camera": element.camera,
-                "derived": element.derived_from}
+                "derived": element.derived_from,
+                "reading": FILM_READING if read and element.kind is Kind.VIDEO else None}
 
     def _load(self, root: Path) -> None:
         """The folder's elements as the universe knows them, each place on its
@@ -389,7 +391,7 @@ class Library:
                     self.replicas.fingerprints[path] = said["fingerprint"]
                 if not said.get("read") or (path.suffix.lower() in RAW_EXTENSIONS
                                             and misread(said.get("width"), said.get("height"))) or (
-                        path.suffix.lower() in VIDEO_EXTENSIONS and said.get("width") is None):
+                        path.suffix.lower() in VIDEO_EXTENSIONS and said.get("reading") != FILM_READING):
                     self._pending_dates.add(path)
 
     def _take_up_index(self, root: Path) -> None:

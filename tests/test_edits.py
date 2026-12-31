@@ -138,3 +138,19 @@ def test_a_turn_and_a_mirror_keep_the_same_part_of_the_photo():
             assert found.size == seen.transpose(how).size
             assert ImageChops.difference(found, seen.transpose(how)).getbbox() is None
         assert recipe.turned(1).turned(-1) == recipe
+
+
+def test_shadows_lit_in_one_click_a_little_more_at_each(tmp_path):
+    from conftest import make_photo
+    from photospaces.core import Library
+    from photospaces.core.editable import EDITABLE
+    from photospaces.core.edits import Adjust
+    make_photo(tmp_path / "p" / "a.jpg")
+    library = Library()
+    root = library.add_folder(tmp_path / "p")
+    library.refresh(root)
+    path = root / "a.jpg"
+    library.edits.put({path: Recipe((Adjust(contrast=10),))})
+    for shadows in (30, 60, 90, 100):
+        EDITABLE.lighten(library, library.ids_of([path]))
+        assert library.edits.get(path).get("adjust") == Adjust(contrast=10, shadows=shadows)

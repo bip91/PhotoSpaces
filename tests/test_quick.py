@@ -3121,6 +3121,7 @@ def test_the_checked_photos_are_turned_corrected_given_an_effect_in_one_step(pag
     edit = page.bar.verb("edit")
     texts = [i["text"] for i in edit.menu()]
     assert texts[-1] == "Effet  ▸" and "Revenir à l'original" not in texts and len(texts) <= 8
+    assert menu_line(edit.menu(), "Éclaircir les ombres")["enabled"]
     page.menus.run(menu_line(edit.menu(), "Corriger automatiquement")["id"])
     assert page.correcting.running and page.progress.stoppable
     page.correcting.batch.pool.waitForDone()

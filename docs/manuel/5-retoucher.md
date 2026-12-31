@@ -10,7 +10,7 @@ Cliquez sur une photo, puis touche R ; ou « Retoucher », puis « Recadrer, red
 
 - **Corriger automatiquement** : essayez ce bouton en premier. Il corrige la lumière et les couleurs ; « Retirer » l'enlève.
 - **Cadrage** : tirez les coins de l'image, ou choisissez un format (carré, 4 × 3, 16 × 9). La règle sous la photo redresse un horizon penché.
-- **Lumière, ombres, contraste, couleurs, chaleur** : cinq curseurs. « Ombres » éclaircit ce qui est sombre, sans brûler le ciel.
+- **Lumière, ombres, contraste, couleurs, chaleur** : cinq curseurs. « Ombres » éclaircit ce qui est sombre, sans brûler le ciel ; aussi par « Retoucher ▾ », « Éclaircir les ombres », sur toutes les photos cochées.
 - **Effets** : noir et blanc, éclatant, doux, ancien, vignette, net.
 - **Taille** : pour réduire l'image.
 

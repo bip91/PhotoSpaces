@@ -8,17 +8,21 @@ No Qt.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from photospaces.engine import Field, Trait
 from photospaces.engine.model import verb
 
 from .collections import Change
-from .edits import EFFECTS, RETIRED, Balance, Effect, Recipe
+from .edits import EFFECTS, RETIRED, Adjust, Balance, Effect, Recipe
 from .parameters import OneOf
 
 if TYPE_CHECKING:
     from .library import Library
+
+
+LIGHTEN = 30  # One click: what people gave to Picasa's « Fill Light », in the middle (664 photos).
 
 
 class Editable(Trait):
@@ -50,6 +54,14 @@ class Editable(Trait):
         worker thread); one without is left as it is."""
         return self._edited(library, objects, lambda o, r: r.with_operation(measured[o]) if o in measured else r,
                             "Correction automatique")
+
+    @verb("Éclaircir les ombres")
+    def lighten(self, library: Library, objects: list[str]) -> Change:
+        """The dark parts alone; again: a little more."""
+        def lit(_, recipe: Recipe) -> Recipe:
+            now = recipe.get("adjust") or Adjust()
+            return recipe.with_operation(replace(now, shadows=now.shadows + LIGHTEN))
+        return self._edited(library, objects, lit, "Éclaircir les ombres")
 
     @verb("Effet", OneOf("name", "un effet", lambda: {k: n for k, (n, _) in EFFECTS.items() if k not in RETIRED}
                                | {"": "Aucun effet"}))

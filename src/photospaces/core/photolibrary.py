@@ -53,10 +53,11 @@ def photo_schema() -> Schema:
         # dates, sizes, cameras (decided 2026-12-28); the cache can be emptied, nothing of it
         # goes. ``mtime``: the file's modification time (with ``size``, to know it unchanged);
         # ``added``: when it was first seen; ``read``: its header read (the rest is then said);
-        # ``derived``: the original it is a version of, as its metadata say it.
+        # ``derived``: the original it is a version of, as its metadata say it;
+        # ``reading``: how it was read (films: core/library.FILM_READING).
         Trait("Read", (Field("mtime", "real"), Field("added", "real"), Field("read", "bool"),
                        Field("taken", "date"), Field("width", "int"), Field("height", "int"),
-                       Field("camera"), Field("derived"))),
+                       Field("camera"), Field("derived"), Field("reading", "int"))),
         # ``refs``: the node's references, one per vocabulary (« categories »: « bird.n.01 »;
         # later « wikidata », « geonames »): found again whatever it is renamed (core/vocabulary).
         Trait("Classifying", (Field("roles", "list"), Field("refs", "map"))),
