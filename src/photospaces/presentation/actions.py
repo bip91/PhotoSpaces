@@ -44,6 +44,7 @@ from photospaces.core.events import say_day
 from photospaces.core.classed import THING
 from photospaces.core.subjects import EVENT, NAMED, PERSON, REMOVABLE, About
 from .targets import Chosen, One, OnScreen, Shown, Subject, Target
+from .sites import SITES
 from .topics import ALBUMS, ALSO, BY_LINK, COPIED, EFFECT, INVOLVED, KEPT, MOVED, OCCASION, STARS, WHAT, WHERE, WHO, WHOSE, Topic
 from .viewers import VIEWERS
 from photospaces.core.traits import APPLICATION
@@ -709,10 +710,10 @@ ACTIONS: list[ActionSpec] = [
                verb=SHARE, topic=COPIED, targets=ANY, line="Dans un seul fichier (zip)…",
                run=lambda h, t, a: h.send_files("zip", t),
                tip="Toutes les photos en un fichier, facile à joindre ou à déposer"),
-    ActionSpec("cloud", "Envoyer par un lien…", ("lien", "nextcloud", "zaclys", "cloud", "internet", "envoyer", "publier"),
+    ActionSpec("cloud", "Envoyer par un lien…", ("lien", "nextcloud", "zaclys", "cloud", "internet", "envoyer", "publier", "swisstransfer", "album"),
                trait="Previewable", remembered=False,
                verb=SHARE, topic=BY_LINK, targets=ANY,
-               choices=AndOther(lambda c: c.clouds, "Envoyer sur {}", "un compte",
+               choices=AndOther(lambda c: (*c.clouds, *((s.key, s.name) for s in SITES)), "Envoyer par {}", "un compte",
                                 Choice("", "Relier un Nextcloud…", "Envoyer par un lien : relier un Nextcloud…")),
                run=lambda h, t, a: h.send_online(t, a),
                tip="Les photos déposées chez un hébergeur, et un lien pour les voir, jusqu'à une date"),

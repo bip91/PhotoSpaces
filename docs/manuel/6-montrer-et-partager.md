@@ -45,6 +45,12 @@ Un nouveau dossier à ce nom y est fait, les photos numérotées dans l'ordre. R
 
 ## Envoyer beaucoup de photos : un lien
 
+### Par un site : Zaclys, SwissTransfer
+
+« Partager », puis le nom du site. L'application prépare un seul fichier (zip) et ouvre la page dans votre navigateur : glissez-y le fichier. **C'est vous qui l'envoyez.** L'album de Zaclys en sort les photos tout seul.
+
+### Par votre Nextcloud
+
 Il faut un compte **Nextcloud**, chez vous ou chez un hébergeur (Zaclys, par exemple).
 
 1. La première fois : « Partager », « Relier un Nextcloud… ». Donnez l'adresse que montre votre navigateur quand vous y êtes. Le navigateur s'ouvre : dites oui, puis revenez.

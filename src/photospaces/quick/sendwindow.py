@@ -9,11 +9,12 @@ from collections.abc import Sequence
 from datetime import date, timedelta
 from pathlib import Path
 
-from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
+from PySide6.QtCore import Property, QObject, QStandardPaths, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices, QGuiApplication
 
 from photospaces.core.frontier import PHOTO_ONLY
 from photospaces.core.paths import within
+from photospaces.presentation.sites import SITES
 from photospaces.quick.destinations import CloudDestination, FilesDestination, FolderDestination, ZipDestination
 from photospaces.quick.sending import Lot
 from photospaces.quick.text import short_date, plural
@@ -56,7 +57,7 @@ class Way:
         made = package.target
         self.page.questions.confirm(
             self.kind.name, f"C'est prêt : « {made.name} ».", f"Dans « {made.parent} ».{self.after}", "Voir", "Fermer",
-            lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(made if made.is_dir() else made.parent))))
+            lambda: self.page.sendWindow.opener(str(made if made.is_dir() else made.parent)))
 
     after = ""
 
@@ -94,19 +95,58 @@ class ToZip(Way):
     kind = ZipDestination
     go = "Faire le fichier"
     says = "Un seul fichier, prêt à joindre à un message ou à déposer. Rien n'est remplacé."
-    SETTING = "send/zip/folder"
 
     def __init__(self, page, _="") -> None:
         super().__init__(page)
-        kept = page.settings.value(self.SETTING, "")
-        self.folder = Path(kept) if kept and Path(kept).is_dir() else page.outputs.folder
+        kept = page.settings.value(f"send/{self.key}/folder", "")
+        self.folder = Path(kept) if kept and Path(kept).is_dir() else self.usual()
+
+    def usual(self) -> Path:
+        return self.page.outputs.folder
 
     def title(self, photos):
         return f"Faire un fichier de {photos}"
 
     def made(self, window, name, side):
-        self.page.settings.setValue(self.SETTING, str(self.folder))
+        self.page.settings.setValue(f"send/{self.key}/folder", str(self.folder))
         return super().made(window, name, side)
+
+
+class ToSite(ToZip):
+    """A zip the person puts herself on a site's page, opened in her browser."""
+
+    key = "site"
+
+    def __init__(self, page, site: str) -> None:
+        super().__init__(page)
+        self.site = next(s for s in SITES if s.key == site)
+
+    def usual(self) -> Path:
+        """« Téléchargements »: found at once from a browser, which may be kept from the rest (snap)."""
+        folder = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DownloadLocation) or "")
+        return folder if folder.is_absolute() and folder.is_dir() else super().usual()
+
+    def title(self, photos):
+        return f"Préparer {photos} pour {self.site.name}"
+
+    @property
+    def says(self) -> str:
+        return (f"Un seul fichier (zip), que vous déposerez vous-même sur la page de {self.site.name}. "
+                "Rien ne part sans vous.")
+
+    def done(self, package):
+        made, site = package.target, self.site
+        heavy = "" if package.weight <= site.most else \
+            (f"\nAttention : il pèse {package.weight // 1_000_000} Mo, et sans abonnement ce site s'arrête à "
+             f"{site.most // 1_000_000} Mo par envoi.")
+        self.page.questions.confirm(
+            site.name, f"« {made.name} » est prêt.",
+            f"La page va s'ouvrir dans votre navigateur, et le dossier où est le fichier.\n{site.steps.format(made.name)}"
+            f"{heavy}", "Ouvrir la page", "Fermer", lambda: self.go(made))
+
+    def go(self, made: Path) -> None:
+        self.page.sendWindow.opener(str(made.parent))
+        self.page.sendWindow.opener(self.site.address)
 
 
 class ToCloud(Way):
@@ -143,7 +183,7 @@ class SendWindow(QObject):
     changed = Signal()
     opened = Signal()
     chooseFolder = Signal()  # The system's dialog; back by ``toFolder``.
-    WAYS = {way.key: way for way in (ToFolder, ToZip, ToCloud)}
+    WAYS = {way.key: way for way in (ToFolder, ToZip, ToSite, ToCloud)}
 
     def __init__(self, page) -> None:
         super().__init__(page)
@@ -153,6 +193,8 @@ class SendWindow(QObject):
         self._name = ""
         self._size, self.lasts, self.password = "large", "month", ""
         self._going = False  # The folder chosen, it goes at once.
+        # A folder or a page, by the system (tests: their own).
+        self.opener = lambda where: QDesktopServices.openUrl(QUrl.fromUserInput(where))
 
     def open(self, kind: str, paths: Sequence[Path], title: str, where: str = "") -> None:
         """``kind``: of ``WAYS``; ``where``: the folder (« »: to choose), the account."""

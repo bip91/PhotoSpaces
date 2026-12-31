@@ -1418,6 +1418,24 @@ def test_a_zip_goes_where_the_person_says_and_there_again(page, tmp_path):
     assert window.place == "Sorties"
 
 
+def test_a_zip_is_ready_for_a_site_opened_in_the_browser(page, tmp_path, monkeypatch):
+    from photospaces.quick.sendwindow import ToSite
+    downloads, window, opened = tmp_path / "Téléchargements", page.sendWindow, []
+    downloads.mkdir()
+    monkeypatch.setattr(ToSite, "usual", lambda self: downloads)
+    window.opener = opened.append
+    page.grid.mark(index(page, "v0.jpg"))
+    page.menus.run(menu_line(page.bar.verb("share").menu(), "Zaclys, album")["id"])
+    assert window.title == "Préparer 1 photo pour Zaclys, album" and window.place == str(downloads)
+    assert not window.online and "Rien ne part sans vous" in window.where
+    window.accept("Été")
+    copied(page)
+    assert (downloads / "Été.zip").is_file() and "« Été.zip »" in page.asked[-1][4]
+    assert "Attention" not in page.asked[-1][4] and not opened  # Nothing opens before she says so.
+    answer_last(page)
+    assert opened == [str(downloads), "https://zzz.zaclys.com/partage-photos-facile,a75"]
+
+
 def test_the_book_prints_and_makes_a_web_page_as_shown(app, page, tmp_path):
     from PySide6.QtPrintSupport import QPrinter
     paths = [e.path for e in page.grid.elements]

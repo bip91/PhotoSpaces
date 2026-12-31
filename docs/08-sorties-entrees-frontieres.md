@@ -429,7 +429,9 @@ Pour beaucoup de photos, un courriel ne suffit plus : on dépose le zip chez un 
 
 **Le même compte sous deux formes** : une destination (ci-dessus) et un disque qu'on ouvre. Monté par le système (Fichiers de GNOME, « Autres emplacements »), un Nextcloud est déjà reconnu comme un volume ; `NextcloudAccess`, qui lira par le compte relié, avec les miniatures du serveur, est à faire (docs/05, « Points d'accès »).
 
-**À venir** : les liens donnés, à revoir et à retirer ; une page du navigateur pour les services sans accès (SwissTransfer). **Zaclys** : son cloud est un Nextcloud ; son service d'albums est développé par lui, et son envoi de gros fichiers ne dit pas son logiciel : pas d'accès documenté pour un logiciel, à lui demander.
+**Un site à formulaire** (fait le 31/12/2026, `presentation/sites`, `ToSite`) : Zaclys (envoi de fichiers, album) et SwissTransfer n'ont pas d'accès documenté pour un logiciel. La photothèque prépare un zip dans « Téléchargements », ouvre la page dans le navigateur, où la personne est déjà connue, et lui dit quoi faire. Elle ne lit ni ne remplit le formulaire, et n'emprunte pas la connexion du navigateur : ce serait prendre l'identité de la personne, et cela casserait au premier changement de la page. L'album de Zaclys décompresse le zip lui-même. Un nouveau site est une ligne de `SITES`.
+
+**À venir** : les liens donnés, à revoir et à retirer.
 
 **Dans l'autre sens**, coller des photos dans un dossier ouvert est une entrée (grappe 4) : cela écrit dans les dossiers de photos, ce que la phase actuelle interdit.
 
