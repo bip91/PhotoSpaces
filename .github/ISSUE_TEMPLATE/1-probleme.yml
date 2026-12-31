@@ -1,0 +1,32 @@
+name: Quelque chose ne va pas
+description: L'application se trompe, se ferme, ou ne fait pas ce que vous attendiez.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Avec vos mots, cela suffit. **Cette page est publique : n'y mettez ni photo personnelle ni nom de famille.**
+  - type: textarea
+    id: what
+    attributes:
+      label: Que s'est-il passé ?
+      description: Ce que vous faisiez, ce que vous attendiez, ce que vous avez vu.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Quelle version ?
+      description: "« Aide », en bas à gauche, puis « À propos »."
+      placeholder: "0.9.0"
+  - type: input
+    id: system
+    attributes:
+      label: Quel système ?
+      placeholder: Linux Mint 22, Ubuntu 24.04…
+  - type: textarea
+    id: said
+    attributes:
+      label: Un message affiché, si vous en avez un
+      description: Pour les plus avancés, ce que dit l'application lancée depuis un terminal. Retirez-en les noms de vos dossiers s'ils sont personnels.
+      render: text

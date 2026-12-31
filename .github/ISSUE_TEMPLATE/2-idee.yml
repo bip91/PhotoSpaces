@@ -1,0 +1,15 @@
+name: Une idée, une phrase pas claire
+description: Ce qui vous manque, ou ce que vous avez dû relire deux fois.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: Qu'aimeriez-vous pouvoir faire ?
+      description: "Plutôt le besoin que la solution. Exemple : « retrouver les photos où nous sommes tous les quatre »."
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: Comment faites-vous aujourd'hui ?

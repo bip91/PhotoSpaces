@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Lire le manuel
+    url: https://github.com/bip91/PhotoSpaces/blob/main/docs/manuel/README.md
+    about: La réponse y est peut-être, surtout dans « En cas de souci ».

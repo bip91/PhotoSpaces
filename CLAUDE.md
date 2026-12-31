@@ -8,8 +8,9 @@ Photothèque de bureau locale, successeur de Picasa, pour un public âgé et peu
 - `docs/04-poc-pyside6.md` : périmètre et critères d'acceptation du POC en cours
 - `docs/09-a-faire.md` : ce qui reste à faire, la seule liste à tenir à jour (0.9 de bêta, V1, après)
 - `docs/10-publier.md` : les paquets (installeur Windows 11, AppImage), sans intégration continue
+- `docs/versions/` : ce qui change, version par version, pour les gens (collé dans la « Release »)
 - `docs/maquette/` : maquette de principe (HTML)
-- `docs/manuel/` : le manuel de l'utilisateur (français simple, images dessinées, jamais de photos de la personne) ; à tenir à jour avec chaque changement visible
+- `docs/manuel/` : le manuel de l'utilisateur (français simple, images dessinées, refaites par `tools/manual_pictures.py`, jamais de photos de la personne) ; à tenir à jour avec chaque changement visible
 
 ## Étape en cours : POC PySide6
 

@@ -49,10 +49,11 @@ Après une panne, sur un nouvel ordinateur : « Réglages », « Noms, albums, r
 
 ## Ce qui sort de l'ordinateur
 
-Rien, sauf si vous le demandez :
+Aucune photo, aucun nom, sauf si vous le demandez :
 
 | Quand | Ce qui sort |
 | --- | --- |
+| Une fois par jour, regarder s'il existe une nouvelle version | Rien de vous. « Réglages », « Internet », « Jamais » l'arrête |
 | Chercher un lieu en ligne | Le nom que vous avez tapé |
 | Ouvrir la carte | La région regardée, demandée à OpenStreetMap |
 | Première reconnaissance des visages ou des objets | Rien de vous : l'application télécharge de quoi reconnaître |

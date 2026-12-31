@@ -1,6 +1,6 @@
 # Ce qui reste à faire
 
-**La 0.9 est la version de bêta** (décidé le 31/12/2026) : l'indispensable et les finitions, essayée et empaquetée sous Linux et Windows, publiée sur GitHub, où les versions se prennent ensuite.
+**La 0.9 est la version de bêta** (décidé le 31/12/2026) : l'indispensable et les finitions, essayée et empaquetée, d'abord pour Linux seul (0.9.0), Windows ensuite, publiée sur GitHub, où les versions se prennent ensuite.
 
 Trié le 31/12/2026, à partir de tout ce qui était noté « à faire » dans les documents. **La seule liste à tenir à jour** : le détail reste dans le document cité.
 
@@ -16,9 +16,10 @@ Trié le 31/12/2026, à partir de tout ce qui était noté « à faire » dans l
 
 ## 0.9 : les finitions
 
-- ~~« À propos » et « Aide »~~ : faits le 31/12/2026 (F1, `presentation/manual`, `quick/help`) ; le manuel est lu tel quel. Le didacticiel aussi (« Premiers gestes, pas à pas », `presentation/lessons`). Reste : refaire ses images d'écran (la barre du bas a changé). Une fenêtre d'accueil au démarrage : pas indispensable.
+- ~~« À propos » et « Aide »~~ : faits le 31/12/2026 (F1, `presentation/manual`, `quick/help`) ; le manuel est lu tel quel. Le didacticiel aussi (« Premiers gestes, pas à pas », `presentation/lessons`). Ses images d'écran se refont d'une commande (`tools/manual_pictures.py`). Une fenêtre d'accueil au démarrage : pas indispensable.
 - ~~Mise à jour depuis l'application ; une seule fenêtre par photothèque~~ : faites le 31/12/2026 ([10](10-publier.md)). Restent : le même geste sous Windows ; signer les versions.
 - ~~La sélection, en bas à gauche : des icônes~~ : fait le 31/12/2026.
+- L'AppImage dans le menu des applications, proposée au premier lancement.
 - Marque « Ne pas partager » ; le PDF et l'impression par la frontière.
 - Revoir et retirer les liens donnés.
 - « Oublier ce support… » ; un disque qui revient à un autre endroit ; dire `volume_notes` et `trash_divergences`.

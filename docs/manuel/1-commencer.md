@@ -6,6 +6,8 @@
 
 « Aide », « Premiers gestes, pas à pas » : une petite carte vous dit quoi faire, et avance quand c'est fait. Cocher, ranger, chercher, annuler : quelques minutes, sur vos propres photos. À la toute première ouverture, elle vient d'elle-même.
 
+![Le premier geste, dans sa petite carte](images/premiers-gestes.png)
+
 ## Ouvrir ses photos
 
 1. Dans la colonne de gauche, cliquez sur le **+** à côté de « Dossiers ».
