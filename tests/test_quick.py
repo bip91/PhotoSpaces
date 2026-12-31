@@ -1411,6 +1411,8 @@ def test_a_zip_goes_where_the_person_says_and_there_again(page, tmp_path):
     window.accept("Été")
     copied(page)
     assert (there / "Été.zip").is_file()
+    data = QGuiApplication.clipboard().mimeData()  # Copied too, itself, not its pictures.
+    assert files_of(data) == [there / "Été.zip"] and data.hasUrls() and not data.hasHtml()
     window.open("zip", paths, "Été")
     assert window.place == str(there)
     there.rename(tmp_path / "ailleurs")  # Taken away: « Sorties ».

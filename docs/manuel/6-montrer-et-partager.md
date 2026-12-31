@@ -41,13 +41,13 @@ Partent les photos comme vous les voyez, retouches comprises, à une taille qui 
 
 Un nouveau dossier à ce nom y est fait, les photos numérotées dans l'ordre. Rien n'y est remplacé, et vos photos ne changent pas. La fois suivante, votre clé est dans le menu.
 
-« Dans un seul fichier (zip)… » met toutes les photos en un fichier, dans « Sorties », facile à joindre ou à déposer. « Changer… » le met ailleurs, et l'application s'en souvient.
+« Dans un seul fichier (zip)… » met toutes les photos en un fichier, dans « Sorties », facile à joindre ou à déposer. « Changer… » le met ailleurs, et l'application s'en souvient. Le fichier est aussi copié : « Coller » le met dans un dossier ou un message.
 
 ## Envoyer beaucoup de photos : un lien
 
 ### Par un site : Zaclys, SwissTransfer
 
-« Partager », puis le nom du site. L'application prépare un seul fichier (zip) et ouvre la page dans votre navigateur : glissez-y le fichier. **C'est vous qui l'envoyez.** L'album de Zaclys en sort les photos tout seul.
+« Partager », puis le nom du site. L'application prépare un seul fichier (zip) et ouvre la page dans votre navigateur : glissez-y le fichier, ou collez-le (Ctrl+V) si la page l'accepte. **C'est vous qui l'envoyez.** L'album de Zaclys en sort les photos tout seul.
 
 ### Par votre Nextcloud
 

@@ -94,6 +94,7 @@ class ToZip(Way):
     key = "zip"
     kind = ZipDestination
     go = "Faire le fichier"
+    after = "\nIl est aussi copié : « Coller » (Ctrl+V) le met dans un dossier, ou dans un message qui l'accepte."
     says = "Un seul fichier, prêt à joindre à un message ou à déposer. Rien n'est remplacé."
 
     def __init__(self, page, _="") -> None:
@@ -110,6 +111,10 @@ class ToZip(Way):
     def made(self, window, name, side):
         self.page.settings.setValue(f"send/{self.key}/folder", str(self.folder))
         return super().made(window, name, side)
+
+    def done(self, package):
+        self.page.sending.destinations["clipboard"].copy_file(package.target)
+        super().done(package)
 
 
 class ToSite(ToZip):
@@ -136,12 +141,14 @@ class ToSite(ToZip):
 
     def done(self, package):
         made, site = package.target, self.site
+        self.page.sending.destinations["clipboard"].copy_file(made)
         heavy = "" if package.weight <= site.most else \
             (f"\nAttention : il pèse {package.weight // 1_000_000} Mo, et sans abonnement ce site s'arrête à "
              f"{site.most // 1_000_000} Mo par envoi.")
         self.page.questions.confirm(
             site.name, f"« {made.name} » est prêt.",
-            f"La page va s'ouvrir dans votre navigateur, et le dossier où est le fichier.\n{site.steps.format(made.name)}"
+            f"La page va s'ouvrir dans votre navigateur, et le dossier où est le fichier.\n{site.steps.format(made.name)} "
+            "Il est aussi copié, si la page accepte « Coller » (Ctrl+V)."
             f"{heavy}", "Ouvrir la page", "Fermer", lambda: self.go(made))
 
     def go(self, made: Path) -> None:

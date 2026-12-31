@@ -67,24 +67,39 @@ class ClipboardDestination(Destination):
 
     def deposit(self, package) -> str:
         files = package.files
-        urls = [QUrl.fromLocalFile(str(f)) for f in files]
-        data = QMimeData()
-        # Caja, Nemo, Thunar.
-        data.setData("x-special/gnome-copied-files",
-                     "\n".join(["copy", *(bytes(u.toEncoded()).decode() for u in urls)]).encode())
-        lent = self.lending.lend(files)
-        for format, key in lent.items():
-            data.setData(format, key)
+        data, lent = self._offer(files)
         if len(files) <= MOST:
             data.setHtml(page_of(files))
         if not lent or len(files) > MOST:
-            data.setUrls(urls)
+            data.setUrls(_urls(files))
         if len(files) == 1:
             data.setImageData(QImage(str(files[0])))
         QGuiApplication.clipboard().setMimeData(data)
         if len(files) == 1:
             return "1 photo copiée : choisissez « Coller » là où vous la voulez."
         return f"{number(len(files))} photos copiées : choisissez « Coller » là où vous les voulez."
+
+
+    def _offer(self, files: Sequence[Path]) -> tuple[QMimeData, bool]:
+        """The files, for file managers; whether the portal lent them."""
+        data = QMimeData()
+        # Caja, Nemo, Thunar.
+        data.setData("x-special/gnome-copied-files",
+                     "\n".join(["copy", *(bytes(u.toEncoded()).decode() for u in _urls(files))]).encode())
+        lent = self.lending.lend(files)
+        for format, key in lent.items():
+            data.setData(format, key)
+        return data, bool(lent)
+
+    def copy_file(self, file: Path) -> None:
+        """One file that is no picture (a zip): the plain list is all a browser reads of it."""
+        data, _ = self._offer([file])
+        data.setUrls(_urls([file]))
+        QGuiApplication.clipboard().setMimeData(data)
+
+
+def _urls(files: Sequence[Path]) -> list[QUrl]:
+    return [QUrl.fromLocalFile(str(f)) for f in files]
 
 
 class MailDestination(Destination):
