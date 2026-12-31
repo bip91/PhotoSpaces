@@ -141,14 +141,17 @@ def make_element(
     stat: os.stat_result | None = None,
     name: str | None = None,
     read_date: bool = True,
+    header=None,
 ) -> Element:
-    """Build an element from a file on disk. Reads only, never writes."""
+    """Build an element from a file on disk. Reads only, never writes. ``header``: what is
+    already known of it (core/exif.Header), not read then."""
     from .exif import Header, read_header
 
     st = stat or path.stat()
     display_name = name or path.name
     kind = kind_for(Path(display_name))
-    header = read_header(path) if read_date and kind in SHOT else Header()
+    if header is None:
+        header = read_header(path) if read_date and kind in SHOT else Header()
     unread = UNSHOWN if kind is Kind.VIDEO and read_date else (None, None)
     width, height = header.size or unread
     return Element(

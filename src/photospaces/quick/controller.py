@@ -471,6 +471,10 @@ class Controller(QObject):
         self._start_dates()
         self._update_status()
 
+    def read_dates(self) -> None:
+        """Files became readable (brought from a server): what they say, if it is not known."""
+        self._start_dates()
+
     def _start_dates(self) -> None:
         if self._dates_job is not None:
             return
@@ -658,9 +662,9 @@ class Controller(QObject):
         return bool(self._recognising.get(key)) if key else bool(self._recognising)
 
     def _readable(self, elements: Iterable) -> list:
-        """Those whose file can be read now: an unplugged disk's wait for it
+        """Those whose file can be read now: an unplugged disk's, a server's wait for it
         (an analysis of a missing file would be kept as « nothing found »)."""
-        return [e for e in elements if not self.library.is_unplugged(e)]
+        return [e for e in elements if self.library.is_readable(e)]
 
     def _once_each(self, pending: list) -> list:
         """One file of each photo, none if another of its files was looked at."""
@@ -671,7 +675,7 @@ class Controller(QObject):
         for e in pending:
             if e.id in shared:
                 if e.id in taken or any(f.path not in waiting for f in shared[e.id]
-                                        if not self.library.is_unplugged(f)):
+                                        if self.library.is_readable(f)):
                     continue
                 taken.add(e.id)
             found.append(e)

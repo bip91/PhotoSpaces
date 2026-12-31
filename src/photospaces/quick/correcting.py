@@ -31,6 +31,10 @@ class Correcting(QObject):
         return self.batch.running
 
     def start(self, paths: Iterable[Path]) -> None:
+        paths = list(paths)
+        self.page.fetching.then(paths, lambda: self._start(paths))
+
+    def _start(self, paths: list[Path]) -> None:
         library = self.page.library
         elements = library.elements_of(library.ids_of(p for p in paths if library.edits.can_take(p)))
         if not elements:

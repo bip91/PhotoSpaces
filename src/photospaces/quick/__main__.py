@@ -308,7 +308,9 @@ def main(argv: list[str] | None = None) -> int:
     page = MainPage(library, keys, settings, outputs=cache.folder.parent / "quick-sorties" if apart else None,
                     recognition=recognition, online=the_services(),
                     map_cache=cache.folder.parent / ("quick-carte" if apart else "carte"),
-                    sent=cache.folder.parent / "quick-presse-papiers" if apart else None)
+                    sent=cache.folder.parent / "quick-presse-papiers" if apart else None,
+                    online_files=cache.folder.parent / ("quick-en-ligne" if apart else "en-ligne"))
+    page.mirror.tidy()  # Before any folder is opened.
     if args.xmp:  # Only inside the folder said (the phase's rule elsewhere).
         from photospaces.core.paths import within
         from photospaces.core.sidecar import SidecarWriter

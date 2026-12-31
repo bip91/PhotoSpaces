@@ -426,7 +426,7 @@ Pour beaucoup de photos, un courriel ne suffit plus : on dépose le zip chez un 
 - **Le lien** a toujours une date de fin (un mois par défaut), et un mot de passe si on veut. Il est demandé au serveur avant le premier envoi : ce que l'hébergeur refuse se sait tout de suite.
 - **Protégé** : https seulement, et jamais de redirection suivie avec le mot de passe.
 
-**Le même compte sous deux formes** : une destination (ci-dessus) et un disque qu'on ouvre. Monté par le système (Fichiers de GNOME, « Autres emplacements »), un Nextcloud est déjà reconnu comme un volume ; `NextcloudAccess`, qui lira par le compte relié, avec les miniatures du serveur, est à faire (docs/05, « Points d'accès »).
+**Le même compte sous deux formes** : une destination (ci-dessus) et un disque qu'on ouvre. Monté par le système (Fichiers de GNOME, « Autres emplacements »), un Nextcloud est déjà reconnu comme un volume ; par le compte relié, un dossier s'ouvre directement, avec les miniatures et les métadonnées du serveur (fait le 31/12/2026, `core/cloudfiles`, docs/05, « Points d'accès »).
 
 **Un lien** (fait le 31/12/2026, `presentation/links`) : une page du Web qui prend des photos, sans accès pour un logiciel. Un seul objet pour toutes, rien en dur : un nom, une adresse, ce qu'on y apporte (un zip à déposer, ou des photos à coller dans un message), ce qu'il faut y faire, la taille la plus grande.
 

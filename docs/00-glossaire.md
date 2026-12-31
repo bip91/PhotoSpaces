@@ -93,7 +93,7 @@ En quatre questions (A17) : l'**univers** dit à qui, l'**espace** pour faire qu
 | Fichier | `File` | Blob (proche) | — | représente un élément (`represents`), sur un volume (`stored_on`) à un chemin relatif ; garde ce qu'il dit (trait `Read` : taille, dates, dimensions, appareil), pour qu'un support absent montre ses photos |
 | Volume | `Volume` | — à proposer | — | disque, carte, partage : un système de fichiers, reconnu par son identité (UUID, adresse du partage), jamais par son point de montage ; souvent débranché, ses photos restent connues |
 | Oublier un support | — | — | « Oublier ce support… » | seul geste qui oublie ce qu'on sait d'un volume ; « Retirer de la liste » ne fait que le retirer de la colonne |
-| Point d'accès | `Access` (à faire) | à proposer | — | ce par quoi un appareil atteint un volume, avec sa configuration propre (en partie locale à l'appareil ; aujourd'hui la table `local_mount`) : le système de fichiers (`FolderAccess`), WebDAV, Nextcloud, un téléphone ; dit ce qu'il sait faire (miniatures, métadonnées, changements, écriture) ; un support s'y utilise connecté (indexé, démontable) ou par import sélectif |
+| Point d'accès | `Access`, `FolderAccess`, `NextcloudAccess` | à proposer | — | ce par quoi un appareil atteint un volume, avec sa configuration propre (en partie locale à l'appareil ; aujourd'hui la table `local_mount`) : le système de fichiers (`FolderAccess`), WebDAV, Nextcloud, un téléphone ; dit ce qu'il sait faire (miniatures, métadonnées, changements, écriture) ; un support s'y utilise connecté (indexé, démontable) ou par import sélectif |
 | Empreinte | `fingerprint` | empreinte (Blob) | — | identité du contenu d'un fichier ; deux fichiers de même empreinte sont la même photo ; plus tard, retrouver un fichier renommé |
 | Réplique | `replica` | `File` de plus | copie | un des fichiers de même contenu qui portent une photo, sur le même disque ou sur un autre (sauvegarde) |
 
@@ -129,7 +129,7 @@ En quatre questions (A17) : l'**univers** dit à qui, l'**espace** pour faire qu
 
 - **Espace, calque, frontière, objet-frontière** : notions pas encore stables, elles se recouvrent (A17, en cours).
 - **Frontière** : le terme est retenu (28/12/2026) ; restent le mot de l'interface (« Partager avec… » ?) et le mode, à définir plus tard.
-- **Appareil** : concept ouvert (docs/05, à trancher). **Point d'accès** : décidé le 28/12/2026 (docs/05), à construire.
+- **Appareil** : concept ouvert (docs/05, à trancher). **Point d'accès** : décidé le 28/12/2026 (docs/05) ; dossiers et Nextcloud faits.
 - **Variante** : mot de l'interface (« version retouchée », « copie retouchée »).
 - **Sélection** : état de séance ou contenant éphémère.
 - **Version** : garder le mot pour l'état d'un objet à une date, calculé depuis le journal ?

@@ -7,9 +7,9 @@ the person must plug in, and what can be done there. ``Access`` is the
 base: what every access point answers, and what is the same for all (a
 medium away: its photos stay known, from the universe). ``FolderAccess``
 is the file system of this device: a folder, and the disks mounted in it
-(a USB disk, a memory card, a share mounted by the system). Later:
-``WebDavAccess`` and ``NextcloudAccess``, ``PhoneAccess``: each one more
-class, the library unchanged.
+(a USB disk, a memory card, a share mounted by the system). ``NextcloudAccess``
+(core/cloudfiles) reads by the network: its files are brought when they are
+needed. Later ``PhoneAccess``: one more class, the library unchanged.
 
 Read only: nothing is written on a disk to reach it.
 """
@@ -20,6 +20,7 @@ import os
 from collections.abc import Iterator
 from pathlib import Path
 
+from .exif import Header
 from .scan import iter_files
 from .volumes import Mount, Place, settle, under
 
@@ -91,7 +92,44 @@ class Access:
             return self.root.name or str(self.root)
         return place.path.name or str(place.path)
 
+    note = "débranché"  # A word for its line while it is away.
+
+    def why_away(self, path: Path) -> str:
+        return f"le disque de « {self.disk_name(path)} » n'est pas branché"
+
+    lost = False  # Its last look could not be finished: what it did not list is not gone.
+    said_wrong = ""  # Why its last look failed, if it knows, in the person's words.
+
+    def again(self) -> None:
+        """Something changed that may bring it back (an account linked again): look now."""
+
+    @property
+    def address(self) -> str:
+        """Where it is, for the person."""
+        return str(self.root)
+
     # -- its files ------------------------------------------------------------------
+
+    read_only = False  # Nothing of ours is written there, nor moved to a trash.
+
+    def header(self, path: Path) -> Header | None:
+        """What the medium itself says of a photo, without its file; None: to be read in it."""
+        return None
+
+    def is_here(self, path: Path) -> bool:
+        """The file can be read as it is; else it is to be brought first (``bring``)."""
+        return True
+
+    def bring(self, path: Path) -> None:
+        """Make the file readable at its path; raises, in the person's words. In a worker thread."""
+
+    def picture(self, path: Path, side: int) -> bytes | None:
+        """A small picture of a file not here, made by the medium. In a worker thread."""
+        return None
+
+    def web_address(self, path: Path) -> str:
+        """Its page on the Web, if the medium has one."""
+        return ""
 
     def files(self, sidecars: list | None = None) -> Iterator[tuple[Path, os.stat_result]]:
         """Its files, with their size and date (core/scan.iter_files); may run

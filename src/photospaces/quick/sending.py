@@ -123,6 +123,10 @@ class Sending(QObject):
         return True
 
     def start(self, to: Destination, lot: Lot, frontier: Frontier) -> None:
+        """Their files here first (a server's photos)."""
+        self.page.fetching.then([e.path for e in lot.photos], partial(self._start, to, lot, frontier))
+
+    def _start(self, to: Destination, lot: Lot, frontier: Frontier) -> None:
         library = self.page.library
         self.stop()
         self._tidy()

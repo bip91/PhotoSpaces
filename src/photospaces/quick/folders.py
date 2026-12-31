@@ -10,8 +10,11 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QUrl, Signal, Slot
 
 from photospaces.core import View
+from photospaces.core.cloudfiles import listed
+from photospaces.core.folding import fold
 from photospaces.core.views import FolderSource
 from photospaces.mcp.session import FOLDERS
+from photospaces.quick.batch import Batch
 from photospaces.quick.text import plural
 
 
@@ -22,12 +25,50 @@ class Folders(QObject):
         super().__init__(page)
         self.page = page  # Its library, its controller, its views, its questions.
         page.controller.reread.connect(self._reread)
+        self._looking = Batch(self, threads=1)
 
     @Slot()
     def ask(self) -> None:
-        roots = self.page.library.roots
+        clouds = self.page.accounts.clouds
+        if not clouds:
+            self._ask_here()
+            return
+        self.page.questions.choose(
+            "Ouvrir un dossier", "Où sont ces photos ?",
+            ["Sur cet ordinateur, ou un disque branché", *(f"Sur {c.host}" for c in clouds)], "Continuer",
+            lambda i: self.browse(clouds[i - 1]) if i else self._ask_here())
+
+    def _ask_here(self) -> None:
+        library = self.page.library
+        roots = [r for r in library.roots if not library.accesses[r].read_only]
         start = roots[-1].parent if roots else Path.home()
         self.dialog.emit(QUrl.fromLocalFile(str(start)).toString())
+
+    def browse(self, cloud, *names: str) -> None:
+        """The folders of an account, one level at a time, until the person takes one."""
+        self._looking.start({"": lambda: listed(cloud, *names)}, lambda done, total: None,
+                            lambda found: self._browsed(cloud, names, found[""]))
+
+    def _browsed(self, cloud, names: tuple[str, ...], found) -> None:
+        questions = self.page.questions
+        if isinstance(found, Exception):
+            questions.tell("Ouvrir un dossier", f"{cloud.host} n'a pas montré ses dossiers.", str(found))
+            return
+        inside = sorted(found.folders, key=fold)
+        whole = f"Ouvrir « {names[-1]} », et tout ce qu'il contient" if names else "Ouvrir tout le compte"
+
+        def chosen(i: int) -> None:
+            if i:
+                self.browse(cloud, *names, inside[i - 1])
+                return
+            place = self.page.mirror.path_of(cloud, *names)
+            place.mkdir(parents=True, exist_ok=True)
+            self.open(place)
+        questions.choose("Ouvrir un dossier", " › ".join((cloud.host, *names)),
+                         [whole, *(f"Regarder dans « {name} »" for name in inside)], "Continuer", chosen)
+
+    def close(self) -> None:
+        self._looking.close()
 
     @Slot(str)
     def openUrl(self, url: str) -> None:

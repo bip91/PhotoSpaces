@@ -18,6 +18,8 @@ from pathlib import Path
 from PySide6.QtCore import Property, QObject, QSettings, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices
 
+from photospaces.core.cloudfiles import Mirror
+from photospaces.core.thumbnails import default_cache_dir
 from photospaces.core.commented import COMMENTABLE
 from photospaces.core import (
     AllSource, CheckedSource, CollectionSource, Library,
@@ -49,6 +51,7 @@ from .assistant import Assistant
 from .outside import OutsideAssistant
 from .proposals import Proposals
 from .beside import Beside
+from .fetching import Fetching
 from .folders import Folders
 from .grid import GridModel
 from .pagedisplays import PageDisplays
@@ -89,13 +92,14 @@ class MainPage(QObject):
     def __init__(self, library: Library, keys: ThumbKeys | None = None,
                  settings: QSettings | None = None, parent=None, outputs: Path | None = None,
                  recognition=None, online=None, map_cache: Path | None = None, sidecars=None,
-                 sent: Path | None = None) -> None:
+                 sent: Path | None = None, online_files: Path | None = None) -> None:
         """``outputs``: where PDFs and Web pages are written (by default the
         application's « Sorties », never next to the photos); ``recognition``:
         the recognisers the application made (core/recognition; without it,
         nothing is recognised); ``sent``: where the photos made to go out wait
         (by default in the cache); ``online``: the person's online services
-        (core/online.OnlineServices; without them, nothing is sent)."""
+        (core/online.OnlineServices; without them, nothing is sent);
+        ``online_files``: where the photos of a server come (by default in the cache)."""
         super().__init__(parent)
         self.library = library
         self.settings = settings if settings is not None else QSettings()
@@ -135,7 +139,7 @@ class MainPage(QObject):
         self._menus = Menus(self)
         self._suggestions = Suggestions(self)
         self._progress = Progress(self, lambda: self.controller.recognising() or self.correcting.running
-                                  or self.sending.batch.running)
+                                  or self.sending.batch.running or self.fetching.batch.running)
         self._notice = Notice(self)  # A word in passing (quick/notice.py).
         # The zones.
         self._originals = OriginalsShown(library, self.settings, self.grid, self)  # Under their version.
@@ -177,10 +181,18 @@ class MainPage(QObject):
         self.presenters = {"slideshow": self._slideshow, "book": self._book}
         self._outputs = OutputsView(self, outputs)
         self.correcting = Correcting(self)  # « Corriger automatiquement ».
+        self.fetching = Fetching(self)  # Photos on a server, brought when needed (quick/fetching.py).
+        self.large_images.want = self.fetching.want
+        for shown in (self._viewer.changed, self._slideshow.changed, self._book.changed, self._retouch.changed,
+                      self._sheet.refresh):
+            self.fetching.arrived.connect(shown)
         self.sending = Sending(self, sent)  # « Copier », « Joindre à un courriel ».
         # The pages that take photos, given or hers (presentation/links).
         self.links = Links(self.settings.value("links", ""), lambda said: self.settings.setValue("links", said))
         self.accounts = Accounts(self)  # A Nextcloud, linked.
+        # Where its photos have their place here, once a folder of it is opened (core/cloudfiles).
+        self.mirror = Mirror(online_files or default_cache_dir() / "en-ligne", lambda: self.accounts.clouds)
+        library.reach = self.mirror.access
         self._send_window = SendWindow(self)  # Before a folder, a key, a zip, an account.
         self.versions = Versions(self)  # « Enregistrer comme version » (core/versions.py).
         # Looking at the photos, one per recogniser (quick/recognising.py).
@@ -355,6 +367,7 @@ class MainPage(QObject):
     def stopWork(self) -> None:
         """« Arrêter » in the band: the recognisers' look (what is found stays), a correction, a copy (nothing done)."""
         self.correcting.stop()
+        self.fetching.stop()
         self.sending.stop()
         for work in self.recognisers.values():
             work.stop()
@@ -693,6 +706,8 @@ class MainPage(QObject):
         self._slideshow.timer.stop()
         self._outputs.stop()
         self.correcting.batch.close()
+        self.fetching.close()
+        self._folders.close()
         self.sending.close()
         self.accounts.close()
         self.versions.wait()  # Those asked for are written.

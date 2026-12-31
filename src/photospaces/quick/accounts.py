@@ -87,6 +87,7 @@ class Accounts(QObject):
         kept = self.vault.put(cloud.key, secret)
         self._keep([k for k in self._kept if self._cloud(*k).key != cloud.key]
                    + [(cloud.server, cloud.login, cloud.user)])
+        self._look_again()
         self.page.notice.say(f"{cloud.host} est relié." if kept else
                              f"{cloud.host} est relié, jusqu'à la fermeture : cet ordinateur n'a pas de trousseau.")
         then(self.get(cloud.key))
@@ -97,9 +98,19 @@ class Accounts(QObject):
     def try_out(self, key: str) -> None:
         cloud = self.get(key)
         if cloud is not None:
-            self._aside.start({"": cloud.user_id}, lambda done, total: None, lambda found: (
-                self.page.questions.tell("Nextcloud", "Il n'a pas pu être joint.", str(found[""]))
-                if isinstance(found[""], Exception) else self.page.notice.say(f"{cloud.host} répond : tout va bien.")))
+            self._aside.start({"": cloud.user_id}, lambda done, total: None, partial(self._tried, cloud))
+
+    def _tried(self, cloud: Nextcloud, found: dict) -> None:
+        if isinstance(found[""], Exception):
+            self.page.questions.tell("Nextcloud", "Il n'a pas pu être joint.", str(found[""]))
+            return
+        self._look_again()
+        self.page.notice.say(f"{cloud.host} répond : tout va bien.")
+
+    def _look_again(self) -> None:
+        """An account answers: its folders opened are looked at now."""
+        for access in self.page.library.accesses.values():
+            access.again()
 
     # -- no more --------------------------------------------------------------------------
 

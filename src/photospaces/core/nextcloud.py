@@ -26,11 +26,19 @@ from .packaging import PARTIAL, Package, clean_name
 
 AGENT = "PhotoSpaces"  # What the person sees in the list of what may enter her account.
 FOLDER = "PhotoSpaces"  # Where we put things there.
-MOST = 8_000_000  # We read no longer answer.
+MOST = 64_000_000  # We read no longer answer.
 
 
 class CloudError(Exception):
     """In the person's words."""
+
+
+class CloudSilent(CloudError):
+    """The server cannot be reached now."""
+
+
+class CloudRefused(CloudError):
+    """The server no longer accepts us: not to be asked again until linked again."""
 
 
 @dataclass(frozen=True)
@@ -69,7 +77,7 @@ def web(method: str, url: str, headers: dict, body: bytes | None = None, timeout
         with error:
             return Answer(error.code, error.read(MOST), dict(error.headers))
     except (OSError, ValueError) as error:  # No network, no such server, too long, not itself.
-        raise CloudError(f"« {urllib.parse.urlsplit(url).hostname} » ne répond pas.") from error
+        raise CloudSilent(f"« {urllib.parse.urlsplit(url).hostname} » ne répond pas.") from error
 
 
 def _safe(url: str) -> str:
@@ -163,7 +171,8 @@ class Nextcloud:
                507: "n'a plus assez de place pour ces photos",
                413: "trouve une photo trop lourde : choisissez une taille plus petite"}.get(said.status)
         told = ((said.json().get("ocs") or {}).get("meta") or {}).get("message")
-        raise CloudError(f"{self.host} {why}." if why else f"{self.host} a refusé : {told or said.status}")
+        kind = CloudRefused if said.status == 401 else CloudError
+        raise kind(f"{self.host} {why}." if why else f"{self.host} a refusé : {told or said.status}")
 
     def user_id(self) -> str:
         """Its name in addresses, not always the one typed to come in."""
@@ -231,4 +240,4 @@ class CloudFolder(Package):
             self.cloud.call("DELETE", self.cloud.file(FOLDER, self._at), fine=(404,))
 
 
-__all__ = ["Answer", "CloudError", "CloudFolder", "Login", "Nextcloud", "ask", "base_of", "web"]
+__all__ = ["Answer", "CloudError", "CloudFolder", "CloudRefused", "CloudSilent", "Login", "Nextcloud", "ask", "base_of", "web"]

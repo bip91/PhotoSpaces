@@ -76,7 +76,8 @@ class OpenedFolders(OnPage):
 
     def rows(self):
         page, library = self.page, self.page.library
-        return [Row(root.name, "débranché" if root in library.unplugged else "", str(root),
+        return [Row(root.name, library.accesses[root].note if root in library.unplugged else "",
+                    library.accesses[root].said_wrong or library.accesses[root].address,
                     (Button("Relire", lambda root=root: page.controller.reindex(root), enabled=root not in library.unplugged),
                      Button("Retirer de la liste…", lambda root=root: page.column.close_folder(root))))
                 for root in library.roots] + [
@@ -92,7 +93,7 @@ class Beside(OnPage):
         page, library, seen, rows = self.page, self.page.library, set(), []
         for root in library.roots:
             volume = library.volume_of(root)
-            if volume in seen:
+            if volume in seen or library.accesses[root].read_only:
                 continue
             seen.add(volume)
             writer = page.beside.writer
@@ -126,7 +127,8 @@ class Accounts(OnPage):
     def rows(self):
         accounts = self.page.accounts
         return [Row(c.host, "Nextcloud", f"Relié au nom de {c.login}. L'accès est gardé dans le trousseau de l'ordinateur.",
-                    (Button("Essayer", lambda c=c: accounts.try_out(c.key)),
+                    (Button("Ouvrir ses photos…", lambda c=c: self.page.folders.browse(c)),
+                     Button("Essayer", lambda c=c: accounts.try_out(c.key)),
                      Button("Oublier…", lambda c=c: accounts.forget(c.key), danger=True)))
                 for c in accounts.clouds] + [
             Row("", "", "Votre Nextcloud, ou celui d'un hébergeur : les photos s'y voient par un lien.",

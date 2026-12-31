@@ -118,10 +118,12 @@ class PageHost:
                                                 target.collection_id)
 
     def open_externally(self, path: Path) -> None:
-        QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
+        self.page.fetching.then([path], lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))))
 
     def show_folder(self, path: Path) -> None:
-        QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.parent)))
+        element = self.page.library.get(path)
+        there = self.page.library.accesses[element.root].web_address(path) if element is not None else ""
+        QDesktopServices.openUrl(QUrl(there) if there else QUrl.fromLocalFile(str(path.parent)))
 
     def show_map(self, target: Target) -> None:
         if target.whole_view:  # The page's display « Carte ».
@@ -155,7 +157,7 @@ class PageHost:
 
     def look_at(self, recogniser: str, paths: Sequence[Path]) -> None:
         found = [e for e in map(self.page.library.get, paths) if e is not None]
-        self.page.recognisers[recogniser].look_at(found)
+        self.page.fetching.then([e.path for e in found], lambda: self.page.recognisers[recogniser].look_at(found))
 
     def recognise(self, recogniser: str) -> None:
         work = self.page.recognisers[recogniser]

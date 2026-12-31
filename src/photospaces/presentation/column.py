@@ -125,14 +125,17 @@ class VolumeListed(Listed):
     def _line(self, library: Library, folder: Path, counts: dict, children: dict, top: bool = False) -> Entry:
         away = top and folder in library.unplugged
         subfolders = sorted(children.get(folder, ()), key=lambda f: f.name.lower())
-        tooltip = str(folder)
-        if away:
+        access = library.accesses[library.root_of(folder)]
+        tooltip = access.address if top or not access.read_only else ""
+        if away and access.read_only:
+            tooltip += f"\n{access.said_wrong or access.why_away(folder)}\nSes photos restent visibles et cherchables."
+        elif away:
             tooltip += ("\nDébranché : ses photos restent visibles et cherchables ; "
                         "branchez son disque pour les ouvrir, les retoucher ou les jeter.")
         return Entry(f"folder:{folder}", folder.name or str(folder), FolderSource(folder),
                      counts.get(folder, 0), tooltip=tooltip,
                      children=tuple(self._line(library, f, counts, children) for f in subfolders),
-                     expanded=top, note="débranché" if away else "", menu=top)
+                     expanded=top, note=access.note if away else "", menu=top)
 
 
 class AlbumListed(Listed):

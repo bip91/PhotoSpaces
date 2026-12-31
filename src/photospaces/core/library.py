@@ -7,6 +7,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, replace
 from datetime import datetime
+from functools import partial
 from operator import attrgetter
 from pathlib import Path
 
@@ -177,6 +178,7 @@ class Library:
         # Opened folder → how this device reaches it (core/access): its places (the
         # volume of its disk, and of each disk mounted inside it), here or not.
         self.accesses: dict[Path, Access] = {}
+        self.reach: Callable[[Path], Access] = FolderAccess  # How a folder opened is reached.
         self._mounts = mounts  # The file systems mounted now (core/volumes.system_mounts).
         self.volume_notes: list[str] = []  # Said once: photos opened twice, kept apart.
         self.author = current_author()  # Who the person's operations are by.
@@ -243,7 +245,7 @@ class Library:
     def _place(self, root: Path) -> None:
         self.roots.append(root)
         self._trashes[root] = Trash(root)
-        self.accesses[root] = FolderAccess(root)
+        self.accesses[root] = self.reach(root)
         self._settle(root)
 
     def show_known(self, folder: Path) -> None:
@@ -264,7 +266,7 @@ class Library:
         taken, differing = {}, []
         for photo, values in found:
             element = self._elements.get(photo)
-            if element is None or element.kind is not Kind.PHOTO or self.is_unplugged(element):
+            if element is None or element.kind is not Kind.PHOTO or not self.is_readable(element):
                 continue
             beside = Recipe.from_list(values.get("recipe") or [])
             here = self.edits.get(photo)
@@ -294,7 +296,7 @@ class Library:
         many photos will be read; the scan and the reading are the caller's."""
         count = 0
         for path, element in self._elements.items():
-            if element.root == root and element.kind is Kind.PHOTO and not self.is_unplugged(element):
+            if element.root == root and element.kind is Kind.PHOTO and self.is_readable(element):
                 if element.taken_at is not None:
                     self._before[path] = (element.taken_at, element.camera)
                 self._pending_dates.add(path)
@@ -488,6 +490,8 @@ class Library:
         root = element.root
         if root not in self.accesses:
             return "off"
+        if self.accesses[root].read_only:
+            return "off"
         volume = self.place_of(root, element.path).volume
         obj = self.engine.get(volume)
         return obj.attributes.get("writing", "off") if obj is not None else "off"
@@ -562,15 +566,31 @@ class Library:
         access = self.accesses.get(element.root)
         return access is not None and access.is_away(element.path)
 
+    def is_far(self, element: Element) -> bool:
+        """Its file is on a server, not brought here yet (core/access.Access.bring)."""
+        access = self.accesses.get(element.root)
+        return access is not None and not access.is_here(element.path) and not access.is_away(element.path)
+
+    def is_readable(self, element: Element) -> bool:
+        """Its file can be read now, as it is."""
+        return not self.is_unplugged(element) and not self.is_far(element)
+
+    @property
+    def anything_far(self) -> bool:
+        """Some opened folder is on a server."""
+        return any(a.read_only for a in self.accesses.values())
+
     def stamp(self, path: Path) -> Stamp | None:
-        """For a file whose disk is unplugged, what the universe knows of it: its
+        """For a file whose disk is unplugged, or not brought here, what the universe knows of it: its
         thumbnail is found in the cache by it (core/thumbnails). None otherwise."""
-        if not self.unplugged and not self._away_inside:
+        if not self.anything_away and not self.anything_far:
             return None
         element = self._elements.get(path)
-        if element is None or not self.is_unplugged(element):
+        if element is None or self.is_readable(element):
             return None
-        return Stamp(element.size, element.mtime, element.width, element.height)
+        access = self.accesses[element.root]
+        return Stamp(element.size, element.mtime, element.width, element.height,
+                     partial(access.picture, path) if self.is_far(element) else None)
 
     def refresh(
         self,
@@ -586,8 +606,8 @@ class Library:
         """
         root = Path(root).resolve()
         access = self.accesses[root]
-        files = access.files() if files is None else files
-        if not self.reachable(root):  # After a scan made apart: unplugged meanwhile.
+        files = list(access.files()) if files is None else files  # Whole before anything is changed.
+        if access.lost or not self.reachable(root):  # After a scan made apart: unplugged meanwhile.
             access.away = True
             return RefreshResult(unplugged=True)
         was_away = access.away
@@ -607,14 +627,16 @@ class Library:
             seen.add(path)
             old = known.get(path)
             unchanged = old is not None and old.size == st.st_size and old.mtime == st.st_mtime
-            if unchanged and not (read_dates and path in self._pending_dates):
+            said = access.header(path)  # By the medium itself: its file not read.
+            read = read_dates and access.is_here(path)
+            if unchanged and not ((read or said is not None) and path in self._pending_dates):
                 continue
             if old is not None and not unchanged and old.taken_at is not None:
                 self._before.setdefault(path, (old.taken_at, old.camera))
-            element = make_element(path, root, stat=st, read_date=read_dates)
+            element = make_element(path, root, stat=st, read_date=read, header=said)
             self._elements[path] = element
             touched.append(path)
-            if element.kind in SHOT and not read_dates:
+            if element.kind in SHOT and not read and said is None:
                 self._pending_dates.add(path)
             else:
                 self._pending_dates.discard(path)
@@ -886,11 +908,10 @@ class Library:
 
     def pending_dates(self) -> list[Path]:
         """Photos whose capture date has not been read yet (and can be: not
-        those whose disk is unplugged, they wait for it)."""
-        if self.unplugged or self._away_inside:
+        those whose disk is unplugged or that are on a server, they wait for it)."""
+        if self.anything_away or self.anything_far:
             elements = self._elements
-            return sorted(p for p in self._pending_dates
-                          if p in elements and not self.is_unplugged(elements[p]))
+            return sorted(p for p in self._pending_dates if p in elements and self.is_readable(elements[p]))
         return sorted(self._pending_dates)
 
     def apply_dates(self, dates: Iterable[tuple]) -> list[Element]:
@@ -1025,11 +1046,11 @@ class Library:
     def elements_of(self, ids: Iterable[str]) -> list[Element]:
         """The elements with these identities, in order, that are here now
         (in an opened folder, not in the trash); of several files of one
-        photo, the first on a disk that is here."""
+        photo, the first on a disk that is here (on a server: if no other)."""
         by_id, shared = self._elements.by_id(), self._elements.shared()
-        if not shared or not self.anything_away:
+        if not shared or not (self.anything_away or self.anything_far):
             return [by_id[i] for i in ids if i in by_id]
-        return [next((e for e in shared.get(i, ()) if not self.is_unplugged(e)), by_id[i])
+        return [min(shared[i], key=lambda e: 2 if self.is_unplugged(e) else self.is_far(e)) if i in shared else by_id[i]
                 for i in ids if i in by_id]
 
     def _take_up_poc_favorites(self, root: Path) -> None:
@@ -1116,6 +1137,8 @@ class Library:
             root = self.root_of(path)
             if root is None or path not in self._elements:
                 result.failed.append((path, "hors des dossiers ouverts"))
+            elif self.accesses[root].read_only:
+                result.failed.append((path, f"est sur {self.accesses[root].disk_name(path)} : la photothèque n'y change rien"))
             else:
                 items.append((path, root))
         if not items:

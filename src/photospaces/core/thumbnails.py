@@ -7,10 +7,12 @@ No Qt here: the UI calls ``get`` from its worker threads.
 from __future__ import annotations
 
 import hashlib
+import io
 import os
 import sys
 import uuid
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from PIL import Image, ImageOps
@@ -38,12 +40,14 @@ def default_cache_dir() -> Path:
 @dataclass(frozen=True)
 class Stamp:
     """What the index knows of a file, for a thumbnail when the file can't be
-    read (its disk unplugged): the cache key, and its upright size."""
+    read (its disk unplugged, or not brought from a server): the cache key, and its upright size."""
 
     size: int
     mtime: float
     width: int | None = None
     height: int | None = None
+    # side → a small picture of a file not brought here (core/access.Access.picture).
+    picture: Callable[[int], bytes | None] | None = field(default=None, compare=False)
 
 
 class ThumbnailCache:
@@ -134,7 +138,8 @@ class ThumbnailCache:
         if target.exists():
             return target
         try:
-            with opened(path) as image:
+            given = stamp.picture(self.size) if stamp is not None and stamp.picture is not None else None
+            with opened(path) if given is None else Image.open(io.BytesIO(given)) as image:
                 image.draft("RGB", (self.size, self.size))  # Fast JPEG downscale.
                 thumb = ImageOps.exif_transpose(image)
                 thumb.thumbnail((self.size, self.size))

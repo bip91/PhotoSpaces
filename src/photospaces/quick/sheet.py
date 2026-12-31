@@ -322,6 +322,10 @@ class Sheet(QObject):
         rows = []
         if self._file_open:
             path = element.path
+            if self.library.is_far(element):  # On a server: its file comes, then this is asked again.
+                self.page.fetching.want(path)
+                return self._section("file", "Propriétés du fichier", open=True,
+                                     rows=[{"label": "", "value": "Le fichier arrive…"}])
             if path not in self._infos:
                 try:
                     self._infos[path] = read_info(path)

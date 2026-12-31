@@ -32,6 +32,9 @@ class Versions(QObject):
 
     def save(self, paths) -> None:
         """Each photo with a recipe, as a version; the others said."""
+        self.page.fetching.then(paths, lambda: self._save(paths))
+
+    def _save(self, paths) -> None:
         page, edits = self.page, self.page.library.edits
         if self.batch.running:
             page.questions.tell("Enregistrer comme version", "Des versions sont en train d'être enregistrées.",

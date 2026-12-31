@@ -283,18 +283,25 @@ class Actions(QObject):
             comments=lambda paths: COMMENTABLE.said(library, library.ids_of(paths)),
             subject=about(library, page.view.source.subject),
             unplugged=self._unplugged(in_play),
+            online=self._online(in_play),
         )
         return ActionSuggester(context, self.history)
 
     def _unplugged(self, in_play) -> str:
-        """The name of an unplugged folder some of these are in, if any."""
+        """Why some of these cannot be read now, if any."""
         library = self.page.library
         if not library.anything_away:
             return ""
         for member in in_play:
             if member.is_element and library.is_unplugged(member):
-                return library.disk_name(member)
+                return library.accesses[member.root].why_away(member.path)
         return ""
+
+    def _online(self, in_play) -> str:
+        """The server some of these are on, if any."""
+        far = {root: a for root, a in self.page.library.accesses.items() if a.read_only}
+        found = next((e for e in in_play if e.is_element and e.root in far), None) if far else None
+        return far[found.root].disk_name(found.path) if found is not None else ""
 
     def invocation(self, spec: ActionSpec) -> Invocation:
         """What a button invokes: the action, with its only choice if it has one

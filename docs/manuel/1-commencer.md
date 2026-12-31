@@ -11,6 +11,15 @@ Les photos restent où elles sont : rien n'est copié ni déplacé. La première
 
 « Retirer de la liste… », dans le « … » d'un dossier, ne supprime rien sur le disque.
 
+### Des photos en ligne, sur un Nextcloud
+
+Vous avez un Nextcloud, chez un hébergeur comme Zaclys ?
+
+1. « Réglages », « Destinations », « Relier un Nextcloud… », une seule fois.
+2. Puis « + » à côté de « Dossiers », et choisissez votre Nextcloud, puis le dossier.
+
+Elles se cherchent, se rangent et se nomment comme les autres. Une photo n'arrive en entier que lorsqu'il le faut : pour la voir en grand, l'envoyer, la retoucher. **L'application n'y change rien** : pour en supprimer une, allez sur le site. « Hors ligne » : le site ne répond pas ; vos photos restent dans la liste.
+
 ## L'écran
 
 - **À gauche**, où chercher : toutes les photos, les photos cochées, les derniers ajouts, vos dossiers, vos collections, la corbeille.

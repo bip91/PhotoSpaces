@@ -80,6 +80,9 @@ class OutputsView(QObject):
         """``key``: « pdf », « print », « web ». From the book shown: its
         template, its chapters, its captions; otherwise the album's book if
         it was kept, else the last ones chosen."""
+        self.page.fetching.then(paths, lambda: self._start(key, paths, title, collection_id, template, grouping, pages))
+
+    def _start(self, key: str, paths: list[Path], title: str, collection_id, template, grouping, pages) -> None:
         again = (lambda: self.start(key, paths, title, collection_id, template, grouping, pages))
         if self._job is not None:
             self.page.questions.tell(OUTPUTS[key].label, "Une sortie est déjà en cours.",

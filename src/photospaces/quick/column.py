@@ -214,8 +214,10 @@ class Column(QObject):
         writer = page.beside.writer
         allowed = writer is not None and writer.allowed(root / "x")
         items = [menus.item("Relire le dossier", lambda: page.controller.reindex(root),
-                            root not in library.unplugged),
-                 menus.heading(f"Retouches à côté des photos · « {disk} »")]
+                            root not in library.unplugged)]
+        if library.accesses[root].read_only:
+            return [*items, menus.item("Retirer de la liste…", lambda: self.close_folder(root))]
+        items.append(menus.heading(f"Retouches à côté des photos · « {disk} »"))
         if not allowed:
             items.append(menus.heading("Pendant la phase d'essai, seulement dans le dossier d'essai"))
         now = library.writing_of_root(root)

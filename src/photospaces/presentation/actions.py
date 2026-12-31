@@ -96,9 +96,10 @@ class ActionContext:
     # The object itself one is about to act on (an album, a person…): the one of the menu
     # opened, else the one shown. What acts on it goes by its own traits.
     subject: About | None = None
-    # The name of an opened folder unplugged that some photos in play are in: what
-    # needs their file waits for its disk (``ActionSpec.needs_file``).
+    # Why the files of some photos in play cannot be read now (« le disque de … n'est pas
+    # branché »): what needs them waits (``ActionSpec.needs_file``).
     unplugged: str = ""
+    online: str = ""  # The server some photos in play are on: nothing is changed there.
     # Recipes waiting to be written beside their photos (a disk « De temps en temps »
     # or « Quand je le demande »: core/sidecar.SidecarWriter.waiting).
     sidecars_waiting: int = 0
@@ -995,6 +996,7 @@ ACTIONS: list[ActionSpec] = [
                ("supprimer", "effacer", "jeter", "poubelle", "detruire"), trait="Trashable", needs_file=True,
                verb=TRASH,
                run=lambda h, t, a: h.trash(t.paths),
+               blocked=lambda c: f"des photos sont sur {c.online} : la photothèque n'y change rien" if c.online else "",
                word="Corbeille", icon="trash", tip="Mettre les photos cochées à la corbeille (récupérables)",
                bar="left"),
     ActionSpec("restore", "Remettre en place", ("restaurer", "recuperer"),
@@ -1028,7 +1030,7 @@ ACTIONS: list[ActionSpec] = [
                tip="Écrire maintenant, à côté des photos, les retouches qui attendent "
                    "(disques « De temps en temps » ou « Quand je le demande »)"),
     ActionSpec("open_folder", "Ouvrir un dossier…",
-               ("ajouter", "importer", "dossier"), trait="Volumes",
+               ("ajouter", "importer", "dossier", "nextcloud", "en ligne"), trait="Volumes",
                targets=(),
                run=lambda h, t, a: h.choose_folder()),
     ActionSpec("preferences", "Réglages…", ("reglages", "preferences", "configuration", "options", "parametres"),
@@ -1134,7 +1136,7 @@ class ActionSuggester:
         if spec.needs_checked and not self.context.checked:
             return "cochez d'abord des photos"
         if spec.needs_file and self.context.unplugged:
-            return f"le disque de « {self.context.unplugged} » n'est pas branché"
+            return self.context.unplugged
         return spec.blocked(self.context)
 
     def suggested(self, spec: ActionSpec, argument: str = "", label: str = "",

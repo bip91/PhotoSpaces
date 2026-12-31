@@ -299,6 +299,7 @@ class LargeImages(QQuickImageProvider):
         # Where a photo whose disk is unplugged is shown from: its kept thumbnail.
         self.thumbnails = None  # core/thumbnails.ThumbnailCache, given by the application.
         self._stamps: dict[int, object] = {}
+        self.want = lambda path: None  # Told of each photo shown from its thumbnail (quick/fetching).
 
     def address(self, path: Path, recipe) -> str:
         """By the file and its recipe: one photo can show with several (the
@@ -306,7 +307,8 @@ class LargeImages(QQuickImageProvider):
         n, v = self.keys(path), f"{hash(recipe) & 0xFFFFFF:x}"
         stamp = self.keys.stamp_of(path) if self.keys.stamp_of is not None else None
         if stamp is not None:
-            v += "-t"  # Shown from its thumbnail: another address once its disk is back.
+            v += "-t"  # Shown from its thumbnail: another address once its file is here.
+            self.want(path)
         if len(self._recipes) > 2000:  # The ones asked lately are enough.
             self._recipes = dict(list(self._recipes.items())[-500:])
         self._recipes[(n, v)] = recipe

@@ -98,7 +98,7 @@ class Replicas:
         """The files to read whole: alike another of the library, here, not read yet."""
         library = self.library
         found = {e.path for group in library.copies().values() for e in group
-                 if e.path not in self.fingerprints and e.path not in self.unread and not library.is_unplugged(e)}
+                 if e.path not in self.fingerprints and e.path not in self.unread and library.is_readable(e)}
         return sorted(found, key=str)  # Folder by folder: a disk reads them quicker.
 
     def apply(self, results: Iterable[tuple[Path, tuple | None]]) -> None:
@@ -337,7 +337,7 @@ class SparesSource(BaseSource):
         self.memo.clear()
         spares = library.replicas.spares()
         for e, kept in spares:
-            own = not library.is_unplugged(e) and _own_settings(e, kept)
+            own = library.is_readable(e) and _own_settings(e, kept)
             self.memo[e.path] = (own, _named(e), _named(kept), e.folder_text == kept.folder_text)
         return sorted((e for e, _ in spares), key=lambda e: (self.memo[e.path], e.sort_key))
 

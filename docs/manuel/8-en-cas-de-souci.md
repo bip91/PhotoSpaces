@@ -52,5 +52,6 @@ Rien, sauf si vous le demandez :
 | Chercher un lieu en ligne | Le nom que vous avez tapé |
 | Ouvrir la carte | La région regardée, demandée à OpenStreetMap |
 | Première reconnaissance des visages ou des objets | Rien de vous : l'application télécharge de quoi reconnaître |
+| Ouvrir un dossier de votre Nextcloud | Rien : les photos en viennent, l'application n'y écrit rien |
 | Envoyer par votre Nextcloud | Les photos choisies, sans lieu, ni nom, ni date |
 | Assistant extérieur | Selon [l'accord donné](7-demander.md) |
