@@ -144,7 +144,7 @@ def test_shadows_lit_in_one_click_a_little_more_at_each(tmp_path):
     from conftest import make_photo
     from photospaces.core import Library
     from photospaces.core.editable import EDITABLE
-    from photospaces.core.edits import Adjust
+    from photospaces.core.edits import Adjust, Recipe
     make_photo(tmp_path / "p" / "a.jpg")
     library = Library()
     root = library.add_folder(tmp_path / "p")
