@@ -162,6 +162,7 @@ def main() -> int:
             engine = load(page, *args)
             window = engine.rootObjects()[0]
             window.resize(*SIZE)
+            page.settings.setValue("welcome/seen", "true")  # Its window would hide the others.
             steps = Visit(page, window, apart / "data").steps()
 
             def go(i: int = 0) -> None:

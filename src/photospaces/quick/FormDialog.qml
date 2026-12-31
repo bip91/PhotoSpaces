@@ -85,7 +85,7 @@ Popup {
         RowLayout {
             Layout.alignment: Qt.AlignRight
             spacing: 10
-            Btn { text: "Annuler"; onClicked: dialog.close() }
+            Btn { text: dialog.form.no || "Annuler"; onClicked: dialog.close() }
             Btn { text: dialog.form.yes || ""; primary: true; onClicked: dialog.send() }
         }
     }

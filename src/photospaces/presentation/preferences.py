@@ -24,6 +24,7 @@ class Category:
 
 APP, PHOTOS, SHARING, INSTALLER = "L'application", "Vos photos", "Partager", "Pour qui installe"
 DISPLAY = Category("display", "Affichage", APP)
+STARTING = Category("starting", "Démarrage", APP)
 SHOWS = Category("shows", "Diaporama", APP)
 FOLDERS = Category("folders", "Dossiers et disques", PHOTOS)
 RECOGNITION = Category("recognition", "Reconnaissance", PHOTOS)
@@ -31,7 +32,7 @@ DESTINATIONS = Category("destinations", "Destinations", SHARING)
 INTERNET = Category("internet", "Internet", SHARING)
 ASSISTANT = Category("assistant", "Assistant extérieur", INSTALLER)
 BACKUPS = Category("backups", "Noms, albums, retouches", INSTALLER)
-CATEGORIES = (DISPLAY, SHOWS, FOLDERS, RECOGNITION, DESTINATIONS, INTERNET, ASSISTANT, BACKUPS)
+CATEGORIES = (DISPLAY, STARTING, SHOWS, FOLDERS, RECOGNITION, DESTINATIONS, INTERNET, ASSISTANT, BACKUPS)
 
 
 @dataclass(frozen=True)
@@ -81,6 +82,7 @@ class Form:
     fields: Sequence[Field]
     yes: str
     done: Callable[[dict[str, str]], str]
+    no: str = "Annuler"
 
 
 class Preference:

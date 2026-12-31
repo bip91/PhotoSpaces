@@ -11,6 +11,7 @@
 | Catégorie | On y trouve |
 | --- | --- |
 | Affichage | La taille du texte ; montrer ou ranger les originaux et les copies |
+| Démarrage | Mettre PhotoSpaces dans le menu des applications, ou l'en retirer ; les premiers gestes |
 | Diaporama | La durée de chaque photo |
 | Dossiers et disques | Vos dossiers : ouvrir, relire, retirer de la liste ; où vont les photos importées ; écrire ou non les retouches à côté des photos |
 | Reconnaissance | Reconnaître les visages, les objets |

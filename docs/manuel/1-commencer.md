@@ -4,7 +4,7 @@
 
 ## Apprendre en le faisant
 
-« Aide », « Premiers gestes, pas à pas » : une petite carte vous dit quoi faire, et avance quand c'est fait. Cocher, ranger, chercher, annuler : quelques minutes, sur vos propres photos. À la toute première ouverture, elle vient d'elle-même.
+« Aide », « Premiers gestes, pas à pas » : une petite carte vous dit quoi faire, et avance quand c'est fait. Cocher, ranger, chercher, annuler : quelques minutes, sur vos propres photos. À la toute première ouverture, l'application vous le propose, et propose aussi de se mettre dans le menu des applications, pour la retrouver sans chercher son fichier.
 
 ![Le premier geste, dans sa petite carte](images/premiers-gestes.png)
 

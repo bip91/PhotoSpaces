@@ -19,7 +19,7 @@ Trié le 31/12/2026, à partir de tout ce qui était noté « à faire » dans l
 - ~~« À propos » et « Aide »~~ : faits le 31/12/2026 (F1, `presentation/manual`, `quick/help`) ; le manuel est lu tel quel. Le didacticiel aussi (« Premiers gestes, pas à pas », `presentation/lessons`). Ses images d'écran se refont d'une commande (`tools/manual_pictures.py`). Une fenêtre d'accueil au démarrage : pas indispensable.
 - ~~Mise à jour depuis l'application ; une seule fenêtre par photothèque~~ : faites le 31/12/2026 ([10](10-publier.md)). Restent : le même geste sous Windows ; signer les versions.
 - ~~La sélection, en bas à gauche : des icônes~~ : fait le 31/12/2026.
-- L'AppImage dans le menu des applications, proposée au premier lancement.
+- ~~L'AppImage dans le menu des applications, proposée au premier lancement~~ : fait le 31/12/2026, avec les premiers gestes (« Bienvenue »).
 - Marque « Ne pas partager » ; le PDF et l'impression par la frontière.
 - Revoir et retirer les liens donnés.
 - « Oublier ce support… » ; un disque qui revient à un autre endroit ; dire `volume_notes` et `trash_divergences`.

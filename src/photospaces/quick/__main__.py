@@ -28,6 +28,7 @@ from PySide6.QtQml import QQmlApplicationEngine  # noqa: E402
 from photospaces.core import Library, ThumbnailCache  # noqa: E402
 from photospaces.core.online import the_services  # noqa: E402
 from photospaces.core.index import Index  # noqa: E402
+from photospaces.core.menuentry import MenuEntry, menu_entry  # noqa: E402
 from photospaces.core.releases import installation  # noqa: E402
 from photospaces.packaged import command, own_modules  # noqa: E402
 from photospaces.quick import style  # noqa: E402
@@ -257,7 +258,7 @@ def main(argv: list[str] | None = None) -> int:
     app.setApplicationName(f"PhotoSpaces{universes.suffix()}")  # Its settings apart: « PhotoSpaces-tempo ».
     app.setApplicationDisplayName(f"Photothèque — {other}" if other else "Photothèque")
     # Its icon in the desktop's bar (X11: the window's; Wayland, menus: photospaces.desktop,
-    # tools/install_desktop.py).
+    # core/menuentry).
     app.setWindowIcon(QIcon(str(HERE / "icons" / "photospaces.svg")))
     collector = MainThreadGarbageCollector(app)  # noqa: F841  See quick/gcguard.
     style.setup_application(app)  # In French, Inter, and our colours whatever the system's theme.
@@ -367,7 +368,10 @@ def main(argv: list[str] | None = None) -> int:
         page.controller.before_uniting = backup_before_uniting(engine_, backup_policy)
         QTimer.singleShot(5000, page.safekeeping.start)
         QTimer.singleShot(3000, page.importing.start)
-        QTimer.singleShot(600, page.tutorial.offer)
+        if not args.shot:
+            entry = MenuEntry() if other else menu_entry(command(), HERE / "photospaces.desktop",
+                                                         HERE / "icons" / "photospaces.svg")
+            QTimer.singleShot(600, lambda: page.welcome.start(entry))
         QTimer.singleShot(10_000, lambda: page.updates.start(installation(data_dir)))
 
         def asked_again(folders: list[Path], token: str) -> None:

@@ -12,7 +12,7 @@ Décidé le 31/12/2026 : pas d'intégration continue ; les versions sortent quan
 | `.deb` | naturel sous Debian et Ubuntu | une famille seulement ; Python et PySide6 y diffèrent d'une version à l'autre |
 | `pip` | rien à fabriquer | un terminal : pas pour ce public |
 
-L'AppImage est donc le moindre travail pour le plus de machines, et ne change rien au comportement de l'application. Ses deux manques se comblent chez nous : au premier lancement, elle proposera de se mettre dans le menu (**à faire** ; `tools/install_desktop.py` ne le fait que depuis le code) ; l'application dit qu'une nouvelle version est là. À revoir après la bêta : Flatpak, pour être trouvée dans les logithèques.
+L'AppImage est donc le moindre travail pour le plus de machines, et ne change rien au comportement de l'application. Ses deux manques se comblent chez nous : au premier lancement, elle propose de se mettre dans le menu (`core/menuentry` ; aussi dans « Réglages », « Démarrage » ; déplacée, elle corrige le menu dès qu'on l'ouvre de sa nouvelle place) ; l'application dit qu'une nouvelle version est là. À revoir après la bêta : Flatpak, pour être trouvée dans les logithèques.
 
 **La fabriquer** : `packaging/appimage.sh` (demande docker). Dans un conteneur Ubuntu 24.04, la plus ancienne acceptée (décidé le 31/12/2026 ; Debian 12 est laissée de côté), PyInstaller réunit l'application (`packaging/photospaces.spec`), puis le tout est compressé derrière le lanceur officiel, qui ne demande pas `libfuse2` (version datée, empreinte vérifiée). `photospaces --check` dit ce qui manquerait dans le paquet ; essayé dans une Ubuntu 24.04 et une Fedora sans Python.
 

@@ -21,6 +21,7 @@ from photospaces.presentation.preferences import (
     INTERNET,
     RECOGNITION,
     SHOWS,
+    STARTING,
     Button,
     Field,
     Form,
@@ -60,6 +61,33 @@ class Underneath(OnPage):
                     (Options.yes_no("Montrés", "Rangés dessous", shown.all, shown.set_all),)),
                 Row("Copies d'une même photo", "", "Quand le même fichier est à plusieurs endroits.",
                     (Options.yes_no("Montrées", "Rangées dessous", shown.all_copies, shown.set_all_copies),))]
+
+
+class InMenu(OnPage):
+    key, label, category = "in-menu", "Menu des applications", STARTING
+    words = ("icone", "raccourci", "lancer", "ouvrir", "installer", "bureau")
+
+    def rows(self):
+        welcome = self.page.welcome
+        entry = welcome.entry
+        if not entry.possible:
+            return []
+        if entry.is_ours:
+            return [Row("PhotoSpaces y est", "", "Laissez son fichier où il est. Si vous le déplacez, ouvrez-le une fois de là : le menu suivra.",
+                        (Button("Retirer du menu", welcome.remove),))]
+        other = entry.program
+        return [Row("Une autre copie y est" if other else "PhotoSpaces n'y est pas", "",
+                    f"Le menu ouvre {other}" if other else "Vous l'ouvrirez de là, sans rechercher son fichier.",
+                    (Button("Y mettre celle-ci" if other else "Ajouter au menu", welcome.add),))]
+
+
+class FirstSteps(OnPage):
+    key, label, category = "first-steps", "Premiers gestes", STARTING
+    words = ("didacticiel", "apprendre", "guide", "aide", "debuter")
+
+    def rows(self):
+        return [Row("Pas à pas", "", "Cocher, ranger, chercher, annuler : sur vos propres photos.",
+                    (Button("Commencer", self.page.tutorial.start),))]
 
 
 class Seconds(OnPage):
@@ -316,7 +344,7 @@ class Backups(OnPage):
                     (Button("Reprendre une copie…", kept.take_back),))]
 
 
-ALL = (TextSize, Underneath, Seconds, OpenedFolders, Import, Beside, Recognisers, Accounts, Sites, Mail, Webmails, ZipFolders, Warnings, NewVersions,
+ALL = (TextSize, Underneath, InMenu, FirstSteps, Seconds, OpenedFolders, Import, Beside, Recognisers, Accounts, Sites, Mail, Webmails, ZipFolders, Warnings, NewVersions,
        Outside, Backups)
 
 __all__ = ["ALL"]

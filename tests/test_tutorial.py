@@ -51,10 +51,10 @@ def test_passed_over_or_left_nothing_is_asked_that_cannot_be_done(page):  # noqa
     assert not t.shown and not t.done
 
 
-def test_offered_by_itself_the_first_time_only(app, root, tmp_path):  # noqa: F811
+def test_it_begins_with_a_folder_to_open(app, root, tmp_path):  # noqa: F811
     settings = QSettings(str(tmp_path / "s.ini"), QSettings.Format.IniFormat)
     page = MainPage(Library(), settings=settings, outputs=tmp_path / "o")
-    page.tutorial.offer()
+    page.tutorial.start()
     assert page.tutorial.title == "Ouvrir un dossier" and page.tutorial.step == "Geste 1 sur 5"
     page.folders.open(root)
     for _ in range(200):
@@ -62,9 +62,6 @@ def test_offered_by_itself_the_first_time_only(app, root, tmp_path):  # noqa: F8
             break
         QTest.qWait(10)
     assert page.tutorial.done
-    page.tutorial.close()
-    page.tutorial.offer()
-    assert not page.tutorial.shown
     page.stop()
 
 

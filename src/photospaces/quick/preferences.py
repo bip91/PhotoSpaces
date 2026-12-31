@@ -120,7 +120,7 @@ class PreferencesView(SidePage):
     @Property("QVariantMap", notify=formChanged)
     def form(self):
         form = self._form
-        return {} if form is None else {"title": form.title, "yes": form.yes, "fields": [
+        return {} if form is None else {"title": form.title, "yes": form.yes, "no": form.no, "fields": [
             {"key": f.key, "label": f.label, "value": f.value, "hint": f.hint,
              "choices": [{"key": key, "label": label} for key, label in f.choices]} for f in form.fields]}
 

@@ -56,6 +56,7 @@ from .safekeeping import Safekeeping
 from .takingup import TakingUp
 from .tutorial import Tutorial
 from .updates import Updates
+from .welcome import Welcome
 from .folders import Folders
 from .grid import GridModel
 from .pagedisplays import PageDisplays
@@ -192,6 +193,7 @@ class MainPage(QObject):
         self.taking_up = TakingUp(self)  # What was said of them there (quick/takingup.py).
         self._importing = Importing(self)  # From a card, a phone, a folder (quick/importing.py).
         self.safekeeping = Safekeeping(self)  # The backups of her work (quick/safekeeping.py).
+        self.welcome = Welcome(self)  # The first launch (quick/welcome.py).
         self.updates = Updates(self)  # New versions of the application (quick/updates.py).
         self.fetching = Fetching(self)  # Photos on a server, brought when needed (quick/fetching.py).
         self.large_images.want = self.fetching.want

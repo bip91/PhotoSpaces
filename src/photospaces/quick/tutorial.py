@@ -32,11 +32,6 @@ class Tutorial(QObject):
 
     # -- begun, left ----------------------------------------------------------------------------
 
-    def offer(self) -> None:
-        """At the very first launch, by itself: nothing opened yet, never seen."""
-        if not self.page.library.roots and self.page.settings.value("tutorial/seen") is None:
-            self.start()
-
     @Slot()
     def start(self) -> None:
         page = self.page

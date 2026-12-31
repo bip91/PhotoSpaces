@@ -44,7 +44,7 @@ Il faut un ordinateur 64 bits (Intel ou AMD) et un système de 2024 ou plus réc
 
 1. **[Téléchargez Phototheque-x86_64.AppImage](https://github.com/bip91/PhotoSpaces/releases/latest/download/Phototheque-x86_64.AppImage)** (environ 170 Mo). C'est un seul fichier : gardez-le où vous voulez, par exemple dans votre dossier personnel.
 2. Clic droit sur le fichier, « Propriétés », et autorisez-le à s'exécuter **comme un programme** (selon le système, dans « Permissions »).
-3. Double-cliquez dessus. Une petite carte vous guide pour les premiers gestes.
+3. Double-cliquez dessus. Elle propose de se mettre dans le menu des applications, et de vous guider pour les premiers gestes.
 
 Ou dans un terminal :
 
@@ -55,7 +55,7 @@ chmod +x Phototheque-x86_64.AppImage
 
 **Les nouvelles versions** : l'application regarde une fois par jour s'il y en a une, et demande avant de se mettre à jour.
 
-**Pour la retirer** : supprimez le fichier. Vos noms, albums et retouches restent dans `~/.local/share/photospaces` ; vos photos n'ont pas bougé.
+**Pour la retirer** : « Réglages », « Démarrage », « Retirer du menu », puis supprimez le fichier. Vos noms, albums et retouches restent dans `~/.local/share/photospaces` ; vos photos n'ont pas bougé.
 
 ## Ce qui passe par Internet
 
