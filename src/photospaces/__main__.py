@@ -15,6 +15,12 @@ def main() -> int:
     if sys.argv[1:2] == ["--mcp"]:
         from photospaces.mcp.__main__ import main as serve
         return serve(sys.argv[2:])
+    if sys.argv[1:] == ["--version"]:  # Asked of a new one before it takes this one's place (core/releases).
+        import PySide6.QtQuick  # noqa: F401  It could open its window here.
+
+        from photospaces import __version__
+        print(__version__)
+        return 0
     if sys.argv[1:] == ["--check"]:
         from photospaces.checking import check
         return check()

@@ -6,6 +6,8 @@ from __future__ import annotations
 from dataclasses import replace
 from pathlib import Path
 
+from photospaces import __version__
+from photospaces.core.releases import written
 from photospaces.core.sidecar import POLICIES
 from photospaces.engine import backups
 from photospaces.mcp.permission import KEY, permission
@@ -265,6 +267,22 @@ class Warnings(OnPage):
             lambda on, s=s: online.set_quiet(s, not on)),)) for s in online.services]
 
 
+class NewVersions(OnPage):
+    key, label, category = "updates", "Nouvelles versions", INTERNET
+    words = ("mise a jour", "maj", "version", "upgrade", "ancienne", "telecharger")
+
+    def rows(self):
+        updates = self.page.updates
+        previous = updates.installation.previous
+        rows = [Row("Version", __version__, "Regarder ne dit rien de vous ni de vos photos. Rien ne s'installe sans votre accord.",
+                    (Options.yes_no("Regarder chaque jour", "Jamais", updates.daily, updates.set_daily),
+                     Button("Regarder maintenant", lambda: updates.look(asked=True))))]
+        if previous is not None:
+            rows.append(Row("Version d'avant", written(previous), "Gardée au cas où la nouvelle ne vous conviendrait pas.",
+                            (Button("Y revenir…", updates.go_back),)))
+        return rows
+
+
 class Outside(OnPage):
     key, label, category = "outside", "Assistant extérieur", ASSISTANT
     words = ("mcp", "claude", "ia", "acces")
@@ -298,7 +316,7 @@ class Backups(OnPage):
                     (Button("Reprendre une copie…", kept.take_back),))]
 
 
-ALL = (TextSize, Underneath, Seconds, OpenedFolders, Import, Beside, Recognisers, Accounts, Sites, Mail, Webmails, ZipFolders, Warnings,
+ALL = (TextSize, Underneath, Seconds, OpenedFolders, Import, Beside, Recognisers, Accounts, Sites, Mail, Webmails, ZipFolders, Warnings, NewVersions,
        Outside, Backups)
 
 __all__ = ["ALL"]

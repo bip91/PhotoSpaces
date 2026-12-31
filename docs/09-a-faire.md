@@ -17,7 +17,7 @@ Trié le 31/12/2026, à partir de tout ce qui était noté « à faire » dans l
 ## 0.9 : les finitions
 
 - ~~« À propos » et « Aide »~~ : faits le 31/12/2026 (F1, `presentation/manual`, `quick/help`) ; le manuel est lu tel quel. Restent : refaire ses images d'écran (la barre du bas a changé) ; un **didacticiel** (demandé le 31/12/2026). Une fenêtre d'accueil au démarrage : pas indispensable.
-- **Mise à jour depuis l'application** (demandé le 31/12/2026) : une version publiée sur GitHub plus récente est dite, et installée après « Oui » ; la numérotation d'abord. Ouvrir l'application deux fois sur la même photothèque : à empêcher.
+- ~~Mise à jour depuis l'application ; une seule fenêtre par photothèque~~ : faites le 31/12/2026 ([10](10-publier.md)). Restent : le même geste sous Windows ; signer les versions.
 - ~~La sélection, en bas à gauche : des icônes~~ : fait le 31/12/2026.
 - Marque « Ne pas partager » ; le PDF et l'impression par la frontière.
 - Revoir et retirer les liens donnés.

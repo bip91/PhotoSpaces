@@ -13,7 +13,6 @@ from __future__ import annotations
 import argparse
 import os
 import random
-import resource
 import sys
 import tempfile
 import time
@@ -22,19 +21,22 @@ from pathlib import Path
 
 START = time.perf_counter()
 
-from PySide6.QtCore import QLocale, QObject, QRect, QSettings, QTimer, QUrl, Slot  # noqa: E402
+from PySide6.QtCore import QLocale, QObject, QProcess, QRect, QSettings, QTimer, QUrl, Slot  # noqa: E402
 from PySide6.QtGui import QGuiApplication, QIcon  # noqa: E402
 from PySide6.QtQml import QQmlApplicationEngine  # noqa: E402
 
 from photospaces.core import Library, ThumbnailCache  # noqa: E402
 from photospaces.core.online import the_services  # noqa: E402
 from photospaces.core.index import Index  # noqa: E402
+from photospaces.core.releases import installation  # noqa: E402
+from photospaces.packaged import command  # noqa: E402
 from photospaces.quick import style  # noqa: E402
 from photospaces.quick.gcguard import MainThreadGarbageCollector  # noqa: E402
 
 from .display import DEFAULT_FONT_SIZE  # noqa: E402
 from .page import MainPage  # noqa: E402
 from .providers import FaceImages, Icons, ThumbKeys, ThumbMaker, Thumbnails  # noqa: E402
+from .single import Single, Unanswered, bring_forward, name_of, shown_already  # noqa: E402
 
 HERE = Path(__file__).parent
 
@@ -151,6 +153,7 @@ class Bench(QObject):
             t["défilement : image médiane (ms)"] = gaps[len(gaps) // 2]
             t["défilement : 95e centile (ms)"] = gaps[int(len(gaps) * 0.95)]
             t["défilement : images > 33 ms (saccades)"] = sum(g > 33 for g in gaps)
+        import resource  # Not on Windows.
         t["mémoire max (Mo)"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
         for key, value in t.items():
             print(f"   {key} : {value:,.1f}".replace(",", " "))
@@ -260,7 +263,7 @@ def main(argv: list[str] | None = None) -> int:
     style.setup_application(app)  # Inter, and our colours whatever the system's theme.
 
     cache = ThumbnailCache()
-    engine_ = index = backup_policy = backup_failed = None
+    engine_ = index = backup_policy = backup_failed = single = None
     if apart:
         settings = QSettings(str(Path(tempfile.mkdtemp(prefix="quick-settings-")) / "s.ini"),
                              QSettings.Format.IniFormat)
@@ -283,6 +286,13 @@ def main(argv: list[str] | None = None) -> int:
         from photospaces.core.safekeeping import SecondDisk
 
         data_dir = default_data_dir()
+        try:  # Open already: its window, with the folders asked for.
+            if shown_already(name_of(data_dir), args.folders):
+                return 0
+        except Unanswered:
+            return alone("La photothèque est déjà ouverte, mais elle ne répond pas. "
+                         "Attendez un peu, ou fermez-la avant de la rouvrir.")
+        single = Single(name_of(data_dir))
         take_staged(data_dir / UNIVERSE_FILE, default_cache_dir() / CACHE_FILE)  # « Reprendre une copie… ».
         try:
             engine_ = open_universe(data_dir, default_cache_dir())
@@ -357,6 +367,13 @@ def main(argv: list[str] | None = None) -> int:
         page.controller.before_uniting = backup_before_uniting(engine_, backup_policy)
         QTimer.singleShot(5000, page.safekeeping.start)
         QTimer.singleShot(3000, page.importing.start)
+        QTimer.singleShot(10_000, lambda: page.updates.start(installation(data_dir)))
+
+        def asked_again(folders: list[Path], token: str) -> None:
+            bring_forward(window, token)
+            for folder in folders:
+                page.folders.open(folder)
+        single.asked.connect(asked_again)
     if backup_failed:
         QTimer.singleShot(0, lambda: page.questions.tell(
             "Noms, albums, retouches", "La copie de vos noms, albums et retouches n'a pas pu être faite.", backup_failed))
@@ -369,9 +386,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.bench:
         print(f"   rendu : {window.rendererInterface().graphicsApi().name}")
         QTimer.singleShot(3000, lambda: bench.start(args.speed, args.jump))
+    again = False
     try:
-        return app.exec()
+        code = app.exec()
     finally:
+        again = page.updates.restarting
+        if single is not None:
+            single.close()  # Started now, another one opens it itself.
         if not apart:
             settings.setValue("quick/geometry", window.geometry())
         page.stop()
@@ -385,6 +406,11 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"La copie de vos noms, albums et retouches n'a pas pu être faite : {failed}", file=sys.stderr)
             SecondDisk(engine_).at_close(backup_policy.folder)
             engine_.close()
+    if again:  # The new version (quick/updates), once all is closed.
+        os.environ["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+        program, *more = command()
+        QProcess.startDetached(program, more)
+    return code
 
 
 if __name__ == "__main__":

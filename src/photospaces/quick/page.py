@@ -54,6 +54,7 @@ from .beside import Beside
 from .fetching import Fetching
 from .safekeeping import Safekeeping
 from .takingup import TakingUp
+from .updates import Updates
 from .folders import Folders
 from .grid import GridModel
 from .pagedisplays import PageDisplays
@@ -145,7 +146,7 @@ class MainPage(QObject):
         self._suggestions = Suggestions(self)
         self._progress = Progress(self, lambda: self.controller.recognising() or self.correcting.running
                                   or self.sending.batch.running or self.fetching.batch.running
-                                  or self.importing.running or self.taking_up.running)
+                                  or self.importing.running or self.taking_up.running or self.updates.running)
         self._notice = Notice(self)  # A word in passing (quick/notice.py).
         # The zones.
         self._originals = OriginalsShown(library, self.settings, self.grid, self)  # Under their version.
@@ -190,6 +191,7 @@ class MainPage(QObject):
         self.taking_up = TakingUp(self)  # What was said of them there (quick/takingup.py).
         self._importing = Importing(self)  # From a card, a phone, a folder (quick/importing.py).
         self.safekeeping = Safekeeping(self)  # The backups of her work (quick/safekeeping.py).
+        self.updates = Updates(self)  # New versions of the application (quick/updates.py).
         self.fetching = Fetching(self)  # Photos on a server, brought when needed (quick/fetching.py).
         self.large_images.want = self.fetching.want
         for shown in (self._viewer.changed, self._slideshow.changed, self._book.changed, self._retouch.changed,
@@ -387,6 +389,7 @@ class MainPage(QObject):
         self.sending.stop()
         self.importing.stop()
         self.taking_up.stop()
+        self.updates.stop()
         for work in self.recognisers.values():
             work.stop()
 
@@ -729,6 +732,7 @@ class MainPage(QObject):
         self.correcting.batch.close()
         self.fetching.close()
         self.taking_up.close()
+        self.updates.close()
         self.safekeeping.close()
         self.importing.close()
         self._folders.close()

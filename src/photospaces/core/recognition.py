@@ -21,7 +21,6 @@ No Qt; numpy and OpenCV only to analyse (the optional dependency « faces »).
 
 from __future__ import annotations
 
-import hashlib
 import sqlite3
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
@@ -29,6 +28,7 @@ from importlib.util import find_spec
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from .download import download
 from .elements import RAW_EXTENSIONS
 
 if TYPE_CHECKING:
@@ -62,27 +62,17 @@ def fetch_models(folder: Path, models: Iterable[Model], opener: Callable | None 
     """Download the models not there yet, each checked against its
     fingerprint before it is put in place (under a « .partiel » name until
     then): a broken download leaves nothing behind."""
-    import urllib.request
-    opener = opener or urllib.request.urlopen
     folder.mkdir(parents=True, exist_ok=True)
     wanted = missing_models(folder, models)
     total, done = sum(m.size for m in wanted), 0
+
+    def more(size: int) -> None:
+        nonlocal done
+        done += size
+        if progress:
+            progress(done, total)
     for model in wanted:
-        partial = folder / (model.file + ".partiel")
-        digest = hashlib.sha256()
-        try:
-            with opener(model.url) as response, open(partial, "wb") as out:
-                while chunk := response.read(1 << 16):
-                    digest.update(chunk)
-                    out.write(chunk)
-                    done += len(chunk)
-                    if progress:
-                        progress(done, total)
-            if digest.hexdigest() != model.sha256:
-                raise OSError(f"{model.file}: not the expected file")
-            partial.replace(folder / model.file)
-        finally:
-            partial.unlink(missing_ok=True)
+        download(model.url, folder / model.file, model.sha256, opener, more)
 
 
 class AnalysisCache:

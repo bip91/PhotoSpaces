@@ -18,3 +18,9 @@
 | Internet | Être prévenu, ou non, avant que quelque chose parte |
 | Assistant extérieur | Ce qu'un assistant comme Claude peut savoir |
 | Noms, albums, retouches | Leur copie : la dernière, en faire une maintenant, aussi sur un autre disque, en reprendre une |
+
+## Les nouvelles versions
+
+Une fois par jour, l'application regarde s'il existe une version plus récente. Si oui, elle vous dit ce qui change et vous demande. Rien ne s'installe sans votre accord, et rien n'est dit de vous ni de vos photos.
+
+« Mettre à jour » copie d'abord vos noms, albums et retouches, puis remplace l'application. La version d'avant est gardée : « Réglages », « Internet », « Y revenir… ». Au même endroit, « Jamais » arrête de regarder.
