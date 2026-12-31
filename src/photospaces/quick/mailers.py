@@ -19,6 +19,7 @@ from urllib.parse import quote
 from PySide6.QtCore import QMimeData, QProcess, QUrl
 from PySide6.QtGui import QDesktopServices, QGuiApplication
 
+from photospaces.presentation.links import MESSAGE, Link, Links
 from photospaces.quick.lending import Lending
 from photospaces.quick.pages import MOST, page_of
 from photospaces.quick.text import number
@@ -96,9 +97,9 @@ class WebPage(Mailer):
     2026-12-31, version 150)."""
 
     most = MOST
-    address = ""  # Says nothing of the photos.
 
-    def __init__(self) -> None:
+    def __init__(self, link: Link) -> None:
+        self.link, self.key, self.name = link, link.key, link.name
         self.label = f"Dans {self.name}, sur Internet"
 
     def before(self, count: int) -> str:
@@ -108,7 +109,7 @@ class WebPage(Mailer):
                 f"puis choisissez « Coller » (Ctrl+V), {there}.")
 
     def go(self) -> bool:
-        return QDesktopServices.openUrl(QUrl(self.address))
+        return QDesktopServices.openUrl(QUrl(self.link.url()))
 
     def compose(self, files) -> str:
         data = QMimeData()
@@ -119,30 +120,18 @@ class WebPage(Mailer):
         return "Dans le message, choisissez « Coller » (Ctrl+V)."
 
 
-class Gmail(WebPage):
-    key = "gmail"
-    name = "Gmail"
-    address = "https://mail.google.com/mail/?view=cm&fs=1"
-
-
-class OutlookCom(WebPage):
-    key = "outlook.com"
-    name = "Outlook.com"
-    address = "https://outlook.live.com/mail/0/deeplink/compose"
-
-
 PROGRAMS = (Thunderbird,)
 
 
-def name_of(key: str) -> str:
+def name_of(key: str, links: Links) -> str:
     """The mailer kept, by its key; « » if none."""
-    return next((m.name for m in (*PROGRAMS, Gmail, OutlookCom) if m.key == key), "")
+    return next((m.name for m in (*PROGRAMS, *links) if m.key == key), "")
 
 
-def the_mailers() -> list[Mailer]:
+def the_mailers(links: Links) -> list[Mailer]:
     """Those the person may choose from: her program first, if one knows how to ask it."""
     program = the_program()
-    return [*([program] if program is not None else []), Gmail(), OutlookCom()]
+    return [*([program] if program is not None else []), *map(WebPage, links.shown(MESSAGE))]
 
 
 def the_program() -> Program | None:
@@ -182,4 +171,4 @@ def program_of(entry: str, folders: Sequence[Path]) -> Program | None:
     return cls(command, f"snap.{snap}" if snap else said.get("X-Flatpak", "")) if command else None
 
 
-__all__ = ["Gmail", "Mailer", "OutlookCom", "Thunderbird", "Undelivered", "WebPage", "name_of", "program_of", "the_mailers"]
+__all__ = ["Mailer", "Thunderbird", "Undelivered", "WebPage", "name_of", "program_of", "the_mailers"]

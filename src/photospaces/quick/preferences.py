@@ -10,7 +10,7 @@ from pathlib import Path
 from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 from PySide6.QtGui import QUndoCommand
 
-from photospaces.presentation.preferences import Options, Preferences
+from photospaces.presentation.preferences import Form, Options, Preferences
 from photospaces.quick.column import column_line
 from photospaces.quick.settingslist import ALL
 
@@ -18,22 +18,23 @@ from photospaces.quick.settingslist import ALL
 class _Set(QUndoCommand):
     """A setting changed: undone like anything else."""
 
-    def __init__(self, view: PreferencesView, title: str, control: Options, key: str) -> None:
+    def __init__(self, view: PreferencesView, title: str, do: Callable[[], None], back: Callable[[], None]) -> None:
         super().__init__(f"Réglage : {title}")
-        self.view, self.control, self.key = view, control, key
+        self.view, self.do, self.back = view, do, back
 
     def redo(self) -> None:
-        self.control.pick(self.key)
+        self.do()
         self.view.refresh()
 
     def undo(self) -> None:
-        self.control.pick(self.control.current)
+        self.back()
         self.view.refresh()
 
 
 class PreferencesView(QObject):
     changed = Signal()
     shownChanged = Signal()
+    formChanged = Signal()  # Something to fill in (FormDialog.qml).
     chooseFolder = Signal()  # The system's dialog; back by ``toFolder``.
 
     def __init__(self, page) -> None:
@@ -43,6 +44,7 @@ class PreferencesView(QObject):
         self._category = self.preferences.categories[0]
         self._text = ""
         self._shown = False
+        self._form: Form | None = None
         self._cards: list[dict] = []
         self._controls: list[tuple[str, object]] = []  # What each id does: (the row's title, the control).
         self._folder: Callable[[Path], None] = lambda folder: None
@@ -150,7 +152,31 @@ class PreferencesView(QObject):
             control.pick(key)
             self.refresh()
         else:
-            self.page.controller.undo_stack.push(_Set(self, title, control, key))
+            self.undoable(title, lambda: control.pick(key), lambda: control.pick(control.current))
+
+    def undoable(self, title: str, do: Callable[[], None], back: Callable[[], None]) -> None:
+        """Done now, and one step to undo."""
+        self.page.controller.undo_stack.push(_Set(self, title, do, back))
+
+    # -- a few things to fill in ------------------------------------------------------------------
+
+    def fill(self, form: Form) -> None:
+        self._form = form
+        self.formChanged.emit()
+
+    @Property("QVariantMap", notify=formChanged)
+    def form(self):
+        form = self._form
+        return {} if form is None else {"title": form.title, "yes": form.yes, "fields": [
+            {"key": f.key, "label": f.label, "value": f.value, "hint": f.hint,
+             "choices": [{"key": key, "label": label} for key, label in f.choices]} for f in form.fields]}
+
+    @Slot("QVariantMap", result=str)
+    def submit(self, values: dict) -> str:
+        """What is wrong, said in the form; « »: kept."""
+        wrong = self._form.done(values)
+        self.refresh()
+        return wrong
 
     # -- a folder to choose ---------------------------------------------------------------------
 

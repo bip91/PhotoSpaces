@@ -49,6 +49,8 @@ Un nouveau dossier à ce nom y est fait, les photos numérotées dans l'ordre. R
 
 « Partager », puis le nom du site. L'application prépare un seul fichier (zip) et ouvre la page dans votre navigateur : glissez-y le fichier, ou collez-le (Ctrl+V) si la page l'accepte. **C'est vous qui l'envoyez.** L'album de Zaclys en sort les photos tout seul.
 
+Votre site n'est pas dans la liste ? « Réglages », « Destinations », « Ajouter un site… » : un nom, l'adresse de la page, et il est dans « Partager ». De même pour une autre messagerie dans le navigateur.
+
 ### Par votre Nextcloud
 
 Il faut un compte **Nextcloud**, chez vous ou chez un hébergeur (Zaclys, par exemple).

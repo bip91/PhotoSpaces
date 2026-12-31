@@ -1234,7 +1234,7 @@ def test_a_copy_stopped_leaves_the_clipboard_and_old_ones_go(page, tmp_path):
 
 def test_photos_are_attached_to_a_new_message_where_the_person_writes_hers(page, root, tmp_path):
     from photospaces.quick.lending import Lending
-    from photospaces.quick.mailers import Gmail, Thunderbird
+    from photospaces.quick.mailers import Thunderbird, WebPage
     page.sending._folder = tmp_path / "copies"
     mail, opened, lent, lending = page.sending.destinations["mail"], [], [], Lending()
 
@@ -1243,11 +1243,11 @@ def test_photos_are_attached_to_a_new_message_where_the_person_writes_hers(page,
             opened.append(files)
             return True
 
-    class Web(Gmail):
+    class Web(WebPage):
         def go(self):
             opened.append("gmail")
             return True
-    mail.find = lambda: [Mine(["thunderbird"]), Web()]
+    mail.find = lambda: [Mine(["thunderbird"]), Web(page.links.get("gmail"))]
     page.grid.mark(index(page, "v0.jpg"))
     page.grid.mark(index(page, "v1.jpg"))
     page.menus.run(menu_line(page.bar.verb("share").menu(), "Joindre à un courriel")["id"])
@@ -1270,7 +1270,7 @@ def test_photos_are_attached_to_a_new_message_where_the_person_writes_hers(page,
     copied(page)
     assert len(opened) == 2 and page.asked[-1][3] == "Rien n'a été joint."
 
-    mail.find, mail.HEAVY = lambda: [Mine(["thunderbird"]), Web()], 10  # Too heavy: asked first.
+    mail.find, mail.HEAVY = lambda: [Mine(["thunderbird"]), Web(page.links.get("gmail"))], 10  # Too heavy: asked first.
     page.actions.item("mail").trigger()
     copied(page)
     assert len(opened) == 2 and "refusent" in page.asked[-1][3]

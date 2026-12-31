@@ -13,7 +13,6 @@ from PySide6.QtCore import Property, QObject, QStandardPaths, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices, QGuiApplication
 
 from photospaces.core.frontier import PHOTO_ONLY
-from photospaces.presentation.sites import SITES
 from photospaces.quick.destinations import CloudDestination, FilesDestination, FolderDestination, ZipDestination
 from photospaces.quick.sending import Lot
 from photospaces.quick.text import short_date, plural
@@ -130,9 +129,9 @@ class ToSite(ToZip):
 
     key = "site"
 
-    def __init__(self, page, site: str) -> None:
+    def __init__(self, page, link: str) -> None:
         super().__init__(page)
-        self.site = next(s for s in SITES if s.key == site)
+        self.site = page.links.get(link)
 
     @staticmethod
     def usual(page) -> Path:
@@ -148,21 +147,25 @@ class ToSite(ToZip):
         return (f"Un seul fichier (zip), que vous déposerez vous-même sur la page de {self.site.name}. "
                 "Rien ne part sans vous.")
 
+    def made(self, window, name, side):
+        self._title = name
+        return super().made(window, name, side)
+
     def done(self, package):
         made, site = package.target, self.site
         self.page.sending.destinations["clipboard"].copy_file(made)
-        heavy = "" if package.weight <= site.most else \
+        heavy = "" if not site.most or package.weight <= site.most * 1_000_000 else \
             (f"\nAttention : il pèse {package.weight // 1_000_000} Mo, et sans abonnement ce site s'arrête à "
-             f"{site.most // 1_000_000} Mo par envoi.")
+             f"{site.most} Mo par envoi.")
         self.page.questions.confirm(
             site.name, f"« {made.name} » est prêt.",
-            f"La page va s'ouvrir dans votre navigateur, et le dossier où est le fichier.\n{site.steps.format(made.name)} "
+            f"La page va s'ouvrir dans votre navigateur, et le dossier où est le fichier.\n{site.told(made.name)} "
             "Il est aussi copié, si la page accepte « Coller » (Ctrl+V)."
             f"{heavy}", "Ouvrir la page", "Fermer", lambda: self.go(made))
 
     def go(self, made: Path) -> None:
         self.page.sendWindow.opener(str(made.parent))
-        self.page.sendWindow.opener(self.site.address)
+        self.page.sendWindow.opener(self.site.url(self._title))
 
 
 class ToCloud(Way):

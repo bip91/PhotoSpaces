@@ -27,8 +27,7 @@ from photospaces.core import CheckedSource, Kind, View, traits
 from photospaces.core.naming import FaceMember
 from photospaces.core.parameters import Refused
 from photospaces.core.shown import PICTURING
-from photospaces.presentation.sites import SITES
-from photospaces.quick.settingslist import hidden_sites
+from photospaces.presentation.links import FILE
 from photospaces.core.commented import COMMENTABLE
 from photospaces.core.subjects import about
 from photospaces.core.suggest import Suggestion
@@ -259,7 +258,7 @@ class Actions(QObject):
             checked=checked,
             checks=checks,
             folders_used=tuple((f, Path(f).name or f) for f in page.sending.folders),
-            sites=tuple((s.key, s.name) for s in SITES if s.key not in hidden_sites(page.settings)),
+            sites=tuple((s.key, s.name) for s in page.links.shown(FILE)),
             preferences=tuple((p.key, p.label) for p in page.preferences.preferences),
             in_preferences=page.preferences.shown,
             clouds=tuple((c.key, c.host) for c in page.accounts.clouds),

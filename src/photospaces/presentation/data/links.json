@@ -1,0 +1,10 @@
+[
+  {"key": "zaclys-envoi", "name": "Zaclys, envoi de fichiers", "address": "https://zzz.zaclys.com/envoi,124", "brings": "file",
+   "steps": "Glissez « {fichier} » sur la page, ou choisissez-le par « Parcourir ». Dites à qui l'envoyer : chacun reçoit un lien.", "most": 200},
+  {"key": "zaclys-album", "name": "Zaclys, album", "address": "https://zzz.zaclys.com/partage-photos-facile,a75", "brings": "file",
+   "steps": "Ouvrez votre album, puis « Ajouter dans cet album », et choisissez « {fichier} » : les photos en sortent toutes seules.", "most": 50},
+  {"key": "swisstransfer", "name": "SwissTransfer", "address": "https://www.swisstransfer.com/fr-ch", "brings": "file",
+   "steps": "Glissez « {fichier} » sur la page : elle vous donne un lien, ou l'envoie par courriel. Sans compte.", "most": 50000},
+  {"key": "gmail", "name": "Gmail", "address": "https://mail.google.com/mail/?view=cm&fs=1", "brings": "message"},
+  {"key": "outlook.com", "name": "Outlook.com", "address": "https://outlook.live.com/mail/0/deeplink/compose", "brings": "message"}
+]

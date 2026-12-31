@@ -17,7 +17,6 @@ from photospaces.core.happened import DATABLE
 from photospaces.core.events import ROLES
 from photospaces.core.located import LOCATABLE
 from photospaces.core.subjects import EVENT, MOVABLE
-from photospaces.presentation.sites import SITES
 from photospaces.presentation.targets import Target
 
 from photospaces.quick.text import number, plural, short_date
@@ -95,7 +94,7 @@ class PageHost:
         self.page.sendWindow.open(kind, target.paths, target.title, where)
 
     def send_online(self, target: Target, account: str = "") -> None:
-        if account in {s.key for s in SITES}:
+        if self.page.links.get(account) is not None:
             self.send_files("site", target, account)
         elif account:
             self.send_files("cloud", target, account)

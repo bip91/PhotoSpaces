@@ -59,7 +59,7 @@ class ActionContext:
     checks: bool = True
     albums: tuple[tuple[str, str], ...] = ()  # (id, name)
     folders_used: tuple[tuple[str, str], ...] = ()  # (its path, its name): copied to, the last first.
-    sites: tuple[tuple[str, str], ...] = ()  # Those that take photos by a form (presentation/sites).
+    sites: tuple[tuple[str, str], ...] = ()  # Those that take photos by a form (presentation/links).
     preferences: tuple[tuple[str, str], ...] = ()
     in_preferences: bool = False  # The settings are shown: no photo to act on.
     clouds: tuple[tuple[str, str], ...] = ()  # (its key, its host): the Nextclouds linked.

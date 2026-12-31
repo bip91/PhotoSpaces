@@ -62,6 +62,27 @@ class Row:
     controls: tuple[Button | Options, ...] = field(default=())
 
 
+@dataclass(frozen=True)
+class Field:
+    """One thing to fill in: words, or one of ``choices``."""
+
+    key: str
+    label: str
+    value: str = ""
+    hint: str = ""
+    choices: Sequence[tuple[str, str]] = ()
+
+
+@dataclass(frozen=True)
+class Form:
+    """A few to fill in at once; ``done(values)`` says what is wrong, "" once kept."""
+
+    title: str
+    fields: Sequence[Field]
+    yes: str
+    done: Callable[[dict[str, str]], str]
+
+
 class Preference:
     key = ""
     label = ""  # The title of its card; how it is found.
@@ -103,4 +124,4 @@ class Preferences:
 
 
 __all__ = ["ASSISTANT", "BACKUPS", "CATEGORIES", "DESTINATIONS", "DISPLAY", "FOLDERS", "INTERNET", "RECOGNITION",
-           "SHOWS", "Button", "Category", "Options", "Preference", "Preferences", "Row"]
+           "SHOWS", "Button", "Category", "Field", "Form", "Options", "Preference", "Preferences", "Row"]

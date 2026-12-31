@@ -386,8 +386,7 @@ classDiagram
   Mailer <|-- WebPage : dans le navigateur
   Mailer <|-- Account : à venir
   Program <|-- Thunderbird
-  WebPage <|-- Gmail
-  WebPage <|-- OutlookCom
+  WebPage --> Link : Gmail, Outlook.com, les siens
 ```
 
 | Sorte | Comment les photos arrivent | État |
@@ -429,7 +428,12 @@ Pour beaucoup de photos, un courriel ne suffit plus : on dépose le zip chez un 
 
 **Le même compte sous deux formes** : une destination (ci-dessus) et un disque qu'on ouvre. Monté par le système (Fichiers de GNOME, « Autres emplacements »), un Nextcloud est déjà reconnu comme un volume ; `NextcloudAccess`, qui lira par le compte relié, avec les miniatures du serveur, est à faire (docs/05, « Points d'accès »).
 
-**Un site à formulaire** (fait le 31/12/2026, `presentation/sites`, `ToSite`) : Zaclys (envoi de fichiers, album) et SwissTransfer n'ont pas d'accès documenté pour un logiciel. La photothèque prépare un zip dans « Téléchargements », ouvre la page dans le navigateur, où la personne est déjà connue, et lui dit quoi faire. Elle ne lit ni ne remplit le formulaire, et n'emprunte pas la connexion du navigateur : ce serait prendre l'identité de la personne, et cela casserait au premier changement de la page. Le zip est aussi dans le presse-papiers : glisser ou coller, deux gestes que tout le monde connaît, plutôt qu'un accès propre à chaque service. L'album de Zaclys décompresse le zip lui-même. Un nouveau site est une ligne de `SITES`.
+**Un lien** (fait le 31/12/2026, `presentation/links`) : une page du Web qui prend des photos, sans accès pour un logiciel. Un seul objet pour toutes, rien en dur : un nom, une adresse, ce qu'on y apporte (un zip à déposer, ou des photos à coller dans un message), ce qu'il faut y faire, la taille la plus grande.
+
+- **Livrés** comme des données (`data/links.json`) : Zaclys (envoi, album), SwissTransfer, Gmail, Outlook.com. L'album de Zaclys décompresse le zip lui-même.
+- **La personne** en masque, en modifie, en ajoute (« Réglages », « Destinations »), par un formulaire ; chaque changement s'annule. Seul ce qu'elle a dit est gardé : une adresse livrée que nous corrigeons l'est aussi pour elle.
+- **Une adresse à paramètre** : `{titre}` y devient le nom donné aux photos. Sans lui, le site n'apprend rien par l'adresse. En https seulement.
+- **La photothèque prépare et ouvre** ; elle ne lit ni ne remplit la page, et n'emprunte pas la connexion du navigateur : ce serait prendre l'identité de la personne, et cela casserait au premier changement de la page. Le zip est aussi dans le presse-papiers : glisser ou coller, deux gestes que tout le monde connaît.
 
 **À venir** : les liens donnés, à revoir et à retirer.
 

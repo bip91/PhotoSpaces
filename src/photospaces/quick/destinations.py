@@ -115,7 +115,7 @@ class MailDestination(Destination):
 
     def __init__(self, page) -> None:
         self.page = page
-        self.find = the_mailers  # Asked each time: she may change program. (Tests: their own.)
+        self.find = lambda: the_mailers(page.links)  # Asked each time: she may change program. (Tests: their own.)
         self._mailer: Mailer | None = None
 
     @property

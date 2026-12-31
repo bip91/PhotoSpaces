@@ -273,6 +273,7 @@ ApplicationWindow {
     // -- questions, folders, keys -----------------------------------------------
     AskDialog { id: ask }
     SendDialog { id: sendDialog }
+    FormDialog { id: formDialog }
     FolderDialog {
         id: sendTo
         title: "Où copier les photos ?"
@@ -301,6 +302,7 @@ ApplicationWindow {
     Connections {
         target: page.preferences
         function onChooseFolder() { settingFolder.open() }
+        function onFormChanged() { formDialog.open() }
     }
     FolderDialog {
         id: folders

@@ -49,7 +49,8 @@ def test_a_setting_is_searched_from_there_and_from_the_action_line(page):
     p = page.preferences
     p.open()
     p.search("gmail")
-    assert [c["title"] for c in p._cards] == ["Destinations · Courriel"] and p.currentKey == ""
+    assert [c["title"] for c in p._cards] == ["Destinations · Courriel",
+                                              "Destinations · Messageries dans votre navigateur"] and p.currentKey == ""
     p.search("zzz")
     assert p.title == "Aucun réglage ne correspond"
     p.close()
@@ -79,7 +80,7 @@ def test_a_site_hidden_leaves_the_menu_and_a_zip_goes_where_said(page, root, tmp
     lines = lambda: [m["text"] for m in page.bar.verb("share").menu()]
     assert "SwissTransfer" in lines()
     p.open("sites")
-    p.pick(control(page, "Sites, dans votre navigateur", row=2)["id"], "no")
+    p.pick(control(page, "Sites où déposer un fichier", row=2)["id"], "no")
     p.close()
     assert "SwissTransfer" not in lines() and "Zaclys, album" in lines()
     page.undo()
@@ -95,6 +96,47 @@ def test_a_site_hidden_leaves_the_menu_and_a_zip_goes_where_said(page, root, tmp
     assert card(page, "Dossiers et fichiers")["rows"][0]["value"] == str(there)
     page.sendWindow.open("zip", [page.grid.elements[0].path], "Été")
     assert page.sendWindow.place == str(there)
+
+
+def test_a_link_is_added_changed_and_undone_without_code(page):
+    p = page.preferences
+    lines = lambda: [link.name for link in page.links.shown("file")]
+    p.open("sites")
+    p.press(card(page, "Sites où déposer un fichier")["rows"][-1]["controls"][0]["id"])
+    assert p.form["title"] == "Ajouter un site" and [f["key"] for f in p.form["fields"]][:3] == ["name", "address", "brings"]
+    asked = {"name": "Mon club", "address": "ftp://x", "brings": "file", "steps": "", "most": ""}
+    assert "https" in p.submit(asked)
+    assert "nombre" in p.submit(asked | {"address": "photos.exemple.org", "most": "beaucoup"})
+    assert p.submit(asked | {"address": "photos.exemple.org/envoi?sujet={titre}", "most": "10"}) == ""
+    assert "Mon club" in lines()
+    (mine,) = [link for link in page.links if link.name == "Mon club"]
+    assert mine.url("Été à 2") == "https://photos.exemple.org/envoi?sujet=%C3%89t%C3%A9%20%C3%A0%202" and mine.most == 10
+    page.undo()
+    assert "Mon club" not in lines()
+    page.redo()
+    assert "Mon club" in lines()
+    p.close()
+    page.grid.mark(index(page, "v0.jpg"))
+    assert "Mon club" in [m["text"] for m in page.bar.verb("share").menu()]
+    p.open("sites")
+
+    p.press(control(page, "Sites où déposer un fichier", row=2, n=1)["id"])  # One given, changed, then as it was.
+    given = {f["key"]: f["value"] for f in p.form["fields"]}
+    assert p.submit(given | {"name": "Suisse"}) == "" and "Suisse" in lines()
+    p.press(control(page, "Sites où déposer un fichier", row=2, n=2)["id"])
+    assert "SwissTransfer" in lines() and "Suisse" not in lines()
+
+
+def test_any_webmail_added_is_one_to_write_with(page):
+    p, mail = page.preferences, page.sending.destinations["mail"]
+    p.open("webmails")
+    p.press(card(page, "Messageries dans votre navigateur")["rows"][-1]["controls"][0]["id"])
+    assert p.submit({"name": "Zmail", "address": "https://mail.exemple.org/?neuf", "brings": "message"}) == ""
+    zmail = next(m for m in mail.find() if m.name == "Zmail")
+    assert "Zmail" in zmail.before(2) and "Gmail" in [m.name for m in mail.find()]
+    page.settings.setValue(mail.SETTING, zmail.key)
+    p.choose("destinations")
+    assert card(page, "Courriel")["rows"][0]["value"] == "Zmail"
 
 
 def test_a_folder_an_account_a_service_are_kept_from_there(page):

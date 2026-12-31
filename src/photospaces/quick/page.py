@@ -23,6 +23,7 @@ from photospaces.core import (
     AllSource, CheckedSource, CollectionSource, Library,
     Query, View,
 )
+from photospaces.presentation.links import Links
 from photospaces.presentation.actions import Invocation, find
 from photospaces.presentation.targets import One
 from photospaces.core.naming import FaceIndex, FacesSource
@@ -177,6 +178,8 @@ class MainPage(QObject):
         self._outputs = OutputsView(self, outputs)
         self.correcting = Correcting(self)  # « Corriger automatiquement ».
         self.sending = Sending(self, sent)  # « Copier », « Joindre à un courriel ».
+        # The pages that take photos, given or hers (presentation/links).
+        self.links = Links(self.settings.value("links", ""), lambda said: self.settings.setValue("links", said))
         self.accounts = Accounts(self)  # A Nextcloud, linked.
         self._send_window = SendWindow(self)  # Before a folder, a key, a zip, an account.
         self.versions = Versions(self)  # « Enregistrer comme version » (core/versions.py).

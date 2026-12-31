@@ -3,13 +3,14 @@ page that keeps it: nothing is kept twice, the page's own buttons and these chan
 
 from __future__ import annotations
 
-import json
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
 from photospaces.core.sidecar import POLICIES
 from photospaces.engine import BackupError, backup_now, backups, default_backup_policy
 from photospaces.mcp.permission import KEY, permission
+from photospaces.presentation.links import BRINGS, FILE, MESSAGE, Link
 from photospaces.presentation.preferences import (
     ASSISTANT,
     BACKUPS,
@@ -20,11 +21,12 @@ from photospaces.presentation.preferences import (
     RECOGNITION,
     SHOWS,
     Button,
+    Field,
+    Form,
     Options,
     Preference,
     Row,
 )
-from photospaces.presentation.sites import SITES
 from photospaces.quick.display import FONT_SIZES
 from photospaces.quick.mailers import name_of
 from photospaces.quick.sendwindow import ToSite, ToZip
@@ -137,24 +139,86 @@ class Mail(OnPage):
 
     def rows(self):
         mail = self.page.sending.destinations["mail"]
-        name = name_of(mail.kept)
+        name = name_of(mail.kept, self.page.links)
         return [Row("Vos courriels s'écrivent dans" if name else "Pas encore choisi", name,
                     "« Joindre à un courriel » y ouvre un nouveau message.", (Button("Changer…", mail.choose),))]
 
 
-class Sites(OnPage):
-    key, label, category = "sites", "Sites, dans votre navigateur", DESTINATIONS
-    words = ("proposer", "masquer", "formulaire", "envoi", "album")
+class LinksBringing(OnPage):
+    """The pages that take what ``brings`` says: shown or not, changed, added."""
+
+    category, brings, adds, gives = DESTINATIONS, "", "", ""
 
     def rows(self):
-        return [Row(s.name, "", "Un fichier zip est préparé ; vous le déposez vous-même.",
-                    (Options.yes_no("Proposé", "Masqué", s.key not in hidden_sites(self.page.settings),
-                                    lambda on, s=s: self._show(s.key, on)),)) for s in SITES]
+        links = self.page.links
+        return [Row(link.name, "", link.address, (
+            Options.yes_no("Proposé", "Masqué", not links.is_hidden(link), lambda on, link=link: self._show(link, on)),
+            Button("Modifier…", lambda link=link: self._edit(link)),
+            *self._gone(link))) for link in links if link.brings == self.brings] + [
+            Row("", "", self.gives, (Button(self.adds, lambda: self._edit(Link("", "", "", self.brings))),))]
 
-    def _show(self, key: str, on: bool) -> None:
-        hidden = hidden_sites(self.page.settings) - {key} | (set() if on else {key})
-        self.page.settings.setValue("sites/hidden", json.dumps(sorted(hidden)))
+    def _show(self, link, on: bool) -> None:
+        self.page.links.show(link, on)
         self.page.actions.refresh()
+
+    def _gone(self, link) -> tuple[Button, ...]:
+        says = {"added": "Supprimer", "changed": "Comme à l'origine"}.get(self.page.links.origin(link))
+        return (Button(says, lambda: self._change(f"{says} « {link.name} »", lambda: self.page.links.drop(link)),
+                       danger=says == "Supprimer"),) if says else ()
+
+    def _change(self, text: str, change) -> None:
+        """One step to undo."""
+        links = self.page.links
+        before = links.dump()
+        change()
+        after = links.dump()
+
+        def put(said: str) -> None:
+            links.load(said)
+            self.page.actions.refresh()
+        self.page.preferences.undoable(text, lambda: put(after), lambda: put(before))
+
+    def _edit(self, link) -> None:
+        fields = [
+            Field("name", "Nom", link.name, "Comme il apparaîtra dans le menu."),
+            Field("address", "Adresse de la page", link.address, "Copiez celle que montre votre navigateur, une fois sur "
+                  "la bonne page. {titre} y est remplacé par le nom que vous donnez aux photos ; sans lui, le site ne "
+                  "l'apprend pas."),
+            Field("brings", "Ce qu'on y apporte", link.brings, "", tuple(BRINGS.items()))]
+        if self.brings == FILE:
+            fields += [
+                Field("steps", "Ce qu'il faut y faire", link.steps, "Facultatif, montré quand le fichier est prêt. "
+                      "{fichier} est remplacé par son nom."),
+                Field("most", "Taille la plus grande, en Mo", str(link.most or ""), "Facultatif : au-delà, vous êtes prévenu.")]
+
+        def done(values: dict[str, str]) -> str:
+            most = values.get("most", "").strip()
+            if most and not most.isdigit():
+                return "La taille est un nombre de Mo, par exemple 200."
+            address = values["address"].strip()
+            hers = replace(link, name=values["name"].strip(), brings=values["brings"], most=int(most or 0),
+                           address=address if "://" in address or not address else f"https://{address}",
+                           steps=values.get("steps", "").strip())
+            wrong = hers.wrong()
+            if not wrong and hers != link:
+                self._change(f"Lien « {hers.name} »", lambda: self.page.links.put(hers))
+            return wrong
+        self.page.preferences.fill(Form(f"Modifier « {link.name} »" if link.key else self.adds.rstrip("…"), fields,
+                                        "Enregistrer", done))
+
+
+class Sites(LinksBringing):
+    key, label = "sites", "Sites où déposer un fichier"
+    words = ("lien", "url", "adresse", "formulaire", "envoi", "album", "ajouter", "masquer", "navigateur")
+    brings, adds = FILE, "Ajouter un site…"
+    gives = "N'importe quelle page où l'on dépose un fichier : l'application le prépare et ouvre la page."
+
+
+class Webmails(LinksBringing):
+    key, label = "webmails", "Messageries dans votre navigateur"
+    words = ("lien", "url", "adresse", "gmail", "outlook", "courriel", "webmail", "zmail", "ajouter", "masquer")
+    brings, adds = MESSAGE, "Ajouter une messagerie…"
+    gives = "L'adresse qui ouvre un nouveau message : les photos y sont collées par Ctrl+V."
 
 
 class ZipFolders(OnPage):
@@ -223,14 +287,7 @@ class Backups(OnPage):
             self.page.notice.say("Votre travail est sauvegardé.")
 
 
-def hidden_sites(settings) -> set[str]:
-    try:
-        return set(json.loads(settings.value("sites/hidden", "[]") or "[]"))
-    except (TypeError, ValueError):
-        return set()
-
-
-ALL = (TextSize, Underneath, Seconds, OpenedFolders, Beside, Recognisers, Accounts, Mail, Sites, ZipFolders, Warnings,
+ALL = (TextSize, Underneath, Seconds, OpenedFolders, Beside, Recognisers, Accounts, Sites, Mail, Webmails, ZipFolders, Warnings,
        Outside, Backups)
 
-__all__ = ["ALL", "hidden_sites"]
+__all__ = ["ALL"]
