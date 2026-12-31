@@ -30,7 +30,9 @@ echo "$RUNTIME_SHA  build/runtime" | sha256sum -c --quiet
 rm -f build/app.squashfs
 # shellcheck disable=SC2086
 mksquashfs "$APP" build/app.squashfs -root-owned -noappend -quiet -no-progress $COMPRESSION
-cat build/runtime build/app.squashfs > "$OUT"
-chmod +x "$OUT"
+# Made aside, then put in place: the one before may be open, and goes on as it was.
+cat build/runtime build/app.squashfs > "$OUT.new"
+chmod +x "$OUT.new"
+mv -f "$OUT.new" "$OUT"
 rm -rf "$APP" build/app.squashfs
 echo "version $VERSION"; sha256sum "$OUT"; du -h "$OUT"
