@@ -307,7 +307,8 @@ def main(argv: list[str] | None = None) -> int:
     # Apart or synthetic: PDFs and Web pages beside the separate index, not in the real « Sorties ».
     page = MainPage(library, keys, settings, outputs=cache.folder.parent / "quick-sorties" if apart else None,
                     recognition=recognition, online=the_services(),
-                    map_cache=cache.folder.parent / ("quick-carte" if apart else "carte"))
+                    map_cache=cache.folder.parent / ("quick-carte" if apart else "carte"),
+                    clipboard=cache.folder.parent / "quick-presse-papiers" if apart else None)
     if args.xmp:  # Only inside the folder said (the phase's rule elsewhere).
         from photospaces.core.paths import within
         from photospaces.core.sidecar import SidecarWriter

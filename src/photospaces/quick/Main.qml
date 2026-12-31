@@ -230,6 +230,27 @@ ApplicationWindow {
         width: Math.min(560, win.width - at.x - 20)
     }
 
+    Rectangle {  // A word in passing: what was just done.
+        visible: page.notice.text !== ""
+        z: 30
+        width: Math.min(said.implicitWidth + 40, win.width - 40)
+        height: said.implicitHeight + 24
+        radius: 10
+        color: colours.text
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: { bottom.y; win.height; height
+             return bottom.mapToItem(win.contentItem, 0, -height - 16).y }
+        Txt {
+            id: said
+            anchors.centerIn: parent
+            width: Math.min(implicitWidth, win.width - 80)
+            text: page.notice.text
+            color: colours.panel
+            wrapMode: Text.WordWrap
+            elide: Text.ElideNone
+        }
+    }
+
     // -- the book: over everything, in this window --------------------------------
     Book {  // « Livre »: the same dark card, pages side by side.
         anchors.fill: parent
@@ -261,6 +282,7 @@ ApplicationWindow {
 
     Shortcut { sequences: [StandardKey.Undo]; context: Qt.ApplicationShortcut; onActivated: page.undo() }
     Shortcut { sequences: [StandardKey.Redo]; context: Qt.ApplicationShortcut; onActivated: page.redo() }
+    Shortcut { sequences: [StandardKey.Copy]; enabled: !page.book.shown; onActivated: page.copy() }
     Shortcut { sequences: [StandardKey.ZoomIn, "Ctrl+="]; onActivated: page.display.stepPhotoSize(1) }
     Shortcut { sequences: [StandardKey.ZoomOut]; onActivated: page.display.stepPhotoSize(-1) }
     Shortcut {

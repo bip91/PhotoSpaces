@@ -153,6 +153,7 @@ class Host(Protocol):
     def show_large(self, target: Target) -> None: ...  # One: among its view.
     def retouch(self, target: Target) -> None: ...  # The tools, on it, or on each in turn.
     def correct(self, paths: Sequence[Path]) -> None: ...  # Each measured, then all in one step.
+    def copy(self, paths: Sequence[Path]) -> None: ...  # To paste in another program.
     def output(self, output: str, target: Target) -> None: ...  # « pdf », « print », « web ».
     def present(self, presentation: str, target: Target) -> None: ...  # « slideshow », « book ».
     def open_externally(self, path: Path) -> None: ...  # With the system's usual application.
@@ -653,6 +654,13 @@ ACTIONS: list[ActionSpec] = [
                verb=EDIT,
                run=lambda h, t, a: h.save_versions(t.paths),
                tip="La photo telle que retouchée, en une image à part ; l'original n'est pas modifié"),
+    ActionSpec("copy", "Copier", ("copier", "coller", "presse", "papiers", "courriel", "mail", "joindre"),
+               trait="Previewable", menus=("line", "photo"), remembered=False,
+               verb=SHARE,
+               line="Copier, pour coller ailleurs",
+               run=lambda h, t, a: h.copy(t.paths),
+               tip="Les photos comme vous les voyez, à coller dans un message, un dossier, un texte (Ctrl+C) ; "
+                   "ni le lieu, ni la date, ni les noms ne partent avec elles"),
     ActionSpec("print", "Imprimer…", ("imprimante", "papier", "tirage"),
                trait="Previewable",
                verb=SHARE, targets=ANY,

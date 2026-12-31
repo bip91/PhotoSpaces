@@ -86,6 +86,9 @@ class PageHost:
     def output(self, output: str, target: Target) -> None:
         self.page.outputs.start(output, list(target.paths), target.title, target.collection_id)
 
+    def copy(self, paths: Sequence[Path]) -> None:
+        self.page.clipboard.copy(paths)
+
     def present(self, presentation: str, target: Target) -> None:
         if presentation == "slideshow" and target.one and self.page.viewer.shown:
             self.page.viewer.slideshow()  # Seen large: the same photos, from this one.

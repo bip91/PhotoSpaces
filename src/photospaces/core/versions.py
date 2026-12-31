@@ -87,6 +87,7 @@ def save_version(original: Path, recipe: Recipe, folder: Path | None = None) -> 
     picture, _ = rendered
     exif[ORIENTATION] = 1  # Upright already.
     target = version_path(original, folder)
+    target.parent.mkdir(parents=True, exist_ok=True)
     temporary = target.with_name(f".{target.name}.{uuid.uuid4().hex}.photospaces-tmp")
     options = {"quality": QUALITY, "exif": exif.tobytes(), "xmp": _xmp(original, recipe)}
     if icc:

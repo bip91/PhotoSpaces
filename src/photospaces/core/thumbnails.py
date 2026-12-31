@@ -90,9 +90,14 @@ class ThumbnailCache:
         picture = cut(path, region, side) if cut is not None else None
         if picture is None:
             return None
+        return self._put(target, picture, quality=88)
+
+    @staticmethod
+    def _put(target: Path, picture, quality: int = 85) -> Path:
+        """Whole or not at all: another thread may be reading it."""
         target.parent.mkdir(parents=True, exist_ok=True)
         temporary = target.with_name(f"{target.stem}.{uuid.uuid4().hex}.tmp")
-        picture.convert("RGB").save(temporary, "JPEG", quality=88)
+        picture.convert("RGB").save(temporary, "JPEG", quality=quality)
         os.replace(temporary, target)
         return target
 
@@ -136,11 +141,7 @@ class ThumbnailCache:
                 thumb = thumb.convert("RGB")
         except Exception:
             return None
-        target.parent.mkdir(parents=True, exist_ok=True)
-        temporary = target.with_name(f"{target.stem}.{uuid.uuid4().hex}.tmp")
-        thumb.save(temporary, "JPEG", quality=85)
-        os.replace(temporary, target)
-        return target
+        return self._put(target, thumb)
 
     def _edited(self, path: Path, recipe, stamp: Stamp | None = None) -> Path | None:
         plain = self.get(path, stamp=stamp)
@@ -161,7 +162,4 @@ class ThumbnailCache:
             edited.thumbnail((self.size, self.size))
         except Exception:
             return None
-        temporary = target.with_name(f"{target.stem}.{uuid.uuid4().hex}.tmp")
-        edited.convert("RGB").save(temporary, "JPEG", quality=85)
-        os.replace(temporary, target)
-        return target
+        return self._put(target, edited)

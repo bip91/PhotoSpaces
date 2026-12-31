@@ -23,6 +23,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from photospaces.core.elements import Element, is_decodable
+from photospaces.core.frontier import PHOTO_ONLY
+from photospaces.core.production import FlatPicture, Piece, Unreadable
 from .viewers import Book, Composition, Page, PreviewFrame, TextFrame
 
 FONTS = Path(__file__).parent / "data" / "fonts"  # Inter (OFL): the same letters as on screen.
@@ -186,8 +188,7 @@ class WebOutput(Output):
     action = "web"
 
     def write(self, folder, name, recipe_of, progress=None) -> Path:
-        from photospaces.core.edits import render
-
+        production = FlatPicture(WEB_SIDE)
         target = free_name(folder, name, "")
         partial = target.with_name(target.name + ".partiel")
         (partial / "photos").mkdir(parents=True)
@@ -200,10 +201,13 @@ class WebOutput(Output):
                     chapter = group
                     if group is not None and self.layer.passes("chapter"):
                         parts.append(f"<h2>{html.escape(group.title)}</h2>")
-                drawn = render(element.path, WEB_SIDE, recipe_of(element.path))
-                if drawn is not None:
+                try:
+                    picture = PHOTO_ONLY.pass_out(production, Piece(element.path, recipe_of(element.path)))
+                except Unreadable:
+                    picture = None
+                if picture is not None:
                     image = f"photos/{k + 1:04}.jpg"
-                    drawn[0].save(partial / image, "JPEG", quality=88)  # Pixels only: no metadata.
+                    (partial / image).write_bytes(picture)
                     words = self.captions.get(element.id, "") if self.layer.passes("caption") else ""
                     if self.layer.passes("name"):
                         words = words or element.name

@@ -31,7 +31,7 @@ Les boutons du bas agissent alors sur elles :
 | Bouton | Pour |
 | --- | --- |
 | Regarder | Voir en grand, diaporama, livre, carte |
-| Partager | Imprimer, PDF, page Web |
+| Partager | Copier, imprimer, PDF, page Web |
 | Ranger | Albums, étoiles |
 | Qui, où, quoi | Personnes, lieux, événements, ce qu'on y voit, commentaire |
 | Retoucher | Tourner, corriger, recadrer, effets |

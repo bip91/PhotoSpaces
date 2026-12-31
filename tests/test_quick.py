@@ -13,8 +13,10 @@ os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp(prefix="photospaces-test-config
 QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 
 from PySide6.QtCore import QCoreApplication, QSettings, Qt  # noqa: E402
+from PySide6.QtGui import QGuiApplication  # noqa: E402
 
 from photospaces.core.depicted import DEPICTIVE
+from photospaces.core.editable import EDITABLE
 from photospaces.core.happened import DATABLE
 from photospaces.core.located import LOCATABLE
 from photospaces.core.search import NameCriterion
@@ -651,10 +653,10 @@ def test_a_button_is_given_an_action_that_knows_where_it_is_offered(page):
 
 def test_the_menu_of_one_photo_comes_from_the_actions(page):
     texts = [i["text"] for i in page.actions.photoMenu(0)]
-    assert texts == ["Ouvrir avec l'application habituelle", "Montrer le dossier",
+    assert texts == ["Copier", "Ouvrir avec l'application habituelle", "Montrer le dossier",
                      "Cocher toute la journée", "Informations…"]
     page.actions.item("clear").trigger()
-    page.menus.run(page.actions.photoMenu(0)[2]["id"])  # Cocher toute la journée.
+    page.menus.run(page.actions.photoMenu(0)[3]["id"])  # Cocher toute la journée.
     day = page.grid.element(0).day
     assert {e.path for e in page.grid.elements if e.day == day} <= set(page.library.selection)
 
@@ -1158,6 +1160,57 @@ def test_a_pdf_of_the_checked_photos_says_what_goes_out_first(app, page, root, t
     assert page.outputs.last.read_bytes().startswith(b"%PDF")
     assert page.asked[-1][2] == "PDF" and "C'est prêt" in page.asked[-1][3]
     assert snapshot_tree(root) == before  # Nothing next to the photos.
+
+
+def copied(page):
+    """What another program would paste, once the photos are ready."""
+    page.clipboard.batch.pool.waitForDone()
+    QCoreApplication.processEvents()
+    return QGuiApplication.clipboard().mimeData()
+
+
+def test_photos_copied_are_pasted_elsewhere_as_shown_and_nameless(page, root, tmp_path):
+    from PySide6.QtGui import QImage
+    page.clipboard._folder = tmp_path / "copies"
+    before = snapshot_tree(root)
+    page.copy()  # Nothing current, nothing checked: nothing.
+    page.grid.set_current(2)
+    page.controller.do_on(EDITABLE.turn, [page.grid.elements[2].id], 1)
+    page.copy()  # The current photo: a file, and a picture for a text.
+    data = copied(page)
+    (url,) = data.urls()
+    assert url.fileName() == "Photo.jpg" and QImage(data.imageData()).size().toTuple() == (48, 64)
+    assert page.notice.text.startswith("1 photo copiée")
+    assert not page.asked  # Nothing asked.
+    (root / "Noël" / "menu.pdf").write_bytes(b"%PDF-1.4 fake")
+    page.library.refresh(page.library.roots[0])
+    page.refresh()
+    for name in ("menu.pdf", "v0.jpg", "v1.jpg", "n0.jpg"):
+        page.grid.mark(index(page, name))
+    (root / "Noël" / "menu.pdf").unlink()
+    page.copy()  # What is checked, first.
+    data = copied(page)
+    assert [u.fileName() for u in data.urls()] == ["Photo 01.jpg", "Photo 02.jpg", "Photo 03.jpg"]
+    assert not data.hasImage() and "3 photos copiées" in page.notice.text
+    assert "Laissé de côté : 1 vidéo ou document" in page.notice.text
+    assert all((tmp_path / "copies") in Path(u.toLocalFile()).parents for u in data.urls())
+    assert Path(url.toLocalFile()).exists()  # The copy before stays: a message being written reads it later.
+    assert snapshot_tree(root) == before
+
+
+def test_a_copy_stopped_leaves_the_clipboard_and_old_ones_go(page, tmp_path):
+    import os
+    folder = page.clipboard._folder = tmp_path / "copies"
+    (folder / "old").mkdir(parents=True)
+    os.utime(folder / "old", (0, 0))
+    QGuiApplication.clipboard().setText("avant")
+    page.grid.mark(0)
+    page.copy()
+    assert page.progress.stoppable
+    page.stopWork()
+    assert copied(page).text() == "avant" and not page.clipboard.batch.running
+    page.menus.run(menu_line(page.bar.verb("share").menu(), "Copier, pour coller ailleurs")["id"])
+    assert len(copied(page).urls()) == 1 and not (folder / "old").exists()
 
 
 def test_the_book_prints_and_makes_a_web_page_as_shown(app, page, tmp_path):
@@ -2821,7 +2874,7 @@ def test_the_checked_photos_are_turned_corrected_given_an_effect_in_one_step(pag
     assert texts[-1] == "Effet  ▸" and "Revenir à l'original" not in texts and len(texts) <= 8
     page.menus.run(menu_line(edit.menu(), "Corriger automatiquement")["id"])
     assert page.correcting.running and page.progress.stoppable
-    page.correcting.pool.waitForDone()
+    page.correcting.batch.pool.waitForDone()
     QCoreApplication.processEvents()  # What was measured comes back.
     assert not page.correcting.running
     assert [edits.get(p).get("balance") is not None for p in paths] == [True, True, False]
@@ -2839,7 +2892,7 @@ def test_the_checked_photos_are_turned_corrected_given_an_effect_in_one_step(pag
     assert not any(edits.get(p) for p in paths)
     page.correcting.start(paths)
     page.stopWork()  # « Arrêter »: nothing is changed.
-    page.correcting.pool.waitForDone()
+    page.correcting.batch.pool.waitForDone()
     QCoreApplication.processEvents()
     assert not any(edits.get(p) for p in paths) and not page.correcting.running
 

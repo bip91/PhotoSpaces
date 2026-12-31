@@ -71,6 +71,7 @@ def test_a_page_says_only_what_the_layer_lets_out(photos):
 
 
 def test_a_web_page_with_its_photos_their_words_and_no_metadata(photos, tmp_path):
+    Image.new("RGB", (64, 48)).save(photos / "Noël" / "Sapin.jpg", comment=b"chez Nina")  # Written by a program.
     _, shown = elements(photos)
     shown = [replace(e, id=f"id{k}") for k, e in enumerate(shown)]
     web = WebOutput(shown, grouping=by_day(), title="Noël & Bretagne")
@@ -82,6 +83,7 @@ def test_a_web_page_with_its_photos_their_words_and_no_metadata(photos, tmp_path
     for jpeg in (folder / "photos").glob("*.jpg"):
         with Image.open(jpeg) as image:
             assert not image.getexif()  # Pixels only: no place, no camera.
+        assert b"Nina" not in jpeg.read_bytes()
     assert not list((tmp_path / "Sorties").glob("*.partiel"))
 
 

@@ -352,6 +352,27 @@ Ce que construit la grappe 1, à étendre plus tard :
 
 Pas encore : l'interlocuteur, la protection, la mémoire, l'entrée, les conditions sur une nature, les filtres faits par la personne. Chacun a sa place dans le noyau ci-dessus et s'ajoute sans changer la question posée à la frontière.
 
+## Copier, coller
+
+Fait le 31/12/2026, premier morceau de la grappe 1. Le geste le plus simple doit rester simple : **Copier** (Ctrl+C) dans la photothèque, **Coller** dans un message, un dossier, un texte. Rien n'est demandé, mais ce qu'on colle a passé la frontière « Photo seule ».
+
+```mermaid
+flowchart LR
+  A[Photos cochées,<br/>sinon la photo courante] --> B[Production<br/>image aplatie, 1 600 px, sRGB]
+  B --> C{Frontière<br/>« Photo seule »}
+  C -->|relu : rien d'autre que l'image| D[Presse-papiers]
+  C -->|dit plus que l'image| E[Refusé]
+  D --> F[Coller : message, dossier, texte]
+```
+
+- **Jamais le fichier d'origine** ni son nom : « Photo.jpg », « Photo 01.jpg »… Le nom de la vue n'y est pas non plus : il peut nommer quelqu'un.
+- Une photo se colle comme fichier et comme image ; plusieurs, comme fichiers.
+- Les vidéos, documents et photos d'un disque débranché restent de côté, et c'est dit en passant.
+- Les copies sont dans le cache, sept jours : un message en cours ne les lit qu'à l'envoi.
+- **À décider** : une application en « snap » (le Thunderbird d'Ubuntu) n'a pas le droit de lire le cache, caché. Il faudrait un dossier visible, ce que nos règles d'écriture ne prévoient pas.
+
+**Dans l'autre sens**, coller des photos dans un dossier ouvert est une entrée (grappe 4) : cela écrit dans les dossiers de photos, ce que la phase actuelle interdit.
+
 ## Les destinations, et le menu « Partager »
 
 On partage vers beaucoup d'endroits, et la liste grandira : un dossier, une clé, un zip, un courriel, WhatsApp, un lien chiffré, un service d'impression, une autre photothèque. L'interface ne doit en nommer aucun.
@@ -376,7 +397,9 @@ On partage vers beaucoup d'endroits, et la liste grandira : un dossier, une clé
 | Lien chiffré en ligne | un hébergeur (un Nextcloud, un service) ; les photos chiffrées **ici**, la clé dans le lien et jamais chez l'hébergeur ; une date de fin ; qui a le lien voit les photos |
 | Service d'impression | un connecteur et un cahier des charges : grappe 2 |
 
-Les trois dernières font sortir des images de l'ordinateur par Internet : toujours un accord explicite, et jamais proposées tant que la personne, ou celle qui l'installe, ne les a pas ajoutées.
+**Une nouvelle destination** est la dernière ligne du menu, « Nouvelle destination… », et a son **propre écran** : un service demande une adresse, un compte, un essai, ce qui ne tient pas dans un menu ni dans la fenêtre d'envoi. On y choisit la sorte, puis on ne répond qu'à ses questions (chaque sorte dit les siennes), on essaie, on nomme. C'est surtout l'affaire de la personne qui installe. Un dossier, une clé, un zip n'en ont pas besoin : ils sont là d'office.
+
+Les trois dernières lignes du tableau font sortir des images de l'ordinateur par Internet : toujours un accord explicite, et jamais proposées tant que la personne, ou celle qui l'installe, ne les a pas ajoutées.
 
 ## La sécurité, portée par la frontière
 
@@ -453,6 +476,20 @@ Il manque au service actuel, pour cela : donner une image (toujours aplatie, ave
 | `photospaces/mcp` | un service, qu'on nous demande | un accord par degrés, les propositions | un filtre par nature, une trace lisible |
 | `core/online` | un service, que nous demandons | ce qui part et vers qui, l'avertissement | la trace |
 | `core/sidecar` | une synchronisation | la mémoire, la politique, la relecture avant d'écrire, les différences dites | le choix en cas de divergence |
+
+## Ce qui est mis en commun
+
+Revu le 31/12/2026, à l'occasion de « Copier ».
+
+| Écrit plusieurs fois | Maintenant |
+| --- | --- |
+| Le même travail sur chaque photo, en arrière-plan | `quick/batch.Batch` : copier, corriger, enregistrer des versions |
+| L'image qui sort | `core/production.FlatPicture`, par la frontière : copier et page Web |
+| Une vignette posée entière ou pas du tout | `ThumbnailCache._put` |
+| Écrire un fichier sous un nom libre, jamais par-dessus (sorties, versions) | à réunir avec `FolderDestination`, qui en a besoin |
+| Dessiner une page (PDF, impression) | à passer par la frontière avec les destinations |
+
+Laissés à part, parce qu'ils ne font pas la même chose : la version garde la date, l'appareil et les couleurs de l'original, puisqu'elle reste dans la photothèque ; la corbeille et les `.xmp` ont leurs propres vérifications ; la lecture des dossiers et la reconnaissance rendent leurs résultats au fur et à mesure.
 
 ## Les grappes
 

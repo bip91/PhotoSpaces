@@ -9,40 +9,21 @@ application's « Sorties », said so.
 
 from __future__ import annotations
 
+from functools import partial
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal
+from PySide6.QtCore import QObject
 
 from photospaces.core.versions import save_version
-
-
-class _Signals(QObject):
-    done = Signal(object, object)  # [(original, version)], [(original, reason)]
-
-
-class _Job(QRunnable):
-    def __init__(self, work: list) -> None:
-        super().__init__()
-        self.work = work  # [(original, recipe, folder or None)]
-        self.signals = _Signals()
-
-    def run(self) -> None:
-        made, failed = [], []
-        for original, recipe, folder in self.work:
-            try:
-                if folder is not None:
-                    folder.mkdir(parents=True, exist_ok=True)
-                made.append((original, save_version(original, recipe, folder)))
-            except Exception as error:  # Unreadable, the disk full: said, not hidden.
-                failed.append((original, str(error)))
-        self.signals.done.emit(made, failed)
+from photospaces.quick.batch import Batch
+from photospaces.quick.text import number
 
 
 class Versions(QObject):
     def __init__(self, page) -> None:
         super().__init__(page)
         self.page = page
-        self._jobs: set[_Job] = set()
+        self.batch = Batch(self, threads=1)  # One after the other: each takes the next free name.
         self.last: list[Path] = []  # What the last save made (tests).
 
     def beside(self, path: Path) -> bool:
@@ -52,26 +33,32 @@ class Versions(QObject):
     def save(self, paths) -> None:
         """Each photo with a recipe, as a version; the others said."""
         page, edits = self.page, self.page.library.edits
-        work, plain = [], []
+        if self.batch.running:
+            page.questions.tell("Enregistrer comme version", "Des versions sont en train d'être enregistrées.",
+                                "Attendez qu'elles soient finies.")
+            return
+        works, plain = {}, []
         for path in paths:
             recipe = edits.get(path)
             if recipe:
-                work.append((path, recipe, None if self.beside(path) else page.outputs.folder))
+                works[path] = partial(save_version, path, recipe, None if self.beside(path) else page.outputs.folder)
             else:
                 plain.append(path)
-        if not work:
+        if not works:
             page.questions.tell("Enregistrer comme version",
                                 "Ces photos ne sont pas retouchées : leur version serait l'original."
                                 if len(plain) > 1 else "Cette photo n'est pas retouchée : sa version serait l'original.")
             return
-        job = _Job(work)
-        job.signals.done.connect(self._done)
-        self._jobs.add(job)
-        QThreadPool.globalInstance().start(job)
+        self.batch.start(works, self._say, self._done)
 
-    def _done(self, made: list, failed: list) -> None:
+    def _say(self, done: int, total: int) -> None:
+        self.page.progress.set(f"Versions : {number(done)} enregistrées sur {number(total)}", done, total)
+
+    def _done(self, found: dict) -> None:
         page = self.page
-        self._jobs = {j for j in self._jobs if j.signals is not self.sender()}
+        page.progress.set("", 0, 0)
+        made = [(original, v) for original, v in found.items() if not isinstance(v, Exception)]
+        failed = [(original, v) for original, v in found.items() if isinstance(v, Exception)]
         self.last = [version for _, version in made]
         roots = {r for _, version in made for r in page.library.roots if version.is_relative_to(r)}
         for root in roots:  # Beside its original: shown there.
@@ -90,4 +77,4 @@ class Versions(QObject):
 
     def wait(self) -> None:
         """Tests and closing: let the writing end."""
-        QThreadPool.globalInstance().waitForDone()
+        self.batch.pool.waitForDone()

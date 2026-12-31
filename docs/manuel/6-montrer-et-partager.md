@@ -16,6 +16,12 @@ Tout porte sur les photos cochées ou, sans coche, sur celles affichées. Pour u
 - Un clic sur une page change cette page seulement.
 - Un clic sur une photo permet de la déplacer (« Avant », « Après ») et, dans un album, d'écrire sa légende.
 
+## Copier une photo dans un message
+
+Cochez vos photos, puis « Partager », « Copier, pour coller ailleurs » (ou Ctrl+C). Allez dans votre message, votre dossier ou votre texte, et choisissez « Coller » (Ctrl+V). Sans rien cocher, Ctrl+C copie la photo courante.
+
+Partent les photos comme vous les voyez, retouches comprises, à une taille qui convient à un courriel. **Rien d'autre ne part** : ni le lieu, ni la date, ni les noms, ni le commentaire. Vos photos, elles, ne changent pas. Les vidéos ne se copient pas encore ainsi.
+
 ## Imprimer, PDF, page Web
 
 Dans « Partager ». Avant d'écrire, l'application dit ce qui sort et ce qui reste de côté. **Le lieu GPS, la note et l'appareil ne sortent jamais.** Les légendes, elles, sortent ; sans légende, c'est votre commentaire : relisez-le avant de partager.

@@ -23,7 +23,7 @@ from photospaces.core import (
     AllSource, CheckedSource, CollectionSource, Library,
     Query, View,
 )
-from photospaces.presentation.actions import Invocation
+from photospaces.presentation.actions import Invocation, find
 from photospaces.presentation.targets import One
 from photospaces.core.naming import FaceIndex, FacesSource
 from photospaces.presentation.perspectives import Perspective, key_of
@@ -61,7 +61,9 @@ from .slideshow import SlideshowView
 from .mapview import MapView
 from .retouch import Retouch
 from .versions import Versions
+from .clipboard import Clipboard
 from .correcting import Correcting
+from .notice import Notice
 from .sheet import Sheet
 from .viewer import Viewer
 from .questions import Questions
@@ -82,11 +84,13 @@ class MainPage(QObject):
 
     def __init__(self, library: Library, keys: ThumbKeys | None = None,
                  settings: QSettings | None = None, parent=None, outputs: Path | None = None,
-                 recognition=None, online=None, map_cache: Path | None = None, sidecars=None) -> None:
+                 recognition=None, online=None, map_cache: Path | None = None, sidecars=None,
+                 clipboard: Path | None = None) -> None:
         """``outputs``: where PDFs and Web pages are written (by default the
         application's « Sorties », never next to the photos); ``recognition``:
         the recognisers the application made (core/recognition; without it,
-        nothing is recognised); ``online``: the person's online services
+        nothing is recognised); ``clipboard``: where the photos copied wait to be
+        pasted (by default in the cache); ``online``: the person's online services
         (core/online.OnlineServices; without them, nothing is sent)."""
         super().__init__(parent)
         self.library = library
@@ -126,7 +130,9 @@ class MainPage(QObject):
         self.outside = OutsideAssistant(self)  # What it may know (quick/outside.py).
         self._menus = Menus(self)
         self._suggestions = Suggestions(self)
-        self._progress = Progress(self, lambda: self.controller.recognising() or self.correcting.running)
+        self._progress = Progress(self, lambda: self.controller.recognising() or self.correcting.running
+                                  or self.clipboard.batch.running)
+        self._notice = Notice(self)  # A word in passing (quick/notice.py).
         # The zones.
         self._originals = OriginalsShown(library, self.settings, self.grid, self)  # Under their version.
         self._originals.changed.connect(self.refresh)
@@ -167,6 +173,7 @@ class MainPage(QObject):
         self.presenters = {"slideshow": self._slideshow, "book": self._book}
         self._outputs = OutputsView(self, outputs)
         self.correcting = Correcting(self)  # « Corriger automatiquement ».
+        self.clipboard = Clipboard(self, clipboard)  # « Copier ».
         self.versions = Versions(self)  # « Enregistrer comme version » (core/versions.py).
         # Looking at the photos, one per recogniser (quick/recognising.py).
         self.recognisers = {r.key: Recognising(self, r) for r in (recognition or ())}
@@ -337,10 +344,23 @@ class MainPage(QObject):
 
     @Slot()
     def stopWork(self) -> None:
-        """« Arrêter » in the band: the recognisers' look (what is found stays), a correction (nothing done)."""
+        """« Arrêter » in the band: the recognisers' look (what is found stays), a correction, a copy (nothing done)."""
         self.correcting.stop()
+        self.clipboard.stop()
         for work in self.recognisers.values():
             work.stop()
+
+    @Slot()
+    def copy(self) -> None:
+        """Ctrl+C: what is checked (or alone on the screen), else the current photo."""
+        spec = find("copy")
+        target = self.actions.bar_target(spec.verb.behind)
+        if not spec.takes(target):
+            current = self.grid.element(self.grid.current)
+            if current is None or self.trash_mode:
+                return
+            target = One((self.view.source.photos_of([current])[0].path,))
+        self.actions.run(Invocation(spec.id, "", spec.name), target)
 
     def present_view(self, presentation: str) -> None:
         """The view shown, by a presentation; an album or a rule as its view was kept."""
@@ -378,6 +398,7 @@ class MainPage(QObject):
     menus = Property(QObject, lambda self: self._menus, constant=True)
     suggestions = Property(QObject, lambda self: self._suggestions, constant=True)
     progress = Property(QObject, lambda self: self._progress, constant=True)
+    notice = Property(QObject, lambda self: self._notice, constant=True)
     rows = Property(QObject, lambda self: self.grid, constant=True)
 
     # -- the view shown -----------------------------------------------------------------
@@ -660,7 +681,9 @@ class MainPage(QObject):
         self._proposals.stop()
         self._slideshow.timer.stop()
         self._outputs.stop()
-        self.correcting.close()
+        self.correcting.batch.close()
+        self.clipboard.batch.close()
+        self.versions.wait()  # Those asked for are written.
         self._outputs.wait()
         self.controller.stop()
         self.preparing.stop()
