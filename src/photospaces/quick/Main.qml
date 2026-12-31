@@ -264,6 +264,17 @@ ApplicationWindow {
 
     // -- questions, folders, keys -----------------------------------------------
     AskDialog { id: ask }
+    SendDialog { id: sendDialog }
+    FolderDialog {
+        id: sendTo
+        title: "Où copier les photos ?"
+        onAccepted: page.sendWindow.toFolder(selectedFolder)
+    }
+    Connections {
+        target: page.sendWindow
+        function onOpened() { sendDialog.open() }
+        function onChooseFolder() { sendTo.open() }
+    }
     Connections {
         target: page.questions
         function onAsk(token, kind, title, text, detail, yes, no, value) {

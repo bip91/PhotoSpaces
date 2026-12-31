@@ -5,12 +5,15 @@ suits it, whether it can take any now, and how it hands over the files made for 
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from PySide6.QtCore import QMimeData, QUrl
 from PySide6.QtGui import QGuiApplication, QImage
 
+from photospaces.core.packaging import FolderPackage, Package, ZipPackage, clean_name
+from photospaces.core.production import Piece, file_names
 from photospaces.quick.lending import Lending
 from photospaces.quick.mailers import Mailer, Undelivered, the_mailers
 from photospaces.quick.pages import MOST, page_of
@@ -31,15 +34,27 @@ class Destination:
         """Once made (``weight``: bytes), before handing over: say or ask what must be, then ``go``."""
         go()
 
-    def deposit(self, files: Sequence[Path], pictures: Sequence[bytes]) -> str:
-        """Hand them over (``pictures``: what is in the files); what to say of it."""
+    def package(self, cache: Path) -> Package:
+        """Where the photos made are put; by default in ``cache``, for a few days."""
+        return FolderPackage(cache, uuid.uuid4().hex[:12])
+
+    def names(self, pieces: Sequence[Piece], extension: str, named: bool) -> list[str]:
+        return file_names(pieces, extension, named)
+
+    def deposit(self, package: Package) -> str:
+        """Hand it over, whole; what to say of it."""
         raise NotImplementedError
 
 
 class ClipboardDestination(Destination):
     """« Copier », then « Coller » in another program. Each takes, of what is offered, the
     kind it knows: files (a folder), a little page with the pictures in it (a message:
-    Thunderbird pastes no file), a picture when there is one (a drawing, a text)."""
+    Thunderbird pastes no file), a picture when there is one (a drawing, a text).
+
+    The plain list of files spoils the others (seen 2026-12-31): Firefox shows a page the first
+    file only, LibreOffice piles the pictures up, SoftMaker writes the paths in the text. It is
+    there only when it must be: nothing lent (no portal: Windows, macOS), or too many photos for
+    a page. File managers read what is lent, or GNOME's own list."""
 
     key = "clipboard"
     name = "Copier"
@@ -48,19 +63,22 @@ class ClipboardDestination(Destination):
     def __init__(self, lending: Lending) -> None:
         self.lending = lending
 
-    def deposit(self, files, pictures) -> str:
+    def deposit(self, package) -> str:
+        files = package.files
         urls = [QUrl.fromLocalFile(str(f)) for f in files]
         data = QMimeData()
-        data.setUrls(urls)
-        # The file managers that do not read the list alone (Caja, Nemo).
+        # Caja, Nemo, Thunar.
         data.setData("x-special/gnome-copied-files",
                      "\n".join(["copy", *(bytes(u.toEncoded()).decode() for u in urls)]).encode())
-        for format, key in self.lending.lend(files).items():
+        lent = self.lending.lend(files)
+        for format, key in lent.items():
             data.setData(format, key)
-        if len(pictures) <= MOST:
-            data.setHtml(page_of(files, pictures))
-        if len(pictures) == 1:
-            data.setImageData(QImage.fromData(pictures[0]))
+        if len(files) <= MOST:
+            data.setHtml(page_of(files))
+        if not lent or len(files) > MOST:
+            data.setUrls(urls)
+        if len(files) == 1:
+            data.setImageData(QImage(str(files[0])))
         QGuiApplication.clipboard().setMimeData(data)
         if len(files) == 1:
             return "1 photo copiée : choisissez « Coller » là où vous la voulez."
@@ -119,8 +137,50 @@ class MailDestination(Destination):
         else:
             go()
 
-    def deposit(self, files, pictures) -> str:
-        return self._mailer.compose(files, pictures)
+    def deposit(self, package) -> str:
+        return self._mailer.compose(package.files)
 
 
-__all__ = ["ClipboardDestination", "Destination", "MailDestination", "Undelivered"]
+class FilesDestination(Destination):
+    """Files to keep: called as the person says, numbered in the order shown (never by
+    their files' names); ``done`` is told what was made."""
+
+    size = "large"  # The first time (quick/sendwindow.SIZES).
+    packaging: type[Package] = FolderPackage
+
+    def __init__(self, folder: Path, title: str, side: int, done: Callable[[Path], None]) -> None:
+        self.folder, self.title, self.side, self.done = folder, title, side, done
+
+    def package(self, cache) -> Package:
+        return self.packaging(self.folder, self.title)
+
+    def names(self, pieces, extension, named) -> list[str]:
+        width = max(3, len(str(len(pieces))))
+        stem = clean_name(self.title)
+        return [f"{stem} {k:0{width}}{extension}" for k in range(1, len(pieces) + 1)]
+
+    def deposit(self, package) -> str:
+        self.done(package.target)
+        return ""
+
+
+class FolderDestination(FilesDestination):
+    """« Copier dans un dossier »: in a new one inside it, on a key, a disk."""
+
+    key = "folder"
+    name = "Copier dans un dossier"
+    nothing = "Rien n'a été copié"
+
+
+class ZipDestination(FilesDestination):
+    """« Faire un fichier à joindre »: all in one file."""
+
+    key = "zip"
+    name = "Un seul fichier (zip)"
+    nothing = "Aucun fichier n'a été fait"
+    size = "mail"
+    packaging = ZipPackage
+
+
+__all__ = ["ClipboardDestination", "Destination", "FilesDestination", "FolderDestination", "MailDestination",
+           "Undelivered", "ZipDestination"]

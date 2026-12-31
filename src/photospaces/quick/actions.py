@@ -18,6 +18,7 @@ import dataclasses
 import json
 import re
 from collections import Counter
+from pathlib import Path
 from collections.abc import Collection
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
@@ -255,6 +256,7 @@ class Actions(QObject):
         context = ActionContext(
             checked=checked,
             checks=checks,
+            folders_used=tuple((f, Path(f).name or f) for f in page.sending.folders),
             albums=tuple((a.id, a.name) for a in library.collections.latest_albums()),
             current_album=(current.id, current.name) if current is not None and current.is_album
             else None,

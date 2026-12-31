@@ -64,6 +64,7 @@ from .versions import Versions
 from .correcting import Correcting
 from .notice import Notice
 from .sending import Sending
+from .sendwindow import SendWindow
 from .sheet import Sheet
 from .viewer import Viewer
 from .questions import Questions
@@ -174,6 +175,7 @@ class MainPage(QObject):
         self._outputs = OutputsView(self, outputs)
         self.correcting = Correcting(self)  # « Corriger automatiquement ».
         self.sending = Sending(self, sent)  # « Copier », « Joindre à un courriel ».
+        self._send_window = SendWindow(self)  # Before a folder, a key, a zip.
         self.versions = Versions(self)  # « Enregistrer comme version » (core/versions.py).
         # Looking at the photos, one per recogniser (quick/recognising.py).
         self.recognisers = {r.key: Recognising(self, r) for r in (recognition or ())}
@@ -398,6 +400,7 @@ class MainPage(QObject):
     menus = Property(QObject, lambda self: self._menus, constant=True)
     suggestions = Property(QObject, lambda self: self._suggestions, constant=True)
     progress = Property(QObject, lambda self: self._progress, constant=True)
+    sendWindow = Property(QObject, lambda self: self._send_window, constant=True)
     notice = Property(QObject, lambda self: self._notice, constant=True)
     rows = Property(QObject, lambda self: self.grid, constant=True)
 
@@ -682,7 +685,7 @@ class MainPage(QObject):
         self._slideshow.timer.stop()
         self._outputs.stop()
         self.correcting.batch.close()
-        self.sending.batch.close()
+        self.sending.close()
         self.versions.wait()  # Those asked for are written.
         self._outputs.wait()
         self.controller.stop()

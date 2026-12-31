@@ -52,8 +52,8 @@ class FlatPicture(Production):
     # What Pillow reads of a bare JPEG: how to decode it, nothing on the photo.
     BARE = frozenset({"jfif", "jfif_version", "jfif_unit", "jfif_density", "progressive", "progression"})
 
-    def __init__(self, side: int) -> None:
-        self.side = side  # Its longest one, at most: never enlarged.
+    def __init__(self, side: int = 0) -> None:
+        self.side = side or 100_000  # Its longest one, at most: never enlarged; 0: whole.
 
     def make(self, piece: Piece) -> bytes:
         drawn = render(piece.path, self.side, piece.recipe)

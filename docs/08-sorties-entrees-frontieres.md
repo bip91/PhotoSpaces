@@ -367,6 +367,7 @@ flowchart LR
 
 - **Jamais le fichier d'origine**, une image faite pour l'occasion. Elle garde son nom (« IMG_1234.jpg ») ; « Partager », « Copier sans les noms de fichiers » en fait « Photo 01.jpg »… : un nom de fichier peut dire qui, ou où. Deux frontières, « Photo et nom du fichier » et « Photo seule » : le nom est une nature du filtre.
 - **Plusieurs formes à la fois** : le presse-papiers offre la même chose sous plusieurs formes, et qui colle prend celle qu'il connaît : des fichiers (Nautilus), une petite page avec les images dedans (un message ; vingt photos au plus), une image quand il n'y a qu'une photo (un dessin, un texte).
+- **La simple liste de fichiers gâche les autres formes** (essayé le 31/12/2026) : Firefox n'en montre qu'un fichier à la page, LibreOffice empile les images au même endroit, SoftMaker colle les chemins en texte, donc les dossiers de la personne. Elle n'est offerte que s'il le faut : pas de portail (Windows, à essayer), ou plus de vingt photos. Les gestionnaires de fichiers passent par le portail, ou par la liste propre à GNOME.
 - **Thunderbird ne colle pas de fichiers** (lu dans sa version 159, le 31/12/2026) : il ne les prend en pièces jointes que si on les y dépose à la souris. D'où la petite page, « Joindre à un courriel » (ci-dessous), et peut-être plus tard le glisser-déposer vers l'extérieur.
 - Les vidéos, documents et photos d'un disque débranché restent de côté, et c'est dit en passant.
 - Les copies sont dans le cache, sept jours : un message en cours ne les lit qu'à l'envoi.
@@ -395,9 +396,31 @@ classDiagram
 | `WebPage` | un nouveau message s'ouvre, les photos attendent dans le presse-papiers : Ctrl+V | Gmail, Outlook.com ; vingt photos au plus |
 | `Account` | on dépose un brouillon tout prêt dans le compte | à venir : relier le compte, garder l'accès en lieu sûr, avertir que les photos partent chez le service ; Google vérifie les applications qui créent des brouillons |
 
-- **Un navigateur ne reçoit qu'un fichier** (Firefox 150, essayé le 31/12/2026) : si le presse-papiers contient des fichiers, la page n'en voit qu'un, et rien d'autre. `WebPage` n'y met donc que la petite page. Un simple Ctrl+C, qui doit aussi servir à Nautilus, ne colle qu'une photo dans Gmail.
+- **Un navigateur ne reçoit qu'un fichier** (Firefox 150, essayé le 31/12/2026) : si le presse-papiers contient des fichiers, la page n'en voit qu'un, et rien d'autre. `WebPage` n'y met donc que la petite page.
 - **Isolé** (snap, Flatpak), Thunderbird reçoit les photos en prêt, lui seul, le temps de la session.
 - **Trop lourd** : au-delà de 18 Mo, on demande d'abord.
+
+### Dossier, clé, zip
+
+Fait le 31/12/2026. « Partager » propose les derniers dossiers utilisés, « Dans un dossier, sur une clé… » et « Dans un seul fichier (zip)… ». Une fenêtre demande le nom et la taille, et dit ce qui part et ce qui reste de côté.
+
+- **Un emballage** (`core/packaging`, `Package` : `FolderPackage`, `ZipPackage`) se remplit photo par photo, sous un nom provisoire ; il ne prend son nom qu'une fois complet, jamais par-dessus un autre. Arrêté, ou le disque plein, il ne laisse rien.
+- **Les noms** : celui que la personne donne, puis un numéro dans l'ordre montré ; jamais ceux des fichiers.
+- **Pas parmi les photos** : un dossier ouvert dans la photothèque est refusé, avec la raison.
+
+### Envoyer par un lien (à décider)
+
+Pour beaucoup de photos, un courriel ne suffit plus : on dépose le zip chez un service, et on envoie un lien. Vu le 31/12/2026 :
+
+| Service | Un logiciel peut-il y déposer ? |
+| --- | --- |
+| WeTransfer | non : accès fermé depuis 2022 |
+| SwissTransfer | rien d'officiel trouvé ; gratuit et sans compte par le navigateur |
+| Smash | oui, payant après l'essai, avec une clé |
+| Nextcloud | oui : lien avec mot de passe et date de fin |
+| Lufi (logiciel libre, plusieurs hébergeurs) | à vérifier ; chiffré dans le navigateur |
+
+Deux connecteurs se dessinent, comme pour les messageries : la **page dans le navigateur** (le zip est prêt, la page s'ouvre, la personne l'y dépose) et le **compte** (Nextcloud d'abord : la photothèque dépose et rend le lien).
 
 **Dans l'autre sens**, coller des photos dans un dossier ouvert est une entrée (grappe 4) : cela écrit dans les dossiers de photos, ce que la phase actuelle interdit.
 

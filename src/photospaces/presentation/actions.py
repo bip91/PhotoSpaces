@@ -44,7 +44,7 @@ from photospaces.core.events import say_day
 from photospaces.core.classed import THING
 from photospaces.core.subjects import EVENT, NAMED, PERSON, REMOVABLE, About
 from .targets import Chosen, One, OnScreen, Shown, Subject, Target
-from .topics import ALBUMS, ALSO, EFFECT, INVOLVED, KEPT, MOVED, OCCASION, STARS, WHAT, WHERE, WHO, WHOSE, Topic
+from .topics import ALBUMS, ALSO, COPIED, EFFECT, INVOLVED, KEPT, MOVED, OCCASION, STARS, WHAT, WHERE, WHO, WHOSE, Topic
 from .viewers import VIEWERS
 from photospaces.core.traits import APPLICATION
 
@@ -58,6 +58,7 @@ class ActionContext:
     # checked. Without them, what acts on the checked photos is not offered.
     checks: bool = True
     albums: tuple[tuple[str, str], ...] = ()  # (id, name)
+    folders_used: tuple[tuple[str, str], ...] = ()  # (its path, its name): copied to, the last first.
     current_album: tuple[str, str] | None = None  # The album shown, if any.
     can_save_search: bool = False
     can_undo: bool = False
@@ -155,6 +156,7 @@ class Host(Protocol):
     def retouch(self, target: Target) -> None: ...  # The tools, on it, or on each in turn.
     def correct(self, paths: Sequence[Path]) -> None: ...  # Each measured, then all in one step.
     def send(self, destination: str, paths: Sequence[Path], frontier: Frontier) -> None: ...  # « clipboard », « mail ».
+    def send_files(self, kind: str, target: Target, folder: str = "") -> None: ...  # « folder », « zip »: asks how.
     def choose_mailer(self) -> None: ...  # Where the person writes her messages.
     def output(self, output: str, target: Target) -> None: ...  # « pdf », « print », « web ».
     def present(self, presentation: str, target: Target) -> None: ...  # « slideshow », « book ».
@@ -310,6 +312,18 @@ class Kept(Choices):
     def all(self, c: ActionContext) -> list[Choice]:
         return [Choice(k, v.label, f"{v.label} de « {c.subject.name} »") for k, v in VIEWERS.items()
                 if k in c.subject.views]
+
+
+class Folders(Known):
+    """Where photos were copied, then any other."""
+
+    OTHER = Choice("", "Dans un dossier, sur une clé…", "Copier dans un dossier, sur une clé…")
+
+    def all(self, c: ActionContext) -> list[Choice]:
+        return super().all(c) + [self.OTHER]
+
+    def shown(self, c: ActionContext) -> list[Choice]:
+        return super().all(c)[:KNOWN] + [self.OTHER]
 
 
 class Places(Known):
@@ -678,6 +692,17 @@ ACTIONS: list[ActionSpec] = [
                verb=SHARE,
                run=lambda h, t, a: h.send("clipboard", t.paths, PHOTO_ONLY),
                tip="Pareil, et les fichiers s'appellent « Photo 01.jpg », « Photo 02.jpg »…"),
+    ActionSpec("copy_to", "Copier dans un dossier…", ("copier", "dossier", "cle", "usb", "disque", "exporter", "envoyer"),
+               trait="Previewable", remembered=False,
+               verb=SHARE, topic=COPIED, targets=ANY,
+               choices=Folders(lambda c: c.folders_used, "Copier dans « {} »", "une destination"),
+               run=lambda h, t, a: h.send_files("folder", t, a),
+               tip="Les photos comme vous les voyez, dans un nouveau dossier ; rien d'autre ne part avec elles"),
+    ActionSpec("zip", "Faire un seul fichier (zip)…", ("zip", "fichier", "joindre", "archive", "exporter", "envoyer"),
+               trait="Previewable", remembered=False,
+               verb=SHARE, topic=COPIED, targets=ANY, line="Dans un seul fichier (zip)…",
+               run=lambda h, t, a: h.send_files("zip", t),
+               tip="Toutes les photos en un fichier, facile à joindre ou à déposer"),
     ActionSpec("print", "Imprimer…", ("imprimante", "papier", "tirage"),
                trait="Previewable",
                verb=SHARE, targets=ANY,

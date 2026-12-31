@@ -12,7 +12,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp(prefix="photospaces-test-config-")
 QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 
-from PySide6.QtCore import QCoreApplication, QSettings, Qt  # noqa: E402
+from PySide6.QtCore import QCoreApplication, QSettings, Qt  # noqa: E402, QUrl
 from PySide6.QtGui import QGuiApplication  # noqa: E402
 
 from photospaces.core.depicted import DEPICTIVE
@@ -1169,6 +1169,14 @@ def copied(page):
     return QGuiApplication.clipboard().mimeData()
 
 
+def files_of(data):
+    """The files a file manager would paste."""
+    from PySide6.QtCore import QUrl
+    kind, *urls = bytes(data.data("x-special/gnome-copied-files").data()).decode().split("\n")
+    assert kind == "copy"
+    return [Path(QUrl(u).toLocalFile()) for u in urls]
+
+
 def test_photos_copied_are_pasted_elsewhere_as_shown(page, root, tmp_path):
     from PySide6.QtGui import QImage
     page.sending._folder = tmp_path / "copies"
@@ -1180,8 +1188,8 @@ def test_photos_copied_are_pasted_elsewhere_as_shown(page, root, tmp_path):
     page.controller.do_on(EDITABLE.turn, [page.grid.elements[2].id], 1)
     page.copy()  # The current photo: a file, and a picture for a text.
     data = copied(page)
-    (url,) = data.urls()
-    assert url.fileName() == page.grid.elements[2].name and QImage(data.imageData()).size().toTuple() == (48, 64)
+    (first,) = files_of(data)
+    assert first.name == page.grid.elements[2].name and QImage(data.imageData()).size().toTuple() == (48, 64)
     assert data.html().count("<img ") == 1 and 'src="data:image/jpeg;base64,' in data.html()  # For a message.
     assert str(tmp_path) not in data.html() and 'width="48" height="64"' in data.html()
     assert page.notice.text.startswith("1 photo copiée")
@@ -1194,13 +1202,14 @@ def test_photos_copied_are_pasted_elsewhere_as_shown(page, root, tmp_path):
     (root / "Noël" / "menu.pdf").unlink()
     page.copy()  # What is checked, first.
     data = copied(page)
-    assert [u.fileName() for u in data.urls()] == ["n0.jpg", "v1.jpg", "v0.jpg"]  # As shown, the last first.
-    assert [str(f) for f in lent[-1]] == [u.toLocalFile() for u in data.urls()]  # For a program kept apart.
+    assert [f.name for f in files_of(data)] == ["n0.jpg", "v1.jpg", "v0.jpg"]  # As shown, the last first.
+    assert lent[-1] == files_of(data)  # For a program kept apart.
     assert bytes(data.data("application/vnd.portal.filetransfer").data()) == b"42"
     assert data.html().count("<img ") == 3 and not data.hasImage() and "3 photos copiées" in page.notice.text
-    assert "Laissé de côté : 1 vidéo ou document" in page.notice.text
-    assert all((tmp_path / "copies") in Path(u.toLocalFile()).parents for u in data.urls())
-    assert Path(url.toLocalFile()).exists()  # The copy before stays: a message being written reads it later.
+    assert "Laissé de côté : 1 document" in page.notice.text
+    assert not data.hasUrls() and not data.hasText()  # Pasted as text, it would tell where they are.
+    assert all((tmp_path / "copies") in f.parents for f in files_of(data))
+    assert first.exists()  # The copy before stays: a message being written reads it later.
     assert snapshot_tree(root) == before
 
 
@@ -1217,6 +1226,7 @@ def test_a_copy_stopped_leaves_the_clipboard_and_old_ones_go(page, tmp_path):
     page.stopWork()
     assert copied(page).text() == "avant" and not page.sending.batch.running
     page.menus.run(menu_line(page.bar.verb("share").menu(), "Copier sans les noms de fichiers")["id"])
+    # Nothing lent (Windows): the plain list.
     assert [u.fileName() for u in copied(page).urls()] == ["Photo.jpg"] and not (folder / "old").exists()
 
 
@@ -1278,6 +1288,59 @@ def test_photos_are_attached_to_a_new_message_where_the_person_writes_hers(page,
     Web.most = 1
     page.actions.item("mail").trigger()
     assert "que 1 photos" in page.asked[-1][3] and not page.sending.batch.running
+
+
+def test_photos_go_to_a_folder_or_a_zip_named_and_numbered_as_said(page, root, tmp_path):
+    import zipfile
+    from PySide6.QtCore import QUrl
+    page.sending._folder, key = tmp_path / "copies", tmp_path / "Clé de Nina"
+    key.mkdir()
+    (root / "Noël" / "film.mp4").write_bytes(b"not a film")
+    page.library.refresh(page.library.roots[0])
+    page.refresh()
+    before, window = snapshot_tree(root), page.sendWindow
+    opened, choosing = [], []
+    window.opened.connect(lambda: opened.append(window.title))
+    window.chooseFolder.connect(lambda: choosing.append(1))
+    for name in ("film.mp4", "v0.jpg", "v1.jpg"):
+        page.grid.mark(index(page, name))
+    share = page.bar.verb("share")
+    page.menus.run(menu_line(share.menu(), "Dans un dossier, sur une clé…")["id"])
+    assert opened == ["Copier 2 photos dans un dossier"] and window.go == "Choisir le dossier…"
+    assert window.aside == "Laissé de côté : 1 vidéo." and "film.mp4" in window.left[0]
+    assert window.weight.startswith("Environ 1 Mo")
+    window.setSize("full")
+    window.accept("Été: chez Nina")
+    assert choosing
+    window.toFolder(QUrl.fromLocalFile(str(root / "Noël")))  # Among her photos: never.
+    assert "n'y écrit rien" in page.asked[-1][4] and not page.sending.batch.running
+    window.toFolder(QUrl.fromLocalFile(str(key)))
+    copied(page)
+    made = key / "Été chez Nina"
+    assert sorted(f.name for f in made.iterdir()) == ["Été chez Nina 001.jpg", "Été chez Nina 002.jpg"]
+    assert "C'est prêt" in page.asked[-1][3]
+
+    page.menus.run(menu_line(share.menu(), "Clé de Nina")["id"])  # Kept: straight there, as last time.
+    assert opened[-1] == "Copier 2 photos dans « Clé de Nina »" and window.size == "full" and window.go == "Copier"
+    window.accept("Été chez Nina")
+    copied(page)
+    assert (key / "Été chez Nina (2)").is_dir() and len(list(made.iterdir())) == 2  # Never over it.
+    window.open("folder", [e.path for e in page.library.elements()], "Tout", str(key))
+    window.accept("Tout")
+    page.stopWork()
+    copied(page)
+    assert sorted(p.name for p in key.iterdir()) == ["Été chez Nina", "Été chez Nina (2)"]  # Nothing left behind.
+
+    page.menus.run(menu_line(share.menu(), "Dans un seul fichier (zip)…")["id"])
+    assert window.size == "mail"
+    window.accept("Été")
+    copied(page)
+    with zipfile.ZipFile(page.outputs.folder / "Été.zip") as z:
+        assert sorted(z.namelist()) == ["Été 001.jpg", "Été 002.jpg"] and z.testzip() is None
+    key.rename(tmp_path / "ailleurs")  # The key taken away.
+    page.menus.run(menu_line(share.menu(), "Clé de Nina")["id"])
+    assert "n'est pas là" in page.asked[-1][3]
+    assert snapshot_tree(root) == before
 
 
 def test_the_book_prints_and_makes_a_web_page_as_shown(app, page, tmp_path):

@@ -40,8 +40,8 @@ class Mailer:
         """What she has to do herself, said before; "": nothing."""
         return ""
 
-    def compose(self, files: Sequence[Path], pictures: Sequence[bytes]) -> str:
-        """Open a new message with them (``pictures``: what is in the files); what to say of it."""
+    def compose(self, files: Sequence[Path]) -> str:
+        """Open a new message with them; what to say of it."""
         raise NotImplementedError
 
 
@@ -66,7 +66,7 @@ class Program(Mailer):
         program, *more = [*self.command, *self.arguments(files)]
         return QProcess.startDetached(program, more)[0]
 
-    def compose(self, files, pictures) -> str:
+    def compose(self, files) -> str:
         readable = self.lending.lend_to(self.kept_apart, files) if self.kept_apart else list(files)
         if not readable:
             raise Undelivered(f"{self.name} n'a pas le droit de lire les photos préparées.")
@@ -110,9 +110,9 @@ class WebPage(Mailer):
     def go(self) -> bool:
         return QDesktopServices.openUrl(QUrl(self.address))
 
-    def compose(self, files, pictures) -> str:
+    def compose(self, files) -> str:
         data = QMimeData()
-        data.setHtml(page_of(files, pictures))
+        data.setHtml(page_of(files))
         QGuiApplication.clipboard().setMimeData(data)
         if not self.go():
             raise Undelivered("Votre navigateur ne s'est pas ouvert.")

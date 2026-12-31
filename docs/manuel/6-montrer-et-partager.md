@@ -29,9 +29,19 @@ Pour en changer, tapez « Changer de messagerie » dans « Que faire ? ». Pour 
 
 ## Copier une photo dans un message
 
-Cochez vos photos, puis « Partager », « Copier, pour coller ailleurs » (ou Ctrl+C). Allez dans votre message, votre dossier ou votre texte, et choisissez « Coller » (Ctrl+V). Dans un message, elles apparaissent dans le texte, vingt au plus. Dans une page Internet, une seule se colle ainsi : pour Gmail, passez par « Joindre à un courriel ». Sans rien cocher, Ctrl+C copie la photo courante.
+Cochez vos photos, puis « Partager », « Copier, pour coller ailleurs » (ou Ctrl+C). Allez dans votre message, votre dossier ou votre texte, et choisissez « Coller » (Ctrl+V). Dans un message, elles apparaissent dans le texte, vingt au plus. Sans rien cocher, Ctrl+C copie la photo courante.
 
 Partent les photos comme vous les voyez, retouches comprises, à une taille qui convient à un courriel. Elles gardent le nom de leur fichier ; pour l'enlever aussi, choisissez « Copier sans les noms de fichiers ». **Rien d'autre ne part** : ni le lieu, ni la date, ni les personnes, ni le commentaire. Vos photos, elles, ne changent pas. Les vidéos ne se copient pas encore ainsi.
+
+## Copier sur une clé, dans un dossier
+
+1. Cochez vos photos, puis « Partager », « Dans un dossier, sur une clé… ».
+2. Donnez un nom, choisissez une taille : « Pour courriel », « Grande », ou « Taille réelle » pour imprimer en grand.
+3. « Choisir le dossier… » : votre clé, par exemple.
+
+Un nouveau dossier à ce nom y est fait, les photos numérotées dans l'ordre. Rien n'y est remplacé, et vos photos ne changent pas. La fois suivante, votre clé est dans le menu.
+
+« Dans un seul fichier (zip)… » met toutes les photos en un fichier, dans « Sorties », facile à joindre ou à déposer.
 
 ## Imprimer, PDF, page Web
 

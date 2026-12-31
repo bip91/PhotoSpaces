@@ -90,6 +90,9 @@ class PageHost:
     def send(self, destination: str, paths: Sequence[Path], frontier: Frontier) -> None:
         self.page.sending.send(destination, paths, frontier)
 
+    def send_files(self, kind: str, target: Target, folder: str = "") -> None:
+        self.page.sendWindow.open(kind, target.paths, target.title, folder)
+
     def choose_mailer(self) -> None:
         self.page.sending.destinations["mail"].choose()
 

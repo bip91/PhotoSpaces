@@ -168,7 +168,8 @@ def test_each_verb_holds_its_actions_and_only_what_changes_nothing_takes_the_vie
     from photospaces.presentation.targets import Shown
     assert {a.verb for a in ACTIONS} - {None} == set(VERBS)
     of_the_view = {a.id for a in ACTIONS if Shown in a.targets}
-    assert of_the_view == {"large", "slideshow", "book", "map", "pdf", "print", "web", "check_all", "invert"}
+    assert of_the_view == {"large", "slideshow", "book", "map", "pdf", "print", "web", "check_all", "invert",
+                           "copy_to", "zip"}
     assert {a.verb for a in ACTIONS if a.id in of_the_view} == {LOOK, SHARE, None}
 
 

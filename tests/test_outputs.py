@@ -9,7 +9,8 @@ from PIL import Image
 from photospaces.core import Library
 from photospaces.core.attributes import by_day
 from photospaces.core.edits import Recipe
-from photospaces.presentation.outputs import OUTPUTS, SHARING, OutputLayer, PdfOutput, WebOutput, free_name
+from photospaces.presentation.outputs import OUTPUTS, SHARING, OutputLayer, PdfOutput, WebOutput
+from photospaces.core.packaging import free_name
 from photospaces.core.search import KindCriterion
 from photospaces.core.elements import Kind
 

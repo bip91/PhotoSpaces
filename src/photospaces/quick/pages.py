@@ -14,11 +14,12 @@ MOST = 20  # No more in a page: it is held in memory.
 SHOWN_AT = 640  # Their longest side on the screen; the picture itself is whole.
 
 
-def page_of(files: Sequence[Path], pictures: Sequence[bytes]) -> str:
-    return "\n".join(map(_one, files, pictures))
+def page_of(files: Sequence[Path]) -> str:
+    return "\n".join(map(_one, files))
 
 
-def _one(file: Path, picture: bytes) -> str:
+def _one(file: Path) -> str:
+    picture = file.read_bytes()
     size = QImage.fromData(picture).size()
     if max(size.width(), size.height()) > SHOWN_AT:
         size = size.scaled(SHOWN_AT, SHOWN_AT, Qt.AspectRatioMode.KeepAspectRatio)

@@ -24,6 +24,7 @@ from pathlib import Path
 
 from photospaces.core.elements import Element, is_decodable
 from photospaces.core.frontier import PHOTO_ONLY
+from photospaces.core.packaging import free_name
 from photospaces.core.production import FlatPicture, Piece, Unreadable
 from .viewers import Book, Composition, Page, PreviewFrame, TextFrame
 
@@ -232,17 +233,6 @@ class Stopped(Exception):
 
 
 OUTPUTS = {cls.key: cls for cls in (PdfOutput, PrintOutput, WebOutput)}
-
-
-def free_name(folder: Path, name: str, extension: str) -> Path:
-    """``folder/name.ext``, or « name (2).ext »…: never over a file already there."""
-    folder.mkdir(parents=True, exist_ok=True)
-    clean = "".join(c for c in name if c not in '/\\:*?"<>|').strip() or "Photos"
-    candidate, n = folder / f"{clean}{extension}", 1
-    while candidate.exists() or candidate.with_name(candidate.name + ".partiel").exists():
-        n += 1
-        candidate = folder / f"{clean} ({n}){extension}"
-    return candidate
 
 
 def _side(element: Element, box, crop: bool) -> int:

@@ -20,6 +20,7 @@ class Topic:
 
 
 ALBUMS = Topic("albums", "Dans un album")
+COPIED = Topic("copied", "Copier")
 STARS = Topic("stars", "Étoiles")
 WHO = Topic("who", "Qui")
 WHERE = Topic("where", "Où")
