@@ -90,6 +90,9 @@ class PageHost:
     def send(self, destination: str, paths: Sequence[Path], frontier: Frontier) -> None:
         self.page.sending.send(destination, paths, frontier)
 
+    def choose_mailer(self) -> None:
+        self.page.sending.destinations["mail"].choose()
+
     def present(self, presentation: str, target: Target) -> None:
         if presentation == "slideshow" and target.one and self.page.viewer.shown:
             self.page.viewer.slideshow()  # Seen large: the same photos, from this one.

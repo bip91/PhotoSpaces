@@ -155,6 +155,7 @@ class Host(Protocol):
     def retouch(self, target: Target) -> None: ...  # The tools, on it, or on each in turn.
     def correct(self, paths: Sequence[Path]) -> None: ...  # Each measured, then all in one step.
     def send(self, destination: str, paths: Sequence[Path], frontier: Frontier) -> None: ...  # « clipboard », « mail ».
+    def choose_mailer(self) -> None: ...  # Where the person writes her messages.
     def output(self, output: str, target: Target) -> None: ...  # « pdf », « print », « web ».
     def present(self, presentation: str, target: Target) -> None: ...  # « slideshow », « book ».
     def open_externally(self, path: Path) -> None: ...  # With the system's usual application.
@@ -662,6 +663,9 @@ ACTIONS: list[ActionSpec] = [
                run=lambda h, t, a: h.send("mail", t.paths, PHOTO_NAMED),
                tip="Un nouveau message s'ouvre dans votre messagerie, les photos déjà jointes, "
                    "comme vous les voyez ; rien ne part sans vous"),
+    ActionSpec("mailer", "Changer de messagerie…", ("messagerie", "courriel", "mail", "gmail", "outlook", "thunderbird"),
+               targets=(), remembered=False,
+               run=lambda h, t, a: h.choose_mailer()),
     ActionSpec("copy", "Copier", ("copier", "coller", "presse", "papiers", "courriel", "mail", "joindre"),
                trait="Previewable", menus=("line", "photo"), remembered=False,
                verb=SHARE,

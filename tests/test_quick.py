@@ -1220,43 +1220,64 @@ def test_a_copy_stopped_leaves_the_clipboard_and_old_ones_go(page, tmp_path):
     assert [u.fileName() for u in copied(page).urls()] == ["Photo.jpg"] and not (folder / "old").exists()
 
 
-def test_photos_are_attached_to_a_new_message_in_the_person_s_own_program(page, root, tmp_path):
-    from photospaces.quick.mailers import Thunderbird
+def test_photos_are_attached_to_a_new_message_where_the_person_writes_hers(page, root, tmp_path):
+    from photospaces.quick.lending import Lending
+    from photospaces.quick.mailers import Gmail, Thunderbird
     page.sending._folder = tmp_path / "copies"
-    mail, opened, lent = page.sending.destinations["mail"], [], []
+    mail, opened, lent, lending = page.sending.destinations["mail"], [], [], Lending()
 
     class Mine(Thunderbird):
-        def compose(self, files):
+        def start(self, files):
             opened.append(files)
             return True
+
+    class Web(Gmail):
+        def go(self):
+            opened.append("gmail")
+            return True
+    mail.find = lambda: [Mine(["thunderbird"]), Web()]
     page.grid.mark(index(page, "v0.jpg"))
     page.grid.mark(index(page, "v1.jpg"))
-    mail.find = lambda: None  # A program one does not know: said at once, nothing made.
-    page.actions.item("mail").trigger()
-    assert "« Copier »" in page.asked[-1][3] and not page.sending.batch.running and not opened
-
-    mail.find = lambda: Mine(["thunderbird"])
     page.menus.run(menu_line(page.bar.verb("share").menu(), "Joindre à un courriel")["id"])
+    token, kind, _, text, *_ = page.asked[-1]  # The first time only: where.
+    assert kind == "choose" and text == "Où écrivez-vous vos courriels ?" and not page.sending.batch.running
+    page.questions.answer(token, True, "0")
     copied(page)
     assert [f.name for f in opened[-1]] == ["v1.jpg", "v0.jpg"] and all(f.exists() for f in opened[-1])
     assert page.notice.text == "Un message s'ouvre dans Thunderbird, avec les 2 photos jointes."
 
-    mail.find = lambda: Mine(["thunderbird"], "snap.thunderbird")  # Kept apart: lent to it alone.
-    mail.lending.lend_to = lambda who, files: lent.append(who) or [Path("/lent") / f.name for f in files]
+    mail.find = lambda: [Mine(["thunderbird"], "snap.thunderbird", lending)]  # Kept apart: lent to it alone.
+    lending.lend_to = lambda who, files: lent.append(who) or [Path("/lent") / f.name for f in files]
+    asked = len(page.asked)
     page.actions.item("mail").trigger()
     copied(page)
     assert lent == ["snap.thunderbird"] and opened[-1] == [Path("/lent/v1.jpg"), Path("/lent/v0.jpg")]
-    mail.lending.lend_to = lambda who, files: []
+    assert len(page.asked) == asked  # Nothing asked again.
+    lending.lend_to = lambda who, files: []
     page.actions.item("mail").trigger()
     copied(page)
     assert len(opened) == 2 and page.asked[-1][3] == "Rien n'a été joint."
 
-    mail.find, mail.HEAVY = lambda: Mine(["thunderbird"]), 10  # Too heavy: asked first.
+    mail.find, mail.HEAVY = lambda: [Mine(["thunderbird"]), Web()], 10  # Too heavy: asked first.
     page.actions.item("mail").trigger()
     copied(page)
     assert len(opened) == 2 and "refusent" in page.asked[-1][3]
     answer_last(page)
     assert len(opened) == 3
+
+    mail.HEAVY = 18_000_000
+    page.actions.item("mailer").trigger()  # « Changer de messagerie… »: in the browser.
+    page.questions.answer(page.asked[-1][0], True, "1")
+    page.actions.item("mail").trigger()
+    copied(page)
+    assert "Ctrl+V" in page.asked[-1][3] and len(opened) == 3  # Said before the browser covers us.
+    answer_last(page)
+    data = QGuiApplication.clipboard().mimeData()
+    assert opened[-1] == "gmail" and data.html().count("<img ") == 2
+    assert not data.hasUrls()  # Firefox would show the page the first file, and nothing else.
+    Web.most = 1
+    page.actions.item("mail").trigger()
+    assert "que 1 photos" in page.asked[-1][3] and not page.sending.batch.running
 
 
 def test_the_book_prints_and_makes_a_web_page_as_shown(app, page, tmp_path):

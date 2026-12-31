@@ -18,13 +18,18 @@ Tout porte sur les photos cochées ou, sans coche, sur celles affichées. Pour u
 
 ## Envoyer des photos par courriel
 
-Cochez vos photos, puis « Partager », « Joindre à un courriel ». Un nouveau message s'ouvre, les photos déjà jointes : écrivez à qui, un mot, et envoyez. **Rien ne part sans vous.** Si les photos sont trop lourdes pour un seul message, l'application le dit avant.
+Cochez vos photos, puis « Partager », « Joindre à un courriel ». La première fois, dites où vous écrivez vos courriels :
 
-Cela marche avec Thunderbird. Avec une autre messagerie, copiez-les, comme ci-dessous.
+- **Thunderbird** : un nouveau message s'ouvre, les photos déjà jointes.
+- **Gmail** ou **Outlook.com** : un nouveau message s'ouvre dans votre navigateur. Cliquez dans le texte du message, puis choisissez « Coller » (Ctrl+V) : vos photos y sont. Vingt au plus à la fois.
+
+Écrivez à qui, un mot, et envoyez. **Rien ne part sans vous.** Si les photos sont trop lourdes pour un seul message, l'application le dit avant.
+
+Pour en changer, tapez « Changer de messagerie » dans « Que faire ? ». Pour une autre messagerie, copiez les photos, comme ci-dessous.
 
 ## Copier une photo dans un message
 
-Cochez vos photos, puis « Partager », « Copier, pour coller ailleurs » (ou Ctrl+C). Allez dans votre message, votre dossier ou votre texte, et choisissez « Coller » (Ctrl+V). Dans un message, elles apparaissent dans le texte, vingt au plus. Sans rien cocher, Ctrl+C copie la photo courante.
+Cochez vos photos, puis « Partager », « Copier, pour coller ailleurs » (ou Ctrl+C). Allez dans votre message, votre dossier ou votre texte, et choisissez « Coller » (Ctrl+V). Dans un message, elles apparaissent dans le texte, vingt au plus. Dans une page Internet, une seule se colle ainsi : pour Gmail, passez par « Joindre à un courriel ». Sans rien cocher, Ctrl+C copie la photo courante.
 
 Partent les photos comme vous les voyez, retouches comprises, à une taille qui convient à un courriel. Elles gardent le nom de leur fichier ; pour l'enlever aussi, choisissez « Copier sans les noms de fichiers ». **Rien d'autre ne part** : ni le lieu, ni la date, ni les personnes, ni le commentaire. Vos photos, elles, ne changent pas. Les vidéos ne se copient pas encore ainsi.
 

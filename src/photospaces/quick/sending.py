@@ -34,8 +34,7 @@ class Sending(QObject):
         self._folder = folder
         self.batch = Batch(self)
         self._to: Destination | None = None
-        lending = Lending()
-        self.destinations = {d.key: d for d in (ClipboardDestination(lending), MailDestination(lending))}
+        self.destinations = {d.key: d for d in (ClipboardDestination(Lending()), MailDestination(page))}
 
     @property
     def folder(self) -> Path:
@@ -48,9 +47,6 @@ class Sending(QObject):
         to = self.destinations[key]
         if self.batch.running and self._to is not to:  # The same again: it takes the place of the first.
             self.page.notice.say("Des photos sont déjà en préparation : attendez un instant.")
-            return
-        if why := to.refusal():
-            self.page.questions.tell(to.name, why)
             return
         library = self.page.library
         elements = library.elements_of(library.ids_of(paths))
@@ -66,6 +62,10 @@ class Sending(QObject):
             if left:
                 self.page.notice.say(f"{to.nothing} : {' et '.join(left)}.")
             return
+        to.prepare(len(photos), partial(self._start, to, photos, frontier, left))
+
+    def _start(self, to: Destination, photos: list, frontier: Frontier, left: list[str]) -> None:
+        library = self.page.library
         self._to = to
         production = FlatPicture(to.side)
         pieces = [Piece(e.path, library.edits.of(e)) for e in photos]
@@ -98,10 +98,7 @@ class Sending(QObject):
                 self.page.notice.say(to.deposit(files, list(pictures.values())) + aside)
             except (OSError, Undelivered) as error:  # The disk full, a program that does not answer.
                 self.page.questions.tell(to.name, f"{to.nothing}.", str(error))
-        if doubt := to.doubt(sum(map(len, pictures.values())), len(pictures)):
-            self.page.questions.confirm(to.name, doubt, "", "Continuer quand même", "Ne rien faire", hand_over)
-        else:
-            hand_over()
+        to.before(sum(map(len, pictures.values())), len(pictures), hand_over)
 
     def _write(self, pictures: dict[Piece, bytes], names: list[str]) -> list[Path]:
         self._tidy()

@@ -5,21 +5,16 @@ suits it, whether it can take any now, and how it hands over the files made for 
 
 from __future__ import annotations
 
-import base64
-import html
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from PySide6.QtCore import QMimeData, Qt, QUrl
+from PySide6.QtCore import QMimeData, QUrl
 from PySide6.QtGui import QGuiApplication, QImage
 
 from photospaces.quick.lending import Lending
-from photospaces.quick.mailers import Mailer, the_mailer
+from photospaces.quick.mailers import Mailer, Undelivered, the_mailers
+from photospaces.quick.pages import MOST, page_of
 from photospaces.quick.text import number, plural
-
-
-class Undelivered(Exception):
-    """It could not take them; says why, in the person's words."""
 
 
 class Destination:
@@ -28,13 +23,13 @@ class Destination:
     nothing = ""  # Said when nothing went there.
     side = 1600  # Fine on a screen, light in a message (~0,3 Mo, measured on 40 photos; 0,35 s each to make).
 
-    def refusal(self) -> str:
-        """Why it can take nothing now, before any photo is made; "" if it can."""
-        return ""
+    def prepare(self, count: int, go: Callable[[], None]) -> None:
+        """Before any photo is made: ask what must be, then ``go``; or say why not."""
+        go()
 
-    def doubt(self, weight: int, count: int) -> str:
-        """What to ask before handing over so much (bytes); "": nothing."""
-        return ""
+    def before(self, weight: int, count: int, go: Callable[[], None]) -> None:
+        """Once made (``weight``: bytes), before handing over: say or ask what must be, then ``go``."""
+        go()
 
     def deposit(self, files: Sequence[Path], pictures: Sequence[bytes]) -> str:
         """Hand them over (``pictures``: what is in the files); what to say of it."""
@@ -49,8 +44,6 @@ class ClipboardDestination(Destination):
     key = "clipboard"
     name = "Copier"
     nothing = "Rien n'a été copié"
-    IN_A_PAGE = 20  # No more photos than that in the little page: it is held in memory.
-    SHOWN_AT = 640  # Their longest side there, on the screen; the picture itself is whole.
 
     def __init__(self, lending: Lending) -> None:
         self.lending = lending
@@ -64,8 +57,8 @@ class ClipboardDestination(Destination):
                      "\n".join(["copy", *(bytes(u.toEncoded()).decode() for u in urls)]).encode())
         for format, key in self.lending.lend(files).items():
             data.setData(format, key)
-        if len(pictures) <= self.IN_A_PAGE:
-            data.setHtml("\n".join(map(self._in_page, files, pictures)))
+        if len(pictures) <= MOST:
+            data.setHtml(page_of(files, pictures))
         if len(pictures) == 1:
             data.setImageData(QImage.fromData(pictures[0]))
         QGuiApplication.clipboard().setMimeData(data)
@@ -73,50 +66,61 @@ class ClipboardDestination(Destination):
             return "1 photo copiée : choisissez « Coller » là où vous la voulez."
         return f"{number(len(files))} photos copiées : choisissez « Coller » là où vous les voulez."
 
-    def _in_page(self, file: Path, picture: bytes) -> str:
-        """The picture itself, not where it is: nothing more to read."""
-        size = QImage.fromData(picture).size()
-        if max(size.width(), size.height()) > self.SHOWN_AT:
-            size = size.scaled(self.SHOWN_AT, self.SHOWN_AT, Qt.AspectRatioMode.KeepAspectRatio)
-        return (f'<p><img src="data:image/jpeg;base64,{base64.b64encode(picture).decode()}" '
-                f'alt="{html.escape(file.stem)}" width="{size.width()}" height="{size.height()}"></p>')
-
 
 class MailDestination(Destination):
-    """« Joindre à un courriel »: a new message, in the person's own mail program, the
-    photos attached. Nothing leaves by itself: she writes to whom, and sends."""
+    """« Joindre à un courriel »: a new message where the person writes hers, with the
+    photos. Nothing leaves by itself: she writes to whom, and sends. Asked once where."""
 
     key = "mail"
     name = "Joindre à un courriel"
     nothing = "Rien n'a été joint"
+    SETTING = "mail/with"
     # Most mail services refuse above 20 to 25 Mo, counted once encoded (a third more).
     HEAVY = 18_000_000
 
-    def __init__(self, lending: Lending) -> None:
-        self.lending = lending
-        self.find = the_mailer  # Asked each time: she may change program. (Tests: their own.)
+    def __init__(self, page) -> None:
+        self.page = page
+        self.find = the_mailers  # Asked each time: she may change program. (Tests: their own.)
         self._mailer: Mailer | None = None
 
-    def refusal(self) -> str:
-        self._mailer = self.find()
-        return "" if self._mailer is not None else (
-            "Je ne sais pas ouvrir votre messagerie avec des photos déjà jointes.\n"
-            "Choisissez plutôt « Copier », puis « Coller » dans votre message.")
+    def prepare(self, count: int, go) -> None:
+        kept = self.page.settings.value(self.SETTING, "")
+        self._mailer = next((m for m in self.find() if m.key == kept), None)
+        if self._mailer is None:
+            self.choose(lambda: self.prepare(count, go))
+        elif self._mailer.most and count > self._mailer.most:
+            self.page.questions.tell(self.name, f"{self._mailer.name} ne peut recevoir que {self._mailer.most} photos "
+                                     f"à la fois, et il y en a {number(count)}.", "Faites plusieurs messages.")
+        else:
+            go()
 
-    def doubt(self, weight: int, count: int) -> str:
-        return "" if weight <= self.HEAVY else (
-            f"Ces {plural(count, 'photo')} pèsent {weight // 1_000_000} Mo : beaucoup de messageries refusent "
-            "un message aussi lourd. Mieux vaut en faire plusieurs.")
+    def choose(self, then: Callable[[], None] = lambda: None) -> None:
+        """« Où écrivez-vous vos courriels ? », kept."""
+        mailers = self.find()
+
+        def chosen(i: int) -> None:
+            self.page.settings.setValue(self.SETTING, mailers[i].key)
+            then()
+        self.page.questions.choose("Votre messagerie", "Où écrivez-vous vos courriels ?",
+                                   [m.label for m in mailers], "Continuer", chosen)
+
+    def before(self, weight: int, count: int, go) -> None:
+        questions = self.page.questions
+        if weight > self.HEAVY:
+            questions.confirm(self.name, f"Ces {plural(count, 'photo')} pèsent {weight // 1_000_000} Mo : beaucoup de "
+                              "messageries refusent un message aussi lourd. Mieux vaut en faire plusieurs.", "",
+                              "Continuer quand même", "Ne rien faire", lambda: self._said(count, go))
+        else:
+            self._said(count, go)
+
+    def _said(self, count: int, go) -> None:
+        if words := self._mailer.before(count):
+            self.page.questions.confirm(self.name, words, "", f"Ouvrir {self._mailer.name}", "Ne rien faire", go)
+        else:
+            go()
 
     def deposit(self, files, pictures) -> str:
-        mailer = self._mailer
-        readable = self.lending.lend_to(mailer.kept_apart, files) if mailer.kept_apart else list(files)
-        if not readable:
-            raise Undelivered(f"{mailer.name} n'a pas le droit de lire les photos préparées.")
-        if not mailer.compose(readable):
-            raise Undelivered(f"{mailer.name} ne s'est pas ouvert.")
-        joined = "la photo jointe" if len(files) == 1 else f"les {number(len(files))} photos jointes"
-        return f"Un message s'ouvre dans {mailer.name}, avec {joined}."
+        return self._mailer.compose(files, pictures)
 
 
 __all__ = ["ClipboardDestination", "Destination", "MailDestination", "Undelivered"]

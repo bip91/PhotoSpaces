@@ -6,7 +6,7 @@ import pytest
 
 pytest.importorskip("PySide6.QtCore")
 
-from photospaces.quick.mailers import Thunderbird, mailer_of  # noqa: E402
+from photospaces.quick.mailers import Gmail, OutlookCom, Thunderbird, program_of  # noqa: E402
 
 
 def entry(folder, name, text):
@@ -22,13 +22,17 @@ def test_a_program_is_known_by_its_entry_and_whether_it_is_kept_apart(tmp_path):
           "X-Flatpak=org.mozilla.Thunderbird\nExec=/usr/bin/flatpak run --file-forwarding org.mozilla.Thunderbird @@u %u @@")
     entry(apps, "org.gnome.Geary.desktop", "Exec=geary %U")
     entry(apps, "thunderbird-broken.desktop", "Icon=x")
-    found = {n: mailer_of(n, [tmp_path / "none", apps]) for n in (f.name for f in apps.iterdir())}
+    found = {n: program_of(n, [tmp_path / "none", apps]) for n in (f.name for f in apps.iterdir())}
     assert found["thunderbird.desktop"].command == ["thunderbird"] and not found["thunderbird.desktop"].kept_apart
     assert found["thunderbird_thunderbird.desktop"].kept_apart == "snap.thunderbird"
     flatpak = found["org.mozilla.Thunderbird.desktop"]
     assert flatpak.command[-1] == flatpak.kept_apart == "org.mozilla.Thunderbird"
     assert found["org.gnome.Geary.desktop"] is None and found["thunderbird-broken.desktop"] is None
-    assert mailer_of("", [apps]) is None and mailer_of("thunderbird-gone.desktop", [apps]) is None
+    assert program_of("", [apps]) is None and program_of("thunderbird-gone.desktop", [apps]) is None
+
+
+def test_an_address_says_nothing_of_the_photos():
+    assert all(m.address.startswith("https://") and m.most for m in (Gmail(), OutlookCom()))
 
 
 def test_names_with_commas_quotes_and_accents_stay_whole():

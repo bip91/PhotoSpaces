@@ -377,10 +377,27 @@ flowchart LR
 
 Fait le 31/12/2026, première `Destination` avec le presse-papiers (`quick/destinations`, menées par `quick/sending.Sending` : fabriquer, passer la frontière, ranger, remettre). Un nouveau message s'ouvre dans la messagerie de la personne, les photos déjà jointes ; elle écrit à qui, et envoie : rien ne part sans elle.
 
-- **Aucun moyen commun** : un lien « mailto: » ne joint rien. Chaque messagerie qu'on sait ouvrir ainsi est un `Mailer` (`quick/mailers`). Seul Thunderbird est connu, en paquet ordinaire, snap ou Flatpak. Pour une autre, on le dit et on propose « Copier », plutôt que d'ouvrir un message sans ses photos.
+- **Aucun moyen commun** : un lien « mailto: » ne joint rien. Chaque messagerie est un connecteur dérivé de `Mailer` (`quick/mailers`). La première fois, on demande « Où écrivez-vous vos courriels ? », puis on s'en souvient ; « Changer de messagerie… » se tape dans « Que faire ? ».
+
+```mermaid
+classDiagram
+  Mailer <|-- Program : installé ici
+  Mailer <|-- WebPage : dans le navigateur
+  Mailer <|-- Account : à venir
+  Program <|-- Thunderbird
+  WebPage <|-- Gmail
+  WebPage <|-- OutlookCom
+```
+
+| Sorte | Comment les photos arrivent | État |
+| --- | --- | --- |
+| `Program` | on lui donne les fichiers, en pièces jointes | Thunderbird sous Linux ; Outlook classique, Evolution, Geary, KMail : à essayer un par un |
+| `WebPage` | un nouveau message s'ouvre, les photos attendent dans le presse-papiers : Ctrl+V | Gmail, Outlook.com ; vingt photos au plus |
+| `Account` | on dépose un brouillon tout prêt dans le compte | à venir : relier le compte, garder l'accès en lieu sûr, avertir que les photos partent chez le service ; Google vérifie les applications qui créent des brouillons |
+
+- **Un navigateur ne reçoit qu'un fichier** (Firefox 150, essayé le 31/12/2026) : si le presse-papiers contient des fichiers, la page n'en voit qu'un, et rien d'autre. `WebPage` n'y met donc que la petite page. Un simple Ctrl+C, qui doit aussi servir à Nautilus, ne colle qu'une photo dans Gmail.
 - **Isolé** (snap, Flatpak), Thunderbird reçoit les photos en prêt, lui seul, le temps de la session.
 - **Trop lourd** : au-delà de 18 Mo, on demande d'abord.
-- **À venir** : Windows et macOS, sur de vraies machines ; Evolution, Geary, KMail, essayés un par un ; les messageries dans le navigateur, pour qui il n'y a que « Copier ».
 
 **Dans l'autre sens**, coller des photos dans un dossier ouvert est une entrée (grappe 4) : cela écrit dans les dossiers de photos, ce que la phase actuelle interdit.
 
@@ -403,7 +420,7 @@ On partage vers beaucoup d'endroits, et la liste grandira : un dossier, une clé
 | Destination | Ce qu'elle suppose |
 | --- | --- |
 | Dossier, clé, zip | rien : grappe 1 |
-| Courriel | fait, pour Thunderbird sous Linux ; ~20 Mo au plus chez la plupart |
+| Courriel | fait : Thunderbird, Gmail, Outlook.com ; ~20 Mo au plus chez la plupart |
 | WhatsApp et autres messageries | sur ordinateur, à vérifier : sans doute préparer les photos puis ouvrir l'application, à la personne de les y déposer ; sur un téléphone, le partage du système |
 | Lien chiffré en ligne | un hébergeur (un Nextcloud, un service) ; les photos chiffrées **ici**, la clé dans le lien et jamais chez l'hébergeur ; une date de fin ; qui a le lien voit les photos |
 | Service d'impression | un connecteur et un cahier des charges : grappe 2 |
