@@ -7,7 +7,7 @@ from PIL import Image, ImageCms
 
 from photospaces.core.edits import Orient, Recipe
 from photospaces.core.frontier import PHOTO_ONLY, Filter, Frontier, NotAllowed
-from photospaces.core.production import PICTURE, FlatPicture, Leak, Piece, Unreadable
+from photospaces.core.production import PICTURE, FlatPicture, Leak, Piece, Unreadable, file_names
 
 
 def said_all_over(path):
@@ -63,3 +63,10 @@ def test_colours_wider_than_a_screen_s_are_brought_back_and_an_unreadable_photo_
     (tmp_path / "b.jpg").write_bytes(b"not a photo")
     with pytest.raises(Unreadable):
         Frontier("x", Filter(frozenset({PICTURE}))).pass_out(FlatPicture(40), Piece(tmp_path / "b.jpg", Recipe()))
+
+
+def test_files_are_called_as_they_were_or_by_a_number_never_two_alike(tmp_path):
+    pieces = [Piece(tmp_path / name, Recipe()) for name in ("a/IMG_1.HEIC", "b/img_1.jpg", "b/Nina.png")]
+    assert file_names(pieces, ".jpg", True) == ["IMG_1.jpg", "img_1 (2).jpg", "Nina.jpg"]
+    assert file_names(pieces, ".jpg", False) == ["Photo 01.jpg", "Photo 02.jpg", "Photo 03.jpg"]
+    assert file_names(pieces[:1], ".jpg", False) == ["Photo.jpg"]

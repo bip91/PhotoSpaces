@@ -20,7 +20,7 @@ Tout porte sur les photos cochées ou, sans coche, sur celles affichées. Pour u
 
 Cochez vos photos, puis « Partager », « Copier, pour coller ailleurs » (ou Ctrl+C). Allez dans votre message, votre dossier ou votre texte, et choisissez « Coller » (Ctrl+V). Sans rien cocher, Ctrl+C copie la photo courante.
 
-Partent les photos comme vous les voyez, retouches comprises, à une taille qui convient à un courriel. **Rien d'autre ne part** : ni le lieu, ni la date, ni les noms, ni le commentaire. Vos photos, elles, ne changent pas. Les vidéos ne se copient pas encore ainsi.
+Partent les photos comme vous les voyez, retouches comprises, à une taille qui convient à un courriel. Elles gardent le nom de leur fichier ; pour l'enlever aussi, choisissez « Copier sans les noms de fichiers ». **Rien d'autre ne part** : ni le lieu, ni la date, ni les personnes, ni le commentaire. Vos photos, elles, ne changent pas. Les vidéos ne se copient pas encore ainsi.
 
 ## Imprimer, PDF, page Web
 

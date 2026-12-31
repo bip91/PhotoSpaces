@@ -1,8 +1,9 @@
 """« Copier », then « Coller » in another program: a message, a folder, a text (docs/08).
 
-The simplest way out: nothing is asked. What is pasted has passed the frontier « Photo
-seule »: the photos as shown, never the files themselves, nor their names. They are given as
-files (attached, put in a folder) and, when there is one, as a picture too (put in a text).
+The simplest way out: nothing is asked. What is pasted has passed a frontier: the photos as
+shown, never the files themselves; called as they are, or not (« Copier sans les noms »).
+They are given as files (attached, put in a folder) and, when there is one, as a picture
+too (put in a text).
 
 The files are in the cache, in a folder of their own for each copy: a message being
 written reads them only when it is sent, so they stay a few days.
@@ -21,9 +22,10 @@ from PySide6.QtCore import QMimeData, QObject, QUrl
 from PySide6.QtGui import QGuiApplication, QImage
 
 from photospaces.core.elements import is_decodable
-from photospaces.core.frontier import PHOTO_ONLY
-from photospaces.core.production import FlatPicture, Piece
+from photospaces.core.frontier import Frontier
+from photospaces.core.production import FILE_NAME, FlatPicture, Piece, file_names
 from photospaces.quick.batch import Batch
+from photospaces.quick.lending import Lending
 from photospaces.quick.text import number, plural
 
 SIDE = 1600  # Fine on a screen, light in a message (~0,3 Mo, measured on 40 photos; 0,35 s each to make).
@@ -36,6 +38,7 @@ class Clipboard(QObject):
         self.page = page
         self._folder = folder
         self.batch = Batch(self)
+        self.lending = Lending()
 
     @property
     def folder(self) -> Path:
@@ -44,7 +47,7 @@ class Clipboard(QObject):
             self._folder = default_cache_dir() / "presse-papiers"
         return self._folder
 
-    def copy(self, paths: Iterable[Path]) -> None:
+    def copy(self, paths: Iterable[Path], frontier: Frontier) -> None:
         library = self.page.library
         elements = library.elements_of(library.ids_of(paths))
         away = [e for e in elements if library.is_unplugged(e)]
@@ -60,9 +63,10 @@ class Clipboard(QObject):
                 self.page.notice.say(f"Rien n'a été copié : {' et '.join(left)}.")
             return
         production = FlatPicture(SIDE)
+        named = frontier.out.passes(FILE_NAME)
         self.batch.start(
-            {e.id: partial(PHOTO_ONLY.pass_out, production, Piece(e.path, library.edits.of(e))) for e in photos},
-            self._say, lambda made: self._put(made, production.extension, left))
+            {p: partial(frontier.pass_out, production, p) for p in (Piece(e.path, library.edits.of(e)) for e in photos)},
+            self._say, lambda made: self._put(made, production.extension, named, left))
 
     def stop(self) -> None:
         """« Arrêter »: what was in the clipboard is still there."""
@@ -73,9 +77,9 @@ class Clipboard(QObject):
     def _say(self, done: int, total: int) -> None:
         self.page.progress.set(f"Copie : {number(done)} photos prêtes sur {number(total)}", done, total)
 
-    def _put(self, made: dict[str, bytes | Exception], extension: str, left: list[str]) -> None:
+    def _put(self, made: dict[Piece, bytes | Exception], extension: str, named: bool, left: list[str]) -> None:
         self.page.progress.set("", 0, 0)
-        pictures = [m for m in made.values() if not isinstance(m, Exception)]
+        pictures = {p: m for p, m in made.items() if not isinstance(m, Exception)}
         if unread := len(made) - len(pictures):
             left = [*left, f"{plural(unread, 'photo')} illisible{'s' if unread > 1 else ''}"]
         aside = f"Laissé de côté : {' et '.join(left)}." if left else ""
@@ -83,25 +87,23 @@ class Clipboard(QObject):
             self.page.notice.say(f"Rien n'a été copié. {aside}")
             return
         try:
-            files = self._write(pictures, extension)
+            files = self._write(pictures, file_names(list(pictures), extension, named))
         except OSError as error:  # The disk full.
             self.page.questions.tell("Copier", "Les photos n'ont pas pu être copiées.", str(error))
             return
-        QGuiApplication.clipboard().setMimeData(_given(files, pictures))
+        QGuiApplication.clipboard().setMimeData(
+            _given(files, list(pictures.values()), self.lending.lend(files)))
         said = "1 photo copiée" if len(files) == 1 else f"{number(len(files))} photos copiées"
         self.page.notice.say(f"{said} : choisissez « Coller » là où vous la voulez. {aside}".strip()
                              if len(files) == 1 else
                              f"{said} : choisissez « Coller » là où vous les voulez. {aside}".strip())
 
-    def _write(self, pictures: list[bytes], extension: str) -> list[Path]:
-        """Each under a neutral name: neither the file's, nor the view's (it may name someone)."""
+    def _write(self, pictures: dict[Piece, bytes], names: list[str]) -> list[Path]:
         self._tidy()
         folder = self.folder / uuid.uuid4().hex[:12]
         folder.mkdir(parents=True)
-        width = max(2, len(str(len(pictures))))
-        files = [folder / (f"Photo{extension}" if len(pictures) == 1 else f"Photo {k:0{width}}{extension}")
-                 for k in range(1, len(pictures) + 1)]
-        for file, picture in zip(files, pictures):
+        files = [folder / name for name in names]
+        for file, picture in zip(files, pictures.values()):
             file.write_bytes(picture)
         return files
 
@@ -114,13 +116,15 @@ class Clipboard(QObject):
                 shutil.rmtree(old, ignore_errors=True)
 
 
-def _given(files: list[Path], pictures: list[bytes]) -> QMimeData:
+def _given(files: list[Path], pictures: list[bytes], lent: dict[str, bytes]) -> QMimeData:
     urls = [QUrl.fromLocalFile(str(f)) for f in files]
     data = QMimeData()
     data.setUrls(urls)
     # The file managers that do not read the list alone (Caja, Nemo).
     data.setData("x-special/gnome-copied-files",
                  "\n".join(["copy", *(bytes(u.toEncoded()).decode() for u in urls)]).encode())
+    for format, key in lent.items():
+        data.setData(format, key)
     if len(pictures) == 1:
         data.setImageData(QImage.fromData(pictures[0]))
     return data

@@ -8,12 +8,14 @@ No Qt, no library: made in a worker thread, from a ``Piece`` read before on the 
 from __future__ import annotations
 
 import io
+from collections.abc import Sequence
 from pathlib import Path
 from typing import NamedTuple
 
 from .edits import Recipe, render
 
 PICTURE = "picture"  # A photo as one sees it: its pixels, nothing it says of itself.
+FILE_NAME = "file name"  # What its file is called: it may say who, or where.
 
 
 class Unreadable(Exception):
@@ -92,4 +94,21 @@ def _in_srgb(picture, profile: bytes | None):
         return picture
 
 
-__all__ = ["PICTURE", "FlatPicture", "Leak", "Piece", "Production", "Unreadable"]
+def file_names(pieces: Sequence[Piece], extension: str, named: bool) -> list[str]:
+    """What to call what was made of each, no two alike: as its file (``named``), else a mere number."""
+    if not named:
+        width = max(2, len(str(len(pieces))))
+        return [f"Photo{extension}"] if len(pieces) == 1 else \
+            [f"Photo {k:0{width}}{extension}" for k in range(1, len(pieces) + 1)]
+    found: list[str] = []
+    taken: set[str] = set()
+    for piece in pieces:
+        stem, n = piece.path.stem, 1
+        while (name := f"{stem}{f' ({n})' if n > 1 else ''}{extension}").casefold() in taken:
+            n += 1
+        taken.add(name.casefold())
+        found.append(name)
+    return found
+
+
+__all__ = ["FILE_NAME", "PICTURE", "file_names", "FlatPicture", "Leak", "Piece", "Production", "Unreadable"]

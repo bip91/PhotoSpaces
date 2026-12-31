@@ -8,6 +8,7 @@ from pathlib import Path
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
 
+from photospaces.core.frontier import Frontier
 from photospaces.core.library import STARS
 from photospaces.core.classed import THING
 from photospaces.core.depicted import DEPICTIVE
@@ -86,8 +87,8 @@ class PageHost:
     def output(self, output: str, target: Target) -> None:
         self.page.outputs.start(output, list(target.paths), target.title, target.collection_id)
 
-    def copy(self, paths: Sequence[Path]) -> None:
-        self.page.clipboard.copy(paths)
+    def copy(self, paths: Sequence[Path], frontier: Frontier) -> None:
+        self.page.clipboard.copy(paths, frontier)
 
     def present(self, presentation: str, target: Target) -> None:
         if presentation == "slideshow" and target.one and self.page.viewer.shown:

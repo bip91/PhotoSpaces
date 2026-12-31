@@ -354,22 +354,23 @@ Pas encore : l'interlocuteur, la protection, la mémoire, l'entrée, les conditi
 
 ## Copier, coller
 
-Fait le 31/12/2026, premier morceau de la grappe 1. Le geste le plus simple doit rester simple : **Copier** (Ctrl+C) dans la photothèque, **Coller** dans un message, un dossier, un texte. Rien n'est demandé, mais ce qu'on colle a passé la frontière « Photo seule ».
+Fait le 31/12/2026, premier morceau de la grappe 1. Le geste le plus simple doit rester simple : **Copier** (Ctrl+C) dans la photothèque, **Coller** dans un message, un dossier, un texte. Rien n'est demandé, mais ce qu'on colle a passé une frontière.
 
 ```mermaid
 flowchart LR
   A[Photos cochées,<br/>sinon la photo courante] --> B[Production<br/>image aplatie, 1 600 px, sRGB]
-  B --> C{Frontière<br/>« Photo seule »}
+  B --> C{Frontière<br/>avec ou sans<br/>le nom du fichier}
   C -->|relu : rien d'autre que l'image| D[Presse-papiers]
   C -->|dit plus que l'image| E[Refusé]
   D --> F[Coller : message, dossier, texte]
 ```
 
-- **Jamais le fichier d'origine** ni son nom : « Photo.jpg », « Photo 01.jpg »… Le nom de la vue n'y est pas non plus : il peut nommer quelqu'un.
+- **Jamais le fichier d'origine**, une image faite pour l'occasion. Elle garde son nom (« IMG_1234.jpg ») ; « Partager », « Copier sans les noms de fichiers » en fait « Photo 01.jpg »… : un nom de fichier peut dire qui, ou où. Deux frontières, « Photo et nom du fichier » et « Photo seule » : le nom est une nature du filtre.
 - Une photo se colle comme fichier et comme image ; plusieurs, comme fichiers.
 - Les vidéos, documents et photos d'un disque débranché restent de côté, et c'est dit en passant.
 - Les copies sont dans le cache, sept jours : un message en cours ne les lit qu'à l'envoi.
-- **À décider** : une application en « snap » (le Thunderbird d'Ubuntu) n'a pas le droit de lire le cache, caché. Il faudrait un dossier visible, ce que nos règles d'écriture ne prévoient pas.
+- **Ce que contient le presse-papiers** : l'emplacement des fichiers, pas les fichiers ; qui colle va les lire. Il en va de même sous Windows, macOS et Linux (Qt traduit pour chacun).
+- **Une application isolée** (snap, Flatpak : le Thunderbird d'Ubuntu) n'a le droit de lire ni notre cache, ni même `/tmp`, car elle a le sien. Les fichiers lui sont donc prêtés par le portail « FileTransfer » du système (`quick/lending`). La lecture a été vérifiée le 31/12/2026 depuis le snap de Thunderbird ; le collage dans un message reste à essayer.
 
 **Dans l'autre sens**, coller des photos dans un dossier ouvert est une entrée (grappe 4) : cela écrit dans les dossiers de photos, ce que la phase actuelle interdit.
 

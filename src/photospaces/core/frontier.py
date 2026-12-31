@@ -13,7 +13,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from .production import PICTURE, Piece, Production
+from .production import FILE_NAME, PICTURE, Piece, Production
 
 
 class NotAllowed(Exception):
@@ -46,5 +46,6 @@ class Frontier:
 
 
 PHOTO_ONLY = Frontier("Photo seule", Filter(frozenset({PICTURE})))
+PHOTO_NAMED = Frontier("Photo et nom du fichier", Filter(frozenset({PICTURE, FILE_NAME})))
 
-__all__ = ["PHOTO_ONLY", "Filter", "Frontier", "NotAllowed"]
+__all__ = ["PHOTO_NAMED", "PHOTO_ONLY", "Filter", "Frontier", "NotAllowed"]

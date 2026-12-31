@@ -1169,9 +1169,11 @@ def copied(page):
     return QGuiApplication.clipboard().mimeData()
 
 
-def test_photos_copied_are_pasted_elsewhere_as_shown_and_nameless(page, root, tmp_path):
+def test_photos_copied_are_pasted_elsewhere_as_shown(page, root, tmp_path):
     from PySide6.QtGui import QImage
     page.clipboard._folder = tmp_path / "copies"
+    lent = []
+    page.clipboard.lending.lend = lambda files: lent.append(files) or {"application/vnd.portal.filetransfer": b"42"}
     before = snapshot_tree(root)
     page.copy()  # Nothing current, nothing checked: nothing.
     page.grid.set_current(2)
@@ -1179,7 +1181,7 @@ def test_photos_copied_are_pasted_elsewhere_as_shown_and_nameless(page, root, tm
     page.copy()  # The current photo: a file, and a picture for a text.
     data = copied(page)
     (url,) = data.urls()
-    assert url.fileName() == "Photo.jpg" and QImage(data.imageData()).size().toTuple() == (48, 64)
+    assert url.fileName() == page.grid.elements[2].name and QImage(data.imageData()).size().toTuple() == (48, 64)
     assert page.notice.text.startswith("1 photo copiée")
     assert not page.asked  # Nothing asked.
     (root / "Noël" / "menu.pdf").write_bytes(b"%PDF-1.4 fake")
@@ -1190,7 +1192,9 @@ def test_photos_copied_are_pasted_elsewhere_as_shown_and_nameless(page, root, tm
     (root / "Noël" / "menu.pdf").unlink()
     page.copy()  # What is checked, first.
     data = copied(page)
-    assert [u.fileName() for u in data.urls()] == ["Photo 01.jpg", "Photo 02.jpg", "Photo 03.jpg"]
+    assert [u.fileName() for u in data.urls()] == ["n0.jpg", "v1.jpg", "v0.jpg"]  # As shown, the last first.
+    assert [str(f) for f in lent[-1]] == [u.toLocalFile() for u in data.urls()]  # For a program kept apart.
+    assert bytes(data.data("application/vnd.portal.filetransfer").data()) == b"42"
     assert not data.hasImage() and "3 photos copiées" in page.notice.text
     assert "Laissé de côté : 1 vidéo ou document" in page.notice.text
     assert all((tmp_path / "copies") in Path(u.toLocalFile()).parents for u in data.urls())
@@ -1204,13 +1208,14 @@ def test_a_copy_stopped_leaves_the_clipboard_and_old_ones_go(page, tmp_path):
     (folder / "old").mkdir(parents=True)
     os.utime(folder / "old", (0, 0))
     QGuiApplication.clipboard().setText("avant")
+    page.clipboard.lending.lend = lambda files: {}
     page.grid.mark(0)
     page.copy()
     assert page.progress.stoppable
     page.stopWork()
     assert copied(page).text() == "avant" and not page.clipboard.batch.running
-    page.menus.run(menu_line(page.bar.verb("share").menu(), "Copier, pour coller ailleurs")["id"])
-    assert len(copied(page).urls()) == 1 and not (folder / "old").exists()
+    page.menus.run(menu_line(page.bar.verb("share").menu(), "Copier sans les noms de fichiers")["id"])
+    assert [u.fileName() for u in copied(page).urls()] == ["Photo.jpg"] and not (folder / "old").exists()
 
 
 def test_the_book_prints_and_makes_a_web_page_as_shown(app, page, tmp_path):
