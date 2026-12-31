@@ -35,6 +35,10 @@ Un installeur ordinaire (PyInstaller pour rassembler, Inno Setup pour installer)
 
 Machine : un des Windows installés en double amorçage, pour les essais seulement. L'application n'y a jamais été lancée. À essayer d'abord : lecteurs et leur numéro de série, corbeille, chemins longs et accents, trousseau, courriel, presse-papiers.
 
+## Le numéro
+
+Majeur.Mineur.Correction : 0.9.0 pour la bêta, puis 0.9.1…, 1.0.0. Il s'écrit à un seul endroit, `src/photospaces/__init__.py` ; l'Aide, le nom de l'AppImage et l'assistant extérieur le lisent là.
+
 ## Avant chaque version
 
 Les tests verts sur les deux systèmes ; l'installation essayée sur une machine sans Python ; un univers de la version d'avant ouvert sans perte ; les notes de version en français simple ; l'empreinte SHA-256 des deux fichiers.

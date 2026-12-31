@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from photospaces import SITE, __version__
+from photospaces.packaged import is_packaged
 
 from .manual import Block, Chapter, Section
 
@@ -33,7 +34,7 @@ def about(places: tuple[tuple[str, Path], ...] = ()) -> Chapter:
         return Section(TITLE, title, blocks)
 
     sections = [
-        section("", Block("text", f"**PhotoSpaces, version {__version__}**\n\n"
+        section("", Block("text", f"**PhotoSpaces, version {__version__}**{'' if is_packaged() else ', en préparation (lancée depuis son code)'}\n\n"
                                   "Une photothèque locale, simple et durable. Vos photos ne sont jamais modifiées, "
                                   "et rien ne part sans que vous le demandiez.")),
         section("Un logiciel libre", Block("text", "Vous pouvez l'utiliser, le copier, l'étudier, le modifier et le "
