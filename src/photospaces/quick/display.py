@@ -112,7 +112,9 @@ class Display(QObject):
     def changeFontSize(self, step: int) -> None:
         current = self.fontSize
         i = min(range(len(FONT_SIZES)), key=lambda k: abs(FONT_SIZES[k] - current))
-        size = FONT_SIZES[max(0, min(len(FONT_SIZES) - 1, i + step))]
+        self.setFontSize(FONT_SIZES[max(0, min(len(FONT_SIZES) - 1, i + step))])
+
+    def setFontSize(self, size: int) -> None:
         self.settings.setValue("font_size", size)
         self.fontSizeChanged.emit()
         self._apply()

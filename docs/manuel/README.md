@@ -14,6 +14,7 @@ PhotoSpaces range et retrouve vos photos, sur votre ordinateur. **Vos photos ne 
 | Faire un diaporama, un livre, un PDF, imprimer | [Montrer et partager](6-montrer-et-partager.md) |
 | Demander avec mes mots, ou par un assistant comme Claude | [Demander](7-demander.md) |
 | Comprendre un problème, une date fausse, un disque absent | [En cas de souci](8-en-cas-de-souci.md) |
+| Changer la taille du texte, ma messagerie, mes comptes | [Régler](9-regler.md) |
 
 Les trois choses à retenir :
 
@@ -21,4 +22,4 @@ Les trois choses à retenir :
 2. **« Annuler », en haut, revient en arrière**, plusieurs fois s'il le faut (sauf après « Vider la corbeille »).
 3. **Rien n'est perdu à la corbeille**, tant que vous ne la videz pas.
 
-*Le logiciel est encore à l'essai : ce manuel décrit la version du 30 décembre 2026. Les images d'exemple sont des dessins.*
+*Le logiciel est encore à l'essai : ce manuel décrit la version du 31 décembre 2026. Les images d'exemple sont des dessins.*

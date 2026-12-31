@@ -47,8 +47,11 @@ class Online(QObject):
         self._jobs: set = set()
         self.opener = lambda url: QDesktopServices.openUrl(QUrl(url))  # The person's browser (tests: their own).
 
-    def _quiet(self, service) -> bool:
+    def quiet(self, service) -> bool:
         return self.page.settings.value(f"online/{service.key}/quiet", False, type=bool)
+
+    def set_quiet(self, service, quiet: bool) -> None:
+        self.page.settings.setValue(f"online/{service.key}/quiet", quiet)
 
     def warned(self, service, text: str, go) -> None:
         """``go()`` after the warning, or at once if « Ne plus me prévenir » was ticked."""
@@ -56,7 +59,7 @@ class Online(QObject):
             if remember:
                 self.page.settings.setValue(f"online/{service.key}/quiet", True)
             go()
-        if self._quiet(service):
+        if self.quiet(service):
             then()
         else:
             self.page.questions.warn("En ligne", service.warning(text), "", "Continuer", then)
@@ -106,7 +109,7 @@ class Online(QObject):
             if remember:
                 self.page.settings.setValue(f"online/{service.key}/quiet", True)
             self._search(service, text, paths)
-        if self._quiet(service):
+        if self.quiet(service):
             go()
         else:
             questions.warn("Chercher en ligne", service.warning(text),

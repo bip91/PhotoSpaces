@@ -25,7 +25,7 @@ Cochez vos photos, puis « Partager », « Joindre à un courriel ». La premiè
 
 Écrivez à qui, un mot, et envoyez. **Rien ne part sans vous.** Si les photos sont trop lourdes pour un seul message, l'application le dit avant.
 
-Pour en changer, tapez « Changer de messagerie » dans « Que faire ? ». Pour une autre messagerie, copiez les photos, comme ci-dessous.
+Pour en changer, ouvrez « Réglages », « Destinations ». Pour une autre messagerie, copiez les photos, comme ci-dessous.
 
 ## Copier une photo dans un message
 
@@ -59,7 +59,7 @@ Il faut un compte **Nextcloud**, chez vous ou chez un hébergeur (Zaclys, par ex
 
 **Qui a le lien peut voir et prendre les photos**, jusqu'à la date choisie. Vous pouvez ajouter un mot de passe : donnez-le à part, par téléphone par exemple.
 
-Pour ne plus utiliser ce compte, tapez « Oublier un Nextcloud » dans « Que faire ? ». Les photos déjà envoyées y restent.
+Pour ne plus utiliser ce compte, ouvrez « Réglages », « Destinations », puis « Oublier… ». Les photos déjà envoyées y restent.
 
 ## Imprimer, PDF, page Web
 

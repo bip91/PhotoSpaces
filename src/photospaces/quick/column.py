@@ -14,7 +14,7 @@ from photospaces.core.sidecar import POLICIES
 from photospaces.quick.text import number
 
 
-def _line(kind: str, label: str = "", **values) -> dict:
+def column_line(kind: str, label: str = "", **values) -> dict:
     line = {"kind": kind, "key": "", "label": label, "depth": 0, "count": "", "icon": "",
             "tooltip": "", "emphasis": False, "children": False, "open": False, "hint": "", "menu": False,
             "menuTip": "", "note": "", "add": ""}
@@ -45,7 +45,7 @@ class Column(QObject):
             open_ = bool(entry.children) and (
                 line in self._expanded
                 or (entry.expanded and line not in self._collapsed))
-            target.append(_line(
+            target.append(column_line(
                 "entry", entry.label, key=entry.key, line=line, depth=depth,
                 count=number(entry.count) if entry.count is not None else "",
                 icon=entry.icon or "", tooltip=entry.tooltip, emphasis=entry.emphasis,
@@ -63,17 +63,18 @@ class Column(QObject):
         for section, section_entries in sections:
             target = end if section.key == "end" else lines
             if section.label and (section_entries or section.empty_hint):
-                target.append(_line("section", section.label, add=section.add, tooltip=section.add_tip))
+                target.append(column_line("section", section.label, add=section.add, tooltip=section.add_tip))
                 if not section_entries and section.empty_hint:
                     hint = section.empty_hint.replace("« ", "« ").replace(" »", " »")
-                    target.append(_line("hint", hint, tooltip=section.hint_tooltip))
+                    target.append(column_line("hint", hint, tooltip=section.hint_tooltip))
             for entry in section_entries:
                 add(target, entry, 0)
         work = page.recognising if page.tab == "tags" else None
         if work is not None and work.offered:  # Not a container: a verb (quick/recognising.py).
-            end.append(_line("entry", f"{work.recogniser.what}…" if work.running
+            end.append(column_line("entry", f"{work.recogniser.what}…" if work.running
                              else f"{work.recogniser.verb}…", key="recognise", icon="faces",
                              tooltip="Regarder les photos qui ne l'ont pas encore été"))
+        end.append(column_line("entry", "Réglages", key="preferences", icon="gear", tooltip="Taille du texte, dossiers, messagerie, comptes…"))
         self._lines, self._end, self.entries = lines, end, entries
         self.changed.emit()
 
@@ -137,6 +138,9 @@ class Column(QObject):
 
     @Slot(str)
     def choose(self, key: str) -> None:
+        if key == "preferences":
+            self.page.preferences.open()
+            return
         if key == "recognise":
             if self.page.recognising is not None:
                 self.page.recognising.start()
@@ -222,10 +226,10 @@ class Column(QObject):
         if waiting:
             items.append(menus.item(f"Écrire maintenant ({waiting})",
                                     lambda: page.actions.run(Invocation("write_sidecars"))))
-        items.append(menus.item("Retirer de la liste…", lambda: self._close(root)))
+        items.append(menus.item("Retirer de la liste…", lambda: self.close_folder(root)))
         return items
 
-    def _close(self, root: Path) -> None:
+    def close_folder(self, root: Path) -> None:
         page = self.page
 
         def close() -> None:

@@ -1424,7 +1424,7 @@ def test_a_zip_is_ready_for_a_site_opened_in_the_browser(page, tmp_path, monkeyp
     from photospaces.quick.sendwindow import ToSite
     downloads, window, opened = tmp_path / "Téléchargements", page.sendWindow, []
     downloads.mkdir()
-    monkeypatch.setattr(ToSite, "usual", lambda self: downloads)
+    monkeypatch.setattr(ToSite, "usual", staticmethod(lambda page: downloads))
     window.opener = opened.append
     page.grid.mark(index(page, "v0.jpg"))
     page.menus.run(menu_line(page.bar.verb("share").menu(), "Zaclys, album")["id"])

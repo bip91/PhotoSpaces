@@ -10,6 +10,7 @@ Rectangle {
     id: bar
     property SuggestionList suggestions
     property alias actionInput: what
+    readonly property bool alone: page.preferences.shown  // No photo to act on: only the line to type in.
     readonly property bool listShown: page.suggestions.mode === "action"
 
     color: colours.panel
@@ -24,6 +25,7 @@ Rectangle {
         spacing: 18
 
         ColumnLayout {
+            visible: !bar.alone
             Layout.minimumWidth: 230
             Layout.fillWidth: false  // A layout in a layout stretches by default.
             Layout.alignment: Qt.AlignTop
@@ -56,7 +58,7 @@ Rectangle {
             }
             Item { Layout.fillHeight: true }
         }
-        Rectangle { Layout.fillHeight: true; Layout.preferredWidth: 1; color: colours.border }
+        Rectangle { visible: !bar.alone; Layout.fillHeight: true; Layout.preferredWidth: 1; color: colours.border }
 
         ColumnLayout {
             Layout.fillWidth: true
@@ -79,7 +81,8 @@ Rectangle {
                             Layout.fillWidth: true
                             font.family: "Inter"; font.pixelSize: page.display.fontSize - 1
                             color: colours.text
-                            placeholderText: "Que faire ? Tapez : album, corbeille, montrer 2024…"
+                            placeholderText: bar.alone ? "Que faire ? Tapez : courriel, Nextcloud, taille du texte…"
+                                                       : "Que faire ? Tapez : album, corbeille, montrer 2024…"
                             placeholderTextColor: colours.muted
                             selectByMouse: true
                             background: null
@@ -108,6 +111,7 @@ Rectangle {
                 // « Répéter : <the last action> », on the photos checked now;
                 // its arrow lists the other recent ones.
                 Row {
+                    visible: !bar.alone
                     Layout.maximumWidth: 360
                     Btn {
                         id: repeatButton
@@ -129,7 +133,9 @@ Rectangle {
                     }
                 }
             }
-            RowLayout {
+            RowLayout {  // Its height kept: the bar never moves.
+                opacity: bar.alone ? 0 : 1
+                enabled: !bar.alone
                 spacing: 2
                 Repeater {
                     model: page.bar.verbs

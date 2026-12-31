@@ -6,8 +6,9 @@ import QtQuick.Layouts
 Item {
     id: line
     property var data_
+    property var column: page.column  // Whose line it is (the settings have their own).
     readonly property bool isEntry: data_.kind === "entry"
-    readonly property bool chosen: isEntry && data_.key === page.column.currentKey
+    readonly property bool chosen: isEntry && data_.key === line.column.currentKey
     signal menu(string which, Item anchor)  // Its « … » (a place's own verbs): the column shows them.
 
     // Tighter than a button, still easy to hit (decided 2026-12-20): 32 px at 16, 41 at 22.
@@ -33,7 +34,7 @@ Item {
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onClicked: (mouse) => {
             if (mouse.button === Qt.RightButton) { if (data_.menu) line.menu(data_.line, dots) }
-            else page.column.choose(data_.line)
+            else line.column.choose(data_.line)
         }
         // Its whole name when cut (a deep branch), with what it shows.
         readonly property bool cut: label.truncated
@@ -77,7 +78,7 @@ Item {
                 anchors.fill: parent
                 enabled: data_.children
                 cursorShape: Qt.PointingHandCursor
-                onClicked: page.column.toggleOpen(data_.line)
+                onClicked: line.column.toggleOpen(data_.line)
             }
         }
         Rectangle {
@@ -129,7 +130,7 @@ Item {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: page.column.sectionAdd(data_.add)
+                onClicked: line.column.sectionAdd(data_.add)
                 ToolTip.visible: containsMouse && data_.tooltip !== ""
                 ToolTip.text: data_.tooltip
                 ToolTip.delay: 400

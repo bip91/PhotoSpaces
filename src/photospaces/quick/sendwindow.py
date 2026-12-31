@@ -13,7 +13,6 @@ from PySide6.QtCore import Property, QObject, QStandardPaths, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices, QGuiApplication
 
 from photospaces.core.frontier import PHOTO_ONLY
-from photospaces.core.paths import within
 from photospaces.presentation.sites import SITES
 from photospaces.quick.destinations import CloudDestination, FilesDestination, FolderDestination, ZipDestination
 from photospaces.quick.sending import Lot
@@ -99,17 +98,26 @@ class ToZip(Way):
 
     def __init__(self, page, _="") -> None:
         super().__init__(page)
-        kept = page.settings.value(f"send/{self.key}/folder", "")
-        self.folder = Path(kept) if kept and Path(kept).is_dir() else self.usual()
+        self.folder = self.kept_folder(page)
 
-    def usual(self) -> Path:
-        return self.page.outputs.folder
+    @classmethod
+    def kept_folder(cls, page) -> Path:
+        kept = page.settings.value(f"send/{cls.key}/folder", "")
+        return Path(kept) if kept and Path(kept).is_dir() else cls.usual(page)
+
+    @classmethod
+    def keep_folder(cls, page, folder: Path) -> None:
+        page.settings.setValue(f"send/{cls.key}/folder", str(folder))
+
+    @staticmethod
+    def usual(page) -> Path:
+        return page.outputs.folder
 
     def title(self, photos):
         return f"Faire un fichier de {photos}"
 
     def made(self, window, name, side):
-        self.page.settings.setValue(f"send/{self.key}/folder", str(self.folder))
+        self.keep_folder(self.page, self.folder)
         return super().made(window, name, side)
 
     def done(self, package):
@@ -126,10 +134,11 @@ class ToSite(ToZip):
         super().__init__(page)
         self.site = next(s for s in SITES if s.key == site)
 
-    def usual(self) -> Path:
+    @staticmethod
+    def usual(page) -> Path:
         """« Téléchargements »: found at once from a browser, which may be kept from the rest (snap)."""
         folder = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DownloadLocation) or "")
-        return folder if folder.is_absolute() and folder.is_dir() else super().usual()
+        return folder if folder.is_absolute() and folder.is_dir() else ToZip.usual(page)
 
     def title(self, photos):
         return f"Préparer {photos} pour {self.site.name}"
@@ -292,13 +301,8 @@ class SendWindow(QObject):
 
     @Slot(QUrl)
     def toFolder(self, url: QUrl) -> None:
-        folder = Path(url.toLocalFile())
-        inside = next((r for r in self.page.library.roots if within(r)(folder)), None)
-        if not url.isLocalFile() or inside is not None:  # Nothing is written among her photos (CLAUDE.md).
-            self.page.questions.tell(
-                self.way.kind.name, "Choisissez un autre dossier.",
-                f"Celui-ci est dans « {inside.name} », parmi vos photos : la photothèque n'y écrit rien."
-                if inside is not None else "Celui-ci n'est pas sur cet ordinateur.")
+        folder = self.page.sending.accepted(url, self.way.kind.name)
+        if folder is None:
             return
         self.way.folder = folder
         self.changed.emit()

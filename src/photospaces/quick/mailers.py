@@ -134,6 +134,11 @@ class OutlookCom(WebPage):
 PROGRAMS = (Thunderbird,)
 
 
+def name_of(key: str) -> str:
+    """The mailer kept, by its key; « » if none."""
+    return next((m.name for m in (*PROGRAMS, Gmail, OutlookCom) if m.key == key), "")
+
+
 def the_mailers() -> list[Mailer]:
     """Those the person may choose from: her program first, if one knows how to ask it."""
     program = the_program()
@@ -177,4 +182,4 @@ def program_of(entry: str, folders: Sequence[Path]) -> Program | None:
     return cls(command, f"snap.{snap}" if snap else said.get("X-Flatpak", "")) if command else None
 
 
-__all__ = ["Gmail", "Mailer", "OutlookCom", "Thunderbird", "Undelivered", "WebPage", "program_of", "the_mailers"]
+__all__ = ["Gmail", "Mailer", "OutlookCom", "Thunderbird", "Undelivered", "WebPage", "name_of", "program_of", "the_mailers"]

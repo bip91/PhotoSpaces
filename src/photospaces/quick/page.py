@@ -66,6 +66,7 @@ from .correcting import Correcting
 from .notice import Notice
 from .sending import Sending
 from .sendwindow import SendWindow
+from .preferences import PreferencesView
 from .sheet import Sheet
 from .viewer import Viewer
 from .questions import Questions
@@ -192,6 +193,7 @@ class MainPage(QObject):
         self.preparing.ready.connect(self._sheet.refresh)
         for changed in (self.stateChanged, self.controller.progress, self.grid.scrolled):
             changed.connect(self.preparing.soon)
+        self._preferences = PreferencesView(self)  # « Réglages ».
         self._connect()
         self.set_view(self.view)
 
@@ -402,6 +404,7 @@ class MainPage(QObject):
     menus = Property(QObject, lambda self: self._menus, constant=True)
     suggestions = Property(QObject, lambda self: self._suggestions, constant=True)
     progress = Property(QObject, lambda self: self._progress, constant=True)
+    preferences = Property(QObject, lambda self: self._preferences, constant=True)
     sendWindow = Property(QObject, lambda self: self._send_window, constant=True)
     notice = Property(QObject, lambda self: self._notice, constant=True)
     rows = Property(QObject, lambda self: self.grid, constant=True)

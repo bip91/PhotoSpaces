@@ -18,6 +18,7 @@ class Questions(QObject):
     # choices, one a line; it answers the number of the one chosen).
     ask = Signal(int, str, str, str, str, str, str, str)
     knownChanged = Signal()
+    answered = Signal()  # What it asked for is done, or begun.
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -77,3 +78,4 @@ class Questions(QObject):
         then = self._then.pop(token, None)
         if then is not None:
             then(yes, text.strip())
+            self.answered.emit()

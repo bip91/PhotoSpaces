@@ -14,11 +14,12 @@ from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QThreadPool
+from PySide6.QtCore import QObject, QThreadPool, QUrl
 
 from photospaces.core.elements import Element, Kind, is_decodable
 from photospaces.core.frontier import Frontier
 from photospaces.core.nextcloud import CloudError
+from photospaces.core.paths import within
 from photospaces.core.packaging import Package
 from photospaces.core.production import FILE_NAME, FlatPicture, Piece, Production, Unreadable
 from photospaces.quick.batch import Batch
@@ -77,6 +78,22 @@ class Sending(QObject):
     def used(self, folder: Path) -> None:
         self.folders = (str(folder), *(f for f in self.folders if f != str(folder)))[:FOLDERS_KEPT]
         self.page.settings.setValue("send/folders", json.dumps(self.folders))
+
+    def forget_folders(self) -> None:
+        self.folders = ()
+        self.page.settings.setValue("send/folders", "[]")
+
+    def accepted(self, url: QUrl, title: str) -> Path | None:
+        """The folder chosen to write in; None, and said, if it cannot be."""
+        folder = Path(url.toLocalFile())
+        inside = next((r for r in self.page.library.roots if within(r)(folder)), None)
+        if url.isLocalFile() and inside is None:
+            return folder
+        self.page.questions.tell(  # Nothing is written among her photos (CLAUDE.md).
+            title, "Choisissez un autre dossier.",
+            f"Celui-ci est dans « {inside.name} », parmi vos photos : la photothèque n'y écrit rien."
+            if inside is not None else "Celui-ci n'est pas sur cet ordinateur.")
+        return None
 
     def lot(self, paths: Iterable[Path]) -> Lot:
         library, lot = self.page.library, Lot()

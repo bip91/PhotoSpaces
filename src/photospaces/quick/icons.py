@@ -84,6 +84,19 @@ def trash(painter: QPainter, rect: QRectF, colour: QColor) -> None:
     painter.restore()
 
 
+def gear(painter: QPainter, rect: QRectF, colour: QColor) -> None:
+    centre, s = rect.center(), min(rect.width(), rect.height())
+    painter.save()
+    painter.setPen(_pen(colour, max(1.5, s / 11)))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.drawEllipse(centre, s * 0.28, s * 0.28)
+    painter.drawEllipse(centre, s * 0.09, s * 0.09)
+    for i in range(8):
+        way = QPointF(math.cos(i * math.pi / 4), math.sin(i * math.pi / 4))
+        painter.drawLine(centre + way * (s * 0.3), centre + way * (s * 0.42))
+    painter.restore()
+
+
 def expand(painter: QPainter, rect: QRectF, colour: QColor) -> None:
     s = min(rect.width(), rect.height())
     x, y = rect.center().x() - s / 2, rect.center().y() - s / 2

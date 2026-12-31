@@ -118,9 +118,13 @@ class MailDestination(Destination):
         self.find = the_mailers  # Asked each time: she may change program. (Tests: their own.)
         self._mailer: Mailer | None = None
 
+    @property
+    def kept(self) -> str:
+        """The key of the one she chose; « »: not yet."""
+        return self.page.settings.value(self.SETTING, "")
+
     def prepare(self, count: int, go) -> None:
-        kept = self.page.settings.value(self.SETTING, "")
-        self._mailer = next((m for m in self.find() if m.key == kept), None)
+        self._mailer = next((m for m in self.find() if m.key == self.kept), None)
         if self._mailer is None:
             self.choose(lambda: self.prepare(count, go))
         elif self._mailer.most and count > self._mailer.most:

@@ -94,6 +94,13 @@ class Accounts(QObject):
     def _failed(self, error: Exception) -> None:
         self.page.questions.tell("Relier un Nextcloud", "Il n'a pas pu être relié.", str(error))
 
+    def try_out(self, key: str) -> None:
+        cloud = self.get(key)
+        if cloud is not None:
+            self._aside.start({"": cloud.user_id}, lambda done, total: None, lambda found: (
+                self.page.questions.tell("Nextcloud", "Il n'a pas pu être joint.", str(found[""]))
+                if isinstance(found[""], Exception) else self.page.notice.say(f"{cloud.host} répond : tout va bien.")))
+
     # -- no more --------------------------------------------------------------------------
 
     def forget(self, key: str) -> None:

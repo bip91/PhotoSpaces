@@ -185,6 +185,14 @@ ApplicationWindow {
         }
     }
 
+    PreferencesPage {  // « Réglages »: over the page, but the bar below.
+        id: preferences
+        z: 8
+        anchors { left: parent.left; right: parent.right; top: parent.top }
+        height: win.contentItem.height - bottom.height
+        onVisibleChanged: visible ? forceActiveFocus() : grid.forceActiveFocus()
+    }
+
     // -- lists while typing, above everything ---------------------------------
     SuggestionList {
         id: searchList
@@ -286,6 +294,15 @@ ApplicationWindow {
         function onDialog(start) { folders.currentFolder = start; folders.open() }
     }
     FolderDialog {
+        id: settingFolder
+        title: "Choisir un dossier"
+        onAccepted: page.preferences.toFolder(selectedFolder)
+    }
+    Connections {
+        target: page.preferences
+        function onChooseFolder() { settingFolder.open() }
+    }
+    FolderDialog {
         id: folders
         title: "Ouvrir un dossier de photos"
         onAccepted: page.folders.openUrl(selectedFolder.toString())
@@ -293,7 +310,7 @@ ApplicationWindow {
 
     Shortcut { sequences: [StandardKey.Undo]; context: Qt.ApplicationShortcut; onActivated: page.undo() }
     Shortcut { sequences: [StandardKey.Redo]; context: Qt.ApplicationShortcut; onActivated: page.redo() }
-    Shortcut { sequences: [StandardKey.Copy]; enabled: !page.book.shown; onActivated: page.copy() }
+    Shortcut { sequences: [StandardKey.Copy]; enabled: !page.book.shown && !page.preferences.shown; onActivated: page.copy() }
     Shortcut { sequences: [StandardKey.ZoomIn, "Ctrl+="]; onActivated: page.display.stepPhotoSize(1) }
     Shortcut { sequences: [StandardKey.ZoomOut]; onActivated: page.display.stepPhotoSize(-1) }
     Shortcut {

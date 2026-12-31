@@ -44,7 +44,6 @@ from photospaces.core.events import say_day
 from photospaces.core.classed import THING
 from photospaces.core.subjects import EVENT, NAMED, PERSON, REMOVABLE, About
 from .targets import Chosen, One, OnScreen, Shown, Subject, Target
-from .sites import SITES
 from .topics import ALBUMS, ALSO, BY_LINK, COPIED, EFFECT, INVOLVED, KEPT, MOVED, OCCASION, STARS, WHAT, WHERE, WHO, WHOSE, Topic
 from .viewers import VIEWERS
 from photospaces.core.traits import APPLICATION
@@ -60,6 +59,9 @@ class ActionContext:
     checks: bool = True
     albums: tuple[tuple[str, str], ...] = ()  # (id, name)
     folders_used: tuple[tuple[str, str], ...] = ()  # (its path, its name): copied to, the last first.
+    sites: tuple[tuple[str, str], ...] = ()  # Those that take photos by a form (presentation/sites).
+    preferences: tuple[tuple[str, str], ...] = ()
+    in_preferences: bool = False  # The settings are shown: no photo to act on.
     clouds: tuple[tuple[str, str], ...] = ()  # (its key, its host): the Nextclouds linked.
     current_album: tuple[str, str] | None = None  # The album shown, if any.
     can_save_search: bool = False
@@ -160,6 +162,7 @@ class Host(Protocol):
     def send(self, destination: str, paths: Sequence[Path], frontier: Frontier) -> None: ...  # « clipboard », « mail ».
     def send_files(self, kind: str, target: Target, where: str = "") -> None: ...  # « folder », « zip »: asks how.
     def send_online(self, target: Target, account: str = "") -> None: ...  # « »: links one first.
+    def show_preferences(self, key: str = "") -> None: ...
     def forget_account(self, account: str) -> None: ...
     def choose_mailer(self) -> None: ...  # Where the person writes her messages.
     def output(self, output: str, target: Target) -> None: ...  # « pdf », « print », « web ».
@@ -713,7 +716,7 @@ ACTIONS: list[ActionSpec] = [
     ActionSpec("cloud", "Envoyer par un lien…", ("lien", "nextcloud", "zaclys", "cloud", "internet", "envoyer", "publier", "swisstransfer", "album"),
                trait="Previewable", remembered=False,
                verb=SHARE, topic=BY_LINK, targets=ANY,
-               choices=AndOther(lambda c: (*c.clouds, *((s.key, s.name) for s in SITES)), "Envoyer par {}", "un compte",
+               choices=AndOther(lambda c: (*c.clouds, *c.sites), "Envoyer par {}", "un compte",
                                 Choice("", "Relier un Nextcloud…", "Envoyer par un lien : relier un Nextcloud…")),
                run=lambda h, t, a: h.send_online(t, a),
                tip="Les photos déposées chez un hébergeur, et un lien pour les voir, jusqu'à une date"),
@@ -1028,6 +1031,11 @@ ACTIONS: list[ActionSpec] = [
                ("ajouter", "importer", "dossier"), trait="Volumes",
                targets=(),
                run=lambda h, t, a: h.choose_folder()),
+    ActionSpec("preferences", "Réglages…", ("reglages", "preferences", "configuration", "options", "parametres"),
+               targets=(), remembered=False,
+               choices=AndOther(lambda c: c.preferences, "Réglages : {}", "un réglage",
+                                Choice("", "Réglages…", "Réglages…")),
+               run=lambda h, t, a: h.show_preferences(a)),
     ActionSpec("outside_assistant", "Assistant extérieur…",
                ("mcp", "assistant", "claude", "ia", "intelligence", "artificielle", "acces"),
                targets=(), remembered=False,
@@ -1105,6 +1113,8 @@ class ActionSuggester:
             if not spec.bar:
                 return False
         elif menu not in spec.menus:
+            return False
+        if c.in_preferences and spec.targets:
             return False
         carried = c.subject.traits if spec.of_subject and c.subject is not None else c.traits
         if carried is not None and spec.trait not in carried:

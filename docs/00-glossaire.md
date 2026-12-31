@@ -140,6 +140,7 @@ En quatre questions (A17) : l'**univers** dit à qui, l'**espace** pour faire qu
 | Terme | Code | openspaces | Interface | Définition |
 | --- | --- | --- | --- | --- |
 | Action | `ActionSpec` | verbe | son nom | un verbe, une cible, un complément ; inscrite au registre, atteinte par la barre, un raccourci ou la saisie (docs/06) |
+| Réglage | `Preference` | — | « Réglages » | un choix de la personne sur l'application, dans une catégorie (`Category`) ; se montre par des lignes (`Row`) avec ses boutons et ses options |
 | Verbe | `Verb` | — | « Regarder », « Partager », « Ranger », « Qui, où, quoi », « Retoucher », « Corbeille » | un des six mots de la barre, toujours au même endroit ; tient les actions de même intention |
 | Rubrique | `Topic` | — | « Où », « Dans un album », « Étoiles » | ce sur quoi porte une ligne du menu d'un verbe ; celle d'un type d'étiquette est la question à laquelle il répond |
 | Cible | `Target` | — | « 3 photos cochées », « Cette photo », « Les 23 photos affichées » | ce sur quoi porte une action, choisi avant elle, figé à son lancement, toujours dit. Sortes : `Checked`, `Band`, `One`, `OnScreen`, `Shown`, `Subject`. À ne pas confondre avec la portée (ce qui sort par une frontière) |
