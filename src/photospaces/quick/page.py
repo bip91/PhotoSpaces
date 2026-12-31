@@ -52,6 +52,7 @@ from .outside import OutsideAssistant
 from .proposals import Proposals
 from .beside import Beside
 from .fetching import Fetching
+from .safekeeping import Safekeeping
 from .takingup import TakingUp
 from .folders import Folders
 from .grid import GridModel
@@ -183,6 +184,7 @@ class MainPage(QObject):
         self._outputs = OutputsView(self, outputs)
         self.correcting = Correcting(self)  # « Corriger automatiquement ».
         self.taking_up = TakingUp(self)  # What was said of them there (quick/takingup.py).
+        self.safekeeping = Safekeeping(self)  # The backups of her work (quick/safekeeping.py).
         self.fetching = Fetching(self)  # Photos on a server, brought when needed (quick/fetching.py).
         self.large_images.want = self.fetching.want
         for shown in (self._viewer.changed, self._slideshow.changed, self._book.changed, self._retouch.changed,
@@ -712,6 +714,7 @@ class MainPage(QObject):
         self.correcting.batch.close()
         self.fetching.close()
         self.taking_up.close()
+        self.safekeeping.close()
         self._folders.close()
         self.sending.close()
         self.accounts.close()

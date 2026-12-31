@@ -8,7 +8,7 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
-from .backup import BackupError, BackupPolicy, backup_now, backups, maybe_backup, prune, restore
+from .backup import BackupError, BackupPolicy, backup_aside, backup_now, backups, is_due, maybe_backup, prune, restore, send, stage, take_staged, taken_at
 from .engine import (
     SCHEMA_VERSION, ConflictError, EffectError, EffectHandler, Engine, EngineError, IrreversibleError, Link,
     ALSO_IN, NewerUniverseError, Obj, Outcome, current_author,
@@ -55,7 +55,8 @@ __all__ = [
     "ALSO_IN", "BACKUP_FOLDER", "CACHE_FILE", "SCHEMA_VERSION", "UNIVERSE_FILE", "BackupError", "BackupPolicy",
     "ConflictError", "EffectError", "EffectHandler", "Engine", "EngineError", "IrreversibleError",
     "Outcome", "Field", "Known", "Link", "LinkType", "NewerUniverseError", "Obj",
-    "ObjectType", "Provenance", "Role", "Schema", "SchemaError", "Trait", "backup_now", "backups", "prune",
-    "current_author", "default_backup_policy", "file_at", "files_said", "forget", "known_files", "maybe_backup", "memory_universe",
-    "mount_of", "mounted", "mounts", "open_universe", "rebase", "register", "restore", "say", "snapshot", "volume_for",
+    "ObjectType", "Provenance", "Role", "Schema", "SchemaError", "Trait", "backup_aside", "backup_now", "backups", "prune",
+    "current_author", "default_backup_policy", "file_at", "files_said", "is_due", "forget", "known_files", "maybe_backup", "memory_universe",
+    "mount_of", "mounted", "mounts", "open_universe", "rebase", "register", "restore", "say", "send", "snapshot", "stage",
+    "take_staged", "taken_at", "volume_for",
 ]

@@ -17,4 +17,4 @@
 | Destinations | Vos comptes en ligne, votre messagerie, les sites proposés, où vont les fichiers |
 | Internet | Être prévenu, ou non, avant que quelque chose parte |
 | Assistant extérieur | Ce qu'un assistant comme Claude peut savoir |
-| Sauvegardes | La dernière, et en faire une maintenant |
+| Sauvegardes | La dernière, en faire une maintenant, les copier sur un autre disque, en reprendre une |

@@ -92,7 +92,10 @@ class Folders(QObject):
         """The folders of the last launch, those whose disk is away too: they show
         what the universe knows; only the person takes one off the list."""
         page = self.page
-        folders = page.settings.value("folders", []) or []
+        folders = page.settings.value("folders")
+        if folders is None:  # A backup taken back on a new computer: those it knew.
+            folders = json.loads(page.library.engine.meta(FOLDERS) or "[]")
+        folders = folders or []
         if isinstance(folders, str):
             folders = [folders]
         for folder in folders:

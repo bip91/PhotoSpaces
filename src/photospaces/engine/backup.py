@@ -9,6 +9,8 @@ ever destroyed by a restore: the database it replaces is kept aside.
 
 from __future__ import annotations
 
+import hashlib
+import os
 import shutil
 import sqlite3
 from dataclasses import dataclass
@@ -18,6 +20,7 @@ from pathlib import Path
 PREFIX = "universe-"
 SUFFIX = ".sqlite"
 STAMP = "%Y%m%d-%H%M%S"
+STAGED = "universe-to-restore.sqlite"  # Beside the universe: takes its place at the next launch.
 
 
 class BackupError(RuntimeError):
@@ -41,7 +44,7 @@ def backups(folder: Path) -> list[Path]:
     return sorted(p for p in folder.iterdir() if p.name.startswith(PREFIX) and p.name.endswith(SUFFIX))
 
 
-def _taken_at(path: Path) -> datetime:
+def taken_at(path: Path) -> datetime:
     stamp = path.name[len(PREFIX):-len(SUFFIX)].split("_")[0]
     return datetime.strptime(stamp, STAMP)
 
@@ -67,6 +70,21 @@ def _check(path: Path) -> None:
 
 def backup_now(engine, folder: Path, now: datetime | None = None) -> Path:
     """Copy the universe into ``folder``, check the copy, return it."""
+    return _write(engine.db, folder, now)
+
+
+def backup_aside(universe: Path, policy: BackupPolicy) -> Path:
+    """The same in a worker thread, by a connection of its own: the application goes on."""
+    db = sqlite3.connect(f"{Path(universe).absolute().as_uri()}?mode=ro", uri=True)
+    try:
+        path = _write(db, policy.folder, None)
+    finally:
+        db.close()
+    prune(policy.folder, policy.keep)
+    return path
+
+
+def _write(db: sqlite3.Connection, folder: Path, now: datetime | None) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
     base = f"{PREFIX}{(now or datetime.now()).strftime(STAMP)}"
     target, i = folder / f"{base}{SUFFIX}", 1
@@ -75,7 +93,7 @@ def backup_now(engine, folder: Path, now: datetime | None = None) -> Path:
     partial = target.with_name(target.name + ".part")
     copy = sqlite3.connect(partial)
     try:
-        engine.db.backup(copy, name="main")
+        db.backup(copy, name="main")
         # The copy inherits WAL mode: back to a single self-contained file,
         # or checking it would leave -wal and -shm files behind.
         copy.execute("PRAGMA journal_mode=DELETE")
@@ -98,21 +116,76 @@ def prune(folder: Path, keep: int) -> list[Path]:
     return old
 
 
+def is_due(engine, policy: BackupPolicy, now: datetime | None = None) -> bool:
+    existing = backups(policy.folder)
+    if not existing:
+        return True
+    latest = existing[-1]
+    return (now or datetime.now()) - taken_at(latest) >= policy.every and \
+        _last_operation(latest) != engine.last_operation()
+
+
 def maybe_backup(engine, policy: BackupPolicy, now: datetime | None = None) -> Path | None:
     """Back up when there is none yet, or when the latest is older than
     ``policy.every`` and the universe changed since. Called at opening and
     at closing."""
     now = now or datetime.now()
-    existing = backups(policy.folder)
-    if existing:
-        latest = existing[-1]
-        if now - _taken_at(latest) < policy.every:
-            return None
-        if _last_operation(latest) == engine.last_operation():
-            return None
+    if not is_due(engine, policy, now):
+        return None
     path = backup_now(engine, policy.folder, now)
     prune(policy.folder, policy.keep)
     return path
+
+
+def _digest(path: Path) -> bytes:
+    with open(path, "rb") as file:
+        return hashlib.file_digest(file, "blake2b").digest()
+
+
+def _copied(source: Path, target: Path) -> None:
+    """Whole, and the same, or not there at all."""
+    partial = target.with_name(target.name + ".part")
+    try:
+        with open(source, "rb") as read, open(partial, "wb") as written:
+            shutil.copyfileobj(read, written, 1 << 20)
+            written.flush()
+            os.fsync(written.fileno())
+        if _digest(partial) != _digest(source):
+            raise BackupError(f"{target.name} was not copied as it is")
+        os.replace(partial, target)
+    finally:
+        partial.unlink(missing_ok=True)
+
+
+def send(backup: Path, folder: Path, keep: int) -> Path:
+    """A backup copied into another folder too, ``keep`` generations there. No database is
+    opened there (a share locks files its own way); may run in a worker thread."""
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / backup.name
+    if not target.exists():
+        _copied(backup, target)
+    prune(folder, keep)
+    return target
+
+
+def stage(backup: Path, universe: Path) -> None:
+    """This backup takes the place of the universe at the next launch (``take_staged``): the
+    universe is open now."""
+    _check(backup)
+    _copied(backup, universe.with_name(STAGED))
+
+
+def take_staged(universe: Path, cache: Path) -> Path | None:
+    """Before the universe is opened: the backup staged takes its place, and the projections
+    (``cache``) are made again. Where what it replaced is kept; None: nothing was staged."""
+    staged = universe.with_name(STAGED)
+    if not staged.exists():
+        return None
+    aside = restore(staged, universe)
+    staged.unlink()
+    for suffix in ("", "-wal", "-shm"):
+        cache.with_name(cache.name + suffix).unlink(missing_ok=True)
+    return aside
 
 
 def restore(backup: Path, universe: Path, now: datetime | None = None) -> Path:

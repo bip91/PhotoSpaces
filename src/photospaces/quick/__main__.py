@@ -279,9 +279,12 @@ def main(argv: list[str] | None = None) -> int:
         from photospaces.core.collections import default_data_dir
         from photospaces.core.thumbnails import default_cache_dir
         from photospaces.core.photolibrary import open_universe
-        from photospaces.engine import NewerUniverseError, default_backup_policy
+        from photospaces.engine import CACHE_FILE, UNIVERSE_FILE, NewerUniverseError, default_backup_policy, take_staged
+
+        from photospaces.core.safekeeping import SecondDisk
 
         data_dir = default_data_dir()
+        take_staged(data_dir / UNIVERSE_FILE, default_cache_dir() / CACHE_FILE)  # « Reprendre une sauvegarde… ».
         try:
             engine_ = open_universe(data_dir, default_cache_dir())
         except NewerUniverseError:
@@ -351,6 +354,7 @@ def main(argv: list[str] | None = None) -> int:
     bench = Bench(window, page, timings, watch or ThumbWatch())
     if engine_ is not None:
         page.controller.before_uniting = backup_before_uniting(engine_, backup_policy)
+        QTimer.singleShot(5000, page.safekeeping.start)
     if backup_failed:
         QTimer.singleShot(0, lambda: page.questions.tell(
             "Sauvegarde", "La sauvegarde de la photothèque n'a pas pu être faite.", backup_failed))
@@ -377,6 +381,7 @@ def main(argv: list[str] | None = None) -> int:
             failed = backup(engine_, backup_policy)
             if failed:  # The window is closed: nowhere else to say it.
                 print(f"La sauvegarde de la photothèque n'a pas pu être faite : {failed}", file=sys.stderr)
+            SecondDisk(engine_).at_close(backup_policy.folder)
             engine_.close()
 
 

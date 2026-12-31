@@ -265,6 +265,32 @@ def deepest(path: Path, mounts: Iterable[Mount]) -> Mount | None:
     return best
 
 
+BLOCK_DEVICES = Path("/sys/dev/block")
+
+
+def _device(path: Path) -> str:
+    """The disk itself, whatever its partition (Linux); empty: not known (btrfs, a share)."""
+    try:
+        number = os.stat(path).st_dev
+        entry = (BLOCK_DEVICES / f"{os.major(number)}:{os.minor(number)}").resolve(strict=True)
+        return str(entry.parent if (entry / "partition").exists() else entry)
+    except (OSError, AttributeError):
+        return ""
+
+
+def same_disk(one: Path, other: Path, mounts: list[Mount]) -> bool:
+    """One would break down with the other, as far as the system says."""
+    a, b = deepest(one, mounts), deepest(other, mounts)
+    if a is not None and b is not None and _file_system(a) == _file_system(b):
+        return True
+    return bool(_device(one)) and _device(one) == _device(other)
+
+
+def _file_system(mount: Mount) -> str:
+    """Without the part of it that is mounted (a btrfs subvolume)."""
+    return mount.identity.split("/")[0] if mount.identity.startswith("uuid:") else mount.identity
+
+
 def under(path: Path, mounts: Iterable[Mount]) -> list[Mount]:
     """The mounts strictly inside ``path``: other volumes within an opened folder."""
     prefix = str(path).rstrip(os.sep) + os.sep

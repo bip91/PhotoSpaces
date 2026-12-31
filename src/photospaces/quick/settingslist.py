@@ -4,11 +4,10 @@ page that keeps it: nothing is kept twice, the page's own buttons and these chan
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import datetime
 from pathlib import Path
 
 from photospaces.core.sidecar import POLICIES
-from photospaces.engine import BackupError, backup_now, backups, default_backup_policy
+from photospaces.engine import backups
 from photospaces.mcp.permission import KEY, permission
 from photospaces.presentation.links import BRINGS, FILE, MESSAGE, Link
 from photospaces.presentation.preferences import (
@@ -29,8 +28,9 @@ from photospaces.presentation.preferences import (
 )
 from photospaces.quick.display import FONT_SIZES
 from photospaces.quick.mailers import name_of
+from photospaces.quick.safekeeping import when
 from photospaces.quick.sendwindow import ToSite, ToZip
-from photospaces.quick.text import number, short_date
+from photospaces.quick.text import number
 
 
 class OnPage(Preference):
@@ -265,28 +265,26 @@ class Outside(OnPage):
 
 class Backups(OnPage):
     key, label, category = "backups", "Sauvegardes de votre travail", BACKUPS
-    words = ("copie", "sauvegarder", "restaurer")
+    words = ("copie", "sauvegarder", "restaurer", "disque", "panne", "reprendre")
 
     def rows(self):
         universe = str(self.page.library.engine.universe_path)
         if universe == ":memory:":
             return [Row("Aucune", "", "Cette photothèque d'essai n'est pas enregistrée.")]
-        policy = default_backup_policy(Path(universe).parent)
-        kept = backups(policy.folder)
-        last = f"le {short_date(datetime.fromtimestamp(kept[-1].stat().st_mtime))}" if kept else "aucune"
-        return [Row("Dernière sauvegarde :", last,
-                    f"{number(len(kept))} gardées, dans {policy.folder}. Elles gardent ce que vous avez dit de vos "
-                    "photos (noms, albums, retouches), pas les photos elles-mêmes.",
-                    (Button("Voir le dossier", lambda: self.page.sendWindow.opener(str(policy.folder)), enabled=bool(kept)),
-                     Button("Sauvegarder maintenant", lambda: self._now(policy))))]
-
-    def _now(self, policy) -> None:
-        try:
-            backup_now(self.page.library.engine, policy.folder)
-        except (BackupError, OSError) as error:
-            self.page.questions.tell("Sauvegarde", "La sauvegarde n'a pas pu être faite.", str(error))
-        else:
-            self.page.notice.say("Votre travail est sauvegardé.")
+        kept = self.page.safekeeping
+        last = backups(kept.policy.folder)
+        disk, how = kept.says()
+        chosen = kept.second.chosen is not None
+        return [Row("Dernière sauvegarde :", f"le {when(last[-1])}" if last else "aucune",
+                    f"Une par jour, {kept.kept()}. Elles gardent ce que vous avez dit de vos photos (noms, albums, "
+                    "retouches), pas les photos elles-mêmes.",
+                    (Button("Voir le dossier", lambda: self.page.sendWindow.opener(str(kept.policy.folder)), enabled=bool(last)),
+                     Button("Sauvegarder maintenant", kept.now))),
+                Row("Copiées aussi sur un autre disque :", disk, how, (
+                    Button("Changer…" if chosen else "Choisir…", kept.choose),
+                    *((Button("Ne plus y copier", kept.forget),) if chosen else ()))),
+                Row("", "", "Après une panne, sur un nouvel ordinateur, ou pour revenir en arrière.",
+                    (Button("Reprendre une sauvegarde…", kept.take_back),))]
 
 
 ALL = (TextSize, Underneath, Seconds, OpenedFolders, Beside, Recognisers, Accounts, Sites, Mail, Webmails, ZipFolders, Warnings,
