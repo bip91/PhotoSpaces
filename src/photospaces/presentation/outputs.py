@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from photospaces.core.elements import Element, is_decodable
-from photospaces.core.frontier import PHOTO_ONLY
+from photospaces.core.border import PHOTO_ONLY
 from photospaces.core.packaging import free_name
 from photospaces.core.production import FlatPicture, Piece, Unreadable
 from .viewers import Book, Composition, Page, PreviewFrame, TextFrame

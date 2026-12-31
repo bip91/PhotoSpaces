@@ -30,7 +30,7 @@ RECOGNITION = Category("recognition", "Reconnaissance", PHOTOS)
 DESTINATIONS = Category("destinations", "Destinations", SHARING)
 INTERNET = Category("internet", "Internet", SHARING)
 ASSISTANT = Category("assistant", "Assistant extérieur", INSTALLER)
-BACKUPS = Category("backups", "Sauvegardes", INSTALLER)
+BACKUPS = Category("backups", "Noms, albums, retouches", INSTALLER)
 CATEGORIES = (DISPLAY, SHOWS, FOLDERS, RECOGNITION, DESTINATIONS, INTERNET, ASSISTANT, BACKUPS)
 
 

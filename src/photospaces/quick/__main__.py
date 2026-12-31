@@ -185,7 +185,7 @@ def backup_before_uniting(engine, policy):
                 backup_now(engine, policy.folder)
                 prune(policy.folder, policy.keep)
             except (BackupError, OSError) as error:
-                print(f"La sauvegarde de la photothèque n'a pas pu être faite : {error}", file=sys.stderr)
+                print(f"La copie de vos noms, albums et retouches n'a pas pu être faite : {error}", file=sys.stderr)
                 return False
             engine.set_meta("replicas_backup", "done")
         return True
@@ -228,8 +228,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--shot", type=Path, help="save a picture of the window and quit")
     parser.add_argument("--tab", choices=("photos", "tags"), default="photos", help="the tab shown first")
     parser.add_argument("--xmp", type=Path, metavar="DOSSIER",
-                        help="write the recipes in XMP sidecars beside the photos, inside this folder only "
-                             "(a folder to try it on, for now)")
+                        help="write the recipes in XMP sidecars beside the photos inside this folder only (a trial)")
     parser.add_argument("--display", choices=("grid", "large", "map", "retouch"), default="grid",
                         help="open on this display of the page")
     parser.add_argument("--universe", metavar="NOM",
@@ -284,7 +283,7 @@ def main(argv: list[str] | None = None) -> int:
         from photospaces.core.safekeeping import SecondDisk
 
         data_dir = default_data_dir()
-        take_staged(data_dir / UNIVERSE_FILE, default_cache_dir() / CACHE_FILE)  # « Reprendre une sauvegarde… ».
+        take_staged(data_dir / UNIVERSE_FILE, default_cache_dir() / CACHE_FILE)  # « Reprendre une copie… ».
         try:
             engine_ = open_universe(data_dir, default_cache_dir())
         except NewerUniverseError:
@@ -314,9 +313,11 @@ def main(argv: list[str] | None = None) -> int:
                     sent=cache.folder.parent / "quick-presse-papiers" if apart else None,
                     online_files=cache.folder.parent / ("quick-en-ligne" if apart else "en-ligne"))
     page.mirror.tidy()  # Before any folder is opened.
-    if args.xmp:  # Only inside the folder said (the phase's rule elsewhere).
+    from photospaces.core.sidecar import SidecarWriter
+    if not apart:  # Where the person says so, disk by disk (« Jamais » until then).
+        page.beside.writer = SidecarWriter(library)
+    if args.xmp:  # Only inside the folder said.
         from photospaces.core.paths import within
-        from photospaces.core.sidecar import SidecarWriter
         folder = args.xmp.expanduser().resolve()
         if not folder.is_dir():
             parser.error(f"--xmp : {folder} n'est pas un dossier")
@@ -355,9 +356,10 @@ def main(argv: list[str] | None = None) -> int:
     if engine_ is not None:
         page.controller.before_uniting = backup_before_uniting(engine_, backup_policy)
         QTimer.singleShot(5000, page.safekeeping.start)
+        QTimer.singleShot(3000, page.importing.start)
     if backup_failed:
         QTimer.singleShot(0, lambda: page.questions.tell(
-            "Sauvegarde", "La sauvegarde de la photothèque n'a pas pu être faite.", backup_failed))
+            "Noms, albums, retouches", "La copie de vos noms, albums et retouches n'a pas pu être faite.", backup_failed))
 
     if args.shot:
         def shoot():
@@ -380,7 +382,7 @@ def main(argv: list[str] | None = None) -> int:
         if engine_ is not None:
             failed = backup(engine_, backup_policy)
             if failed:  # The window is closed: nowhere else to say it.
-                print(f"La sauvegarde de la photothèque n'a pas pu être faite : {failed}", file=sys.stderr)
+                print(f"La copie de vos noms, albums et retouches n'a pas pu être faite : {failed}", file=sys.stderr)
             SecondDisk(engine_).at_close(backup_policy.folder)
             engine_.close()
 

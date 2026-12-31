@@ -33,6 +33,11 @@ class Questions(QObject):
         self._then[self._token] = then
         self.ask.emit(self._token, kind, title, text, detail, yes, no, value)
 
+    @property
+    def waiting(self) -> bool:
+        """Something is asked now."""
+        return bool(self._then)
+
     def confirm(self, title: str, text: str, detail: str, yes: str, no: str,
                 then: Callable[[], None]) -> None:
         self.question("confirm", title, text, detail, yes, no, "",

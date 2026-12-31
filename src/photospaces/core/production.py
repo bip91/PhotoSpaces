@@ -1,6 +1,6 @@
 """What becomes of a photo when it goes out (docs/08): a ``Production`` makes it,
 and says of what nature is what it gives (``gives``). It may use more to make it (the
-recipe, later the faces to frame them): what counts at the frontier is what comes out.
+recipe, later the faces to frame them): what counts at the border is what comes out.
 
 No Qt, no library: made in a worker thread, from a ``Piece`` read before on the main one.
 """

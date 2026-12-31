@@ -24,11 +24,11 @@ LAST = "backup/elsewhere/last"  # The name of the last backup copied there: said
 FOLDER = "PhotoSpaces"
 KEPT = 10
 README = "A-LIRE.txt"
-SAID = """Ces fichiers sont les sauvegardes de votre travail dans la photothèque PhotoSpaces :
+SAID = """Ces fichiers sont des copies de votre travail dans la photothèque PhotoSpaces :
 noms, lieux, albums, retouches. Vos photos n'y sont pas.
 
 Pour les reprendre sur un autre ordinateur : installez PhotoSpaces, puis
-« Réglages », « Sauvegardes », « Reprendre une sauvegarde… ».
+« Réglages », « Noms, albums, retouches », « Reprendre une copie… ».
 """
 
 

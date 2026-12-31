@@ -120,6 +120,11 @@ ApplicationWindow {
                             text: "Ouvrir un dossier…"
                             onClicked: page.folders.ask()
                         }
+                        Btn {
+                            Layout.alignment: Qt.AlignHCenter
+                            text: "Ou les copier d'un téléphone, d'une carte…"
+                            onClicked: page.importing.ask()
+                        }
                     }
                 }
                 Item {

@@ -12,7 +12,7 @@ from pathlib import Path
 from PySide6.QtCore import Property, QObject, QStandardPaths, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices, QGuiApplication
 
-from photospaces.core.frontier import PHOTO_ONLY
+from photospaces.core.border import PHOTO_ONLY
 from photospaces.quick.destinations import CloudDestination, FilesDestination, FolderDestination, ZipDestination
 from photospaces.quick.sending import Lot
 from photospaces.quick.text import short_date, plural

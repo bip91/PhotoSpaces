@@ -63,7 +63,7 @@ class Expression:
         return False
 
     def attributes(self) -> frozenset[str]:
-        """The attributes it uses (an analysis to start, a frontier to check)."""
+        """The attributes it uses (an analysis to start, a border to check)."""
         return frozenset()
 
     def test(self) -> Callable[[Element], bool]:

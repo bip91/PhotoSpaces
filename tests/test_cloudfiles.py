@@ -475,7 +475,7 @@ def test_photos_are_brought_before_they_are_sent_or_nothing_is(page, cloud, tmp_
     page.grid.mark(index(page, "neige.jpg"))
     cloud.mode = "silent"
     page.sendWindow.open("folder", list(page.selection), "Été")
-    from photospaces.core.frontier import PHOTO_ONLY
+    from photospaces.core.border import PHOTO_ONLY
     page.sending.send("clipboard", list(page.selection), PHOTO_ONLY)
     assert wait(lambda: "rien n'est fait" in page.asked[-1][3])
     cloud.mode = ""

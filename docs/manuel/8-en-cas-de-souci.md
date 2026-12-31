@@ -41,9 +41,9 @@ Noms, lieux, albums, retouches et commentaires sont dans un dossier à part, jam
 - Linux : `~/.local/share/photospaces`
 - Windows : `%APPDATA%\PhotoSpaces`
 
-L'application en fait une sauvegarde par jour, et garde les dix dernières. **Demandez-lui de les copier aussi sur un autre disque** : « Réglages », « Sauvegardes », « Choisir… ». Une clé suffit. La copie se fait seule, chaque fois que ce disque est branché.
+L'application en fait une copie par jour, et garde les dix dernières. **Demandez-lui de les copier aussi sur un autre disque** : « Réglages », « Noms, albums, retouches », « Choisir… ». Une clé suffit. La copie se fait seule, chaque fois que ce disque est branché.
 
-Après une panne, sur un nouvel ordinateur : « Réglages », « Sauvegardes », « Reprendre une sauvegarde… ».
+Après une panne, sur un nouvel ordinateur : « Réglages », « Noms, albums, retouches », « Reprendre une copie… ».
 
 **Vos photos n'y sont pas** : copiez-les vous-même sur un autre disque.
 

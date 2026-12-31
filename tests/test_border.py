@@ -1,4 +1,4 @@
-"""What goes out passes a frontier (core/frontier.py, core/production.py, docs/08)."""
+"""What goes out passes a border (core/border.py, core/production.py, docs/08)."""
 
 import io
 
@@ -6,7 +6,7 @@ import pytest
 from PIL import Image, ImageCms
 
 from photospaces.core.edits import Orient, Recipe
-from photospaces.core.frontier import PHOTO_ONLY, Filter, Frontier, NotAllowed
+from photospaces.core.border import PHOTO_ONLY, Filter, Border, NotAllowed
 from photospaces.core.production import PICTURE, FlatPicture, Leak, Piece, Unreadable, file_names
 
 
@@ -62,7 +62,7 @@ def test_colours_wider_than_a_screen_s_are_brought_back_and_an_unreadable_photo_
         assert all(abs(a - b) < 6 for a, b in zip(image.getpixel((20, 15)), (200, 80, 40)))
     (tmp_path / "b.jpg").write_bytes(b"not a photo")
     with pytest.raises(Unreadable):
-        Frontier("x", Filter(frozenset({PICTURE}))).pass_out(FlatPicture(40), Piece(tmp_path / "b.jpg", Recipe()))
+        Border("x", Filter(frozenset({PICTURE}))).pass_out(FlatPicture(40), Piece(tmp_path / "b.jpg", Recipe()))
 
 
 def test_files_are_called_as_they_were_or_by_a_number_never_two_alike(tmp_path):

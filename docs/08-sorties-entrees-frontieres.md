@@ -344,7 +344,7 @@ Ce qui reste à étudier, et que le minimum ne doit pas empêcher : ce que l'aut
 Ce que construit la grappe 1, à étendre plus tard :
 
 - **`Filter`** : l'ensemble des natures qui passent. Une question, « cette nature passe-t-elle ? », non par défaut.
-- **`Frontier`** : un nom et un filtre. Les deux dans le cœur, sans rien dans l'univers.
+- **`Border`** : un nom et un filtre. Les deux dans le cœur, sans rien dans l'univers.
 - **Une seule porte** : toute sortie reçoit une frontière et ne rend que ce qu'elle laisse passer ; un test refuse une production dont une nature rendue n'est pas déclarée.
 - **`Destination`** : `FolderDestination` et `ZipDestination`, dans le menu par le mécanisme commun, les dernières employées d'abord.
 - **Deux frontières**, dans le code : « Photo seule » (l'image) pour envoyer et copier ; « Photo et légendes » (l'image, la légende, les titres) pour les PDF, impressions et pages Web.
@@ -579,6 +579,9 @@ La grappe 1 n'a que la frontière éphémère ; ni frontière gardée, ni synchr
 - Le filtre porte sur la nature des données ; il s'applique à ce que la production rend, pas à ce dont elle se sert.
 - La sécurité est portée par la frontière.
 - La synchronisation a sa place dans le modèle, à côté de la sortie et de l'entrée.
+- Dans le code, une frontière est un `Border`, pas un « frontier » (les confins) : une ligne contrôlée, que l'on passe avec un accord.
+
+**La grappe 4, première part (fait le 31/12/2026, `core/border`, `core/arrivals`, `quick/importing`)** : l'import d'une carte, d'un téléphone, d'un dossier. Un `Border` a un filtre par sens ; celui d'entrée peut aussi *proposer* (une nature attend la réponse : `asks`, `answered`). Rien n'est copié sans `pass_in`. Natures : le fichier (`FILE`), les fichiers à côté (`SETTINGS`). Deux frontières éphémères : `HER_DEVICE` (sa carte, son téléphone : tout entre) et `A_FOLDER` (peut-être d'un autre : le fichier entre, ce que d'autres logiciels en ont fait est demandé). Reste : la trace (question 1), les lecteurs (Picasa, Takeout, zip), les mots d'un proche en propositions.
 
 ## Questions ouvertes
 

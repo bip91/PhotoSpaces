@@ -38,6 +38,16 @@ class Folders(QObject):
             ["Sur cet ordinateur, ou un disque branché", *(f"Sur {c.host}" for c in clouds)], "Continuer",
             lambda i: self.browse(clouds[i - 1]) if i else self._ask_here())
 
+    def add(self) -> None:
+        """« + »: photos left where they are, or copied here."""
+        self.page.questions.choose(
+            "Ajouter des photos", "Où sont ces photos ?",
+            ["Dans un dossier ou sur un disque : les voir là où elles sont",
+             "Sur une carte ou un téléphone : les copier sur cet ordinateur",
+             *(f"Sur {c.host} : les voir là où elles sont" for c in self.page.accounts.clouds)], "Continuer",
+            lambda i: (self._ask_here, self.page.importing.ask,
+                       *(lambda c=c: self.browse(c) for c in self.page.accounts.clouds))[i]())
+
     def _ask_here(self) -> None:
         library = self.page.library
         roots = [r for r in library.roots if not library.accesses[r].read_only]

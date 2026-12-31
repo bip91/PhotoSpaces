@@ -120,7 +120,7 @@ def wait(done):
 
 def rows(page):
     page.preferences.open("backups")
-    return next(c for c in page.preferences._cards if c["title"].endswith("Sauvegardes de votre travail"))["rows"]
+    return next(c for c in page.preferences._cards if c["title"].endswith("Copie de vos noms, albums et retouches"))["rows"]
 
 
 def test_the_disk_is_chosen_in_the_settings_and_copied_to_at_once(page, tmp_path, disks):
@@ -131,7 +131,7 @@ def test_the_disk_is_chosen_in_the_settings_and_copied_to_at_once(page, tmp_path
     assert len(found(disks[1].path / "Sauvegardes")) == 1 and "TOSHIBA" in str(rows(page)[1])
     away = disks.pop()
     page.safekeeping.now()
-    assert wait(lambda: page.notice.text == "Votre travail est sauvegardé.")
+    assert wait(lambda: page.notice.text == "Vos noms, albums et retouches sont copiés.")
     assert "n'est pas branché" in str(rows(page)[1])
     disks.append(away)
     page.safekeeping.look()  # Back: copied by itself.

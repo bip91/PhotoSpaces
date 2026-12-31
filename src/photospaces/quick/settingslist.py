@@ -85,6 +85,18 @@ class OpenedFolders(OnPage):
                 (Button("Ouvrir un dossier…", page.folders.ask),))]
 
 
+class Import(OnPage):
+    key, label, category = "import", "Photos importées", FOLDERS
+    words = ("carte", "telephone", "iphone", "importer", "appareil", "copier")
+
+    def rows(self):
+        importing = self.page.importing
+        return [Row("Elles vont dans", str(importing.folder), "Un nouveau dossier à chaque import. Rien n'y est remplacé.",
+                    (Button("Changer…", importing.choose_folder), Button("Importer des photos…", importing.ask))),
+                Row("Quand une carte ou un téléphone est branché", "", "Seulement s'il y a de nouvelles photos.",
+                    (Options.yes_no("Me proposer", "Ne rien dire", importing.offers, importing.set_offers),))]
+
+
 class Beside(OnPage):
     key, label, category = "beside", "Retouches écrites à côté des photos", FOLDERS
     words = ("xmp", "darktable", "disque", "ecrire", "retouche")
@@ -101,8 +113,8 @@ class Beside(OnPage):
             now = library.writing_of_root(root)
             rows.append(Row(
                 library.engine.get(volume).attributes.get("name", "") or root.name, "" if allowed else POLICIES[now],
-                "Un petit fichier par photo retouchée, que d'autres logiciels lisent." if allowed else
-                "Pendant la phase d'essai, seulement dans le dossier d'essai.",
+                "Un petit fichier par photo retouchée, que d'autres logiciels lisent. La photo elle-même ne change jamais." if allowed else
+                "Rien n'est écrit à côté de ces photos pendant cet essai.",
                 (Options(tuple(POLICIES.items()), now, lambda key, root=root: page.controller.set_writing(root, key),
                          undoes=True),) if allowed else ()))
         return rows
@@ -264,8 +276,8 @@ class Outside(OnPage):
 
 
 class Backups(OnPage):
-    key, label, category = "backups", "Sauvegardes de votre travail", BACKUPS
-    words = ("copie", "sauvegarder", "restaurer", "disque", "panne", "reprendre")
+    key, label, category = "backups", "Copie de vos noms, albums et retouches", BACKUPS
+    words = ("copie", "sauvegarde", "sauvegarder", "restaurer", "disque", "panne", "reprendre")
 
     def rows(self):
         universe = str(self.page.library.engine.universe_path)
@@ -275,19 +287,18 @@ class Backups(OnPage):
         last = backups(kept.policy.folder)
         disk, how = kept.says()
         chosen = kept.second.chosen is not None
-        return [Row("Dernière sauvegarde :", f"le {when(last[-1])}" if last else "aucune",
-                    f"Une par jour, {kept.kept()}. Elles gardent ce que vous avez dit de vos photos (noms, albums, "
-                    "retouches), pas les photos elles-mêmes.",
+        return [Row("Dernière copie :", f"le {when(last[-1])}" if last else "aucune",
+                    f"Une par jour, {kept.kept()}. Ce que vous avez dit de vos photos ; pas les photos elles-mêmes.",
                     (Button("Voir le dossier", lambda: self.page.sendWindow.opener(str(kept.policy.folder)), enabled=bool(last)),
-                     Button("Sauvegarder maintenant", kept.now))),
-                Row("Copiées aussi sur un autre disque :", disk, how, (
+                     Button("Faire une copie maintenant", kept.now))),
+                Row("Aussi sur un autre disque :", disk, how, (
                     Button("Changer…" if chosen else "Choisir…", kept.choose),
                     *((Button("Ne plus y copier", kept.forget),) if chosen else ()))),
                 Row("", "", "Après une panne, sur un nouvel ordinateur, ou pour revenir en arrière.",
-                    (Button("Reprendre une sauvegarde…", kept.take_back),))]
+                    (Button("Reprendre une copie…", kept.take_back),))]
 
 
-ALL = (TextSize, Underneath, Seconds, OpenedFolders, Beside, Recognisers, Accounts, Sites, Mail, Webmails, ZipFolders, Warnings,
+ALL = (TextSize, Underneath, Seconds, OpenedFolders, Import, Beside, Recognisers, Accounts, Sites, Mail, Webmails, ZipFolders, Warnings,
        Outside, Backups)
 
 __all__ = ["ALL"]

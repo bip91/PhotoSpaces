@@ -1,5 +1,5 @@
 """Photos on their way out, to whatever ``Destination`` (docs/08): made as shown, in worker
-threads, through a frontier, each put in the destination's package as soon as it is made
+threads, through a border, each put in the destination's package as soon as it is made
 (never all held in memory), which is then handed over. What stays aside is said.
 """
 
@@ -17,7 +17,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QThreadPool, QUrl
 
 from photospaces.core.elements import Element, Kind, is_decodable
-from photospaces.core.frontier import Frontier
+from photospaces.core.border import Border
 from photospaces.core.nextcloud import CloudError
 from photospaces.core.paths import within
 from photospaces.core.packaging import Package
@@ -106,12 +106,12 @@ class Sending(QObject):
                 lot.photos.append(e)
         return lot
 
-    def send(self, key: str, paths: Iterable[Path], frontier: Frontier) -> None:
+    def send(self, key: str, paths: Iterable[Path], border: Border) -> None:
         to, lot = self.destinations[key], self.lot(paths)
         if self.busy(to):
             return
         if lot.photos:
-            to.prepare(len(lot.photos), partial(self.start, to, lot, frontier))
+            to.prepare(len(lot.photos), partial(self.start, to, lot, border))
         elif lot.left:
             self.page.notice.say(f"{to.nothing}. {lot.aside}")
 
@@ -122,11 +122,11 @@ class Sending(QObject):
         self.page.notice.say("Des photos sont déjà en préparation : attendez un instant.")
         return True
 
-    def start(self, to: Destination, lot: Lot, frontier: Frontier) -> None:
+    def start(self, to: Destination, lot: Lot, border: Border) -> None:
         """Their files here first (a server's photos)."""
-        self.page.fetching.then([e.path for e in lot.photos], partial(self._start, to, lot, frontier))
+        self.page.fetching.then([e.path for e in lot.photos], partial(self._start, to, lot, border))
 
-    def _start(self, to: Destination, lot: Lot, frontier: Frontier) -> None:
+    def _start(self, to: Destination, lot: Lot, border: Border) -> None:
         library = self.page.library
         self.stop()
         self._tidy()
@@ -138,8 +138,8 @@ class Sending(QObject):
             self._failed(to, error)
             return
         self._to, self._package = to, package
-        names = package.order = to.names(pieces, production.extension, frontier.out.passes(FILE_NAME))
-        self.batch.start({p: partial(_one, frontier, production, p, name, package) for p, name in zip(pieces, names)},
+        names = package.order = to.names(pieces, production.extension, border.out.passes(FILE_NAME))
+        self.batch.start({p: partial(_one, border, production, p, name, package) for p, name in zip(pieces, names)},
                          self._say, partial(self._made, to, lot, package))
 
     def stop(self) -> None:
@@ -210,8 +210,8 @@ class Sending(QObject):
                 shutil.rmtree(old, ignore_errors=True)
 
 
-def _one(frontier: Frontier, production: Production, piece: Piece, name: str, package: Package) -> None:
-    package.add(name, frontier.pass_out(production, piece))
+def _one(border: Border, production: Production, piece: Piece, name: str, package: Package) -> None:
+    package.add(name, border.pass_out(production, piece))
 
 
 __all__ = ["Lot", "Sending"]

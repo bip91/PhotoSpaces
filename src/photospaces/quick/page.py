@@ -58,6 +58,7 @@ from .folders import Folders
 from .grid import GridModel
 from .pagedisplays import PageDisplays
 from .gridmodes import EpisodesMode
+from .importing import Importing
 from .menus import Menus
 from .progress import Progress
 from .providers import LargeImages, ThumbKeys
@@ -141,7 +142,8 @@ class MainPage(QObject):
         self._menus = Menus(self)
         self._suggestions = Suggestions(self)
         self._progress = Progress(self, lambda: self.controller.recognising() or self.correcting.running
-                                  or self.sending.batch.running or self.fetching.batch.running)
+                                  or self.sending.batch.running or self.fetching.batch.running
+                                  or self.importing.running)
         self._notice = Notice(self)  # A word in passing (quick/notice.py).
         # The zones.
         self._originals = OriginalsShown(library, self.settings, self.grid, self)  # Under their version.
@@ -184,6 +186,7 @@ class MainPage(QObject):
         self._outputs = OutputsView(self, outputs)
         self.correcting = Correcting(self)  # « Corriger automatiquement ».
         self.taking_up = TakingUp(self)  # What was said of them there (quick/takingup.py).
+        self._importing = Importing(self)  # From a card, a phone, a folder (quick/importing.py).
         self.safekeeping = Safekeeping(self)  # The backups of her work (quick/safekeeping.py).
         self.fetching = Fetching(self)  # Photos on a server, brought when needed (quick/fetching.py).
         self.large_images.want = self.fetching.want
@@ -251,6 +254,7 @@ class MainPage(QObject):
     column = Property(QObject, lambda self: self._column, constant=True)
     viewer = Property(QObject, lambda self: self._viewer, constant=True)
     slideshow = Property(QObject, lambda self: self._slideshow, constant=True)
+    importing = Property(QObject, lambda self: self._importing, constant=True)
     book = Property(QObject, lambda self: self._book, constant=True)
     map = Property(QObject, lambda self: self._map, constant=True)
     sheet = Property(QObject, lambda self: self._sheet, constant=True)
@@ -375,6 +379,7 @@ class MainPage(QObject):
         self.correcting.stop()
         self.fetching.stop()
         self.sending.stop()
+        self.importing.stop()
         for work in self.recognisers.values():
             work.stop()
 
@@ -715,6 +720,7 @@ class MainPage(QObject):
         self.fetching.close()
         self.taking_up.close()
         self.safekeeping.close()
+        self.importing.close()
         self._folders.close()
         self.sending.close()
         self.accounts.close()

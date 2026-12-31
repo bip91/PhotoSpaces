@@ -39,8 +39,7 @@ class Section:
 SECTIONS = (
     Section("top", ""),
     Section("folders", "Dossiers", "Aucun dossier pour l'instant : « + » pour en ajouter un",
-            add="open_folder", add_tip="Ajouter un dossier de photos : sur ce disque, une clé, une carte, "
-                                       "un disque externe, un partage…"),
+            add="open_folder", add_tip="Ajouter des photos : un dossier, un disque externe, une carte, un téléphone…"),
     Section("collections", "Collections", "Cochez des photos, puis « Album »",
             "Ou bien enregistrez une recherche : c'est une règle."),
     Section("end", ""),
@@ -103,7 +102,7 @@ class RecentListed(Listed):
         if spares:
             found.append(Entry(SparesSource.key, "Copies en trop", SparesSource(), spares,
                                tooltip="Les fichiers qui sont deux fois sur le même disque : on peut en jeter une "
-                                       "copie, la photo reste. Les copies sur un autre disque (vos sauvegardes) "
+                                       "copie, la photo reste. Les copies sur un autre disque "
                                        "n'y sont pas."))
         return found
 

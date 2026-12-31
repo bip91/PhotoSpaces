@@ -2703,11 +2703,11 @@ def test_the_disk_of_a_folder_says_when_retouches_are_written_beside_its_photos(
     from photospaces.core import sidecar
     from photospaces.core.paths import within
     folder = root.resolve()
-    menu = page.column.lineMenu(f"folder:{folder}")  # No folder of trial: the phase's rule, nothing to choose.
+    menu = page.column.lineMenu(f"folder:{folder}")  # A library apart: nothing to choose.
     assert [i["text"] for i in menu if not i["heading"]] == [
         "Relire le dossier", "Jamais", "Aussitôt", "De temps en temps", "Quand je le demande",
         "Retirer de la liste…"]
-    assert "Pendant la phase d'essai" in menu[2]["text"]
+    assert "pendant cet essai" in menu[2]["text"]
     assert [i["text"] for i in menu if not i["heading"] and i["enabled"]] == [
         "Relire le dossier", "Retirer de la liste…"]
 
@@ -2734,12 +2734,36 @@ def test_the_disk_of_a_folder_says_when_retouches_are_written_beside_its_photos(
     assert page.library.writing_of_root(folder) == "off"
 
 
+def test_a_retouch_that_differs_beside_a_photo_is_chosen(page):
+    from photospaces.core import sidecar
+    from photospaces.core.edits import Orient, Recipe
+    path = page.grid.elements[0].path
+    page.controller.edit([path], lambda r: Recipe((Orient(1, False),)), "Tourner")
+    theirs = Recipe((Orient(2, False),))
+    sidecar.write(path, {"recipe": theirs.to_list()})
+    page.beside._differ([path])
+    assert page.asked[-1][2] == "Retouches différentes" and "Garder celle d'ici" in page.asked[-1][-1]
+    page.questions.answer(page.asked[-1][0], True, "0")
+    asked = len(page.asked)
+    page.beside._differ_said.clear()  # The next launch: ours was kept, it is not asked again.
+    page.beside._differ([path])
+    assert len(page.asked) == asked
+    sidecar.write(path, {"recipe": Recipe((Orient(3, False),)).to_list()})  # Changed since: asked.
+    page.beside._differ([path])
+    page.questions.answer(page.asked[-1][0], True, "1")
+    assert page.library.edits.get(path) == Recipe((Orient(3, False),))
+    page.undo()
+    assert page.library.edits.get(path) == Recipe((Orient(1, False),))
+
+
 def test_the_folders_title_adds_a_folder(page):
     (title,) = [l for l in page.column.lines if l["kind"] == "section" and l["label"] == "Dossiers"]
-    assert title["add"] == "open_folder" and title["tooltip"].startswith("Ajouter un dossier")
+    assert title["add"] == "open_folder" and title["tooltip"].startswith("Ajouter des photos")
     asked = []
     page.folders.dialog.connect(asked.append)
     page.column.sectionAdd("open_folder")
+    assert not asked and "Sur une carte ou un téléphone" in page.asked[-1][-1]
+    page.questions.answer(page.asked[-1][0], True, "0")
     assert asked
 
 

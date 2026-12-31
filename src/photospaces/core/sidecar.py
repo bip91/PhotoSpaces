@@ -262,9 +262,8 @@ class SidecarWriter:
     « now » at each ``flush``, « batch » at a flush that says so (from time to
     time, at closing), « manual » when the person asks; what waits is kept
     (``held``), across starts too. « off »: never; set on later, its disk's
-    recipes are all taken (``take_volume``). ``allowed(path)``: where the
-    phase lets anything be written at all (decided 2026-12-20: only a folder
-    said, ``--xmp``). A sidecar it cannot change safely, a folder it cannot
+    recipes are all taken (``take_volume``). ``allowed(path)``: where
+    anything may be written at all (a trial, ``--xmp``: only in a folder said). A sidecar it cannot change safely, a folder it cannot
     write in: left as they are, the recipe stays in the universe (``failed``).
     ``scope``: names ``allowed``, each scope following the journal on its own."""
 
@@ -308,7 +307,7 @@ class SidecarWriter:
                 self.pending().add(element.id)
 
     def writes_beside(self, path: Path) -> bool:
-        """Something may be written beside this photo: the phase lets it, and
+        """Something may be written beside this photo: it is allowed, and
         its disk's policy is not « off » (a version saved: core/versions)."""
         element = self.library.get(path)
         return element is not None and self.allowed(path) and self.library.writing(element) != "off"

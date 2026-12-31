@@ -222,7 +222,7 @@ class Column(QObject):
             return [*items, menus.item("Retirer de la liste…", lambda: self.close_folder(root))]
         items.append(menus.heading(f"Retouches à côté des photos · « {disk} »"))
         if not allowed:
-            items.append(menus.heading("Pendant la phase d'essai, seulement dans le dossier d'essai"))
+            items.append(menus.heading("Rien n'est écrit à côté de ces photos pendant cet essai"))
         now = library.writing_of_root(root)
         items += [menus.item(text, (lambda key=key: page.controller.set_writing(root, key)) if allowed else None,
                              icon="check" if key == now else "", indent=key != now)
@@ -248,6 +248,6 @@ class Column(QObject):
 
     @Slot(str)
     def sectionAdd(self, verb: str) -> None:
-        """A section's « + »: « Ajouter un dossier… »."""
+        """A section's « + »: « Ajouter des photos… »."""
         if verb == "open_folder":
-            self.page.folders.ask()
+            self.page.folders.add()

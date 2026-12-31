@@ -355,9 +355,12 @@ class Controller(QObject):
     def edit(self, paths: Iterable[Path], change: Callable[[Recipe], Recipe], text: str) -> int:
         """Change the recipe of each photo; the originals are never touched.
         Returns how many photos changed."""
+        return self.set_recipes({p: change(self.library.edits.get(p)) for p in paths}, text)
+
+    def set_recipes(self, recipes: dict[Path, Recipe], text: str) -> int:
+        """Each its own; one step to undo."""
         edits = self.library.edits
-        after = {p: change(edits.get(p)) for p in paths}
-        after = {p: r for p, r in after.items() if r != edits.get(p)}
+        after = {p: r for p, r in recipes.items() if r != edits.get(p)}
         return len(after) if self._applied(edits.put(after, text), text, self.edits_changed) else 0
 
     def empty_trash(self) -> int:

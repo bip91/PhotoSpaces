@@ -5,11 +5,20 @@
 ## Ouvrir ses photos
 
 1. Dans la colonne de gauche, cliquez sur le **+** à côté de « Dossiers ».
-2. Choisissez le dossier où sont vos photos, par exemple « Images ».
+2. « Dans un dossier ou sur un disque », puis choisissez celui où sont vos photos, par exemple « Images ».
 
 Les photos restent où elles sont : rien n'est copié ni déplacé. La première fois, les vignettes mettent un peu de temps à apparaître. Vous pouvez ouvrir plusieurs dossiers, aussi sur un disque externe.
 
 « Retirer de la liste… », dans le « … » d'un dossier, ne supprime rien sur le disque.
+
+### Des photos sur un téléphone, une carte
+
+Branchez-le. L'application propose ses **nouvelles photos** ; ou « + », « Sur une carte ou un téléphone ». Un téléphone doit être déverrouillé, et réglé sur « Transfert de fichiers ».
+
+1. Donnez un nom à leur dossier, par exemple « Noël chez Nina ».
+2. « Importer ». Chaque copie est vérifiée.
+
+**Rien n'est effacé sur le téléphone ni sur la carte.** Ce que vous avez déjà, ou avez jeté, n'est pas repris. « Plus tard » : la question revient quand il y a de nouvelles photos. Elles vont dans « Photos importées », dans vos images ; pour changer : « Réglages », « Dossiers et disques ».
 
 ### Des photos en ligne, sur un Nextcloud
 

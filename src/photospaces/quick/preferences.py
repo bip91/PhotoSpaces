@@ -48,6 +48,7 @@ class PreferencesView(QObject):
         self._cards: list[dict] = []
         self._controls: list[tuple[str, object]] = []  # What each id does: (the row's title, the control).
         self._folder: Callable[[Path], None] = lambda folder: None
+        self._among = False
         page.questions.answered.connect(self.refresh)
         for moved in (page.stateChanged, page.undoChanged, page.display.fontSizeChanged):
             moved.connect(self.refresh)
@@ -180,13 +181,15 @@ class PreferencesView(QObject):
 
     # -- a folder to choose ---------------------------------------------------------------------
 
-    def choose_folder(self, then: Callable[[Path], None]) -> None:
-        self._folder = then
+    def choose_folder(self, then: Callable[[Path], None], among_photos: bool = False) -> None:
+        """``among_photos``: one of hers will do (to read, or for the photos she brings in)."""
+        self._folder, self._among = then, among_photos
         self.chooseFolder.emit()
 
     @Slot(QUrl)
     def toFolder(self, url: QUrl) -> None:
-        folder = self.page.sending.accepted(url, "Réglages")
+        folder = Path(url.toLocalFile()) if self._among and url.isLocalFile() else \
+            self.page.sending.accepted(url, "Réglages")
         if folder is not None:
             self._folder(folder)
             self.refresh()

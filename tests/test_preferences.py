@@ -27,7 +27,7 @@ def test_every_setting_is_in_a_category_found_by_its_name_and_drawn(page):
         p.choose(category.key)
         assert p.title == category.label and p.currentKey == category.key
         seen += [c["title"] for c in p._cards]
-    assert {"Taille du texte", "Courriel", "Comptes en ligne", "Sauvegardes de votre travail"} <= set(seen)
+    assert {"Taille du texte", "Courriel", "Comptes en ligne", "Copie de vos noms, albums et retouches"} <= set(seen)
     for preference in p.preferences:
         if preference.rows():
             assert preference in p.preferences.search(preference.label)

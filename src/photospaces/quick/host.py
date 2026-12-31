@@ -8,7 +8,7 @@ from pathlib import Path
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
 
-from photospaces.core.frontier import Frontier
+from photospaces.core.border import Border
 from photospaces.core.library import STARS
 from photospaces.core.classed import THING
 from photospaces.core.depicted import DEPICTIVE
@@ -87,8 +87,8 @@ class PageHost:
     def output(self, output: str, target: Target) -> None:
         self.page.outputs.start(output, list(target.paths), target.title, target.collection_id)
 
-    def send(self, destination: str, paths: Sequence[Path], frontier: Frontier) -> None:
-        self.page.sending.send(destination, paths, frontier)
+    def send(self, destination: str, paths: Sequence[Path], border: Border) -> None:
+        self.page.sending.send(destination, paths, border)
 
     def send_files(self, kind: str, target: Target, where: str = "") -> None:
         self.page.sendWindow.open(kind, target.paths, target.title, where)
@@ -377,6 +377,9 @@ class PageHost:
 
     def show_face_photo(self, key) -> None:
         self.page.open_large(key.path)
+
+    def import_photos(self) -> None:
+        self.page.importing.ask()
 
     def choose_folder(self) -> None:
         self.page.folders.ask()

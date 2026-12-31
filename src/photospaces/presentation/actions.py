@@ -35,7 +35,7 @@ from photospaces.core.editable import EDITABLE
 from photospaces.core.commented import COMMENTABLE
 from photospaces.core.edits import EFFECTS, RETIRED
 from photospaces.core.depicted import DEPICTIVE
-from photospaces.core.frontier import PHOTO_NAMED, PHOTO_ONLY, Frontier
+from photospaces.core.border import PHOTO_NAMED, PHOTO_ONLY, Border
 from photospaces.core.located import LOCATABLE
 from photospaces.core.member import MEMBER
 from photospaces.core.rated import RATEABLE
@@ -160,9 +160,10 @@ class Host(Protocol):
     def show_large(self, target: Target) -> None: ...  # One: among its view.
     def retouch(self, target: Target) -> None: ...  # The tools, on it, or on each in turn.
     def correct(self, paths: Sequence[Path]) -> None: ...  # Each measured, then all in one step.
-    def send(self, destination: str, paths: Sequence[Path], frontier: Frontier) -> None: ...  # « clipboard », « mail ».
+    def send(self, destination: str, paths: Sequence[Path], border: Border) -> None: ...  # « clipboard », « mail ».
     def send_files(self, kind: str, target: Target, where: str = "") -> None: ...  # « folder », « zip »: asks how.
     def send_online(self, target: Target, account: str = "") -> None: ...  # « »: links one first.
+    def import_photos(self) -> None: ...  # From a card, a phone, a folder: asks which.
     def show_preferences(self, key: str = "") -> None: ...
     def forget_account(self, account: str) -> None: ...
     def choose_mailer(self) -> None: ...  # Where the person writes her messages.
@@ -1033,6 +1034,11 @@ ACTIONS: list[ActionSpec] = [
                ("ajouter", "importer", "dossier", "nextcloud", "en ligne"), trait="Volumes",
                targets=(),
                run=lambda h, t, a: h.choose_folder()),
+    ActionSpec("import_photos", "Importer des photos…",
+               ("carte", "memoire", "sd", "telephone", "iphone", "android", "appareil", "copier", "ajouter", "cle"),
+               trait="Volumes", targets=(),
+               run=lambda h, t, a: h.import_photos(),
+               tip="Copier sur cet ordinateur les nouvelles photos d'une carte, d'un téléphone, d'un dossier"),
     ActionSpec("preferences", "Réglages…", ("reglages", "preferences", "configuration", "options", "parametres"),
                targets=(), remembered=False,
                choices=AndOther(lambda c: c.preferences, "Réglages : {}", "un réglage",
