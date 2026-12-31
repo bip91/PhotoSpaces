@@ -21,7 +21,7 @@ from pathlib import Path
 
 START = time.perf_counter()
 
-from PySide6.QtCore import QLocale, QObject, QProcess, QRect, QSettings, QTimer, QUrl, Slot  # noqa: E402
+from PySide6.QtCore import QObject, QProcess, QRect, QSettings, QTimer, QUrl, Slot  # noqa: E402
 from PySide6.QtGui import QGuiApplication, QIcon  # noqa: E402
 from PySide6.QtQml import QQmlApplicationEngine  # noqa: E402
 
@@ -29,7 +29,7 @@ from photospaces.core import Library, ThumbnailCache  # noqa: E402
 from photospaces.core.online import the_services  # noqa: E402
 from photospaces.core.index import Index  # noqa: E402
 from photospaces.core.releases import installation  # noqa: E402
-from photospaces.packaged import command  # noqa: E402
+from photospaces.packaged import command, own_modules  # noqa: E402
 from photospaces.quick import style  # noqa: E402
 from photospaces.quick.gcguard import MainThreadGarbageCollector  # noqa: E402
 
@@ -250,17 +250,17 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(str(error))
 
     os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "Basic")  # Our look, not the system's.
-    app = QGuiApplication(sys.argv[:1])  # No widgets: everything is drawn by QML.
+    QGuiApplication.setDesktopFileName("photospaces")  # Before: the desktop is told once, as it starts.
+    with own_modules():
+        app = QGuiApplication(sys.argv[:1])  # No widgets: everything is drawn by QML.
     app.setOrganizationName("PhotoSpaces")
     app.setApplicationName(f"PhotoSpaces{universes.suffix()}")  # Its settings apart: « PhotoSpaces-tempo ».
     app.setApplicationDisplayName(f"Photothèque — {other}" if other else "Photothèque")
     # Its icon in the desktop's bar (X11: the window's; Wayland, menus: photospaces.desktop,
     # tools/install_desktop.py).
     app.setWindowIcon(QIcon(str(HERE / "icons" / "photospaces.svg")))
-    app.setDesktopFileName("photospaces")
     collector = MainThreadGarbageCollector(app)  # noqa: F841  See quick/gcguard.
-    QLocale.setDefault(QLocale(QLocale.Language.French, QLocale.Country.France))
-    style.setup_application(app)  # Inter, and our colours whatever the system's theme.
+    style.setup_application(app)  # In French, Inter, and our colours whatever the system's theme.
 
     cache = ThumbnailCache()
     engine_ = index = backup_policy = backup_failed = single = None

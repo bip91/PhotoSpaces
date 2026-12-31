@@ -32,6 +32,7 @@ def kept(entry):
 
 a = Analysis([str(ROOT / "packaging" / "start.py")], pathex=[str(ROOT / "src")],
              datas=[*collect_data_files("photospaces"),
+                    *collect_data_files("holidays", includes=["**/fr/**/*.mo", "**/FR.mo"]),  # Their names in French.
                     (str(ROOT / "docs" / "manuel"), "photospaces/presentation/data/manuel")],
              hiddenimports=[*collect_submodules("photospaces"), "holidays.countries.france", "PySide6.QtSvg", "PySide6.QtLocation", "PySide6.QtPositioning",
                             *collect_submodules("keyring.backends")],

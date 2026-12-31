@@ -42,12 +42,11 @@ def _recognition() -> str:
 
 
 def _data() -> str:
-    import holidays
-
     from photospaces.core import categories, events
+    from photospaces.core.happened import holidays_of  # As the application asks, in French.
     from photospaces.presentation.links import GIVEN
     from photospaces.presentation.manual import Manual
-    if not (categories.DATA.exists() and events.DATA.exists() and GIVEN and holidays.country_holidays("FR", years=2026)):
+    if not (categories.DATA.exists() and events.DATA.exists() and GIVEN and "Fête nationale" in holidays_of([2026]).values()):
         raise RuntimeError("missing")
     if len(Manual().pages) < 5:
         raise RuntimeError("no manual")

@@ -500,6 +500,8 @@ class FaceImages(QQuickImageProvider):
             image = QImage() if picture is None else QImage(
                 picture.tobytes(), picture.width, picture.height, 3 * picture.width,
                 QImage.Format.Format_RGB888).copy()
+        if image.isNull():  # Its photo cannot be read now (its disk away): an empty frame, not an error.
+            image = _WAITING
         if size is not None:
             size.setWidth(image.width())
             size.setHeight(image.height())

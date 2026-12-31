@@ -88,10 +88,24 @@ def pick_font_family() -> str | None:
     return next((f for f in PREFERRED_FONTS if f in installed), None)
 
 
+def speak_french(app) -> None:
+    """Qt's own texts too (its windows to choose a folder, to print; its buttons): they
+    stay in English unless told."""
+    from PySide6.QtCore import QLibraryInfo, QLocale, QTranslator
+
+    QLocale.setDefault(QLocale(QLocale.Language.French, QLocale.Country.France))
+    place = QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)
+    for name in ("qtbase_fr", "qtdeclarative_fr"):
+        texts = QTranslator(app)
+        if texts.load(name, place):
+            app.installTranslator(texts)
+
+
 def setup_application(app) -> None:
     """The same look on GNOME, Cinnamon, KDE and Windows, light or dark theme."""
     from PySide6.QtCore import Qt
 
+    speak_french(app)
     app.styleHints().setColorScheme(Qt.ColorScheme.Light)
     app.setPalette(palette())
     load_bundled_fonts()

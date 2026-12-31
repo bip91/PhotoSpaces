@@ -54,3 +54,24 @@ def test_the_check_a_package_must_pass(tmp_path):
     said = subprocess.run([*packaged.command(), "--check"], capture_output=True, text=True, timeout=60,
                           env={**os.environ, **packaged.surroundings(), "XDG_CONFIG_HOME": str(tmp_path)})
     assert said.returncode == 0 and "NON" not in said.stdout, said.stdout + said.stderr
+
+
+def test_the_desktop_s_modules_are_left_aside_only_while_a_package_starts(monkeypatch):
+    monkeypatch.setenv("GTK3_MODULES", "hers")
+    with packaged.own_modules():
+        assert os.environ["GTK3_MODULES"] == "hers"
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.delenv("GIO_MODULE_DIR", raising=False)
+    with packaged.own_modules():
+        assert "GTK3_MODULES" not in os.environ and "GIO_MODULE_DIR" in os.environ
+    assert os.environ["GTK3_MODULES"] == "hers" and "GIO_MODULE_DIR" not in os.environ
+
+
+def test_qt_s_own_texts_are_in_french():
+    said = subprocess.run([sys.executable, "-c", (
+        "from PySide6.QtCore import QCoreApplication as A\n"
+        "from photospaces.quick.style import speak_french\n"
+        "app = A([]); speak_french(app); print(A.translate('QPlatformTheme', 'Cancel'))")],
+        capture_output=True, text=True, timeout=60, env={**os.environ, **packaged.surroundings()})
+    assert said.stdout.strip() == "Annuler", said.stderr
