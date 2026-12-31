@@ -260,7 +260,8 @@ class Actions(QObject):
             folders_used=tuple((f, Path(f).name or f) for f in page.sending.folders),
             sites=tuple((s.key, s.name) for s in page.links.shown(FILE)),
             preferences=tuple((p.key, p.label) for p in page.preferences.preferences),
-            in_preferences=page.preferences.shown,
+            aside=page.aside,
+            help=tuple((c.key, c.title) for c in page.help.manual.chapters),
             clouds=tuple((c.key, c.host) for c in page.accounts.clouds),
             albums=tuple((a.id, a.name) for a in library.collections.latest_albums()),
             current_album=(current.id, current.name) if current is not None and current.is_album

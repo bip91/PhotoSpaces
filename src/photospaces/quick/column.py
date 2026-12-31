@@ -75,6 +75,7 @@ class Column(QObject):
                              else f"{work.recogniser.verb}…", key="recognise", icon="faces",
                              tooltip="Regarder les photos qui ne l'ont pas encore été"))
         end.append(column_line("entry", "Réglages", key="preferences", icon="gear", tooltip="Taille du texte, dossiers, messagerie, comptes…"))
+        end.append(column_line("entry", "Aide", key="help", icon="help", tooltip="Le manuel, et la version du logiciel (F1)"))
         self._lines, self._end, self.entries = lines, end, entries
         self.changed.emit()
 
@@ -140,6 +141,9 @@ class Column(QObject):
     def choose(self, key: str) -> None:
         if key == "preferences":
             self.page.preferences.open()
+            return
+        if key == "help":
+            self.page.help.openHere()
             return
         if key == "recognise":
             if self.page.recognising is not None:

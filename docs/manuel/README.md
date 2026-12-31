@@ -16,6 +16,8 @@ PhotoSpaces range et retrouve vos photos, sur votre ordinateur. **Vos photos ne 
 | Comprendre un problème, une date fausse, un disque absent | [En cas de souci](8-en-cas-de-souci.md) |
 | Changer la taille du texte, ma messagerie, mes comptes | [Régler](9-regler.md) |
 
+Ce manuel se lit aussi dans l'application : « Aide », en bas à gauche, ou la touche F1.
+
 Les trois choses à retenir :
 
 1. **On coche, puis on agit.** Le rond en haut à droite d'une photo la coche ; les boutons du bas agissent sur les photos cochées.

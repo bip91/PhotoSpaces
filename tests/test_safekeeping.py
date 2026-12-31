@@ -120,7 +120,7 @@ def wait(done):
 
 def rows(page):
     page.preferences.open("backups")
-    return next(c for c in page.preferences._cards if c["title"].endswith("Copie de vos noms, albums et retouches"))["rows"]
+    return next(c for c in page.preferences._content if c["title"].endswith("Copie de vos noms, albums et retouches"))["rows"]
 
 
 def test_the_disk_is_chosen_in_the_settings_and_copied_to_at_once(page, tmp_path, disks):

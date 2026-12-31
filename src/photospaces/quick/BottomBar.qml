@@ -10,7 +10,7 @@ Rectangle {
     id: bar
     property SuggestionList suggestions
     property alias actionInput: what
-    readonly property bool alone: page.preferences.shown  // No photo to act on: only the line to type in.
+    readonly property bool alone: page.aside  // No photo to act on: only the line to type in.
     readonly property bool listShown: page.suggestions.mode === "action"
 
     color: colours.panel
@@ -28,7 +28,7 @@ Rectangle {
             visible: !bar.alone
             Layout.minimumWidth: 230
             Layout.fillWidth: false  // A layout in a layout stretches by default.
-            Layout.alignment: Qt.AlignTop
+            Layout.fillHeight: true
             spacing: 2
             Txt { text: page.checks.text; font.pixelSize: page.display.fontSize; font.weight: Font.Bold
                   Layout.fillWidth: true }
@@ -46,17 +46,19 @@ Rectangle {
                                 onClicked: page.showChecked() }
                 }
             }
-            RowLayout {
-                spacing: 16
-                LinkText { verb: page.actions.item("check_all") }
-                LinkText {  // Its place kept while nothing is checked: the verbs do not move.
+            Item { Layout.fillHeight: true }
+            RowLayout {  // On the line of the verbs, drawn as they are.
+                spacing: 2
+                Layout.leftMargin: -8
+                ActionTool { verb: page.actions.item("check_all"); tint: colours.accent_dark }
+                ActionTool {  // Its place kept while nothing is checked: the verbs do not move.
                     readonly property bool useful: page.checks.count > 0
                     verb: page.actions.item("clear")
+                    tint: colours.accent_dark
                     opacity: useful ? 1 : 0
                     enabled: useful
                 }
             }
-            Item { Layout.fillHeight: true }
         }
         Rectangle { visible: !bar.alone; Layout.fillHeight: true; Layout.preferredWidth: 1; color: colours.border }
 

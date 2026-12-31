@@ -31,7 +31,8 @@ def kept(entry):
 
 
 a = Analysis([str(ROOT / "packaging" / "start.py")], pathex=[str(ROOT / "src")],
-             datas=collect_data_files("photospaces"),
+             datas=[*collect_data_files("photospaces"),
+                    (str(ROOT / "docs" / "manuel"), "photospaces/presentation/data/manuel")],
              hiddenimports=[*collect_submodules("photospaces"), "holidays.countries.france", "PySide6.QtSvg", "PySide6.QtLocation", "PySide6.QtPositioning",
                             *collect_submodules("keyring.backends")],
              excludes=["tkinter", "PySide6.QtWidgets", "PySide6.QtWebEngineCore", "pytest", "matplotlib"])

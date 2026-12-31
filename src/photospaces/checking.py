@@ -46,9 +46,12 @@ def _data() -> str:
 
     from photospaces.core import categories, events
     from photospaces.presentation.links import GIVEN
+    from photospaces.presentation.manual import Manual
     if not (categories.DATA.exists() and events.DATA.exists() and GIVEN and holidays.country_holidays("FR", years=2026)):
         raise RuntimeError("missing")
-    return "catégories, événements, liens, jours fériés"
+    if len(Manual().pages) < 5:
+        raise RuntimeError("no manual")
+    return "catégories, événements, liens, jours fériés, manuel"
 
 
 def _secure() -> str:

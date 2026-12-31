@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "photospaces"
-version = "0.0.1"
+dynamic = ["version"]
 description = "Photothèque locale, simple et durable, pour les anciens utilisateurs de Picasa"
 readme = "README.md"
 license = "GPL-3.0-or-later"
@@ -25,6 +25,9 @@ faces = ["numpy>=1.26", "opencv-python-headless>=4.8"]
 
 [project.gui-scripts]
 photospaces = "photospaces.quick.__main__:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "photospaces.__version__" }
 
 [tool.setuptools.packages.find]
 where = ["src"]

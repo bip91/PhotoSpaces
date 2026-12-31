@@ -73,6 +73,7 @@ from .correcting import Correcting
 from .notice import Notice
 from .sending import Sending
 from .sendwindow import SendWindow
+from .help import HelpView
 from .preferences import PreferencesView
 from .sheet import Sheet
 from .viewer import Viewer
@@ -88,6 +89,7 @@ class MainPage(QObject):
     searchChanged = Signal()  # The view or the query.
     stateChanged = Signal()  # Checks, marks, what the bar offers.
     undoChanged = Signal()
+    asideChanged = Signal()  # « Réglages » or « Aide », shown or closed.
     gridReset = Signal(bool)  # The rows changed; True: keep the place in the list.
     tabChanged = Signal()  # « Photos » or « Étiquettes ».
     benchFinished = Signal()
@@ -216,6 +218,8 @@ class MainPage(QObject):
         for changed in (self.stateChanged, self.controller.progress, self.grid.scrolled):
             changed.connect(self.preparing.soon)
         self._preferences = PreferencesView(self)  # « Réglages ».
+        self._help = HelpView(self)  # « Aide », « À propos ».
+        self.sides = (self._preferences, self._help)  # The pages over this one, one at a time.
         self._connect()
         self.set_view(self.view)
 
@@ -435,6 +439,9 @@ class MainPage(QObject):
     suggestions = Property(QObject, lambda self: self._suggestions, constant=True)
     progress = Property(QObject, lambda self: self._progress, constant=True)
     preferences = Property(QObject, lambda self: self._preferences, constant=True)
+    help = Property(QObject, lambda self: self._help, constant=True)
+    # One of them is shown: no photo to act on.
+    aside = Property(bool, lambda self: any(s.shown for s in self.sides), notify=asideChanged)
     sendWindow = Property(QObject, lambda self: self._send_window, constant=True)
     notice = Property(QObject, lambda self: self._notice, constant=True)
     rows = Property(QObject, lambda self: self.grid, constant=True)

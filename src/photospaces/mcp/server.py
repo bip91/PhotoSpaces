@@ -8,8 +8,9 @@ from __future__ import annotations
 import json
 import sys
 from collections.abc import Sequence
-from importlib.metadata import PackageNotFoundError, version
 from typing import TextIO
+
+from photospaces import __version__
 
 from .session import Refused, Session
 from .tools import TOOLS, Tool
@@ -32,10 +33,7 @@ class ProtocolError(Exception):
 class Server:
     def __init__(self, session: Session, tools: Sequence[Tool] = TOOLS) -> None:
         self.session, self.tools = session, {t.name: t for t in tools}
-        try:
-            self.info = {"name": "photospaces", "title": "PhotoSpaces", "version": version("photospaces")}
-        except PackageNotFoundError:
-            self.info = {"name": "photospaces", "title": "PhotoSpaces", "version": "0"}
+        self.info = {"name": "photospaces", "title": "PhotoSpaces", "version": __version__}
 
     # -- one message ------------------------------------------------------------------------
 

@@ -50,7 +50,7 @@ Elles se cherchent, se rangent et se nomment comme les autres. Une photo n'arriv
 
 Cliquez sur le **rond** d'une photo : elle est cochée. Un second clic la décoche. « Tout cocher », à côté d'une date, coche toute la journée.
 
-Les coches restent quand vous changez de dossier. Le compte est en bas à gauche, et « Photos cochées », dans la colonne, les montre toutes.
+Les coches restent quand vous changez de dossier. Le compte est en bas à gauche, avec « Tout cocher » et « Tout décocher », et « Photos cochées », dans la colonne, les montre toutes.
 
 Les boutons du bas agissent alors sur elles :
 
@@ -88,6 +88,7 @@ La **fiche**, à droite, dit tout ce que l'on sait de la photo.
 | Ctrl + A | Tout cocher |
 | Ctrl + Z | Annuler |
 | Ctrl + K | Aller à « Que faire ? » |
+| F1 | Ouvrir l'aide |
 | I | Montrer ou masquer la fiche |
 | R | Retoucher |
 | Suppr | Mettre à la corbeille |

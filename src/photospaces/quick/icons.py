@@ -97,6 +97,17 @@ def gear(painter: QPainter, rect: QRectF, colour: QColor) -> None:
     painter.restore()
 
 
+def help(painter: QPainter, rect: QRectF, colour: QColor) -> None:
+    x, y, s = _square(painter, rect, colour)
+    painter.drawEllipse(QRectF(x + s * 0.08, y + s * 0.08, s * 0.84, s * 0.84))
+    mark = QPainterPath(QPointF(x + s * 0.37, y + s * 0.4))
+    mark.cubicTo(x + s * 0.37, y + s * 0.2, x + s * 0.65, y + s * 0.22, x + s * 0.63, y + s * 0.41)
+    mark.cubicTo(x + s * 0.62, y + s * 0.5, x + s * 0.5, y + s * 0.5, x + s * 0.5, y + s * 0.61)
+    painter.drawPath(mark)
+    painter.drawPoint(QPointF(x + s * 0.5, y + s * 0.75))
+    painter.restore()
+
+
 def expand(painter: QPainter, rect: QRectF, colour: QColor) -> None:
     s = min(rect.width(), rect.height())
     x, y = rect.center().x() - s / 2, rect.center().y() - s / 2

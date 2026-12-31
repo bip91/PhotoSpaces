@@ -7,12 +7,13 @@ from collections.abc import Callable
 from itertools import groupby
 from pathlib import Path
 
-from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
+from PySide6.QtCore import Property, QUrl, Signal, Slot
 from PySide6.QtGui import QUndoCommand
 
 from photospaces.presentation.preferences import Form, Options, Preferences
 from photospaces.quick.column import column_line
 from photospaces.quick.settingslist import ALL
+from photospaces.quick.sidepage import SidePage
 
 
 class _Set(QUndoCommand):
@@ -31,21 +32,15 @@ class _Set(QUndoCommand):
         self.view.refresh()
 
 
-class PreferencesView(QObject):
-    changed = Signal()
-    shownChanged = Signal()
+class PreferencesView(SidePage):
     formChanged = Signal()  # Something to fill in (FormDialog.qml).
     chooseFolder = Signal()  # The system's dialog; back by ``toFolder``.
 
     def __init__(self, page) -> None:
         super().__init__(page)
-        self.page = page
         self.preferences = Preferences([kind(page) for kind in ALL])
         self._category = self.preferences.categories[0]
-        self._text = ""
-        self._shown = False
         self._form: Form | None = None
-        self._cards: list[dict] = []
         self._controls: list[tuple[str, object]] = []  # What each id does: (the row's title, the control).
         self._folder: Callable[[Path], None] = lambda folder: None
         self._among = False
@@ -53,78 +48,35 @@ class PreferencesView(QObject):
         for moved in (page.stateChanged, page.undoChanged, page.display.fontSizeChanged):
             moved.connect(self.refresh)
 
-    # -- open, closed ---------------------------------------------------------------------
-
-    shown = Property(bool, lambda self: self._shown, notify=shownChanged)
-
-    @Slot()
-    @Slot(str)
-    def open(self, key: str = "") -> None:
-        """At the preference ``key``, or as it was left."""
+    def go(self, key: str) -> None:
+        """A category, or the one of the preference ``key``."""
         found = self.preferences.get(key)
-        if found is not None:
-            self._category = found.category
-        self._text = ""
-        self._show(True)
+        self._category = found.category if found is not None else \
+            next((c for c in self.preferences.categories if c.key == key), self._category)
 
-    @Slot()
-    def close(self) -> None:
-        self._show(False)
-
-    def _show(self, shown: bool) -> None:
-        self._shown = shown
-        self.shownChanged.emit()
-        self.page.suggestions.hide()
-        self.page.actions.refresh()
-        self.refresh()
-
-    # -- the column, as the page's own (ViewLine.qml) ---------------------------------------
-
-    @Property("QVariantList", notify=changed)
-    def lines(self):
+    def column(self) -> list[dict]:
         lines = []
         for section, categories in groupby(self.preferences.categories, key=lambda c: c.section):
             lines.append(column_line("section", section))
             lines += [column_line("entry", c.label, key=c.key) for c in categories]
         return lines
 
-    currentKey = Property(str, lambda self: "" if self._text else self._category.key, notify=changed)
-
-    @Slot(str)
-    def choose(self, key: str) -> None:
-        self._category = next(c for c in self.preferences.categories if c.key == key)
-        self._text = ""
-        self.refresh()
-
-    # -- the search ---------------------------------------------------------------------------
-
-    text = Property(str, lambda self: self._text, notify=changed)
-
-    @Slot(str)
-    def search(self, text: str) -> None:
-        self._text = text if text.strip() else ""
-        self.refresh()
+    def current(self) -> str:
+        return self._category.key
 
     # -- the cards ----------------------------------------------------------------------------
 
-    @Property(str, notify=changed)
-    def title(self) -> str:
+    def heading(self) -> str:
         if not self._text:
             return self._category.label
-        return "Réglages trouvés" if self._cards else "Aucun réglage ne correspond"
+        return "Réglages trouvés" if self._content else "Aucun réglage ne correspond"
 
-    cards = Property("QVariantList", lambda self: self._cards, notify=changed)
-
-    @Slot()
-    def refresh(self) -> None:
-        if not self._shown:
-            return
+    def middle(self) -> list[dict]:
         found = self.preferences.search(self._text) if self._text else self.preferences.of(self._category)
         self._controls = []
-        self._cards = [{"title": f"{p.category.label} · {p.label}" if self._text else p.label,
-                        "rows": [self._row(r) for r in p.rows()]} for p in found]
-        self._cards = [c for c in self._cards if c["rows"]]
-        self.changed.emit()
+        cards = [{"title": f"{p.category.label} · {p.label}" if self._text else p.label,
+                  "rows": [self._row(r) for r in p.rows()]} for p in found]
+        return [c for c in cards if c["rows"]]
 
     def _row(self, row) -> dict:
         controls = []

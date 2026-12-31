@@ -11,7 +11,7 @@ from photospaces.quick.settingslist import ALL
 
 
 def card(page, title):
-    return next(c for c in page.preferences._cards if c["title"].endswith(title))
+    return next(c for c in page.preferences._content if c["title"].endswith(title))
 
 
 def control(page, title, row=0, n=0):
@@ -26,7 +26,7 @@ def test_every_setting_is_in_a_category_found_by_its_name_and_drawn(page):
     for category in p.preferences.categories:
         p.choose(category.key)
         assert p.title == category.label and p.currentKey == category.key
-        seen += [c["title"] for c in p._cards]
+        seen += [c["title"] for c in p._content]
     assert {"Taille du texte", "Courriel", "Comptes en ligne", "Copie de vos noms, albums et retouches"} <= set(seen)
     for preference in p.preferences:
         if preference.rows():
@@ -49,7 +49,7 @@ def test_a_setting_is_searched_from_there_and_from_the_action_line(page):
     p = page.preferences
     p.open()
     p.search("gmail")
-    assert [c["title"] for c in p._cards] == ["Destinations · Courriel",
+    assert [c["title"] for c in p._content] == ["Destinations · Courriel",
                                               "Destinations · Messageries dans votre navigateur"] and p.currentKey == ""
     p.search("zzz")
     assert p.title == "Aucun réglage ne correspond"

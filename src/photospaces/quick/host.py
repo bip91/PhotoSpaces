@@ -104,6 +104,9 @@ class PageHost:
     def show_preferences(self, key: str = "") -> None:
         self.page.preferences.open(key)
 
+    def show_help(self, key: str = "") -> None:
+        self.page.help.open(key)
+
     def forget_account(self, account: str) -> None:
         self.page.accounts.forget(account)
 

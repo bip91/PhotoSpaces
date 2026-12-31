@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 RUNTIME=https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
 RUNTIME_SHA=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
 COMPRESSION=${COMPRESSION:--comp zstd -Xcompression-level 19 -b 256K}
-VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml)
+VERSION=$(sed -n 's/^__version__ = "\([^"]*\)".*/\1/p' src/photospaces/__init__.py)
 OUT=dist/Phototheque-$VERSION-x86_64.AppImage
 mkdir -p build dist
 

@@ -61,7 +61,8 @@ class ActionContext:
     folders_used: tuple[tuple[str, str], ...] = ()  # (its path, its name): copied to, the last first.
     sites: tuple[tuple[str, str], ...] = ()  # Those that take photos by a form (presentation/links).
     preferences: tuple[tuple[str, str], ...] = ()
-    in_preferences: bool = False  # The settings are shown: no photo to act on.
+    aside: bool = False  # The settings, the help are shown: no photo to act on.
+    help: tuple[tuple[str, str], ...] = ()  # The chapters of the manual.
     clouds: tuple[tuple[str, str], ...] = ()  # (its key, its host): the Nextclouds linked.
     current_album: tuple[str, str] | None = None  # The album shown, if any.
     can_save_search: bool = False
@@ -165,6 +166,8 @@ class Host(Protocol):
     def send_online(self, target: Target, account: str = "") -> None: ...  # « »: links one first.
     def import_photos(self) -> None: ...  # From a card, a phone, a folder: asks which.
     def show_preferences(self, key: str = "") -> None: ...
+
+    def show_help(self, key: str = "") -> None: ...
     def forget_account(self, account: str) -> None: ...
     def choose_mailer(self) -> None: ...  # Where the person writes her messages.
     def output(self, output: str, target: Target) -> None: ...  # « pdf », « print », « web ».
@@ -1050,6 +1053,10 @@ ACTIONS: list[ActionSpec] = [
                choices=AndOther(lambda c: c.preferences, "Réglages : {}", "un réglage",
                                 Choice("", "Réglages…", "Réglages…")),
                run=lambda h, t, a: h.show_preferences(a)),
+    ActionSpec("help", "Aide…", ("aide", "manuel", "comment", "mode d'emploi", "a propos", "version", "licence"),
+               targets=(), remembered=False,
+               choices=AndOther(lambda c: c.help, "Aide : {}", "un chapitre", Choice("", "Aide…", "Aide…")),
+               run=lambda h, t, a: h.show_help(a)),
     ActionSpec("outside_assistant", "Assistant extérieur…",
                ("mcp", "assistant", "claude", "ia", "intelligence", "artificielle", "acces"),
                targets=(), remembered=False,
@@ -1128,7 +1135,7 @@ class ActionSuggester:
                 return False
         elif menu not in spec.menus:
             return False
-        if c.in_preferences and spec.targets:
+        if c.aside and spec.targets:
             return False
         carried = c.subject.traits if spec.of_subject and c.subject is not None else c.traits
         if carried is not None and spec.trait not in carried:

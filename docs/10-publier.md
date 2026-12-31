@@ -25,7 +25,7 @@ L'AppImage est donc le moindre travail pour le plus de machines, et ne change ri
 | AppImage, peu compressée | 209 Mo | 4,4 s | 2,1 s |
 | AppImage, sans compression | 528 Mo | 6,4 s | 1,6 s |
 
-Au-dessus de la seconde d'écart fixée : son disque est démonté à chaque fermeture, tout est relu à chaque lancement ; la compression n'y change presque rien. **Proposé, à décider** : l'AppImage reste le fichier que l'on prend, et au premier lancement propose « Installer sur cet ordinateur » : elle se déballe dans le dossier de la personne et se met dans le menu ; ensuite, 1 s. Sans l'installer, elle marche aussi.
+Au-dessus de la seconde d'écart fixée : son disque est démonté à chaque fermeture, tout est relu à chaque lancement ; la compression n'y change presque rien. **Accepté** (31/12/2026) : ce n'est qu'au lancement. Pas d'installation qui se déballe : deux copies de versions différentes sur le même ordinateur, on ne saurait plus laquelle est ouverte.
 
 En mesurant : OpenCV se chargeait à chaque lancement, pour savoir s'il était là ; corrigé.
 
