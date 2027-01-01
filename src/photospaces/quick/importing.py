@@ -1,18 +1,20 @@
 """« Importer des photos… », for the page: a card or a phone plugged in is looked at and its new
-photos offered; or a folder she shows. Copied in a new folder of this computer
+photos offered, a USB stick too if she is in the application then; or a folder she shows. Copied in a new folder of this computer
 (core/arrivals), then shown. Nothing is changed nor erased where they come from."""
 
 from __future__ import annotations
 
+import time
 from datetime import date, timedelta
 from functools import partial
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QStandardPaths, QTimer, Slot
+from PySide6.QtCore import QObject, QStandardPaths, Qt, QTimer, Slot
+from PySide6.QtGui import QGuiApplication
 
 from photospaces.core import View
 from photospaces.core.arrivals import Arrival, Found, Item, Known, Stopped, Support, room, supports
-from photospaces.core.border import A_FOLDER, HER_DEVICE, SETTINGS, Border
+from photospaces.core.border import A_FOLDER, SETTINGS, Border
 from photospaces.core.packaging import clean_name, free_name
 from photospaces.core.views import FolderSource
 from photospaces.core.volumes import system_mounts
@@ -23,6 +25,7 @@ from photospaces.quick.text import number, plural
 TITLE = "Importer des photos"
 FOLDER = "Photos importées"
 LOOK_MS = 4000
+JUST_LEFT = 20.0  # Seconds: the system takes a while to show a stick, and opens its own window over ours.
 LASTS = (("month", "30 jours", 30), ("week", "7 jours", 7))
 
 
@@ -34,8 +37,12 @@ class Importing(QObject):
         self._seeking = Batch(self, threads=1)  # What was plugged in.
         self._arrival: Arrival | None = None
         self._plugged: frozenset[str] = frozenset()
+        self._looked_once = False  # What was there before the application was not plugged in before her.
+        self._left = float("-inf")  # When she went to another window.
+        QGuiApplication.instance().applicationStateChanged.connect(self._state)
         self._looking = QTimer(self, interval=LOOK_MS)
         self._looking.timeout.connect(self.look)
+        self._counting = QTimer(self, interval=500)  # While a card, a phone is looked at.
 
     @property
     def running(self) -> bool:
@@ -67,7 +74,16 @@ class Importing(QObject):
     def set_offers(self, on: bool) -> None:
         self.page.settings.setValue("import/offers", "true" if on else "false")
 
-    # -- a card, a phone plugged in ---------------------------------------------------------
+    # -- a card, a phone, a stick plugged in -------------------------------------------------
+
+    def _state(self, state) -> None:
+        if state != Qt.ApplicationState.ApplicationActive:
+            self._left = time.monotonic()
+
+    def _is_before_her(self) -> bool:
+        """She is in the application, or was a moment ago."""
+        return (QGuiApplication.applicationState() == Qt.ApplicationState.ApplicationActive
+                or time.monotonic() - self._left < JUST_LEFT)
 
     def look(self) -> None:
         page = self.page
@@ -76,30 +92,54 @@ class Importing(QObject):
         mounts = self.mounts()
         now = frozenset(m.identity for m in mounts)
         new, self._plugged = now - self._plugged, now
+        before_her, self._looked_once = self._looked_once and self._is_before_her(), True
         if not new:
             return
-        known = Known(page.library)
         opened = tuple(page.library.roots)
 
-        def seek() -> list[tuple[Support, Found]]:
-            return [(s, Arrival(s.folders, known).look())
-                    for s in supports(m for m in mounts if m.identity in new) if not _is_opened(s, opened)]
-        self._seeking.start({"": seek}, lambda done, total: None, lambda found: self._offer(found[""]))
+        def seek() -> list[Support]:
+            return [s for s in supports(m for m in mounts if m.identity in new)
+                    if s.offered(before_her) and not _is_opened(s, opened)]
+        self._seeking.start({"": seek}, lambda done, total: None,
+                            lambda found: self._look_over(found[""]) if isinstance(found[""], list) else None)
 
-    def _offer(self, found) -> None:
-        if isinstance(found, Exception):  # Taken away meanwhile, or not one that lets itself be read.
+    def _look_over(self, here: list[Support]) -> None:
+        """Each in turn, until one has new photos."""
+        if here and not self.running:
+            support, *others = here
+            self._search(support.name, support.folders, lambda found: self._offer(support, found, others))
+
+    def _offer(self, support: Support, there, others: list[Support]) -> None:
+        if isinstance(there, Stopped):
             return
-        for support, there in found:
-            last = there.new[-1].mtime if there.new else 0.0
-            left = f"import/left/{support.identity.replace('/', '_')}"  # Declined: until there are later ones.
-            if last <= float(self.page.settings.value(left, 0.0)):
-                continue
-            self.page.questions.question(
-                "offer", TITLE, f"{_new(len(there.new))} sur « {support.name} ».",
-                "Elles peuvent être copiées sur cet ordinateur. Rien ne sera effacé là-bas.", "Importer…", "Plus tard", "",
-                lambda yes, _, s=support, t=there, last=last, left=left:
-                    self._ask(s.name, s.folders, HER_DEVICE, t) if yes else self.page.settings.setValue(left, last))
+        new = [] if isinstance(there, Exception) else there.new  # Taken away meanwhile, or not letting itself be read.
+        last = new[-1].mtime if new else 0.0
+        left = f"import/left/{support.identity.replace('/', '_')}"  # Declined: until there are later ones.
+        if last <= float(self.page.settings.value(left, 0.0)):
+            self._look_over(others)
             return
+        self.page.questions.question(
+            "offer", TITLE, f"{_new(len(new))} sur « {support.name} ».",
+            "Elles peuvent être copiées sur cet ordinateur. Rien ne sera effacé là-bas.", "Importer…", "Plus tard", "",
+            lambda yes, _: self._ask(support.name, support.folders, support.border, there) if yes
+            else self.page.settings.setValue(left, last))
+
+    def _search(self, name: str, folders: tuple[Path, ...], then) -> None:
+        """What is new there; said from the start, and how far it is: a camera answers slowly."""
+        self._arrival = arrival = Arrival(folders, Known(self.page.library))
+
+        def say() -> None:
+            seen = f" {plural(arrival.seen, 'fichier')} vu{'s' if arrival.seen > 1 else ''}" if arrival.seen else ""
+            self.page.progress.set(f"« {name} » : recherche des nouvelles photos…{seen}", 0, 0)
+
+        def found(results: dict) -> None:
+            self._counting.stop()
+            self._counting.timeout.disconnect()
+            self.page.progress.set("", 0, 0)
+            then(results[""])
+        self._counting.timeout.connect(say)
+        self._counting.start()
+        self._batch.start({"": arrival.look}, lambda done, total: say() if not done else None, found)
 
     # -- asked ------------------------------------------------------------------------------
 
@@ -117,28 +157,25 @@ class Importing(QObject):
 
         def chosen(i: int) -> None:
             if i < len(here):
-                self.look_at(here[i].name, here[i].folders, HER_DEVICE)
+                self.look_at(here[i].name, here[i].folders, here[i].border)
             else:
                 self.page.preferences.choose_folder(lambda f: self.look_at(f.name, (f,), A_FOLDER), among_photos=True)
         questions.choose(TITLE, "D'où viennent ces photos ?" if here else
-                         "Aucune carte ni aucun téléphone n'est branché. Un téléphone doit être déverrouillé, "
+                         "Aucune carte, aucune clé, aucun téléphone n'est branché. Un téléphone doit être déverrouillé, "
                          "et réglé sur « Transfert de fichiers ».",
                          [*(f"« {s.name} »" for s in here), "D'un dossier…"], "Continuer", chosen)
 
     def _busy(self) -> bool:
         if self.running:
-            self.page.notice.say("Des photos sont déjà en cours d'import.")
+            self.page.notice.say("Des photos sont déjà recherchées ou importées.")
         return self.running
 
     def look_at(self, name: str, folders: tuple[Path, ...], border: Border) -> None:
         if self._busy():
             return
-        self._arrival = arrival = Arrival(folders, Known(self.page.library))
-        self._batch.start({"": arrival.look}, lambda done, total: self.page.progress.set(
-            f"« {name} » : recherche des nouvelles photos…", 0, 0), lambda found: self._looked(name, folders, border, found[""]))
+        self._search(name, folders, lambda found: self._looked(name, folders, border, found))
 
     def _looked(self, name: str, folders: tuple[Path, ...], border: Border, found) -> None:
-        self.page.progress.set("", 0, 0)
         if isinstance(found, Stopped):
             return
         if isinstance(found, Exception):
@@ -235,6 +272,7 @@ class Importing(QObject):
 
     def close(self) -> None:
         self._looking.stop()
+        self._counting.stop()
         self.stop()
         self._batch.close()
         self._seeking.close()

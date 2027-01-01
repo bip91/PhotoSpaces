@@ -278,6 +278,15 @@ def _device(path: Path) -> str:
         return ""
 
 
+def removable(path: Path) -> bool:
+    """On a USB stick, a card: what the system says comes and goes. Not a USB hard disk, nor
+    where the system says nothing."""
+    try:
+        return (Path(_device(path) or os.devnull) / "removable").read_text().strip() == "1"
+    except OSError:
+        return False
+
+
 def same_disk(one: Path, other: Path, mounts: list[Mount]) -> bool:
     """One would break down with the other, as far as the system says."""
     a, b = deepest(one, mounts), deepest(other, mounts)
@@ -369,4 +378,4 @@ def _inside(path: Path, folder: Path) -> bool:
 
 
 __all__ = ["GVFS", "GVFS_NETWORK", "USB_DEVICES", "Mount", "UsbDevice", "usb_device", "usb_named", "NETWORK", "Place", "gvfs_device", "gvfs_devices", "deepest", "parse_mountinfo", "prefix_of", "settle",
-           "system_mounts", "under"]
+           "removable", "system_mounts", "under"]

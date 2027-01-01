@@ -2,7 +2,7 @@
 on this computer. What is there is only read, never changed nor erased; what is already known
 stays there; each copy is checked, and never goes over a file.
 
-``supports`` finds the cards and phones; ``Known`` is what the library has; ``Arrival`` looks at
+``supports`` finds the cards, phones and sticks; ``Known`` is what the library has; ``Arrival`` looks at
 one place (``look``) then, through a border (core/border: the only way in), copies (``copies``: one work for each photo, with what goes with it).
 All but ``Known`` may run in a worker thread. No Qt.
 """
@@ -21,11 +21,11 @@ from pathlib import Path
 from typing import ClassVar
 
 from .elements import Kind, kind_for
-from .border import FILE, SETTINGS, Border
+from .border import A_FOLDER, FILE, HER_DEVICE, SETTINGS, Border
 from .packaging import PARTIAL
 from .replicas import Fingerprinter
 from .scan import iter_files
-from .volumes import Mount
+from .volumes import Mount, removable
 
 PICTURES = "DCIM"  # Where every camera and phone puts its photos.
 BLOCK = 1 << 20
@@ -41,10 +41,26 @@ class Support:
     name: str
     identity: str
     folders: tuple[Path, ...]
+    border: ClassVar[Border] = HER_DEVICE
+
+    def offered(self, before_her: bool) -> bool:
+        """Its new photos are offered by themselves; ``before_her``: plugged in while she is here."""
+        return True
 
 
-def supports(mounts: Iterable[Mount]) -> list[Support]:
-    """Those here now, by their folder « DCIM », at the top or in one of a phone's storages."""
+class Stick(Support):
+    """A USB stick: it may hold anything, and she may have plugged it in for something else.
+    Offered only if she was in the application then; else « Importer des photos… » names it."""
+
+    border = A_FOLDER
+
+    def offered(self, before_her: bool) -> bool:
+        return before_her
+
+
+def supports(mounts: Iterable[Mount], stick: Callable[[Path], bool] = removable) -> list[Support]:
+    """Those here now, cards and phones by their folder « DCIM », at the top or in one of a
+    phone's storages; else a stick, all of it."""
     found = {}
     for mount in mounts:
         if str(mount.path) == os.sep or mount.identity.startswith("net:"):
@@ -58,6 +74,8 @@ def supports(mounts: Iterable[Mount]) -> list[Support]:
             folders = [p / PICTURES for p in inside if (p / PICTURES).is_dir()]
         if folders:
             found.setdefault(mount.identity, Support(mount.name or mount.path.name, mount.identity, tuple(folders)))
+        elif stick(mount.path):
+            found.setdefault(mount.identity, Stick(mount.name or mount.path.name, mount.identity, (mount.path,)))
     return list(found.values())
 
 
@@ -185,6 +203,7 @@ class Arrival:
     def __init__(self, folders: Sequence[Path], known: Known) -> None:
         self.folders, self.known = tuple(folders), known
         self.stopped = False
+        self.seen = 0  # Files looked at so far: a camera answers slowly.
 
     def look(self) -> Found:
         found = Found()
@@ -195,6 +214,7 @@ class Arrival:
             for path, stat in iter_files(folder, beside):
                 if self.stopped:
                     raise Stopped
+                self.seen += 1
                 if kind_for(path) is Kind.OTHER:
                     found.others += 1
                 elif self.known.has(path.name, stat.st_size, stat.st_mtime):

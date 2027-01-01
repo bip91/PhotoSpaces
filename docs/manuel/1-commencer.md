@@ -23,7 +23,7 @@ Ouvrez leur dossier, comme ci-dessus. Si Picasa y a laissé son travail, l'appli
 
 Les corrections automatiques sont proches de celles de Picasa, pas identiques. Pour y revenir plus tard : « Reprendre votre travail de Picasa… », dans le « … » du dossier.
 
-### Des photos sur un téléphone, une carte
+### Des photos sur un téléphone, une carte, une clé
 
 Branchez-le. L'application propose ses **nouvelles photos** ; ou « + », « Sur une carte ou un téléphone ». Un téléphone doit être déverrouillé, et réglé sur « Transfert de fichiers ».
 
@@ -31,6 +31,8 @@ Branchez-le. L'application propose ses **nouvelles photos** ; ou « + », « Sur
 2. « Importer ». Chaque copie est vérifiée.
 
 **Rien n'est effacé sur le téléphone ni sur la carte.** Ce que vous avez déjà, ou avez jeté, n'est pas repris. « Plus tard » : la question revient quand il y a de nouvelles photos. Elles vont dans « Photos importées », dans vos images ; pour changer : « Réglages », « Dossiers et disques ».
+
+**Une clé USB** peut contenir tout autre chose : ses photos ne sont proposées que si vous êtes dans PhotoSpaces quand vous la branchez. Sinon, « + », « Sur une carte ou un téléphone » : elle est dans la liste.
 
 ### Des photos en ligne, sur un Nextcloud
 

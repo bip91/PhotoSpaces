@@ -2,6 +2,7 @@
 
 import os
 import shutil
+import threading
 from datetime import datetime
 
 import pytest
@@ -10,6 +11,7 @@ from PySide6.QtCore import QUrl
 from PySide6.QtTest import QTest
 from test_quick import app, page, root  # noqa: F401 (fixtures)
 
+from photospaces.core import arrivals
 from photospaces.core import Library
 from photospaces.core.arrivals import Arrival, Known, Spoilt, Stopped, supports
 from photospaces.core.border import A_FOLDER, FILE, HER_DEVICE, SETTINGS, Filter, Border, NotAllowed
@@ -127,6 +129,15 @@ def test_cards_and_phones_are_found_by_their_folder(card, tmp_path):
         ("EOS", (card / "DCIM",)), ("Pixel 7", (phone / "Espace interne" / "DCIM",))]
 
 
+def test_a_stick_is_all_looked_at_and_offered_only_before_her(card, tmp_path):
+    stick = tmp_path / "stick"
+    make_photo(stick / "Noël" / "a.jpg")
+    both = supports([Mount(card, "uuid:eos", "EOS"), Mount(stick, "uuid:k", "CLE")], stick=lambda path: True)
+    assert [(s.name, s.folders) for s in both] == [("EOS", (card / "DCIM",)), ("CLE", (stick,))]  # A card stays one.
+    assert [(s.offered(True), s.offered(False)) for s in both] == [(True, True), (True, False)]
+    assert not supports([Mount(stick, "uuid:k", "CLE")], stick=lambda path: False)  # A hard disk.
+
+
 # -- the page --------------------------------------------------------------------------------
 
 
@@ -167,7 +178,7 @@ def test_declined_it_is_not_offered_again_until_a_later_photo(page, importing, c
     page.questions.answer(page.asked[-1][0], False, "")
     importing._plugged = frozenset()  # Unplugged, plugged again.
     importing.look()
-    assert wait(lambda: not importing._seeking.running) and len(page.asked) == 1
+    assert wait(lambda: not importing._seeking.running and not importing.running) and len(page.asked) == 1
     make_photo(card / "DCIM" / "100CANON" / "IMG_0003.JPG", size=(80, 50))
     importing._plugged = frozenset()
     importing.look()
@@ -194,3 +205,40 @@ def test_stopped_what_is_copied_stays(page, importing, card):  # noqa: F811
     page.stopWork()
     assert wait(lambda: page.asked and "Import arrêté" in page.asked[-1][3])
     assert not list(importing.folder.rglob("*.partiel"))
+
+
+def test_a_stick_is_offered_to_who_is_there_else_named_when_asked(page, importing, tmp_path, monkeypatch):  # noqa: F811
+    stick = tmp_path / "stick"
+    make_photo(stick / "Noël" / "a.jpg")
+    monkeypatch.setattr(arrivals.supports, "__defaults__", (lambda path: True,))
+    here = [Mount(stick, "uuid:k", "CLE")]
+    importing.mounts = lambda: here
+    monkeypatch.setattr(importing, "_is_before_her", lambda: True)
+    importing.look()  # There before the application: nobody plugged it in just now.
+    assert wait(lambda: not importing._seeking.running and not importing.running) and not page.asked
+    monkeypatch.setattr(importing, "_is_before_her", lambda: False)
+    importing._plugged = frozenset()  # Plugged in while she is in another window.
+    importing.look()
+    assert wait(lambda: not importing._seeking.running and not importing.running) and not page.asked
+    importing.ask()
+    assert wait(lambda: page.asked) and "« CLE »" in str(page.asked[-1])
+    page.questions.answer(page.asked[-1][0], False, "")
+    monkeypatch.setattr(importing, "_is_before_her", lambda: True)
+    importing._plugged = frozenset()
+    importing.look()
+    assert wait(lambda: len(page.asked) == 2) and "1 nouvelle photo sur « CLE »" in page.asked[-1][3]
+
+
+def test_the_look_is_said_and_can_be_stopped(page, importing, card, monkeypatch):  # noqa: F811
+    hold = threading.Event()
+    look = Arrival.look
+
+    def slow(self):
+        hold.wait(5)
+        return look(self)
+    monkeypatch.setattr(Arrival, "look", slow)
+    importing.look()
+    assert wait(lambda: "« EOS » : recherche des nouvelles photos" in page.progress.text) and page.progress.stoppable
+    page.stopWork()
+    hold.set()
+    assert wait(lambda: not importing.running) and not page.asked and page.progress.text == ""
