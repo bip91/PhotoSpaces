@@ -25,6 +25,8 @@ Trié le 31/12/2026, à partir de tout ce qui était noté « à faire » dans l
 - « Oublier ce support… » ; un disque qui revient à un autre endroit ; dire `volume_notes` et `trash_divergences`.
 - Visages et objets sur les photos en ligne, par l'aperçu du serveur ; relire de temps en temps.
 - Épisodes : la fenêtre « Couper » ; ouvrir un épisode par ses photos plutôt que par sa période.
+- ~~Une allure à nous, à la place de « Qt brut »~~ : six thèmes (01/01/2027, [05](05-architecture.md), « Les thèmes »). Restent : retourner une photo aussi en grand ; les essayer sous Windows.
+- L'import depuis un appareil photo branché par câble (Nikon Z 5, PTP par GVFS) : la recherche dit où elle en est, mais reste lente ; à mesurer, l'appareil branché.
 - Revue des lenteurs notées, et du lancement (environ 2 s).
 
 ## V1, après la bêta

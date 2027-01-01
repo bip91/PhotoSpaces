@@ -68,6 +68,7 @@ def load(page: MainPage, keys: ThumbKeys, cache: ThumbnailCache, synthetic: bool
          watch: ThumbWatch | None = None):
     """The QML page, with its images and colours."""
     engine = QQmlApplicationEngine()
+    engine.addImportPath(str(style.CONTROLS_DIR))
     maker = ThumbMaker(keys, engine)  # The grid's thumbnails still to make, not in Qt's one queue.
     page.grid.seen_by = maker.seen
     engine.addImageProvider("thumb", Thumbnails(keys, cache, synthetic, maker))
@@ -85,8 +86,8 @@ def load(page: MainPage, keys: ThumbKeys, cache: ThumbnailCache, synthetic: bool
     context.setContextProperty("page", page)
     context.setContextProperty("thumbWatch", watch)
     context.setContextProperty("thumbMaker", maker)
-    context.setContextProperty("colours", {
-        k.lower(): v for k, v in vars(style).items() if isinstance(v, str) and v.startswith("#")})
+    context.setContextProperty("colours", page.theme.colours)
+    context.setContextProperty("theme", page.theme.look)
     engine.load(QUrl.fromLocalFile(str(HERE / "Main.qml")))
     return engine
 
@@ -250,7 +251,7 @@ def main(argv: list[str] | None = None) -> int:
     except universes.UniverseNameError as error:
         parser.error(str(error))
 
-    os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "Basic")  # Our look, not the system's.
+    style.use_our_controls()  # Our look, not the system's.
     QGuiApplication.setDesktopFileName("photospaces")  # Before: the desktop is told once, as it starts.
     with own_modules():
         app = QGuiApplication(sys.argv[:1])  # No widgets: everything is drawn by QML.
@@ -261,7 +262,7 @@ def main(argv: list[str] | None = None) -> int:
     # core/menuentry).
     app.setWindowIcon(QIcon(str(HERE / "icons" / "photospaces.svg")))
     collector = MainThreadGarbageCollector(app)  # noqa: F841  See quick/gcguard.
-    style.setup_application(app)  # In French, Inter, and our colours whatever the system's theme.
+    style.setup_application(app)  # In French, with our fonts, and light whatever the system's theme.
 
     cache = ThumbnailCache()
     engine_ = index = backup_policy = backup_failed = single = None

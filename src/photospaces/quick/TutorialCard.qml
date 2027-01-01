@@ -23,7 +23,7 @@ Item {
         visible: target !== null
         x: Math.max(2, at.x - 4); y: Math.max(2, at.y - 4)
         width: Math.min(at.width + 8, lesson.width - x - 2); height: Math.min(at.height + 8, lesson.height - y - 2)
-        radius: 12
+        radius: 12 * theme.round
         color: "transparent"
         border.width: 3
         border.color: colours.accent
@@ -35,15 +35,12 @@ Item {
         }
     }
 
-    Rectangle {
+    Raised {
         width: 352  // Beside the start page's buttons, at 1 366 px.
         height: content.implicitHeight + 32
         x: lesson.rightEdge - width - 24
         y: lesson.bottomEdge - height - 20
-        radius: 12
-        color: colours.panel
-        border.width: 2
-        border.color: colours.accent
+        radius: 12 * theme.round
         MouseArea { anchors.fill: parent; hoverEnabled: true; onWheel: (w) => w.accepted = true }
         ColumnLayout {
             id: content

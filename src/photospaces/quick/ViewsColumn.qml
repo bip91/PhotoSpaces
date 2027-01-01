@@ -4,8 +4,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 
 Rectangle {
-    color: colours.sidebar
-    Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: colours.border }
+    color: "transparent"
 
     ColumnLayout {
         anchors.fill: parent
@@ -18,7 +17,8 @@ Rectangle {
             Layout.fillWidth: true
             Layout.bottomMargin: 10
             visible: page.currentTab === "tags"
-            text: "Type : " + page.column.tagKind + " ▾"
+            text: "Type : " + page.column.tagKind
+            opens: true
             tip: "Le type d'étiquettes montré : personnes, objets…"
             onClicked: kindMenu.show(page.column.tagKindMenu(), kindButton, false)
             MenuPopup { id: kindMenu; menuWidth: 260 }
@@ -36,7 +36,7 @@ Rectangle {
                 onMenu: (which, anchor) => lineMenu.show(page.column.lineMenu(which), anchor, false)
             }
         }
-        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: colours.border }
+        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: colours.border_strong; opacity: 0.6 }
         Item { Layout.preferredHeight: 4 }
         Repeater {
             model: page.column.end

@@ -17,9 +17,60 @@ Item {
     width: t.w
     height: t.h
 
-    Rectangle { anchors.fill: parent; color: colours.tile; radius: 8 }
+    // Turned over (page.backs): what is written on its back; a click turns it again.
+    readonly property bool turned: theme.turned && page.backs.turned === t.i
+    property real turning: turned ? 180 : 0
+    Behavior on turning { NumberAnimation { duration: 420; easing.type: Easing.InOutCubic } }
+    z: turning > 0 ? 1 : 0
+    transform: Rotation {
+        origin.x: tile.width / 2; origin.y: tile.height / 2
+        axis { x: 0; y: 1; z: 0 }
+        angle: tile.turning
+    }
+    Loader {
+        anchors.fill: parent
+        z: 10
+        active: tile.turning > 90
+        sourceComponent: Item {
+            transform: Rotation { origin.x: tile.width / 2; axis { x: 0; y: 1; z: 0 } angle: 180 }
+            Loader { anchors.fill: parent; source: "pieces/" + theme.under + ".qml" }
+            Txt {
+                anchors.fill: parent; anchors.margins: 14
+                text: page.backs.lines(t.i).join("\n")
+                tells: true
+                font.pixelSize: Math.max(page.display.fontSize, Math.min(page.display.fontSize + theme.tellsMore, tile.height / 7))
+                lineHeight: 0.92
+                wrapMode: Text.Wrap; elide: Text.ElideRight
+                verticalAlignment: Text.AlignVCenter
+            }
+            MouseArea {
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: { tile.focusGrid(); page.backs.turn(t.i) }
+                ToolTip.visible: containsMouse; ToolTip.delay: 800; ToolTip.text: "Remettre la photo à l'endroit"
+            }
+        }
+    }
+
+    readonly property bool printed: theme.marginEnds > 0 && t.image
+    Loader {  // What the photo lies on, in the theme (quick/pieces); else its plain margin.
+        anchors.fill: parent
+        active: tile.printed && theme.under !== ""
+        source: active ? "pieces/" + theme.under + ".qml" : ""
+    }
+    Rectangle {
+        visible: !tile.printed || theme.under === ""
+        anchors.fill: parent
+        color: tile.printed ? colours.print : colours.tile
+        radius: theme.photoRound ? 8 : 0
+        border.width: tile.printed ? 1 : 0; border.color: colours.print_edge
+    }
     Image {
         anchors.fill: parent
+        anchors.margins: tile.printed ? theme.margin : 0
+        anchors.topMargin: tile.printed ? theme.marginEnds : 0
+        anchors.bottomMargin: anchors.topMargin
         visible: t.image
         // « …~ »: a thumbnail still to make; once made (ThumbMaker), its plain address,
         // here only (the row made again made every tile of it again).
@@ -33,7 +84,7 @@ Item {
             function onMade(addresses) { if (addresses.indexOf(picture.plain) >= 0) picture.made = picture.plain }
         }
         asynchronous: true
-        fillMode: Image.PreserveAspectCrop
+        fillMode: theme.marginEnds > theme.margin && tile.printed ? Image.PreserveAspectFit : Image.PreserveAspectCrop
         mipmap: true
         opacity: status === Image.Ready ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 140 } }
@@ -115,7 +166,9 @@ Item {
         property bool quiet: false
         property string tip
         signal clicked()
-        width: badgeWord.implicitWidth + 16; height: badgeWord.implicitHeight + 8
+        readonly property string sign: word.slice(-2)  // « ▸ » shows more, « ◂ » puts away: drawn.
+        readonly property bool signed: sign === " ▸" || sign === " ◂"
+        width: badgeWord.implicitWidth + (signed ? 30 : 16); height: badgeWord.implicitHeight + 8
         radius: height / 2
         color: badgeArea.containsMouse && door ? colours.accent_light : "white"
         border.width: 1
@@ -123,10 +176,15 @@ Item {
         property alias hovered: badgeArea.containsMouse
         Txt {
             id: badgeWord
-            anchors.centerIn: parent
-            text: parent.word
+            x: 8; anchors.verticalCenter: parent.verticalCenter
+            text: parent.signed ? parent.word.slice(0, -2) : parent.word
             color: parent.quiet ? colours.text : colours.accent_dark
             font.pixelSize: page.display.fontSize - 4; font.weight: Font.DemiBold
+        }
+        Chevron {
+            visible: parent.signed
+            anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter
+            way: parent.sign === " ▸" ? "right" : "left"; ink: colours.accent_dark
         }
         MouseArea {
             id: badgeArea
@@ -236,6 +294,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         anchors.margins: -8
+        visible: theme.photoRound
         radius: 16
         color: "transparent"
         border.width: 8
@@ -243,16 +302,27 @@ Item {
     }
     Rectangle {  // Checked: the blue frame.
         anchors.fill: parent
-        radius: 8
+        radius: theme.photoRound ? 8 : 0
         color: "transparent"
-        visible: t.checked && t.checkable
+        visible: t.checked && t.checkable && theme.around === ""
         border.width: 3
         border.color: colours.accent
+    }
+    Loader {  // What holds it.
+        anchors.fill: parent
+        active: tile.printed && theme.over !== ""
+        source: active ? "pieces/" + theme.over + ".qml" : ""
+    }
+    Loader {  // Checked: what is drawn around the picture itself.
+        anchors.centerIn: parent
+        width: t.image ? picture.paintedWidth : tile.width; height: t.image ? picture.paintedHeight : tile.height
+        active: theme.around !== "" && t.checked && t.checkable
+        sourceComponent: Item { Loader { anchors.fill: parent; source: "pieces/" + theme.around + ".qml" } }
     }
     Rectangle {  // Current: a thin dark frame, for the keyboard.
         anchors.fill: parent
         anchors.margins: t.checked && t.checkable ? 3 : 0
-        radius: 8
+        radius: theme.photoRound ? 8 : 0
         color: "transparent"
         visible: t.current
         border.width: 2
@@ -267,6 +337,7 @@ Item {
         visible: t.stars > 0 && !tile.buttons.some(b => b.showsState)
         anchors.left: parent.left; anchors.top: parent.top
         anchors.margins: 8
+        anchors.leftMargin: t.back ? 42 : 8
         spacing: 1
         Repeater {
             model: t.stars
@@ -278,6 +349,25 @@ Item {
         }
     }
 
+    Loader {  // Its corner folded: something is written on its back.
+        active: !!t.back
+        sourceComponent: Image {
+            objectName: "corner-" + t.i
+            source: theme.pieces + "dog-ear.png"
+            scale: earArea.containsMouse ? 1.18 : 1
+            transformOrigin: Item.TopLeft
+            Behavior on scale { NumberAnimation { duration: 120 } }
+            MouseArea {
+                id: earArea
+                anchors.fill: parent; anchors.margins: -2
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: { tile.focusGrid(); page.backs.turn(t.i) }
+                ToolTip.visible: containsMouse; ToolTip.delay: 400; ToolTip.text: "Retourner la photo : ce qui est écrit au dos"
+            }
+        }
+    }
+
     // The round mark: one click checks or unchecks.
     Rectangle {
         objectName: "mark-" + t.i
@@ -285,11 +375,19 @@ Item {
         anchors.top: parent.top; anchors.right: parent.right
         anchors.margins: 8
         width: 28; height: 28; radius: 14
-        color: t.checked ? colours.accent : (markArea.containsMouse ? "#F2FFFFFF" : "#B3FFFFFF")
-        border.width: t.checked ? 2 : 1.5
+        readonly property bool sealed: t.checked && theme.mark !== ""
+        color: sealed ? "transparent" : t.checked ? colours.accent : (markArea.containsMouse ? "#F2FFFFFF" : "#B3FFFFFF")
+        border.width: sealed ? 0 : t.checked ? 2 : 1.5
+        Image {  // Wax, a stamp, a clip.
+            visible: parent.sealed
+            source: parent.sealed ? "image://icon/" + theme.mark + "/" + colours.accent : ""
+            anchors.centerIn: parent
+            width: 36; height: 36
+            sourceSize: Qt.size(36, 36)
+        }
         border.color: t.checked ? "white" : "#8C5F5F5A"
         Image {
-            visible: t.checked
+            visible: t.checked && (!parent.sealed || theme.mark === "seal")
             source: t.checked ? "image://icon/check/white" : ""
             anchors.centerIn: parent
             sourceSize: Qt.size(36, 36)
@@ -320,7 +418,7 @@ Item {
         ToolTip.visible: hovered
         ToolTip.text: tip
         ToolTip.delay: 600
-        background: Rectangle { radius: 6; color: bb.hovered ? "#33FFFFFF" : "transparent" }
+        background: Rectangle { radius: 6 * theme.round; color: bb.hovered ? "#33FFFFFF" : "transparent" }
         contentItem: Item {
             Image {
                 anchors.centerIn: parent

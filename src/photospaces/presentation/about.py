@@ -23,7 +23,7 @@ WORKS = (
     ("YuNet, SFace, MobileNet V2 (OpenCV Zoo)", "Reconnaître ; téléchargés à la demande", "MIT, Apache 2"),
     ("WordNet (Princeton), WOLF", "Les catégories d'objets", "WordNet, CeCILL-C"),
     ("holidays, keyring", "Les jours fériés ; le trousseau", "MIT"),
-    ("Inter", "Les lettres", "OFL 1.1"),
+    ("Inter, Caveat, Patrick Hand, Courier Prime, TeX Gyre Pagella", "Les lettres", "OFL 1.1, GUST"),
     ("OpenStreetMap", "La carte et les lieux, en ligne", "ODbL, © les contributeurs"),
 )
 

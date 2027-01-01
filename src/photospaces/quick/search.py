@@ -13,7 +13,6 @@ from photospaces.core import traits
 from photospaces.core.attributes import parse_term
 from photospaces.core.suggest import Suggester, known_criteria
 from photospaces.core.views import LibraryResolver
-from photospaces.quick import style
 from photospaces.quick.text import number
 
 SEARCH_HINT = "Chercher : nom, 2024, juillet 2024, vidéos… ; -nom pour exclure"
@@ -28,6 +27,7 @@ class Search(QObject):
         self._suggester: Suggester | None = None
         page.searchChanged.connect(self.changed)
         page.viewChanged.connect(self.changed)
+        page.theme.changed.connect(self.changed)
 
     def forget(self) -> None:
         """The photos shown changed: suggestions are counted again, when asked."""
@@ -45,12 +45,11 @@ class Search(QObject):
         page, tags = self.page, []
         label = self._view_tag()
         if label is not None:
-            background, colour = style.FAMILY_COLOURS["view"]
+            background, colour = page.theme.now.family("view")
             tags.append({"index": -1, "label": label, "background": background, "colour": colour,
                          "tooltip": "Retirer : chercher dans toutes les photos"})
         for i, criterion in enumerate(page.query.criteria):
-            background, colour = style.FAMILY_COLOURS.get(criterion.tag_style,
-                                                          style.FAMILY_COLOURS["text"])
+            background, colour = page.theme.now.family(criterion.tag_style)
             tags.append({"index": i, "label": criterion.label, "background": background,
                          "colour": colour, "tooltip": "Retirer ce critère"})
         return tags
@@ -149,6 +148,24 @@ class Search(QObject):
                 items.append(menus.heading(group))
             items.append(menus.item(f"{value.text.split(' : ', 1)[-1]}  ({number(value.count)})",
                                     lambda c=value.criterion: self.add(c)))
+        return items
+
+    @Slot(int, result="QVariantList")
+    def moreMenu(self, fitting: int):
+        """Where the bar is short of room: the tags after the ``fitting`` first ones, and
+        what to do with the search."""
+        menus = self.page.menus
+        menus.start()
+        items = []
+        if self.count:
+            items.append(menus.target(f"{self.count} photos"))
+        hidden = self.tags[fitting:]
+        if hidden:
+            items.append(menus.heading("Critères aussi appliqués"))
+            items += [menus.item(f"{tag['label']}  ×", lambda i=tag["index"]: self.removeTag(i)) for tag in hidden]
+        if self.canSave:
+            items.append(menus.item("Enregistrer cette recherche…", self.save))
+        items.append(menus.item("Tout effacer", self.clear))
         return items
 
     @Slot()

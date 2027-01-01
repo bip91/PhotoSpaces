@@ -227,6 +227,7 @@ class Photos(GridMode):
                 "version": grid.versions.get(e.id, "") if photo else "",  # Its badge (presentation/originals).
                 "copies": grid.copies.get(e.path, "") if photo else "",  # « ×2 ▸ » (presentation/originals).
                 "video": photo and e.kind is Kind.VIDEO,
+                "back": photo and grid.written is not None and grid.written(e),  # Something to read there.
                 "away": bool(e.element is not None and grid.away is not None and grid.away(e.element)),  # Its disk unplugged.
                 "current": i == grid.current}
 

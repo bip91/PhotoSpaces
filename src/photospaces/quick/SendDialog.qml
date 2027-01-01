@@ -16,13 +16,12 @@ Popup {
     closePolicy: Popup.CloseOnEscape
     padding: 24
     width: Math.min(640, parent.width - 40)
-    background: Rectangle { color: colours.panel; radius: 14; border.color: colours.border_strong }
-    Overlay.modal: Rectangle { color: "#55000000" }
+    background: Raised { radius: 14 * theme.round }
     onOpened: { list.visible = false; name.text = w.name; password.text = ""; name.forceActiveFocus(); name.selectAll() }
 
     contentItem: ColumnLayout {
         spacing: 14
-        Txt { text: dialog.w.title; font.pixelSize: page.display.fontSize + 3; font.weight: Font.Bold
+        Title { text: dialog.w.title; more: theme.titleMore / 2 + 2
               Layout.fillWidth: true; wrapMode: Text.WordWrap; elide: Text.ElideNone }
         GridLayout {
             columns: 2; columnSpacing: 16; rowSpacing: 12
@@ -31,11 +30,11 @@ Popup {
             TextField {
                 id: name
                 Layout.fillWidth: true
-                font.family: "Inter"; font.pixelSize: page.display.fontSize
+                font.family: theme.acts; font.pixelSize: page.display.fontSize
                 selectByMouse: true
                 leftPadding: 10
                 background: Rectangle {
-                    radius: 8; color: colours.panel
+                    radius: 8 * theme.round; color: colours.panel
                     border.width: name.activeFocus ? 2 : 1
                     border.color: name.activeFocus ? colours.accent : colours.border_strong
                     implicitHeight: 40
@@ -62,11 +61,11 @@ Popup {
                 id: password
                 visible: dialog.w.online
                 Layout.fillWidth: true
-                font.family: "Inter"; font.pixelSize: page.display.fontSize
+                font.family: theme.acts; font.pixelSize: page.display.fontSize
                 placeholderText: "Facultatif : dix lettres ou plus, à donner à part"
                 leftPadding: 10
                 background: Rectangle {
-                    radius: 8; color: colours.panel
+                    radius: 8 * theme.round; color: colours.panel
                     border.width: password.activeFocus ? 2 : 1
                     border.color: password.activeFocus ? colours.accent : colours.border_strong
                     implicitHeight: 40
@@ -78,7 +77,7 @@ Popup {
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: says.implicitHeight + 24
-            radius: 10
+            radius: 10 * theme.round
             color: colours.background
             ColumnLayout {
                 id: says

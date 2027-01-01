@@ -17,14 +17,15 @@ Item {
     Rectangle {
         id: frame
         width: t.w; height: t.h
-        color: colours.tile; radius: 8
-        border.width: t.current || area.containsMouse ? 3 : 0
-        border.color: colours.accent
+        color: theme.margin > 0 && t.image ? colours.print : colours.tile; radius: 8 * theme.round
+        readonly property bool lit: t.current || area.containsMouse
+        border.width: lit ? 3 : theme.margin > 0 ? 1 : 0
+        border.color: lit ? colours.accent : colours.print_edge
 
         Image {
             id: picture
             anchors.fill: parent
-            anchors.margins: frame.border.width
+            anchors.margins: Math.max(frame.lit ? 3 : 0, theme.margin)
             visible: t.image
             // As a tile's: « …~ » while its thumbnail is made, then its plain address.
             readonly property string plain: t.src.replace(/~$/, "")
@@ -70,9 +71,10 @@ Item {
         Txt {
             width: parent.width
             elide: Text.ElideRight
+            tells: true
             text: t.label || " "
             font.weight: Font.DemiBold
-            font.pixelSize: page.display.fontSize - 1
+            font.pixelSize: page.display.fontSize + theme.tellsMore
         }
         Txt {
             width: parent.width
@@ -100,7 +102,7 @@ Item {
         property bool hovered: moreArea.containsMouse
         visible: t.episode && (area.containsMouse || hovered || t.current)
         x: t.w - width - 8; y: 8
-        width: 30; height: 30; radius: 6
+        width: 30; height: 30; radius: 6 * theme.round
         color: hovered ? colours.panel : "#EBFFFFFF"
         border.color: colours.border_strong
         border.width: hovered ? 1 : 0

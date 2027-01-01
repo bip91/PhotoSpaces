@@ -65,7 +65,7 @@ Rectangle {
                 }
                 Btn {  // Held: the original.
                     visible: page.retouch.shown
-                    text: "◐ Avant / après"
+                    glyph: "compare"; text: "Avant / après"
                     small: true
                     tip: "Tenir enfoncé : la photo d'origine"
                     onPressedChanged: page.retouch.setComparing(pressed)
@@ -165,19 +165,19 @@ Rectangle {
                                     Rectangle {  // A file without a picture: a card.
                                         anchors.fill: parent
                                         visible: !f.image
-                                        color: colours.tile; radius: 10
+                                        color: colours.tile; radius: 10 * theme.round
                                     }
                                     Rectangle {  // Rounded corners: the stage's colour over the photo's corners.
                                         anchors.fill: parent
                                         anchors.margins: -8
-                                        radius: 18
+                                        radius: 8 + 10 * theme.round
                                         color: "transparent"
                                         border.width: 8
                                         border.color: colours.stage
                                     }
                                     Rectangle {  // Checked: the blue frame.
                                         anchors.fill: parent
-                                        radius: 10
+                                        radius: 10 * theme.round
                                         color: "transparent"
                                         visible: f.checked && f.checkable
                                         border.width: 4
@@ -186,7 +186,7 @@ Rectangle {
                                     Rectangle {  // The current one, among several: a dark ring outside.
                                         anchors.fill: parent
                                         anchors.margins: -5
-                                        radius: 14
+                                        radius: 4 + 10 * theme.round
                                         color: "transparent"
                                         visible: f.ring
                                         border.width: 2
@@ -397,7 +397,7 @@ Rectangle {
                     visible: page.retouch.shown
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.bottom: parent.bottom; anchors.bottomMargin: 10
-                    width: dialRow.implicitWidth + 28; height: 44; radius: 10
+                    width: dialRow.implicitWidth + 28; height: 44; radius: 10 * theme.round
                     color: colours.panel; border.color: colours.border
                     z: 3
                     RowLayout {
@@ -486,22 +486,21 @@ Rectangle {
                         width: 16; height: parent.height
                         Txt {
                             anchors.centerIn: parent
-                            width: 64
-                            text: day
+                            width: strip.height - 4  // Its whole height: « 25 décembre ».
+                            text: day.toLowerCase()
                             rotation: -90
                             elide: Text.ElideNone
                             horizontalAlignment: Text.AlignHCenter
                             color: colours.muted
                             font.pixelSize: page.display.fontSize - 5
-                            font.weight: Font.Bold
-                            font.letterSpacing: 1
+                            font.weight: Font.DemiBold
                         }
                     }
                     Item {
                         width: 72; height: 60
                         anchors.verticalCenter: parent.verticalCenter
                         readonly property bool shown: index === page.viewer.stripIndex
-                        Rectangle { anchors.fill: parent; radius: 8; color: colours.tile }
+                        Rectangle { anchors.fill: parent; radius: 8 * theme.round; color: colours.tile }
                         Image {
                             anchors.fill: parent
                             source: image
@@ -512,11 +511,11 @@ Rectangle {
                         }
                         Rectangle {  // Rounded corners.
                             anchors.fill: parent; anchors.margins: -6
-                            radius: 14; color: "transparent"
+                            radius: 6 + 8 * theme.round; color: "transparent"
                             border.width: 6; border.color: colours.background
                         }
                         Rectangle {
-                            anchors.fill: parent; radius: 8; color: "transparent"
+                            anchors.fill: parent; radius: 8 * theme.round; color: "transparent"
                             visible: checked
                             border.width: 3; border.color: colours.accent
                         }
@@ -588,7 +587,7 @@ Rectangle {
         ToolTip.visible: hovered
         ToolTip.text: verb.tip
         ToolTip.delay: 600
-        background: Rectangle { radius: 8; color: bb.hovered ? "#33FFFFFF" : "transparent" }
+        background: Rectangle { radius: 8 * theme.round; color: bb.hovered ? "#33FFFFFF" : "transparent" }
         contentItem: Item {
             Image {
                 anchors.centerIn: parent

@@ -87,7 +87,8 @@ class SelectionListed(Listed):
     type, order = "Selection", 1
 
     def entries(self, library: Library, obj: Obj) -> list[Entry]:
-        return [Entry("checked", obj.attributes["name"], CheckedSource(), len(library.checked()), emphasis=True)]
+        return [Entry("checked", obj.attributes["name"], CheckedSource(), len(library.checked()),
+                      emphasis=bool(library.checked()))]  # In sight only when there are some.
 
 
 class RecentListed(Listed):

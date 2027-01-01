@@ -17,8 +17,7 @@ Popup {
     closePolicy: Popup.CloseOnEscape
     padding: 24
     width: Math.min(720, parent.width - 40)
-    background: Rectangle { color: colours.panel; radius: 14; border.color: colours.border_strong }
-    Overlay.modal: Rectangle { color: "#55000000" }
+    background: Raised { radius: 14 * theme.round }
     onAboutToShow: {
         const v = {}
         for (const f of form.fields) v[f.key] = f.value
@@ -27,7 +26,7 @@ Popup {
 
     contentItem: ColumnLayout {
         spacing: 12
-        Txt { text: dialog.form.title || ""; font.pixelSize: page.display.fontSize + 3; font.weight: Font.Bold
+        Title { text: dialog.form.title || ""; more: theme.titleMore / 2 + 2
               Layout.fillWidth: true; wrapMode: Text.WordWrap; elide: Text.ElideNone }
         Flickable {  // Large text on a small screen: it scrolls, the buttons stay.
             id: scroll
@@ -53,12 +52,12 @@ Popup {
                         TextField {
                             visible: field.modelData.choices.length === 0
                             Layout.fillWidth: true
-                            font.family: "Inter"; font.pixelSize: page.display.fontSize
+                            font.family: theme.acts; font.pixelSize: page.display.fontSize
                             text: field.modelData.value
                             selectByMouse: true
                             leftPadding: 10
                             background: Rectangle {
-                                radius: 8; color: colours.panel
+                                radius: 8 * theme.round; color: colours.panel
                                 border.width: parent.activeFocus ? 2 : 1
                                 border.color: parent.activeFocus ? colours.accent : colours.border_strong
                                 implicitHeight: 40

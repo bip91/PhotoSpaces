@@ -21,7 +21,7 @@ Rectangle {
         property string name
         property var options: []  // [{value, label}]
         Layout.fillWidth: true
-        height: 36; radius: 8; color: "transparent"
+        height: 36; radius: 8 * theme.round; color: "transparent"
         border.color: panel.edge
         clip: true
         Row {

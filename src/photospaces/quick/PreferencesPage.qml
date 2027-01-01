@@ -17,13 +17,12 @@ SidePage {
                 topPadding: 10
                 text: card.modelData.title
                 color: colours.muted
-                font.pixelSize: page.display.fontSize - 3; font.weight: Font.Bold
-                font.capitalization: Font.AllUppercase; font.letterSpacing: 0.8
+                font.pixelSize: page.display.fontSize - 3; font.weight: Font.DemiBold
             }
             Rectangle {
                 width: parent.width
                 height: rows.height
-                radius: 12
+                radius: 12 * theme.round
                 color: colours.panel
                 border.color: colours.border
                 Column {

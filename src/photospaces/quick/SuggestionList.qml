@@ -3,7 +3,7 @@
 import QtQuick
 import QtQuick.Controls
 
-Rectangle {
+Raised {
     id: box
     property alias currentIndex: list.currentIndex
     readonly property int count: list.count
@@ -13,9 +13,6 @@ Rectangle {
         if (list.count) list.currentIndex = (list.currentIndex + step + list.count) % list.count
     }
 
-    color: colours.panel
-    radius: 10
-    border.color: colours.border_strong
     height: Math.min(list.contentHeight, 9 * 40) + 10
     visible: list.count > 0
 
@@ -32,7 +29,7 @@ Rectangle {
         delegate: Rectangle {
             width: ListView.view.width
             height: 40
-            radius: 6
+            radius: 6 * theme.round
             color: ListView.isCurrentItem ? colours.accent_light : "transparent"
             Row {
                 anchors.left: parent.left; anchors.leftMargin: 14

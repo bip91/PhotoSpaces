@@ -12,14 +12,16 @@ RowLayout {
             readonly property bool chosen: page.currentTab === modelData.key
             implicitWidth: word.implicitWidth + 24
             implicitHeight: 40
-            radius: 8
-            color: area.containsMouse && !chosen ? "#F0EEE9" : "transparent"
+            radius: 8 * theme.round
+            color: area.containsMouse && !chosen ? colours.hover : "transparent"
             Txt {
+                tells: true
+                font.italic: theme.titleItalic
                 id: word
                 anchors.centerIn: parent
                 text: modelData.label
-                font.pixelSize: page.display.fontSize + 1
-                font.weight: parent.chosen ? Font.Bold : Font.Normal
+                font.pixelSize: page.display.fontSize + 1 + theme.tellsMore
+                font.weight: parent.chosen && theme.titleBold ? Font.Bold : Font.Normal
                 color: parent.chosen ? colours.text : colours.muted
             }
             Rectangle {

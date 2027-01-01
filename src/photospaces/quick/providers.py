@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import math
 import os
 import threading
 import time
@@ -10,11 +11,11 @@ from collections import OrderedDict
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QRectF, QRunnable, Qt, QThreadPool, QTimer, Signal
-from PySide6.QtGui import QColor, QImage, QPainter, QPixmap
+from PySide6.QtGui import QColor, QGuiApplication, QImage, QPainter, QPixmap
 from PySide6.QtQuick import QQuickImageProvider
 
 from photospaces.core import ThumbnailCache
-from photospaces.quick import icons, style
+from photospaces.quick import icons
 
 
 class ThumbKeys:
@@ -360,14 +361,17 @@ class Icons(QQuickImageProvider):
 
     def requestPixmap(self, id_, size, requested):
         name, _, colour = id_.partition("/")
-        side = 56
+        # At the size it is shown, on this screen: drawn once, never shrunk (thin lines blurred).
+        ratio = QGuiApplication.instance().devicePixelRatio() if QGuiApplication.instance() else 1
+        side = math.ceil(requested.width() * ratio) if requested.width() > 0 else 56
         pixmap = QPixmap(side, side)
         pixmap.fill(Qt.GlobalColor.transparent)
         draw = getattr(icons, name, None)
         if draw is not None:
             painter = QPainter(pixmap)
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-            draw(painter, QRectF(2, 2, side - 4, side - 4), QColor(colour or style.TEXT))
+            edge = side / 28
+            draw(painter, QRectF(edge, edge, side - 2 * edge, side - 2 * edge), QColor(colour or "black"))
             painter.end()
         if size is not None:
             size.setWidth(side)

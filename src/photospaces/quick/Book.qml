@@ -32,7 +32,7 @@ Rectangle {
     Rectangle {  // The card.
         anchors.fill: parent
         anchors.margins: 24
-        radius: 12
+        radius: 12 * theme.round
         color: colours.dark_bg
         clip: true
 
@@ -220,7 +220,7 @@ Rectangle {
                                                 anchors.horizontalCenter: parent.horizontalCenter
                                                 anchors.bottom: parent.bottom; anchors.bottomMargin: 8
                                                 width: verbs.implicitWidth + 12; height: verbs.implicitHeight + 12
-                                                radius: 10; color: "#E6161614"
+                                                radius: 10 * theme.round; color: "#E6161614"
                                                 Row {
                                                     id: verbs
                                                     anchors.centerIn: parent

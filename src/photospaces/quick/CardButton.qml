@@ -20,7 +20,7 @@ AbstractButton {
     ToolTip.text: tip
     ToolTip.delay: 600
     background: Rectangle {
-        radius: cb.implicitHeight > 40 ? 10 : 8
+        radius: cb.implicitHeight > 40 ? 10 * theme.round : 8 * theme.round
         color: cb.hovered && cb.fill === Qt.color("transparent") ? "#2A2A27" : cb.fill
         border.width: cb.edgeColour === Qt.color("transparent") ? 0 : 1
         border.color: cb.edgeColour
@@ -34,8 +34,8 @@ AbstractButton {
                 visible: cb.glyph !== ""
                 anchors.verticalCenter: parent.verticalCenter
                 width: 20; height: 20
-                sourceSize: Qt.size(40, 40)
-                source: cb.glyph !== "" ? "image://icon/" + cb.glyph : ""
+                sourceSize: Qt.size(20, 20)
+                source: cb.glyph !== "" ? "image://icon/" + cb.glyph + "/" + cb.ink : ""
             }
             Txt {
                 visible: cb.text !== ""

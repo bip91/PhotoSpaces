@@ -13,10 +13,11 @@ ApplicationWindow {
     minimumHeight: 600
     visible: true
     title: "PhotoSpaces"
-    color: colours.background
-    font.family: "Inter"
+    color: colours.frame
+    font.family: theme.acts
     font.pixelSize: page.display.fontSize - 1
 
+    Ground { anchors.fill: parent }
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
@@ -25,13 +26,12 @@ ApplicationWindow {
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: Math.max(64, search.implicitHeight + 20)
-            color: colours.panel
-            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: colours.border }
+            color: "transparent"
             RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: 22; anchors.rightMargin: 20
                 spacing: 12
-                Tabs { Layout.preferredWidth: 230 }  // Above the column of views.
+                Tabs { Layout.preferredWidth: column.width - 34 }  // Above the column of views.
                 SearchBar {
                     id: search
                     Layout.fillWidth: true
@@ -40,6 +40,7 @@ ApplicationWindow {
                 }
                 Btn {
                     id: undoButton
+                    quiet: true
                     text: "Annuler"
                     enabled: page.canUndo
                     tip: page.undoTip
@@ -48,11 +49,6 @@ ApplicationWindow {
                 }
                 DisplayZone { Layout.leftMargin: 6 }
             }
-        }
-
-        SearchTags {  // What is shown, tag by tag; nothing when it is everything.
-            Layout.fillWidth: true
-            onCleared: search.input.text = ""
         }
 
         // -- a wait that lasts: what is going on, in plain words ---------------
@@ -71,6 +67,7 @@ ApplicationWindow {
                     from: 0; to: 1
                     value: Math.max(page.progress.value, 0)
                     indeterminate: page.progress.value < 0
+                    palette.dark: colours.accent
                 }
                 Txt {
                     text: page.progress.value >= 0 ? Math.floor(page.progress.value * 100) + " %" : ""
@@ -93,14 +90,21 @@ ApplicationWindow {
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: 0
+            z: flap.angle > 0 && flap.angle < 90 ? 1 : 0  // The flap stands over the bands too.
             ViewsColumn {
-                Layout.preferredWidth: 264
+                id: column
+                // Wider with big letters, where the window has the room.
+                Layout.preferredWidth: Math.max(264, Math.min(page.display.fontSize * 16.5, win.width * 0.19))
                 Layout.fillHeight: true
             }
             Item {  // The page's displays, in the same place: « Grille | En grand | Carte ».
             id: displays
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.rightMargin: 10
+            clip: true
+            Corners { visible: theme.round > 0.5 }
+            Ground { anchors.fill: parent; framing: false }
             StackLayout {
                 anchors.fill: parent
                 currentIndex: page.screen === "empty" ? 0 : (page.screen === "nothing" ? 1 : 2)
@@ -151,22 +155,22 @@ ApplicationWindow {
             }
             }
             Rectangle {  // The sheet folded, in the grid: a tab on the right edge opens it (or I).
-                visible: !page.sheet.shown && page.display.kind === "grid" && page.screen === "grid"
+                visible: !flap.flat && !page.retouch.shown && page.display.kind === "grid" && page.screen === "grid"
                 Layout.preferredWidth: 30
                 Layout.fillHeight: true
-                color: sheetTab.containsMouse ? colours.accent_light : colours.sidebar
-                Rectangle { anchors.left: parent.left; width: 1; height: parent.height; color: colours.border }
+                color: sheetTab.containsMouse ? colours.accent_light : colours.panel
+                radius: 12 * theme.round
+                Layout.rightMargin: 10
                 Txt {
                     anchors.centerIn: parent
                     width: 120
-                    text: "‹  FICHE"
+                    text: "‹  Fiche"
                     rotation: -90
                     elide: Text.ElideNone
                     horizontalAlignment: Text.AlignHCenter
                     color: sheetTab.containsMouse ? colours.accent_dark : colours.muted
-                    font.pixelSize: page.display.fontSize - 4
-                    font.weight: Font.Bold
-                    font.letterSpacing: 1
+                    font.pixelSize: page.display.fontSize - 2
+                    font.weight: Font.DemiBold
                 }
                 MouseArea {
                     id: sheetTab
@@ -179,9 +183,13 @@ ApplicationWindow {
                 ToolTip.text: "La fiche de la photo courante : quand, où, qui, quoi (touche I)"
                 ToolTip.delay: 600
             }
-            SheetPanel {  // « Fiche »: the current photo's facts (I).
-                Layout.preferredWidth: 380
+            Flap {  // « Fiche »: the current photo's facts (I); « Retouche »: its tools, always.
+                id: flap
+                wanted: page.sheet.shown || page.retouch.shown
+                z: 1
+                Layout.preferredWidth: room
                 Layout.fillHeight: true
+                SheetPanel { anchors.fill: parent; wanted: flap.wanted }
             }
         }
 
@@ -265,7 +273,7 @@ ApplicationWindow {
         z: 30
         width: Math.min(said.implicitWidth + 40, win.width - 40)
         height: said.implicitHeight + 24
-        radius: 10
+        radius: 10 * theme.round
         color: colours.text
         anchors.horizontalCenter: parent.horizontalCenter
         y: { bottom.y; win.height; height

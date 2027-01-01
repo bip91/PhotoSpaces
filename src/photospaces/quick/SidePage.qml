@@ -17,7 +17,7 @@ FocusScope {
     Keys.onEscapePressed: p.close()
     onVisibleChanged: field.text = ""
 
-    Rectangle { anchors.fill: parent; color: colours.background }
+    Ground { anchors.fill: parent }
     MouseArea { anchors.fill: parent; hoverEnabled: true; onWheel: (w) => w.accepted = true }  // Nothing reaches the page below.
 
     ColumnLayout {
@@ -26,19 +26,18 @@ FocusScope {
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 64
-            color: colours.panel
-            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: colours.border }
+            color: "transparent"
             RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: 20; anchors.rightMargin: 20
                 spacing: 14
-                Btn { text: "‹ Retour aux photos"; onClicked: side.p.close() }
-                Txt { text: side.heading; font.weight: Font.Bold; font.pixelSize: page.display.fontSize + 1 }
+                Btn { glyph: "chevron_left"; text: "Retour aux photos"; onClicked: side.p.close() }
+                Title { text: side.heading; more: theme.titleMore / 2 + 1 }
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.maximumWidth: 560
                     Layout.preferredHeight: 44
-                    radius: 10
+                    radius: 10 * theme.round
                     color: colours.panel
                     border.width: field.activeFocus ? 2 : 1
                     border.color: field.activeFocus ? colours.accent : colours.border_strong
@@ -49,7 +48,7 @@ FocusScope {
                         TextField {
                             id: field
                             Layout.fillWidth: true
-                            font.family: "Inter"; font.pixelSize: page.display.fontSize - 1
+                            font.family: theme.acts; font.pixelSize: page.display.fontSize - 1
                             color: colours.text
                             placeholderText: side.placeholder
                             placeholderTextColor: colours.muted
@@ -74,8 +73,7 @@ FocusScope {
             Rectangle {
                 Layout.preferredWidth: 264
                 Layout.fillHeight: true
-                color: colours.sidebar
-                Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: colours.border }
+                color: "transparent"
                 ListView {
                     anchors.fill: parent
                     anchors.margins: 12
@@ -89,10 +87,16 @@ FocusScope {
                     }
                 }
             }
-            Flickable {
-                id: view
+            Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                Layout.rightMargin: 10
+                clip: true
+                Corners { visible: theme.round > 0.5 }
+                Ground { anchors.fill: parent; framing: false }
+            Flickable {
+                id: view
+                anchors.fill: parent
                 contentHeight: cards.height + 40
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
@@ -102,8 +106,9 @@ FocusScope {
                     x: 28; y: 20
                     width: Math.min(view.width - 56, 980)
                     spacing: 8
-                    Txt { text: side.p.title; font.weight: Font.Bold; font.pixelSize: page.display.fontSize + 4 }
+                    Title { text: side.p.title; more: theme.titleMore + 3 }
                 }
+            }
             }
         }
     }

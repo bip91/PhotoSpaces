@@ -202,6 +202,25 @@ La taille est un paramètre, pas un aperçu de plus : le cache des vignettes gar
 
 Premier pas (19/12/2026, fait) : la jointure seulement. Côté éléments, `Previewable` (proportions, image à une taille et partie, icône de repli) ; côté vue, la grille justifiée (rangées de même hauteur, largeur selon les proportions, rangée étirée à pleine largeur sauf la dernière d'un jour ; les éléments sans aperçu en cases carrées) comme premier affichage du registre. Aucun autre affichage n'est construit.
 
+## Les thèmes (décidé le 01/01/2027)
+
+Un thème n'est pas un jeu de couleurs : c'est **un objet qu'on a déjà manipulé**, où chaque chose de l'écran a son équivalent. C'est ce qui a donné une âme au Livre ancien et manquait aux premiers essais (un mur de béton, une table : des décors). Pour en proposer un autre, répondre d'abord à ces questions :
+
+| | Livre ancien | Boîte à souvenirs | Carnet de voyage | Planche-contact | Studio |
+|---|---|---|---|---|---|
+| Une photo | un tirage collé | un tirage à bord dentelé | tenue au ruban adhésif | une vue du film | le tirage nu |
+| Cochée | un sceau de cire | un trombone | un tampon | un cadre au crayon gras | du ruban au sol |
+| Un choix parmi quelques-uns | une pièce de titre en cuir | un intercalaire | un ruban de papier | une étiquette en relief | du ruban noir |
+| « Peut-être » | un papillon glissé | un mot plié | une note au crayon | une étiquette d'écolier | du ruban blanc |
+| La fiche | un rabat cousu | un carton qui se déplie | la page d'en face, sur la spirale | une feuille | une feuille |
+
+« Simple » n'a pas d'objet, exprès. Règles :
+
+- Un thème ne déplace aucun bouton et ne change l'effet d'aucun clic : le manuel vaut pour tous. Seul ajout : dans la Boîte à souvenirs, une photo se retourne (son dos : ce qui est dit d'elle, jamais ce qui est supposé).
+- Le texte reste lisible par de vieux yeux (contrastes testés), et le fond derrière une photo jugée en grand n'a presque pas de teinte.
+- Le rabat de la fiche : fermé, il est dressé vers la personne ; il se couche et sa charnière glisse vers la gauche ; l'inverse à la fermeture.
+- Pas de thème sombre, et rien ne suit ni ne change le thème du bureau.
+
 ## Visualiseurs et gabarits (A15, à valider)
 
 Constat (19/12/2026) : la vue en grand (1, 2 ou 4 photos), le diaporama, l'album mis en page, le livre photo, demain une page Web ou une impression, font la même chose : montrer **une suite d'éléments, quelques-uns à la fois, logés dans une page**. Ils diffèrent par trois choix indépendants, qu'on sépare en trois objets plutôt qu'en trois programmes.

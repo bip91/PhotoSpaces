@@ -50,7 +50,7 @@ class Menus(QObject):
         if menu.find is not None:
             lines.append(self.field(menu.find, run, menu.target))
         if back is not None:
-            lines.append(self.item("‹  Revenir", lambda: self.draw(back, run), more=True))
+            lines.append(self.item("Revenir", lambda: self.draw(back, run), more=True, icon="chevron_left"))
         return lines + self.lines(menu.sections, run, menu)
 
     def field(self, find: Find, run: Callable, target: Target) -> dict:
@@ -67,7 +67,7 @@ class Menus(QObject):
                 lines.append(self.heading(section.title))
             for line in section.lines:
                 if isinstance(line, Open):
-                    lines.append(self.item(f"{line.text}  ▸", lambda o=line: self.draw(o.menu(), run, menu), more=True))
+                    lines.append(self.item(line.text, lambda o=line: self.draw(o.menu(), run, menu), more=True))
                 else:
                     lines.append(self.item(
                         f"{line.text}  ({line.reason})" if line.reason else line.text,

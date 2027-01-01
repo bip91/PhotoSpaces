@@ -3,14 +3,11 @@
 import QtQuick
 import QtQuick.Layouts
 
-Rectangle {
+Raised {
     id: card
     property var a: page.assistant
     visible: a.shown
-    color: colours.panel
-    radius: 12
-    border.color: colours.accent
-    border.width: 2
+    radius: 12 * theme.round
     height: content.implicitHeight + 32
 
     MouseArea { anchors.fill: parent; hoverEnabled: true }  // Not a click on the photo behind.

@@ -26,7 +26,7 @@ ScrollView {
         Rectangle {
             width: parent.width
             height: others.implicitHeight + 20
-            radius: 8
+            radius: 8 * theme.round
             color: colours.background
             Txt {
                 id: others
@@ -53,9 +53,9 @@ ScrollView {
         Flow {
             width: parent.width
             spacing: 6
-            Btn { small: true; text: "↺ Tourner à gauche"; onClicked: r.turn(-1) }
-            Btn { small: true; text: "↻ À droite"; onClicked: r.turn(1) }
-            Btn { small: true; text: "⇋ Miroir"; primary: v.mirror; onClicked: r.mirror() }
+            Btn { small: true; glyph: "turn_left"; text: "Tourner à gauche"; onClicked: r.turn(-1) }
+            Btn { small: true; glyph: "turn_right"; text: "À droite"; onClicked: r.turn(1) }
+            Btn { small: true; glyph: "mirror"; text: "Miroir"; primary: v.mirror; onClicked: r.mirror() }
         }
         // What was framed, taken away alone: the rest of the retouch kept.
         Flow {
@@ -99,7 +99,7 @@ ScrollView {
                     spacing: 4
                     readonly property bool on: modelData.key === v.effect
                     Rectangle {
-                        width: parent.width; height: 54; radius: 8
+                        width: parent.width; height: 54; radius: 8 * theme.round
                         color: colours.tile
                         Image {
                             anchors.fill: parent
@@ -108,9 +108,9 @@ ScrollView {
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
                         }
-                        Rectangle { anchors.fill: parent; anchors.margins: -6; radius: 14; color: "transparent"
+                        Rectangle { anchors.fill: parent; anchors.margins: -6; radius: 6 + 8 * theme.round; color: "transparent"
                                     border.width: 6; border.color: colours.panel }
-                        Rectangle { anchors.fill: parent; radius: 8; color: "transparent"; visible: parent.parent.on
+                        Rectangle { anchors.fill: parent; radius: 8 * theme.round; color: "transparent"; visible: parent.parent.on
                                     border.width: 3; border.color: colours.accent }
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                                     onClicked: r.effect(modelData.key) }
@@ -145,7 +145,7 @@ ScrollView {
         Rectangle {
             width: parent.width
             height: steps.implicitHeight + 12
-            radius: 10
+            radius: 10 * theme.round
             color: "transparent"
             border.color: colours.border
             Column {
@@ -155,7 +155,7 @@ ScrollView {
                 Repeater {
                     model: r.history
                     Rectangle {
-                        width: steps.width; height: step.implicitHeight + 10; radius: 6
+                        width: steps.width; height: step.implicitHeight + 10; radius: 6 * theme.round
                         color: modelData.current ? colours.accent_light : (stepArea.containsMouse ? colours.background : "transparent")
                         Txt {
                             id: step
@@ -183,8 +183,8 @@ ScrollView {
         property string note: ""
         topPadding: 10
         spacing: 8
-        Txt { text: parent.text.toUpperCase(); color: colours.muted; font.pixelSize: page.display.fontSize - 5
-              font.weight: Font.Bold; font.letterSpacing: 1 }
+        Txt { text: parent.text; font.pixelSize: page.display.fontSize - 1
+              font.weight: Font.DemiBold }
         Txt { visible: parent.note !== ""; text: parent.note; color: colours.muted; font.pixelSize: page.display.fontSize - 4 }
     }
 
@@ -195,7 +195,7 @@ ScrollView {
         implicitWidth: word.implicitWidth + 22; implicitHeight: 30
         focusPolicy: Qt.NoFocus
         hoverEnabled: true
-        background: Rectangle { radius: 8; color: chip.on ? colours.accent_light : colours.panel
+        background: Rectangle { radius: 8 * theme.round; color: chip.on ? colours.accent_light : colours.panel
                                 border.color: chip.on ? colours.accent : (chip.hovered ? colours.accent : colours.border_strong) }
         contentItem: Txt { id: word; text: chip.text; horizontalAlignment: Text.AlignHCenter
                            font.pixelSize: page.display.fontSize - 2
@@ -224,17 +224,6 @@ ScrollView {
             onMoved: setting.said = (setting.from < 0 ? ((value > 0 ? "+" : value < 0 ? "−" : "") + Math.abs(Math.round(value)))
                                                       : Math.round(value) + " %")
             onPressedChanged: if (!pressed && Math.round(value) !== Math.round(setting.value)) setting.committed(value)
-            background: Rectangle {
-                x: slider.leftPadding; y: slider.topPadding + slider.availableHeight / 2 - 2
-                width: slider.availableWidth; height: 4; radius: 2; color: colours.border
-            }
-            handle: Rectangle {
-                x: slider.leftPadding + slider.visualPosition * (slider.availableWidth - width)
-                y: slider.topPadding + slider.availableHeight / 2 - 9
-                width: 18; height: 18; radius: 9
-                color: slider.pressed ? colours.accent_light : colours.panel
-                border.color: colours.accent; border.width: 2
-            }
         }
         Txt { text: setting.said; Layout.preferredWidth: 40; horizontalAlignment: Text.AlignRight
               color: colours.muted; font.pixelSize: page.display.fontSize - 3 }

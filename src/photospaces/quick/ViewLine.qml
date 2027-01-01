@@ -19,11 +19,11 @@ Item {
     Rectangle {
         anchors.fill: parent
         anchors.topMargin: 1; anchors.bottomMargin: 1
-        radius: 8
+        radius: 8 * theme.round
         visible: line.isEntry
-        color: line.chosen ? colours.accent_light : (area.containsMouse ? "#F0EEE9" : "transparent")
+        color: line.chosen ? colours.accent_light : (area.containsMouse ? colours.hover : "transparent")
         border.width: data_.emphasis ? 1 : 0
-        border.color: "#9DB8F2"
+        border.color: colours.accent
     }
     MouseArea {
         id: area
@@ -68,12 +68,7 @@ Item {
             visible: data_.children || data_.depth > 0
             Layout.preferredWidth: 18
             Layout.fillHeight: true
-            Txt {
-                anchors.centerIn: parent
-                visible: data_.children
-                text: data_.open ? "▾" : "▸"
-                color: colours.muted
-            }
+            Chevron { anchors.centerIn: parent; visible: data_.children; way: data_.open ? "down" : "right" }
             MouseArea {
                 anchors.fill: parent
                 enabled: data_.children
@@ -84,7 +79,7 @@ Item {
         Rectangle {
             visible: data_.emphasis
             Layout.preferredWidth: 10; Layout.preferredHeight: 10
-            radius: 5
+            radius: 5 * theme.round
             color: colours.accent
         }
         Image {
@@ -100,11 +95,9 @@ Item {
             Layout.alignment: data_.kind === "section" ? Qt.AlignBottom : Qt.AlignVCenter
             Layout.bottomMargin: data_.kind === "section" ? 6 : 0
             text: data_.label
-            font.pixelSize: data_.kind === "section" ? 12 : page.display.fontSize - 1
-            font.weight: data_.kind === "section" ? Font.Bold
+            font.pixelSize: data_.kind === "section" ? page.display.fontSize - 3 : page.display.fontSize - 1
+            font.weight: data_.kind === "section" ? Font.DemiBold
                          : (line.chosen || data_.emphasis ? Font.DemiBold : Font.Normal)
-            font.capitalization: data_.kind === "section" ? Font.AllUppercase : Font.MixedCase
-            font.letterSpacing: data_.kind === "section" ? 0.8 : 0
             color: data_.kind === "section" ? colours.muted
                    : (line.chosen || data_.emphasis ? colours.accent_dark : colours.text)
         }
@@ -121,7 +114,7 @@ Item {
             Layout.alignment: Qt.AlignBottom
             Layout.bottomMargin: 2
             Layout.preferredWidth: 26; Layout.preferredHeight: 24
-            radius: 6
+            radius: 6 * theme.round
             color: plusArea.containsMouse ? colours.border : "transparent"
             Txt { anchors.centerIn: parent; text: "+"; color: colours.accent
                   font.pixelSize: page.display.fontSize + 2; font.weight: Font.Bold }
@@ -142,7 +135,7 @@ Item {
             opacity: line.chosen || area.containsMouse || dotsArea.containsMouse ? 1 : 0
             Layout.preferredWidth: 24; Layout.preferredHeight: 22
             Layout.rightMargin: 2
-            radius: 6
+            radius: 6 * theme.round
             color: dotsArea.containsMouse ? colours.border : "transparent"
             Image {
                 anchors.centerIn: parent

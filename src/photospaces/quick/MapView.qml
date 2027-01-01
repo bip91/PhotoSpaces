@@ -110,7 +110,7 @@ Rectangle {
                             // The point itself: a dot, ringed when only somewhere in its area.
                             Rectangle {
                                 x: 2; y: pin.height - 12
-                                width: 12; height: 12; radius: 6
+                                width: 12; height: 12; radius: 6 * theme.round
                                 color: modelData.area ? "transparent" : colours.accent
                                 border.color: colours.accent; border.width: modelData.area ? 2 : 0
                             }
@@ -120,7 +120,7 @@ Rectangle {
                                 x: 14; y: 0
                                 width: row.implicitWidth + 12
                                 height: 56
-                                radius: 8
+                                radius: 8 * theme.round
                                 color: colours.panel
                                 // Its photos checked: the grid's blue frame.
                                 border.color: modelData.checked || hover.hovered ? colours.accent : colours.border_strong
@@ -130,7 +130,7 @@ Rectangle {
                                     x: 4; y: 4
                                     spacing: 8
                                     Rectangle {  // Rounded by a frame of the card's colour, as the tiles.
-                                        width: 48; height: 48; radius: 6
+                                        width: 48; height: 48; radius: 6 * theme.round
                                         color: colours.tile
                                         clip: true
                                         Image {
@@ -182,7 +182,7 @@ Rectangle {
                     text: "Aucune de ces photos n'a encore de lieu.\nCochez-en, puis « Localiser… »."
                     horizontalAlignment: Text.AlignHCenter
                     color: colours.text
-                    Rectangle { z: -1; anchors.fill: parent; anchors.margins: -12; radius: 8; color: colours.panel }
+                    Rectangle { z: -1; anchors.fill: parent; anchors.margins: -12; radius: 8 * theme.round; color: colours.panel }
                 }
             }
         }

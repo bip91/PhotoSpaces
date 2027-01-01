@@ -13,12 +13,10 @@ ListView {
     cacheBuffer: 800
     focus: true
     keyNavigationEnabled: false  // Python moves the current photo.
-    topMargin: 14; bottomMargin: 14
+    topMargin: 0; bottomMargin: 14
     leftMargin: 16; rightMargin: 16
     boundsBehavior: Flickable.StopAtBounds
-    ScrollBar.vertical: ScrollBar {
-        contentItem: Rectangle { implicitWidth: 8; radius: 4; color: colours.border_strong }
-    }
+    ScrollBar.vertical: ScrollBar {}
     // Where each row was on screen before the rows changed (Python says which one stays: held()).
     property var places: ({})
     readonly property int topOfView: headerItem ? headerItem.height : 0
@@ -52,7 +50,8 @@ ListView {
                     Btn {
                         visible: !last
                         small: true
-                        text: index === 0 ? "‹ " + modelData : modelData
+                        glyph: index === 0 ? "chevron_left" : ""
+                        text: modelData
                         quiet: index > 0
                         onClicked: page.drill.back(index)
                     }
@@ -71,21 +70,35 @@ ListView {
     Component {
         id: dayCard
         Item {
-            Rectangle {
+            Item {  // On the page itself: the photos are what is framed.
                 anchors.fill: parent
-                anchors.bottomMargin: 12
-                radius: 10
-                color: colours.panel
-                border.color: colours.border
+                anchors.bottomMargin: 6
+                Repeater {  // The lines under it, the second lighter.
+                    model: theme.rules
+                    Rectangle {
+                        y: parent.height - 3 * (theme.rules - 1 - index); width: parent.width
+                        height: theme.rules > 1 && index === 0 ? 2 : 1
+                        color: colours.rule; opacity: 0.5
+                    }
+                }
                 RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 16; anchors.rightMargin: 8
+                    anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 4 * theme.rules
+                    anchors.leftMargin: 2
                     spacing: 10
                     // The title: a click shows only this group's photos.
-                    Txt {
+                    Title {
                         text: row ? row.title : ""
-                        font.pixelSize: page.display.fontSize; font.weight: Font.Bold
+                        Image {  // A stroke of the brush under it.
+                            visible: theme.wash !== ""
+                            source: theme.wash !== "" ? theme.pieces + theme.wash : ""
+                            z: -1
+                            x: -12; y: parent.height * 0.5; width: parent.width + 34; height: parent.height * 0.52
+                        }
                         font.underline: titleArea.containsMouse
+                        // Cut before the buttons go out of the page (faces, the sheet open).
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 60; Layout.maximumWidth: Math.ceil(implicitWidth)
                         MouseArea {
                             id: titleArea
                             anchors.fill: parent
@@ -102,6 +115,7 @@ ListView {
                         color: colours.muted
                         font.pixelSize: page.display.fontSize - 2
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                     }
                     Repeater {  // « C'est Lucie », « Pas Lucie », « Non identifiés »: all of the band.
                         model: row && row.verbs || []
@@ -116,6 +130,7 @@ ListView {
                         // Its photos are checkable (« Les meilleures »: cells, not photos).
                         visible: page.actions.item("check_all").shown && !page.display.summary
                         small: true
+                        quiet: true
                         text: row && row.dayChecked ? "Tout décocher" : "Tout cocher"
                         glyph: row && row.dayChecked ? "uncheck_all" : "check_all"
                         onClicked: page.checks.toggleDay(rowIndex)

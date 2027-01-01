@@ -6,13 +6,13 @@ import QtQuick.Controls
 import QtQuick.Layouts
 
 RowLayout {
-    spacing: 6
+    spacing: 4
 
     Btn { text: "A−"; quiet: true; tip: "Texte plus petit"; onClicked: page.display.changeFontSize(-1) }
     Btn { text: "A+"; quiet: true; tip: "Texte plus grand"; onClicked: page.display.changeFontSize(1) }
 
     Rectangle { Layout.preferredWidth: 1; Layout.preferredHeight: 24; color: colours.border
-                Layout.leftMargin: 6; Layout.rightMargin: 6 }
+                Layout.leftMargin: 4; Layout.rightMargin: 4 }
 
     // The photos' size: a small photo, the slider, a big photo. On the map,
     // its zoom: a small map, the slider, a big one.
@@ -24,11 +24,11 @@ RowLayout {
     Rectangle {
         id: mosaic
         visible: !onMap
-        width: 30; height: 30; radius: 7
+        width: 30; height: 30; radius: 7 * theme.round
         opacity: page.display.summaryRefused ? 0.4 : 1
         color: page.display.summary ? colours.accent_light : colours.panel
-        border.width: 1
-        border.color: page.display.summary || mosaicArea.containsMouse ? colours.accent : colours.border_strong
+        border.width: page.display.summary || mosaicArea.containsMouse ? 1 : 0
+        border.color: colours.accent
         Grid {
             anchors.centerIn: parent
             columns: 2; spacing: 3
@@ -70,7 +70,7 @@ RowLayout {
     }
     Slider {
         id: size
-        Layout.preferredWidth: 120; Layout.maximumWidth: 120; Layout.minimumWidth: 40
+        Layout.preferredWidth: 96; Layout.maximumWidth: 96; Layout.minimumWidth: 40
         Layout.fillWidth: true  // Shorter before the search is.
         from: onMap ? 2 : page.display.photoSizeMin
         to: onMap ? 18 : page.display.photoSizeMax
@@ -83,21 +83,6 @@ RowLayout {
         ToolTip.visible: hovered || pressed
         ToolTip.text: onMap ? "Plus près, plus loin (molette sur la carte)" : "Taille des photos (Ctrl + molette)"
         ToolTip.delay: 600
-        background: Rectangle {
-            x: size.leftPadding
-            y: size.topPadding + size.availableHeight / 2 - height / 2
-            width: size.availableWidth; height: 4; radius: 2
-            color: colours.border
-            Rectangle { width: size.visualPosition * parent.width; height: parent.height
-                        radius: 2; color: colours.accent }
-        }
-        handle: Rectangle {
-            x: size.leftPadding + size.visualPosition * (size.availableWidth - width)
-            y: size.topPadding + size.availableHeight / 2 - height / 2
-            width: 18; height: 18; radius: 9
-            color: size.pressed ? colours.accent_light : colours.panel
-            border.color: colours.accent; border.width: 2
-        }
     }
     Item {
         width: 26; height: 22
@@ -123,7 +108,8 @@ RowLayout {
         Layout.leftMargin: 8
         small: true
         quiet: true
-        text: page.display.grouping + " ▾"
+        text: page.display.grouping
+        opens: true
         tip: "Regrouper les photos par jour, par mois ou par année"
         onClicked: groupMenu.show(page.display.groupingMenu(), groupButton, false)
         MenuPopup { id: groupMenu; menuWidth: 220 }

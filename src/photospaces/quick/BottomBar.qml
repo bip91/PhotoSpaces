@@ -14,9 +14,8 @@ Rectangle {
     readonly property bool alone: page.aside  // No photo to act on: only the line to type in.
     readonly property bool listShown: page.suggestions.mode === "action"
 
-    color: colours.panel
+    color: "transparent"
     implicitHeight: content.implicitHeight + 22
-    Rectangle { width: parent.width; height: 1; color: colours.border }
 
     RowLayout {
         id: content
@@ -61,7 +60,7 @@ Rectangle {
                 }
             }
         }
-        Rectangle { visible: !bar.alone; Layout.fillHeight: true; Layout.preferredWidth: 1; color: colours.border }
+        Rectangle { visible: !bar.alone; Layout.fillHeight: true; Layout.preferredWidth: 1; color: colours.border_strong; opacity: 0.6 }
 
         ColumnLayout {
             Layout.fillWidth: true
@@ -71,18 +70,18 @@ Rectangle {
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: Math.max(38, what.implicitHeight + 6)
-                    radius: 10
-                    color: colours.background
+                    radius: 10 * theme.round
+                    color: colours.panel
                     border.width: what.activeFocus ? 2 : 1
-                    border.color: what.activeFocus ? colours.accent : colours.border
+                    border.color: what.activeFocus ? colours.accent : colours.border_strong
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: 12; anchors.rightMargin: 10
-                        Txt { text: "›"; color: colours.accent; font.pixelSize: 20; font.weight: Font.Bold }
+                        Chevron { way: "right"; ink: colours.accent; width: 16; height: 16; sourceSize: Qt.size(16, 16) }
                         TextField {
                             id: what
                             Layout.fillWidth: true
-                            font.family: "Inter"; font.pixelSize: page.display.fontSize - 1
+                            font.family: theme.acts; font.pixelSize: page.display.fontSize - 1
                             color: colours.text
                             placeholderText: bar.alone ? "Que faire ? Tapez : courriel, Nextcloud, taille du texte…"
                                                        : "Que faire ? Tapez : album, corbeille, montrer 2024…"
@@ -113,11 +112,24 @@ Rectangle {
                 }
                 // « Répéter : <the last action> », on the photos checked now;
                 // its arrow lists the other recent ones.
-                Row {
+                Rectangle {  // One piece: the action, then the others behind its arrow.
                     visible: !bar.alone
                     Layout.maximumWidth: 360
+                    implicitWidth: repeatRow.width; implicitHeight: repeatRow.height
+                    radius: 8 * theme.round
+                    color: colours.panel
+                    border.color: colours.border_strong
+                    Rectangle {
+                        visible: theme.labelled
+                        anchors.fill: parent; anchors.margins: 2
+                        color: "transparent"; border.color: colours.border_strong; opacity: 0.5
+                    }
+                    Rectangle { x: repeatArrow.x; y: 8; width: 1; height: parent.height - 16; color: colours.border_strong }
+                    Row {
+                    id: repeatRow
                     Btn {
                         id: repeatButton
+                        bare: true
                         width: Math.min(implicitWidth, 320)
                         implicitHeight: 38
                         text: page.actions.repeatText
@@ -127,12 +139,14 @@ Rectangle {
                     }
                     Btn {
                         id: repeatArrow
+                        bare: true
                         implicitHeight: 38
                         implicitWidth: 30
-                        text: "▾"
+                        opens: true
                         tip: "Les autres actions récentes"
                         onClicked: repeatMenu.show(page.actions.repeatMenu(), repeatArrow, true)
                         MenuPopup { id: repeatMenu }
+                    }
                     }
                 }
             }
@@ -147,7 +161,7 @@ Rectangle {
                         required property var modelData
                         visible: modelData.shown
                         implicitWidth: Math.max(104, contentItem.implicitWidth + 20)
-                        text: modelData.word + " ▾"; glyph: modelData.icon
+                        text: modelData.word; opens: true; glyph: modelData.icon
                         down: verbMenu.opened
                         Component.onCompleted: { const all = Object.assign({}, bar.verbs); all[modelData.key] = verbTool; bar.verbs = all }
                         onClicked: verbMenu.show(modelData.menu(), verbTool, true)

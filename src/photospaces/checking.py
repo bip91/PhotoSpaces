@@ -69,7 +69,6 @@ def _keychain() -> str:
 def _window() -> str:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     os.environ.setdefault("QT_QUICK_BACKEND", "software")
-    os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "Basic")
     from PySide6.QtCore import QSettings, qVersion
     from PySide6.QtGui import QGuiApplication
     from PySide6.QtLocation import QGeoServiceProvider
@@ -78,6 +77,8 @@ def _window() -> str:
     from photospaces.quick.__main__ import load
     from photospaces.quick.page import MainPage
     from photospaces.quick.providers import ThumbKeys
+    from photospaces.quick.style import use_our_controls
+    use_our_controls()
     app = QGuiApplication.instance() or QGuiApplication([])
     if "osm" not in QGeoServiceProvider.availableServiceProviders():
         raise RuntimeError("no map")
@@ -95,9 +96,29 @@ def _window() -> str:
     return f"Qt {qVersion()}"
 
 
+def _themes() -> str:
+    from PySide6.QtGui import QFontDatabase
+
+    from photospaces.presentation.themes import THEMES
+    from photospaces.quick import theme as quick_theme
+    from photospaces.quick.style import load_bundled_fonts
+    load_bundled_fonts()
+    pieces = Path(quick_theme.__file__).parent / "pieces"
+    for theme in THEMES:
+        named = (theme.choice, theme.track, theme.hint, theme.hinge, theme.under, theme.over, theme.around, theme.page_corners)
+        kept = [pieces / f"{piece}.qml" for piece in named if piece]
+        kept += [theme.matter(m) for m in (theme.frame_matter, theme.page_matter, theme.binding_matter, theme.wash) if m]
+        missing = [p.name for p in kept if not p.is_file()]
+        missing += [f for f in (theme.tells, theme.acts) if f not in QFontDatabase.families()]
+        if missing:
+            raise RuntimeError(f"{theme.key}: {', '.join(missing)}")
+    return ", ".join(theme.label for theme in THEMES)
+
+
 CHECKS: dict[str, Callable[[], str]] = {
     "Images": _pictures, "RAW": _raw, "Reconnaissance": _recognition, "Données": _data,
-    "Connexions": _secure, "Trousseau": _keychain, "Fenêtre et carte": _window}
+    "Connexions": _secure, "Trousseau": _keychain, "Fenêtre et carte": _window,
+    "Thèmes": _themes}
 
 
 def check() -> int:

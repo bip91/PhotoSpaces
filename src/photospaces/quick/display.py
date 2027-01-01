@@ -30,6 +30,7 @@ class Display(QObject):
         grid.set_grouping(grouping_of(str(self.settings.value("display/grouping", ""))),
                           summary=self.settings.value("display/summary", False) in (True, "true"))
         self._apply()
+        page.theme.changed.connect(self._apply)  # Its titles take more or less room.
 
     # -- how the photos are grouped (core/attributes.Grouping) -----------------
 
@@ -147,7 +148,7 @@ class Display(QObject):
     def _apply(self) -> None:
         """The rows follow the photos' size and the text's (a day's card)."""
         height = int(self.settings.value("display/photo_size", ROW_HEIGHT))
-        header = HEADER_HEIGHT + 2 * (self.fontSize - DEFAULT_FONT_SIZE)
+        header = HEADER_HEIGHT + 2 * (self.fontSize - DEFAULT_FONT_SIZE) + self.page.theme.now.title_room
         if self.grid.set_sizes(height, header):
             self.rowsChanged.emit()
         self.changed.emit()

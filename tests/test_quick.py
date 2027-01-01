@@ -15,6 +15,7 @@ QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 from PySide6.QtCore import QCoreApplication, QSettings, Qt  # noqa: E402, QUrl
 from PySide6.QtGui import QGuiApplication  # noqa: E402
 
+from photospaces.core.commented import COMMENTABLE
 from photospaces.core.depicted import DEPICTIVE
 from photospaces.core.editable import EDITABLE
 from photospaces.core.happened import DATABLE
@@ -192,6 +193,28 @@ def test_the_type_menu_filters(page):
     photos = next(item for item in items if item["text"].startswith("Photos"))
     page.menus.run(photos["id"])
     assert page.search.tags[-1]["label"] == "Type : Photos"
+
+
+def test_the_tags_that_do_not_fit_in_the_bar_are_in_its_menu(page):
+    folder = next(k for k in page.column.entries if k.endswith("Vacances"))
+    page.column.choose(folder)
+    page.search.enter("v1")
+    items = page.search.moreMenu(1)  # Only the view fits.
+    hidden = next(i for i in items if i["text"].endswith("v1  ×"))
+    assert [i["text"] for i in items][-2:] == ["Enregistrer cette recherche…", "Tout effacer"]
+    page.menus.run(hidden["id"])
+    assert [t["label"] for t in page.search.tags] == ["Dossier : Vacances"]
+    items = page.search.moreMenu(1)
+    assert not any("×" in i["text"] for i in items)
+    page.menus.run(items[-1]["id"])
+    assert page.search.tags == []
+
+
+def test_the_checked_photos_stand_out_only_when_there_are_some(page):
+    line = lambda: page.column.entries["checked"]  # noqa: E731
+    assert not line().emphasis
+    page.checks.toggleDay(0)
+    assert line().emphasis
 
 
 def test_a_search_saved_becomes_a_rule(page):
@@ -1846,7 +1869,7 @@ def test_things_proposed_are_confirmed_from_the_tab_and_found_on_the_photos(face
     menu = [i["text"] for i in page.bar.verb("say").menu()]
     assert menu[:8] == ["3 photos cochées", "Chercher ou ajouter une catégorie…", "Ce qu'on y voit", "C'est bien cela", "Pas cela", "Passereaux", "Oiseaux",
                         "Aussi"]
-    assert menu[7:] == ["Aussi", "Qui  ▸", "Où  ▸", "À quelle occasion  ▸", "Commentaire…"]
+    assert menu[7:] == ["Aussi", "Qui", "Où", "À quelle occasion", "Commentaire…"]
     page.actions.run(Invocation("confirm_thing", "", "C'est bien cela"))
     assert page.grid.elements == [] and page.checks.count == 0
     assert lib.things.of("passerine.n.01") is not None
@@ -1885,7 +1908,7 @@ def test_the_person_makes_and_arranges_her_categories(face_page):
     page.column.choose("thing:animal.n.01")
     menu = page.column.lineMenu("thing:bird.n.01")
     assert [i["text"] for i in menu] == ["Oiseaux", "Nouvelle catégorie dessous…", "Renommer…",
-                                         "Déplacer vers  ▸", "Aussi dans  ▸"]  # On no photo yet, not hers.
+                                         "Déplacer vers", "Aussi dans"]  # On no photo yet, not hers.
     page.menus.run(menu_line(menu, "Nouvelle catégorie dessous…")["id"])
     page.questions.answer(page.asked[-1][0], True, "Rouges-gorges")
     assert (2, "Rouges-gorges", "0") in entries(page)  # Its branch open: seen.
@@ -1893,7 +1916,7 @@ def test_the_person_makes_and_arranges_her_categories(face_page):
     assert not any(label == "Rouges-gorges" for _, label, _ in entries(page))
     page.actions.host.add_category(lib.things.of("bird.n.01").id, "Rouges-gorges")
     hers = lib.things.find("Rouges-gorges").key
-    there = page.menus.open(menu_line(page.column.lineMenu(f"thing:{hers}"), "Déplacer vers  ▸")["id"])
+    there = page.menus.open(menu_line(page.column.lineMenu(f"thing:{hers}"), "Déplacer vers")["id"])
     page.menus.run(menu_line(there, "En haut de la liste")["id"])
     assert (0, "Rouges-gorges", "0") in entries(page)
     page.column.choose("thing:bird.n.01")
@@ -1918,14 +1941,14 @@ def test_a_place_and_an_event_are_put_elsewhere_from_their_line(page):
     page.setTab("tags")
     page.column.rebuild()
     assert entries(page)[1:] == [(0, "Bretagne", "2"), (0, "Mont-Saint-Michel", "2")]
-    there = page.menus.open(menu_line(page.column.lineMenu(f"place:{mount}"), "Déplacer vers  ▸")["id"])
-    assert [i["text"] for i in there][1:] == ["Chercher dans la liste…", "‹  Revenir", "Bretagne"]  # At the top already.
+    there = page.menus.open(menu_line(page.column.lineMenu(f"place:{mount}"), "Déplacer vers")["id"])
+    assert [i["text"] for i in there][1:] == ["Chercher dans la liste…", "Revenir", "Bretagne"]  # At the top already.
     page.menus.run(menu_line(there, "Bretagne")["id"])
     assert entries(page)[1:] == [(0, "Bretagne", "4"), (1, "Mont-Saint-Michel", "2")]  # Its branch open.
     page.undo()
     assert lib.places.get(mount).parent is None and lib.places.get(brittany) is not None
     page.set_tag_kind("events")
-    there = page.menus.open(menu_line(page.column.lineMenu(f"event:{party}"), "Déplacer vers  ▸")["id"])
+    there = page.menus.open(menu_line(page.column.lineMenu(f"event:{party}"), "Déplacer vers")["id"])
     page.menus.run(menu_line(find_in(page, there, "voyag"), "Voyages")["id"])
     assert entries(page)[1:] == [(0, "Voyages", "2"), (1, "Chez Paul", "2")]
 
@@ -2158,7 +2181,7 @@ def test_a_place_line_has_its_own_menu(page):
         return {i["text"]: i for i in page.column.lineMenu(line)}
     unknown = "Voir sur la carte  (on ne sait pas encore où il se trouve)"
     assert list(menu()) == ["Fougères", "Voir sur Wikipédia", unknown, "Chercher en ligne pour le ranger…",
-                            "Renommer…", "Supprimer…", "Déplacer vers  ▸"]
+                            "Renommer…", "Supprimer…", "Déplacer vers"]
     assert not menu()[unknown]["enabled"]
     page.menus.run(menu()["Voir sur Wikipédia"]["id"])
     assert page.asked[-1][1] == "warn" and not opened
@@ -2243,10 +2266,10 @@ def test_the_bar_offers_events_and_places_on_their_kind(page):
     page.setTab("photos")
     page.grid.mark(0)
     menu = say.menu()
-    assert [m["text"] for m in menu] == ["1 photo cochée", "Chercher une personne, un lieu…", "Qui  ▸", "Où  ▸", "À quelle occasion  ▸", "Ce qu'on y voit  ▸",
+    assert [m["text"] for m in menu] == ["1 photo cochée", "Chercher une personne, un lieu…", "Qui", "Où", "À quelle occasion", "Ce qu'on y voit",
                                         "Commentaire…"]
     where = page.menus.open(menu[3]["id"])
-    assert [m["text"] for m in where] == ["1 photo cochée · Où", "Chercher ou ajouter un lieu…", "‹  Revenir"]
+    assert [m["text"] for m in where] == ["1 photo cochée · Où", "Chercher ou ajouter un lieu…", "Revenir"]
     assert [m["text"] for m in page.menus.open(where[2]["id"])] == [m["text"] for m in menu]
 
 
@@ -3120,7 +3143,7 @@ def test_the_checked_photos_are_turned_corrected_given_an_effect_in_one_step(pag
         page.grid.mark(i)
     edit = page.bar.verb("edit")
     texts = [i["text"] for i in edit.menu()]
-    assert texts[-1] == "Effet  ▸" and "Revenir à l'original" not in texts and len(texts) <= 8
+    assert texts[-1] == "Effet" and "Revenir à l'original" not in texts and len(texts) <= 8
     assert menu_line(edit.menu(), "Éclaircir les ombres")["enabled"]
     page.menus.run(menu_line(edit.menu(), "Corriger automatiquement")["id"])
     assert page.correcting.running and page.progress.stoppable
@@ -3347,3 +3370,24 @@ def test_what_an_outside_assistant_proposes_waits_for_a_yes(app, root, tmp_path)
     page.stop()
     assert box.state(fifth) == CLOSED
     engine.close()
+
+
+def test_a_photo_written_on_is_turned_over(page):
+    """In the box of old photos: its corner folded once something is said of it, and its back read."""
+    library = page.library
+    first = page.grid.elements[0]
+    written = lambda: page.grid.mode.tile(0, 200, 150)["back"]  # noqa: E731
+    page.theme.choose("souvenirs")
+    assert not written()
+    page.controller.do(LOCATABLE.locate_new, [first.path], "Cancale")
+    page.controller.do(COMMENTABLE.comment, [first.path], "Chez **Mamie**.")
+    assert written()
+    lines = page.backs.lines(0)
+    assert lines[0].startswith("Mardi 24 décembre 2019" if first.date.month == 12 else "Lundi 1") and "Cancale" in lines
+    assert "« Chez Mamie. »" in lines
+    page.backs.turn(0)
+    assert page.backs.turned == 0
+    page.backs.turn(0)
+    assert page.backs.turned == -1
+    page.theme.choose("old-book")
+    assert not written()

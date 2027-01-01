@@ -8,15 +8,15 @@ from collections.abc import Callable
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from photospaces.core.suggest import Suggestion
-from photospaces.quick import style
 from photospaces.quick.text import number
 
 
 class Suggestions(QObject):
     changed = Signal()
 
-    def __init__(self, parent=None) -> None:
-        super().__init__(parent)
+    def __init__(self, page) -> None:
+        super().__init__(page)
+        self.page = page
         self.items: list = []
         self._mode = ""  # « search », « action » or nothing shown.
         self._choose: Callable[[object], str] = lambda s: ""
@@ -39,19 +39,18 @@ class Suggestions(QObject):
 
     @Property("QVariantList", notify=changed)
     def lines(self):
-        lines = []
+        lines, theme = [], self.page.theme.now
         for s in self.items:
             if isinstance(s, Suggestion):
                 facet = s.criterion is None
-                colour = style.TEXT if facet else style.FAMILY_COLOURS.get(
-                    s.criterion.tag_style, ("", style.TEXT))[1]
+                colour = theme.colours["text"] if facet else theme.family(s.criterion.tag_style)[1]
                 count = "›" if facet else (number(s.count) if s.count is not None else "")
                 detail = s.detail if facet or not s.detail else f"dans {s.detail}"
                 lines.append({"text": s.text, "detail": detail, "count": count, "colour": colour,
                               "bold": facet, "enabled": True})
             else:
                 lines.append({"text": s.text, "detail": s.detail, "count": s.count, "colour":
-                              style.TEXT if s.enabled else style.MUTED, "bold": False,
+                              theme.colours["text" if s.enabled else "muted"], "bold": False,
                               "enabled": s.enabled})
         return lines
 

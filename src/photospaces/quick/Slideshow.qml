@@ -85,7 +85,7 @@ Window {
                 maximumLineCount: 3
                 elide: Text.ElideRight
                 horizontalAlignment: Text.AlignHCenter
-                font.family: "Inter"; font.pixelSize: 28
+                font.family: theme.acts; font.pixelSize: 28
             }
         }
 
@@ -99,13 +99,13 @@ Window {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: s.card
                 color: "white"
-                font.family: "Inter"; font.pixelSize: 54; font.weight: Font.Bold
+                font.family: theme.acts; font.pixelSize: 54; font.weight: Font.Bold
             }
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: s.cardDetail
                 color: "#BDBAB2"
-                font.family: "Inter"; font.pixelSize: 24
+                font.family: theme.acts; font.pixelSize: 24
             }
         }
         Text {  // A file without a picture: its name.
@@ -113,7 +113,7 @@ Window {
             visible: s.card === "" && s.image === "" && s.name !== ""
             text: s.name
             color: "#BDBAB2"
-            font.family: "Inter"; font.pixelSize: 28
+            font.family: theme.acts; font.pixelSize: 28
         }
 
         // The commands: they show while the mouse moves, and go.
@@ -160,7 +160,7 @@ Window {
                         id: label
                         text: k.text
                         color: k.chosen ? "#161615" : "#F1EFEA"
-                        font.family: "Inter"; font.pixelSize: 18; font.weight: Font.DemiBold
+                        font.family: theme.acts; font.pixelSize: 18; font.weight: Font.DemiBold
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                     }
@@ -170,7 +170,7 @@ Window {
                     anchors.verticalCenter: parent.verticalCenter
                     text: s.ended ? "Fin du diaporama" : s.where
                     color: "#BDBAB2"
-                    font.family: "Inter"; font.pixelSize: 16
+                    font.family: theme.acts; font.pixelSize: 16
                     rightPadding: 10
                 }
                 Key { text: "‹"; tip: "Précédente (←)"; onClicked: s.previous() }

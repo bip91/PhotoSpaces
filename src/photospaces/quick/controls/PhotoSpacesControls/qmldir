@@ -1,0 +1,7 @@
+module PhotoSpacesControls
+ScrollBar 2.0 ScrollBar.qml
+ToolTip 2.0 ToolTip.qml
+CheckBox 2.0 CheckBox.qml
+ProgressBar 2.0 ProgressBar.qml
+Slider 2.0 Slider.qml
+Popup 2.0 Popup.qml

@@ -51,6 +51,15 @@ class TextSize(OnPage):
             [(str(s), str(s)) for s in FONT_SIZES], str(display.fontSize), lambda s: display.setFontSize(int(s))),))]
 
 
+class Look(OnPage):
+    key, label, category = "theme", "Thème", DISPLAY
+    words = ("apparence", "couleurs", "style", "aspect", "livre", "ancien", "cuir", "boite", "souvenirs", "carnet", "voyage", "soleil", "planche", "film", "studio", "atelier", "simple")
+
+    def rows(self):
+        theme = self.page.theme
+        return [Row("L'allure de PhotoSpaces", "", theme.now.told, (Options(theme.choices, theme.now.key, theme.choose),))]
+
+
 class Underneath(OnPage):
     key, label, category = "underneath", "Photos en double", DISPLAY
     words = ("originaux", "versions", "raw", "copies", "doubles", "montrer", "cacher")
@@ -123,7 +132,7 @@ class Import(OnPage):
         importing = self.page.importing
         return [Row("Elles vont dans", str(importing.folder), "Un nouveau dossier à chaque import. Rien n'y est remplacé.",
                     (Button("Changer…", importing.choose_folder), Button("Importer des photos…", importing.ask))),
-                Row("Quand une carte ou un téléphone est branché", "", "Seulement s'il y a de nouvelles photos.",
+                Row("Quand une carte, un téléphone ou une clé est branché", "", "Seulement s'il y a de nouvelles photos ; une clé, seulement si vous êtes dans PhotoSpaces.",
                     (Options.yes_no("Me proposer", "Ne rien dire", importing.offers, importing.set_offers),))]
 
 
@@ -344,7 +353,7 @@ class Backups(OnPage):
                     (Button("Reprendre une copie…", kept.take_back),))]
 
 
-ALL = (TextSize, Underneath, InMenu, FirstSteps, Seconds, OpenedFolders, Import, Beside, Recognisers, Accounts, Sites, Mail, Webmails, ZipFolders, Warnings, NewVersions,
+ALL = (Look, TextSize, Underneath, InMenu, FirstSteps, Seconds, OpenedFolders, Import, Beside, Recognisers, Accounts, Sites, Mail, Webmails, ZipFolders, Warnings, NewVersions,
        Outside, Backups)
 
 __all__ = ["ALL"]

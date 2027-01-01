@@ -36,6 +36,8 @@ from photospaces.core.subjects import about
 from photospaces.quick.controller import Controller
 from photospaces.quick.grouping import FaceGrouping
 from photospaces.quick.preparing import Preparing
+from photospaces.quick.backs import BacksShown
+from photospaces.quick.theme import ThemeShown
 
 from photospaces.presentation.kinds import the_kinds
 
@@ -145,6 +147,7 @@ class MainPage(QObject):
         self.online = Online(self, online)  # « Chercher le lieu en ligne… » (quick/online.py).
         self.outside = OutsideAssistant(self)  # What it may know (quick/outside.py).
         self._menus = Menus(self)
+        self.theme = ThemeShown(self.settings, self)  # What all is drawn with (quick/theme.py).
         self._suggestions = Suggestions(self)
         self._progress = Progress(self, lambda: self.controller.recognising() or self.correcting.running
                                   or self.sending.batch.running or self.fetching.batch.running
@@ -157,6 +160,7 @@ class MainPage(QObject):
         self._drill = Drill(self, self._display, self)  # An episode's cell: its photos, and back (quick/drill.py).
         self._display.regrouping.connect(self._regrouping)
         self._episodes = EpisodeMenu(self, episodes, self._drill, self)  # What the person says on a cell.
+        self._backs = BacksShown(self)  # The back of a photo, where one turns it (quick/backs.py).
         self._column = Column(self)
         self._search = Search(self)
         self._checks = Checks(self)
@@ -269,6 +273,7 @@ class MainPage(QObject):
     importing = Property(QObject, lambda self: self._importing, constant=True)
     book = Property(QObject, lambda self: self._book, constant=True)
     map = Property(QObject, lambda self: self._map, constant=True)
+    backs = Property(QObject, lambda self: self._backs, constant=True)
     sheet = Property(QObject, lambda self: self._sheet, constant=True)
     retouch = Property(QObject, lambda self: self._retouch, constant=True)
     outputs = Property(QObject, lambda self: self._outputs, constant=True)

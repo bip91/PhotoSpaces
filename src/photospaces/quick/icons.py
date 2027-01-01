@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QPolygonF
+from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPainterPath, QPen, QPolygonF
 
 
 def _pen(colour: QColor, width: float, round_join: bool = False) -> QPen:
@@ -14,6 +14,11 @@ def _pen(colour: QColor, width: float, round_join: bool = False) -> QPen:
     if round_join:
         pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
     return pen
+
+
+def _line(s: float) -> float:
+    """The weight of a line, the same for every icon of a size."""
+    return max(1.4, s / 13)
 
 
 def star(painter: QPainter, rect: QRectF, colour: QColor, filled: bool = True,
@@ -69,7 +74,7 @@ def trash(painter: QPainter, rect: QRectF, colour: QColor) -> None:
     s = min(rect.width(), rect.height())
     x, y = rect.center().x() - s / 2, rect.center().y() - s / 2
     painter.save()
-    painter.setPen(_pen(colour, max(1.5, s / 11)))
+    painter.setPen(_pen(colour, _line(s)))
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.drawLine(QPointF(x + s * 0.12, y + s * 0.22), QPointF(x + s * 0.88, y + s * 0.22))
     painter.drawLine(QPointF(x + s * 0.38, y + s * 0.1), QPointF(x + s * 0.62, y + s * 0.1))
@@ -87,7 +92,7 @@ def trash(painter: QPainter, rect: QRectF, colour: QColor) -> None:
 def gear(painter: QPainter, rect: QRectF, colour: QColor) -> None:
     centre, s = rect.center(), min(rect.width(), rect.height())
     painter.save()
-    painter.setPen(_pen(colour, max(1.5, s / 11)))
+    painter.setPen(_pen(colour, _line(s)))
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.drawEllipse(centre, s * 0.28, s * 0.28)
     painter.drawEllipse(centre, s * 0.09, s * 0.09)
@@ -112,7 +117,7 @@ def expand(painter: QPainter, rect: QRectF, colour: QColor) -> None:
     s = min(rect.width(), rect.height())
     x, y = rect.center().x() - s / 2, rect.center().y() - s / 2
     painter.save()
-    painter.setPen(_pen(colour, max(1.5, s / 11)))
+    painter.setPen(_pen(colour, _line(s)))
     a, b = 0.15, 0.42
     for (cx, cy, dx, dy) in ((a, a, 1, 1), (1 - a, a, -1, 1), (a, 1 - a, 1, -1), (1 - a, 1 - a, -1, -1)):
         px, py = x + s * cx, y + s * cy
@@ -147,7 +152,7 @@ def restore_arrow(painter: QPainter, rect: QRectF, colour: QColor) -> None:
     s = min(rect.width(), rect.height())
     x, y = rect.center().x() - s / 2, rect.center().y() - s / 2
     painter.save()
-    painter.setPen(_pen(colour, max(1.5, s / 10)))
+    painter.setPen(_pen(colour, _line(s)))
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.drawArc(QRectF(x + s * 0.2, y + s * 0.2, s * 0.6, s * 0.6), 90 * 16, 270 * 16)
     painter.drawLine(QPointF(x + s * 0.5, y + s * 0.2), QPointF(x + s * 0.36, y + s * 0.08))
@@ -160,7 +165,7 @@ def album(painter: QPainter, rect: QRectF, colour: QColor) -> None:
     s = min(rect.width(), rect.height())
     x, y = rect.center().x() - s / 2, rect.center().y() - s / 2
     painter.save()
-    painter.setPen(_pen(colour, max(1.4, s / 10)))
+    painter.setPen(_pen(colour, _line(s)))
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.drawRoundedRect(QRectF(x + s * 0.28, y + s * 0.12, s * 0.6, s * 0.5), s * 0.06, s * 0.06)
     painter.setBrush(QColor("white"))
@@ -173,7 +178,7 @@ def person(painter: QPainter, rect: QRectF, colour: QColor) -> None:
     s = min(rect.width(), rect.height())
     x, y = rect.center().x() - s / 2, rect.center().y() - s / 2
     painter.save()
-    painter.setPen(_pen(colour, max(1.4, s / 10)))
+    painter.setPen(_pen(colour, _line(s)))
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.drawEllipse(QRectF(x + s * 0.34, y + s * 0.1, s * 0.32, s * 0.34))
     shoulders = QPainterPath()
@@ -189,7 +194,7 @@ def faces(painter: QPainter, rect: QRectF, colour: QColor) -> None:
     x, y = rect.center().x() - s / 2, rect.center().y() - s / 2
     expand(painter, rect, colour)
     painter.save()
-    painter.setPen(_pen(colour, max(1.3, s / 12)))
+    painter.setPen(_pen(colour, _line(s)))
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.drawEllipse(QRectF(x + s * 0.33, y + s * 0.3, s * 0.34, s * 0.4))
     painter.restore()
@@ -200,7 +205,7 @@ def camera(painter: QPainter, rect: QRectF, colour: QColor) -> None:
     s = min(rect.width(), rect.height())
     x, y = rect.center().x() - s / 2, rect.center().y() - s / 2
     painter.save()
-    painter.setPen(_pen(colour, max(1.4, s / 11), round_join=True))
+    painter.setPen(_pen(colour, _line(s), round_join=True))
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.drawRoundedRect(QRectF(x + s * 0.08, y + s * 0.3, s * 0.84, s * 0.56), s * 0.08, s * 0.08)
     painter.drawLine(QPointF(x + s * 0.34, y + s * 0.3), QPointF(x + s * 0.42, y + s * 0.16))
@@ -215,7 +220,7 @@ def calendar(painter: QPainter, rect: QRectF, colour: QColor) -> None:
     s = min(rect.width(), rect.height())
     x, y = rect.center().x() - s / 2, rect.center().y() - s / 2
     painter.save()
-    painter.setPen(_pen(colour, max(1.4, s / 11), round_join=True))
+    painter.setPen(_pen(colour, _line(s), round_join=True))
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.drawRoundedRect(QRectF(x + s * 0.12, y + s * 0.2, s * 0.76, s * 0.7), s * 0.08, s * 0.08)
     painter.drawLine(QPointF(x + s * 0.12, y + s * 0.4), QPointF(x + s * 0.88, y + s * 0.4))
@@ -231,7 +236,7 @@ def place(painter: QPainter, rect: QRectF, colour: QColor) -> None:
     s = min(rect.width(), rect.height())
     x, y = rect.center().x() - s / 2, rect.center().y() - s / 2
     painter.save()
-    painter.setPen(_pen(colour, max(1.4, s / 11), round_join=True))
+    painter.setPen(_pen(colour, _line(s), round_join=True))
     painter.setBrush(Qt.BrushStyle.NoBrush)
     pin = QPainterPath()
     pin.moveTo(x + s * 0.5, y + s * 0.92)
@@ -248,7 +253,7 @@ def folded_map(painter: QPainter, rect: QRectF, colour: QColor) -> None:
     s = min(rect.width(), rect.height())
     x, y = rect.center().x() - s / 2, rect.center().y() - s / 2
     painter.save()
-    painter.setPen(_pen(colour, max(1.4, s / 11), round_join=True))
+    painter.setPen(_pen(colour, _line(s), round_join=True))
     painter.setBrush(Qt.BrushStyle.NoBrush)
     xs = [x + s * k for k in (0.08, 0.36, 0.64, 0.92)]
     top, bottom, step = y + s * 0.2, y + s * 0.8, s * 0.08
@@ -271,7 +276,7 @@ def clock(painter: QPainter, rect: QRectF, colour: QColor) -> None:
     s = min(rect.width(), rect.height())
     c = rect.center()
     painter.save()
-    painter.setPen(_pen(colour, max(1.4, s / 11)))
+    painter.setPen(_pen(colour, _line(s)))
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.drawEllipse(c, s * 0.4, s * 0.4)
     painter.drawLine(c, QPointF(c.x(), c.y() - s * 0.26))
@@ -284,7 +289,7 @@ def rule(painter: QPainter, rect: QRectF, colour: QColor) -> None:
     s = min(rect.width(), rect.height())
     x, y = rect.center().x() - s / 2, rect.center().y() - s / 2
     painter.save()
-    pen = _pen(colour, max(1.4, s / 10), round_join=True)
+    pen = _pen(colour, _line(s), round_join=True)
     painter.setPen(pen)
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.drawPolygon(QPolygonF([
@@ -298,7 +303,7 @@ def rule(painter: QPainter, rect: QRectF, colour: QColor) -> None:
 def _box(painter: QPainter, rect: QRectF, colour: QColor) -> tuple[float, float, float]:
     s = min(rect.width(), rect.height())
     x, y = rect.center().x() - s / 2, rect.center().y() - s / 2
-    painter.setPen(_pen(colour, max(1.5, s / 11)))
+    painter.setPen(_pen(colour, _line(s)))
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.drawRoundedRect(QRectF(x + s * 0.14, y + s * 0.14, s * 0.72, s * 0.72), s * 0.14, s * 0.14)
     return x, y, s
@@ -341,7 +346,7 @@ def album_remove(painter: QPainter, rect: QRectF, colour: QColor) -> None:
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QColor("white"))
     painter.drawEllipse(QRectF(x + s * 0.56, y + s * 0.56, s * 0.42, s * 0.42))
-    painter.setPen(_pen(colour, max(1.6, s / 10)))
+    painter.setPen(_pen(colour, _line(s)))
     painter.drawLine(QPointF(x + s * 0.66, y + s * 0.77), QPointF(x + s * 0.88, y + s * 0.77))
     painter.restore()
 
@@ -351,7 +356,7 @@ def repeat(painter: QPainter, rect: QRectF, colour: QColor) -> None:
     s = min(rect.width(), rect.height())
     x, y = rect.center().x() - s / 2, rect.center().y() - s / 2
     painter.save()
-    painter.setPen(_pen(colour, max(1.5, s / 10), round_join=True))
+    painter.setPen(_pen(colour, _line(s), round_join=True))
     painter.setBrush(Qt.BrushStyle.NoBrush)
     top, bottom = y + s * 0.3, y + s * 0.7
     path = QPainterPath(QPointF(x + s * 0.18, y + s * 0.55))
@@ -376,8 +381,7 @@ def large(painter: QPainter, rect: QRectF, colour: QColor) -> None:
 
 
 def favorite(painter: QPainter, rect: QRectF, colour: QColor) -> None:
-    from . import style
-    star(painter, rect, QColor(style.STAR))
+    star(painter, rect, colour)
 
 
 def dot(painter: QPainter, rect: QRectF, colour: QColor) -> None:
@@ -385,6 +389,151 @@ def dot(painter: QPainter, rect: QRectF, colour: QColor) -> None:
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(colour)
     painter.drawEllipse(rect.adjusted(1, 1, -1, -1))
+
+
+def _polyline(painter: QPainter, rect: QRectF, colour: QColor, *lines) -> None:
+    """Lines through points given in parts of the square."""
+    s = min(rect.width(), rect.height())
+    x, y = rect.center().x() - s / 2, rect.center().y() - s / 2
+    painter.save()
+    painter.setPen(_pen(colour, _line(s), round_join=True))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    for line in lines:
+        painter.drawPolyline(QPolygonF([QPointF(x + s * a, y + s * b) for a, b in line]))
+    painter.restore()
+
+
+def chevron_down(painter: QPainter, rect: QRectF, colour: QColor) -> None:
+    _polyline(painter, rect, colour, ((0.2, 0.36), (0.5, 0.66), (0.8, 0.36)))
+
+
+def chevron_right(painter: QPainter, rect: QRectF, colour: QColor) -> None:
+    _polyline(painter, rect, colour, ((0.36, 0.2), (0.66, 0.5), (0.36, 0.8)))
+
+
+def chevron_left(painter: QPainter, rect: QRectF, colour: QColor) -> None:
+    _polyline(painter, rect, colour, ((0.64, 0.2), (0.34, 0.5), (0.64, 0.8)))
+
+
+def turn_right(painter: QPainter, rect: QRectF, colour: QColor) -> None:
+    """Three quarters of a turn, its arrow at the end, clockwise."""
+    s = min(rect.width(), rect.height())
+    x, y = rect.center().x() - s / 2, rect.center().y() - s / 2
+    painter.save()
+    painter.setPen(_pen(colour, _line(s), round_join=True))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.drawArc(QRectF(x + s * 0.17, y + s * 0.2, s * 0.66, s * 0.66), 30 * 16, 300 * 16)
+    painter.restore()
+    _polyline(painter, rect, colour, ((0.82, 0.14), (0.82, 0.38), (0.58, 0.38)))
+
+
+def turn_left(painter: QPainter, rect: QRectF, colour: QColor) -> None:
+    painter.save()
+    painter.translate(2 * rect.center().x(), 0)
+    painter.scale(-1, 1)
+    turn_right(painter, rect, colour)
+    painter.restore()
+
+
+def mirror(painter: QPainter, rect: QRectF, colour: QColor) -> None:
+    """Two halves, each side of a line."""
+    _polyline(painter, rect, colour, ((0.5, 0.1), (0.5, 0.9)),
+              ((0.34, 0.24), (0.34, 0.76), (0.08, 0.76), (0.34, 0.24)),
+              ((0.66, 0.24), (0.66, 0.76), (0.92, 0.76), (0.66, 0.24)))
+
+
+def compare(painter: QPainter, rect: QRectF, colour: QColor) -> None:
+    """A round half filled: before, after."""
+    s = min(rect.width(), rect.height())
+    c = rect.center()
+    around = QRectF(c.x() - s * 0.38, c.y() - s * 0.38, s * 0.76, s * 0.76)
+    painter.save()
+    painter.setPen(_pen(colour, _line(s)))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.drawEllipse(around)
+    painter.setBrush(colour)
+    painter.drawPie(around, 90 * 16, 180 * 16)
+    painter.restore()
+
+
+def seal(painter: QPainter, rect: QRectF, colour: QColor) -> None:
+    """Wax pressed on paper: an uneven edge, the hollow the stamp left, light from above."""
+    s, c = min(rect.width(), rect.height()), rect.center()
+    edge = QPolygonF()
+    for i in range(72):
+        a = 2 * math.pi * i / 72
+        r = s * (0.445 + 0.022 * math.sin(5 * a + 0.7) + 0.014 * math.sin(8 * a + 2.1) + 0.008 * math.sin(13 * a))
+        edge.append(QPointF(c.x() + r * math.cos(a), c.y() + r * math.sin(a)))
+    painter.save()
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor(0, 0, 0, 70))
+    painter.drawPolygon(edge.translated(0, s * 0.035))
+    wax = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    wax.setColorAt(0, colour.lighter(150))
+    wax.setColorAt(0.5, colour)
+    wax.setColorAt(1, colour.darker(140))
+    painter.setBrush(wax)
+    painter.drawPolygon(edge)
+    hollow = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    hollow.setColorAt(0, colour.darker(150))
+    hollow.setColorAt(1, colour.lighter(135))
+    painter.setBrush(colour)
+    painter.setPen(QPen(QBrush(hollow), s * 0.05))
+    painter.drawEllipse(c, s * 0.31, s * 0.31)
+    painter.restore()
+
+
+def stamp(painter: QPainter, rect: QRectF, colour: QColor) -> None:
+    """A postmark: two rings, a date's line, a little askew, on a light ground to be read."""
+    s, c = min(rect.width(), rect.height()), rect.center()
+    painter.save()
+    painter.translate(c)
+    painter.rotate(-14)
+    painter.setBrush(QColor(255, 255, 255, 225))
+    painter.setPen(QPen(colour, s * 0.06))
+    painter.drawEllipse(QPointF(0, 0), s * 0.44, s * 0.44)
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(colour, s * 0.03))
+    painter.drawEllipse(QPointF(0, 0), s * 0.35, s * 0.35)
+    painter.restore()
+    check(painter, QRectF(c.x() - s * 0.24, c.y() - s * 0.24, s * 0.48, s * 0.48), colour)
+
+
+def clip(painter: QPainter, rect: QRectF, colour: QColor) -> None:
+    """A paper clip of brass, on a round of paper to be seen on any photo."""
+    s, c = min(rect.width(), rect.height()), rect.center()
+    painter.save()
+    painter.setPen(QPen(QColor(0, 0, 0, 60), 1))
+    painter.setBrush(QColor(255, 254, 249, 235))
+    painter.drawEllipse(c, s * 0.44, s * 0.44)
+    painter.translate(c)
+    painter.rotate(28)
+    wire = QPainterPath(QPointF(-s * 0.15, s * 0.10))  # Three bends, one inside the other.
+    wire.lineTo(-s * 0.15, -s * 0.17)
+    wire.arcTo(QRectF(-s * 0.15, -s * 0.32, s * 0.30, s * 0.30), 180, -180)
+    wire.lineTo(s * 0.15, s * 0.20)
+    wire.arcTo(QRectF(-s * 0.05, s * 0.10, s * 0.20, s * 0.20), 0, -180)
+    wire.lineTo(-s * 0.05, -s * 0.10)
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(_pen(colour, s * 0.075, round_join=True))
+    painter.drawPath(wire)
+    painter.restore()
+
+
+def tick(painter: QPainter, rect: QRectF, colour: QColor) -> None:
+    """A tick of grease pencil, on white."""
+    s, c = min(rect.width(), rect.height()), rect.center()
+    painter.save()
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor(255, 255, 255, 235))
+    painter.drawEllipse(c, s * 0.42, s * 0.42)
+    path = QPainterPath(QPointF(c.x() - s * 0.24, c.y() - s * 0.02))
+    path.quadTo(QPointF(c.x() - s * 0.12, c.y() + s * 0.08), QPointF(c.x() - s * 0.07, c.y() + s * 0.22))
+    path.quadTo(QPointF(c.x() + s * 0.05, c.y() - s * 0.12), QPointF(c.x() + s * 0.28, c.y() - s * 0.30))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(_pen(colour, s * 0.11, round_join=True))
+    painter.drawPath(path)
+    painter.restore()
 
 
 def make_icon(draw, colour: str, size: int = 20):
@@ -405,7 +554,7 @@ def _square(painter: QPainter, rect: QRectF, colour: QColor) -> tuple[float, flo
     """The pen ready, saved: the square to draw in."""
     s = min(rect.width(), rect.height())
     painter.save()
-    painter.setPen(_pen(colour, max(1.5, s / 12), round_join=True))
+    painter.setPen(_pen(colour, _line(s), round_join=True))
     painter.setBrush(Qt.BrushStyle.NoBrush)
     return rect.center().x() - s / 2, rect.center().y() - s / 2, s
 

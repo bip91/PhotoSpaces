@@ -67,12 +67,11 @@ Popup {
     onClosed: if (token) { const t = token; token = 0; page.questions.answer(t, false, "") }
     padding: 24
     width: Math.min(520, parent.width - 40)
-    background: Rectangle { color: colours.panel; radius: 14; border.color: colours.border_strong }
-    Overlay.modal: Rectangle { color: "#55000000" }
+    background: Raised { radius: 14 * theme.round }
 
     contentItem: ColumnLayout {
         spacing: 12
-        Txt { text: dialog.title_; font.pixelSize: page.display.fontSize + 2; font.weight: Font.Bold
+        Title { text: dialog.title_; more: theme.titleMore / 2 + 1
               Layout.fillWidth: true }
         Txt { text: dialog.text_; wrapMode: Text.WordWrap; Layout.fillWidth: true; elide: Text.ElideNone }
         Txt {
@@ -83,10 +82,10 @@ Popup {
             id: name
             visible: dialog.kind === "name"
             Layout.fillWidth: true
-            font.family: "Inter"; font.pixelSize: page.display.fontSize - 1
+            font.family: theme.acts; font.pixelSize: page.display.fontSize - 1
             selectByMouse: true
             background: Rectangle {
-                radius: 8; color: colours.panel
+                radius: 8 * theme.round; color: colours.panel
                 border.width: name.activeFocus ? 2 : 1
                 border.color: name.activeFocus ? colours.accent : colours.border_strong
                 implicitHeight: 40
@@ -106,13 +105,13 @@ Popup {
             Layout.preferredHeight: 180
             TextArea {
                 id: words
-                font.family: "Inter"; font.pixelSize: page.display.fontSize
+                font.family: theme.acts; font.pixelSize: page.display.fontSize
                 color: colours.text
                 wrapMode: TextArea.Wrap
                 selectByMouse: true
                 padding: 10
                 background: Rectangle {
-                    radius: 8; color: colours.panel
+                    radius: 8 * theme.round; color: colours.panel
                     border.width: words.activeFocus ? 2 : 1
                     border.color: words.activeFocus ? colours.accent : colours.border_strong
                 }
@@ -132,7 +131,7 @@ Popup {
             Repeater {
                 model: dialog.matches
                 Rectangle {
-                    width: parent.width; height: known.implicitHeight + 12; radius: 6
+                    width: parent.width; height: known.implicitHeight + 12; radius: 6 * theme.round
                     color: index === dialog.matched || take.containsMouse ? colours.accent_light : "transparent"
                     Txt { id: known; anchors.fill: parent; anchors.leftMargin: 10; anchors.topMargin: 6
                           text: modelData }
@@ -149,7 +148,7 @@ Popup {
             Repeater {
                 model: dialog.choices
                 Rectangle {
-                    width: parent.width; height: line.implicitHeight + 16; radius: 8
+                    width: parent.width; height: line.implicitHeight + 16; radius: 8 * theme.round
                     color: index === dialog.chosen ? colours.accent_light : (pick.containsMouse ? colours.background : "transparent")
                     border.color: index === dialog.chosen ? colours.accent : colours.border
                     Txt { id: line; anchors.fill: parent; anchors.margins: 8; text: modelData
@@ -163,7 +162,7 @@ Popup {
             id: quiet
             visible: dialog.kind === "warn"
             text: "Ne plus me prévenir pour ce service"
-            font.family: "Inter"; font.pixelSize: page.display.fontSize - 1
+            font.family: theme.acts; font.pixelSize: page.display.fontSize - 1
         }
         RowLayout {
             Layout.topMargin: 8

@@ -18,9 +18,9 @@ from pathlib import Path
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
 from photospaces.presentation.actions import Invocation
+from photospaces.presentation.backs import moment
 from photospaces.presentation.topics import ALBUMS, OCCASION, STARS, WHAT, WHERE, WHO
 from photospaces.presentation.targets import One, Words
-from photospaces.core.attributes import day_title
 from photospaces.core.commented import COMMENTABLE
 from photospaces.core.elements import Kind
 from photospaces.core.metadata import read_info
@@ -173,8 +173,7 @@ class Sheet(QObject):
         return found
 
     def _when(self, element) -> dict:
-        taken = element.date
-        text = f"{day_title(taken.date())}, {taken.hour} h {taken.minute:02}" if taken else "Date inconnue"
+        text = moment(element) or "Date inconnue"
         sub = ""
         camera = element.camera
         if camera:

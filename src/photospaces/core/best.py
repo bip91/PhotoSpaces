@@ -43,6 +43,10 @@ class Best:
             self._tagged = (engine.link_changes, tags)
         return self._tagged[1]
 
+    def tags(self, element: Element) -> int:
+        """How many things have been said of it."""
+        return self._tags().get(element.id, 0)
+
     def signs(self) -> dict[str, tuple[int, int]]:
         """The elements with stars or tags, by id: (stars, tags)."""
         stars, tags = self.library.ratings(), self._tags()

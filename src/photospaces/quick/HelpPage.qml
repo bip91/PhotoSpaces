@@ -34,7 +34,7 @@ SidePage {
                 width: help.textWidth
                 wrapMode: Text.WordWrap
                 text: section.modelData.title
-                font.pixelSize: page.display.fontSize + 2; font.weight: Font.Bold
+                tells: true; font.pixelSize: page.display.fontSize + 2; font.weight: theme.titleBold ? Font.Bold : Font.Normal
             }
             Repeater {
                 model: section.modelData.blocks
@@ -53,7 +53,7 @@ SidePage {
         id: note
         Rectangle {
             width: help.textWidth; height: said.height + 24
-            radius: 10
+            radius: 10 * theme.round
             color: colours.accent_light
             Said { id: said; x: 16; y: 12; width: parent.width - 32; text: block.text }
         }
@@ -77,7 +77,7 @@ SidePage {
             id: frame
             readonly property int columns: block.rows.length > 0 ? block.rows[0].length : 1
             width: help.textWidth; height: rows.height
-            radius: 12
+            radius: 12 * theme.round
             color: colours.panel
             border.color: colours.border
             Column {

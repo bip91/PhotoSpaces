@@ -59,7 +59,7 @@ Popup {
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     implicitWidth: menuWidth + 2 * padding
     implicitHeight: tall + list.anchors.topMargin + 2 * padding
-    background: Rectangle { color: colours.panel; radius: 10; border.color: colours.border_strong }
+    background: Raised { }
 
     contentItem: Item {
         Rectangle {
@@ -67,7 +67,7 @@ Popup {
             visible: !!menu.head
             width: parent.width
             height: 42
-            radius: 6
+            radius: 6 * theme.round
             color: colours.background
             Txt {
                 anchors.fill: parent
@@ -85,13 +85,13 @@ Popup {
             width: parent.width
             height: 40
             leftPadding: 12
-            font.family: "Inter"; font.pixelSize: page.display.fontSize - 1
+            font.family: theme.acts; font.pixelSize: page.display.fontSize - 1
             color: colours.text
             placeholderText: menu.field ? menu.field.text : ""
             placeholderTextColor: colours.muted
             selectByMouse: true
             background: Rectangle {
-                radius: 8; color: colours.panel
+                radius: 8 * theme.round; color: colours.panel
                 border.width: input.activeFocus ? 2 : 1
                 border.color: input.activeFocus ? colours.accent : colours.border_strong
             }
@@ -111,7 +111,7 @@ Popup {
             delegate: Rectangle {
                 width: ListView.view.width
                 height: menu.heightOf(modelData)
-                radius: 6
+                radius: 6 * theme.round
                 color: modelData.enabled && (area.containsMouse || index === menu.picked) ? colours.accent_light : "transparent"
                 Image {  // Its icon, if it has one (the stars of a rating).
                     id: glyph
@@ -119,20 +119,26 @@ Popup {
                     anchors.verticalCenter: parent.verticalCenter
                     x: modelData.indent ? 30 : 12
                     width: 20; height: 20
-                    sourceSize: Qt.size(40, 40)
+                    sourceSize: Qt.size(20, 20)
                     source: modelData.icon ? "image://icon/" + modelData.icon + "/"
                                              + (modelData.tint ? colours[modelData.tint] : colours.text) : ""
                 }
                 Txt {
                     anchors.fill: parent
                     anchors.leftMargin: (modelData.indent ? 30 : 12) + (modelData.icon ? 30 : 0)
-                    anchors.rightMargin: 12
+                    anchors.rightMargin: further.visible ? 32 : 12
                     text: modelData.text
-                    font.pixelSize: modelData.heading ? page.display.fontSize - 4 : page.display.fontSize - 1
-                    font.weight: modelData.heading ? Font.Bold : Font.Normal
-                    font.capitalization: modelData.heading ? Font.AllUppercase : Font.MixedCase
+                    font.pixelSize: modelData.heading ? page.display.fontSize - 3 : page.display.fontSize - 1
+                    font.weight: modelData.heading ? Font.DemiBold : Font.Normal
                     color: modelData.heading || !modelData.enabled ? colours.muted
                            : (area.containsMouse ? colours.accent_dark : colours.text)
+                }
+                Chevron {  // Opens another menu in place of this one.
+                    id: further
+                    visible: !!modelData.more && modelData.icon !== "chevron_left"
+                    way: "right"
+                    anchors.right: parent.right; anchors.rightMargin: 12
+                    anchors.verticalCenter: parent.verticalCenter
                 }
                 MouseArea {
                     id: area

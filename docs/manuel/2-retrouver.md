@@ -6,7 +6,7 @@
 
 Tapez quelques lettres : une année, un nom, un lieu, un dossier. Une liste propose ce qui existe, avec le nombre de photos. Cliquez sur une ligne.
 
-Chaque choix devient une **étiquette** sous la barre : « Personne : Lucie », « 2024 »…
+Chaque choix devient une **étiquette** dans la barre : « Personne : Lucie », « 2024 »…
 
 - Ajoutez-en une autre pour préciser : Lucie **et** 2024.
 - La croix d'une étiquette la retire.
